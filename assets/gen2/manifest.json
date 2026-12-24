@@ -1,0 +1,167 @@
+{
+  "generation": 2,
+  "textureSize": 294,
+  "families": [
+    {
+      "id": "horrores-cosmicos",
+      "name": "Horrores Cósmicos",
+      "back": "backs/horrores-cosmicos.webp"
+    },
+    {
+      "id": "abisales",
+      "name": "Abisales",
+      "back": "backs/abisales.webp"
+    },
+    {
+      "id": "yokai",
+      "name": "Yōkai",
+      "back": "backs/yokai.webp"
+    }
+  ],
+  "newFronts": [
+    {
+      "id": 24,
+      "name": "Devoralunas",
+      "family": "horrores-cosmicos",
+      "front": "fronts/devoralunas.webp"
+    },
+    {
+      "id": 25,
+      "name": "Ojo Infinito",
+      "family": "horrores-cosmicos",
+      "front": "fronts/ojo-infinito.webp"
+    },
+    {
+      "id": 26,
+      "name": "Dios Ciego",
+      "family": "horrores-cosmicos",
+      "front": "fronts/dios-ciego.webp"
+    },
+    {
+      "id": 27,
+      "name": "Sinrostro",
+      "family": "horrores-cosmicos",
+      "front": "fronts/sinrostro.webp"
+    },
+    {
+      "id": 28,
+      "name": "Carne Estelar",
+      "family": "horrores-cosmicos",
+      "front": "fronts/carne-estelar.webp"
+    },
+    {
+      "id": 29,
+      "name": "El Durmiente",
+      "family": "horrores-cosmicos",
+      "front": "fronts/el-durmiente.webp"
+    },
+    {
+      "id": 30,
+      "name": "La Grieta",
+      "family": "horrores-cosmicos",
+      "front": "fronts/la-grieta.webp"
+    },
+    {
+      "id": 31,
+      "name": "Hilandero",
+      "family": "horrores-cosmicos",
+      "front": "fronts/hilandero.webp"
+    },
+    {
+      "id": 32,
+      "name": "Kraken",
+      "family": "abisales",
+      "front": "fronts/kraken.webp"
+    },
+    {
+      "id": 33,
+      "name": "Leviatán",
+      "family": "abisales",
+      "front": "fronts/leviatan.webp"
+    },
+    {
+      "id": 34,
+      "name": "Serpiente Marina",
+      "family": "abisales",
+      "front": "fronts/serpiente-marina.webp"
+    },
+    {
+      "id": 35,
+      "name": "Pez Diablo",
+      "family": "abisales",
+      "front": "fronts/pez-diablo.webp"
+    },
+    {
+      "id": 36,
+      "name": "Calamar Colosal",
+      "family": "abisales",
+      "front": "fronts/calamar-colosal.webp"
+    },
+    {
+      "id": 37,
+      "name": "Sirena Abisal",
+      "family": "abisales",
+      "front": "fronts/sirena-abisal.webp"
+    },
+    {
+      "id": 38,
+      "name": "Cangrejo Fantasma",
+      "family": "abisales",
+      "front": "fronts/cangrejo-fantasma.webp"
+    },
+    {
+      "id": 39,
+      "name": "Medusa Abisal",
+      "family": "abisales",
+      "front": "fronts/medusa-abisal.webp"
+    },
+    {
+      "id": 40,
+      "name": "Kappa",
+      "family": "yokai",
+      "front": "fronts/kappa.webp"
+    },
+    {
+      "id": 41,
+      "name": "Tengu",
+      "family": "yokai",
+      "front": "fronts/tengu.webp"
+    },
+    {
+      "id": 42,
+      "name": "Oni",
+      "family": "yokai",
+      "front": "fronts/oni.webp"
+    },
+    {
+      "id": 43,
+      "name": "Kitsune",
+      "family": "yokai",
+      "front": "fronts/kitsune.webp"
+    },
+    {
+      "id": 44,
+      "name": "Nekomata",
+      "family": "yokai",
+      "front": "fronts/nekomata.webp"
+    },
+    {
+      "id": 45,
+      "name": "Rokurokubi",
+      "family": "yokai",
+      "front": "fronts/rokurokubi.webp"
+    },
+    {
+      "id": 46,
+      "name": "Karakasa",
+      "family": "yokai",
+      "front": "fronts/karakasa.webp"
+    },
+    {
+      "id": 47,
+      "name": "Yuki-onna",
+      "family": "yokai",
+      "front": "fronts/yuki-onna.webp"
+    }
+  ]
+}
