@@ -43,13 +43,34 @@ export function lab(n = 5, stack = [], feedback) {
     disc(0, 0.091 + i * 0.182, 0, stack[i]),
   );
   for (let i = 0; i < 160; i++) w.step();
-  function shoot(type, x, z, p = 0.7, angle = 0, tilt) {
+  function hold(type, pos) {
+    const b = disc(pos.x, pos.y, pos.z, type);
+    b.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
+    return b;
+  }
+  function shoot(type, x, z, p = 0.7, angle = 0, tilt, held) {
+    const a = tilt ?? 0.54;
     const speed = (20 + 26 * p) / types[type][1] ** 0.28;
-    const t = 4 / speed,
-      dx = Math.sin(angle),
+    const dx = Math.sin(angle),
       dz = -Math.cos(angle);
-    const b = disc(x - dx * 1.15, 5.05, z - dz * 1.15, type);
-    const a = tilt ?? 0.48 + p * 0.49;
+    const b = held ?? hold(type, { x: x - dx * 15, y: 12, z: z - dz * 15 });
+    const from = b.translation();
+    b.setBodyType(R.RigidBodyType.Dynamic, true);
+    b.setLinearDamping(0);
+    const t = (0.34 - 0.16 * p) * types[type][1] ** 0.16;
+    const lead = types[type][0] * Math.cos(a);
+    const height =
+      types[type][0] * Math.sin(a) +
+      0.09 +
+      Math.max(
+        0,
+        ...pieces.map((d) => {
+          const q = d.translation();
+          return Math.hypot(x - q.x, z - q.z) < types[d.kind][0]
+            ? q.y + 0.09
+            : 0;
+        }),
+      );
     b.setRotation(
       {
         x: -Math.cos(angle) * Math.sin(a / 2),
@@ -59,7 +80,14 @@ export function lab(n = 5, stack = [], feedback) {
       },
       true,
     );
-    b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
+    b.setLinvel(
+      {
+        x: (x - dx * lead - from.x) / t,
+        y: (height - from.y) / t + 35 * t,
+        z: (z - dz * lead - from.z) / t,
+      },
+      true,
+    );
     current = b;
     age = 0;
     resting.clear();
@@ -151,6 +179,14 @@ export function lab(n = 5, stack = [], feedback) {
   function advance() {
     w.step();
     resolve?.();
+    for (const d of pieces) {
+      const q = d.translation();
+      if (q.y < 0.025) {
+        d.setTranslation({ ...q, y: 0.04 }, true);
+        const v = d.linvel();
+        if (v.y < 0) d.setLinvel({ ...v, y: 0 }, true);
+      }
+    }
     // Low-speed rolling resistance on rough concrete, only while grounded.
     if (current && ++age > 230) {
       for (const d of [...pieces, current]) {
@@ -199,5 +235,5 @@ export function lab(n = 5, stack = [], feedback) {
           }
         });
   }
-  return { w, pieces, shoot, advance };
+  return { w, pieces, shoot, advance, hold };
 }

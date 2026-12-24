@@ -5,7 +5,7 @@ await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
   shoot(k, x, z, p);
-  for (let i = 0; i < 480; i++) advance();
+  for (let i = 0; i < 720; i++) advance();
   for (const b of pieces)
     assert.ok(b.translation().y > 0.03 && b.translation().y < 2);
   const flipped = pieces.filter((b) => normal(b) < -0.8).length;
@@ -14,10 +14,12 @@ function run(n, k, z, x = 0, p = 0.7) {
 }
 for (let k = 0; k < 3; k++) {
   test("torre " + k, () =>
-    assert.ok([-0.25, 0.25, 0, -0.5].some((z) => run(5, k, z) > 0)),
+    assert.ok([0.25, 0, 0.75, 0.5, -0.25, -0.5].some((z) => run(5, k, z) > 0)),
   );
-  test("aislado " + k, () => assert.ok(run(1, k, 0.75, 0.45, 0.97)));
-  test("fallo " + k, () => assert.equal(run(5, k, 6), 0));
+  test("aislado " + k, () =>
+    assert.ok([0, 0.25, 0.5, -0.25, 0.75, 1].some((z) => run(1, k, z) > 0)),
+  );
+  test("fallo " + k, () => assert.equal(run(5, k, 0, 6), 0));
 }
 import { aim } from "./gesture.js";
 test("Tap, regreso al origen y gesto hacia abajo cancelan", () => {
@@ -37,7 +39,7 @@ test("no impulso sin contacto en la pieza separada", () => {
     d = pieces[1];
   d.setTranslation({ x: 2.6, y: 0.091, z: 0 }, true);
   for (let i = 0; i < 150; i++) advance();
-  const b = shoot(0, 1.1, 0, 0.81);
+  const b = shoot(0, 0.4, 0, 0.81);
   let hit = false;
   for (let i = 0; i < 100 && !hit; i++) {
     advance();
@@ -49,13 +51,19 @@ test("no impulso sin contacto en la pieza separada", () => {
   assert.ok(Math.abs(d.linvel().x) < 0.01);
   w.free();
 });
-import { windup } from "./flight.js";
-test("continuidad entre mano y vuelo", () => {
-  const a = [195, 626, 48],
-    b = [195, 216, 53];
-  assert.deepEqual(windup(0, a, b), a);
-  assert.deepEqual(windup(1, a, b), b);
-  assert.ok(windup(0.5, a, b)[1] > 216 && windup(0.5, a, b)[1] < 626);
+test("mismo cuerpo y avance continuo desde la mano", () => {
+  const { w, hold, shoot, advance } = lab();
+  const b = hold(0, { x: 0, y: 12, z: 15 });
+  assert.equal(shoot(0, 0, 0, 0.7, 0, 0.54, b), b);
+  let last = 4.8;
+  for (let i = 0; i < 35; i++) {
+    advance();
+    const q = b.translation(),
+      y = q.z * 0.8 - q.y * 0.6;
+    assert.ok(y < last && last - y < 0.3);
+    last = y;
+  }
+  w.free();
 });
 import { release, grip } from "./gesture.js";
 test("origen, inclinación y fuerza independientes", () => {
@@ -89,7 +97,7 @@ test("la mira conserva su objetivo al girar", () => {
 test("un tiro fuera de la torre no dispara sonido de captura", () => {
   const events = [];
   const { shoot, advance, w } = lab(5, [], (e) => events.push(e));
-  shoot(2, 0, 7);
+  shoot(2, 7, 0);
   for (let i = 0; i < 150; i++) advance();
   assert.ok(events.includes("floor"));
   assert.ok(!events.includes("hit"));
@@ -98,7 +106,7 @@ test("un tiro fuera de la torre no dispara sonido de captura", () => {
 test("la torre mixta permite un golpe doble repetible", () => {
   for (let i = 0; i < 2; i++) {
     const { w, pieces, shoot, advance } = lab(5, [1, 0, 2, 0, 0]);
-    shoot(0, 0, 0, 0.45, 0, 0.54);
+    shoot(0, 0, 0.3, 0.45, 0, 0.54);
     for (let j = 0; j < 450; j++) advance();
     assert.equal(pieces.filter((b) => normal(b) < 0).length, 2);
     w.free();

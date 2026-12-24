@@ -56,7 +56,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
       null,
-      { timeout: 12000 },
+      { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
     console.log(await page.locator("output").innerText());

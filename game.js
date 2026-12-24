@@ -22,8 +22,8 @@ function feedback(event, impulse, k) {
 import { turn, rotateFace } from "./camera.js";
 let yaw = 0,
   orbit = null;
-import { windup, still } from "./flight.js";
-let prep = 1;
+import { still } from "./flight.js";
+let held;
 import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
@@ -160,8 +160,7 @@ function render() {
     i: (i + 2) % 3,
     r: types[b.kind][0],
   }));
-  if (shot?.isEnabled() && prep >= 1)
-    list.push({ b: shot, i: kind, r: types[kind][0] });
+  if (shot?.isEnabled()) list.push({ b: shot, i: kind, r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -187,36 +186,36 @@ function render() {
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
   for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
-  if (shot && prep < 1) {
-    const [x, y, r] = windup(
-      prep,
-      [origin(), H * 0.742, W * 0.124],
-      [...project(shot.translation()), S],
-    );
-    const q = rotateFace(shot.rotation(), yaw),
-      half = Math.acos(q.w),
-      f = 1;
-    draw(x, y, r * types[kind][0], kind, {
-      rotation: () => ({
-        x: q.x * f,
-        y: q.y,
-        z: q.z * f,
-        w: Math.cos(half * prep),
-      }),
-    });
-  }
   if (target) guide();
   if (!shot) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
-    draw(origin(), H * 0.742, W * 0.124 * types[kind][0], kind, {
-      rotation: () => ({
-        x: -Math.cos(a) * Math.sin(h),
-        z: -Math.sin(a) * Math.sin(h),
-        y: 0,
-        w: Math.cos(h),
-      }),
-    });
+    const pos = turn(
+      {
+        x: X + (origin() - W / 2) / S,
+        y: 12,
+        z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
+      },
+      -yaw,
+    );
+    if (!held || held.kind !== kind) {
+      if (held) game.w.removeRigidBody(held);
+      held = game.hold(kind, pos);
+    }
+    held.setTranslation(pos, true);
+    held.setRotation(
+      rotateFace(
+        {
+          x: -Math.cos(a) * Math.sin(h),
+          y: 0,
+          z: -Math.sin(a) * Math.sin(h),
+          w: Math.cos(h),
+        },
+        -yaw,
+      ),
+      true,
+    );
+    draw(...project(pos), S * types[kind][0], kind, held);
   }
 }
 function status() {
@@ -234,6 +233,7 @@ function reset() {
   orbit = null;
   $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
+  held = null;
   game?.w.free();
   game = lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
@@ -246,7 +246,8 @@ function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("p").textContent = "";
   const pt = turn({ x, z }, -yaw);
-  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt);
+  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt, held);
+  held = null;
   const q = shot.rotation(),
     cs = Math.cos(yaw / 2),
     sn = Math.sin(yaw / 2);
@@ -259,7 +260,7 @@ function launch(x, z, p, a, tilt) {
     },
     true,
   );
-  prep = 0;
+
   elapsed = 0;
   count++;
   let last = performance.now(),
@@ -268,13 +269,6 @@ function launch(x, z, p, a, tilt) {
   function frame(now) {
     if (local !== shot) return;
     const delta = Math.min(0.05, (now - last) / 1000);
-    if (prep < 1) {
-      prep = Math.min(1, prep + delta / (0.24 - 0.09 * p));
-      last = now;
-      render();
-      requestAnimationFrame(frame);
-      return;
-    }
     if (freeze > 0) {
       freeze = Math.max(0, freeze - delta);
       last = now;
@@ -398,6 +392,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
     const t = target;
     if (t) {
+      render();
       drag = target = null;
     } else cancel();
     if (t)
