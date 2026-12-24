@@ -5,14 +5,19 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info physics.test.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -20,3 +25,8 @@ jobs:
           path: |
             Tazos.html
             *.png
+      - name: SonarCloud y quality gate
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
