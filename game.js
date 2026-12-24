@@ -1,3 +1,5 @@
+import { windup, still } from "./flight.js";
+let prep = 1;
 import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
@@ -112,7 +114,8 @@ function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
   let list = game.pieces.map((b, i) => ({ b, i: (i + 2) % 3, r: 1 }));
-  if (shot?.isEnabled()) list.push({ b: shot, i: kind, r: types[kind][0] });
+  if (shot?.isEnabled() && prep >= 1)
+    list.push({ b: shot, i: kind, r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -126,6 +129,24 @@ function render() {
   }
   list.sort((a, b) => a.b.translation().y - b.b.translation().y);
   for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
+  if (shot && prep < 1) {
+    const [x, y, r] = windup(
+      prep,
+      [W / 2, H * 0.742, W * 0.124],
+      [...project(shot.translation()), S],
+    );
+    const q = shot.rotation(),
+      half = Math.acos(q.w),
+      f = Math.sin(half * prep) / Math.sin(half);
+    draw(x, y, r * types[kind][0], kind, {
+      rotation: () => ({
+        x: q.x * f,
+        y: 0,
+        z: q.z * f,
+        w: Math.cos(half * prep),
+      }),
+    });
+  }
   if (target) guide();
   if (!shot) draw(W / 2, H * 0.742, W * 0.124 * types[kind][0], kind);
 }
@@ -152,6 +173,7 @@ function launch(x, z, p, a) {
   if (shot) return;
   $("p").textContent = "";
   shot = game.shoot(kind, x, z, p, a);
+  prep = 0;
   elapsed = 0;
   count++;
   let last = performance.now(),
@@ -159,23 +181,26 @@ function launch(x, z, p, a) {
     local = shot;
   function frame(now) {
     if (local !== shot) return;
-    acc += Math.min(0.05, (now - last) / 1000);
+    const delta = Math.min(0.05, (now - last) / 1000);
+    if (prep < 1) {
+      prep = Math.min(1, prep + delta / (0.24 - 0.09 * p));
+      last = now;
+      render();
+      requestAnimationFrame(frame);
+      return;
+    }
+    acc += delta;
     last = now;
     while (acc >= dt) {
       game.advance();
       elapsed += dt;
       acc -= dt;
     }
-    if (elapsed > 1.1 && shot.isEnabled()) shot.setEnabled(false);
-    if (
-      elapsed > 1.15 &&
-      (game.pieces.every(
-        (d) =>
-          Math.hypot(...Object.values(d.linvel())) < 0.1 &&
-          Math.hypot(...Object.values(d.angvel())) < 0.1,
-      ) ||
-        elapsed > 4)
-    ) {
+    if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
+      shot.setEnabled(false);
+      elapsed = 0;
+    }
+    if (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) {
       game.w.removeRigidBody(shot);
       shot = null;
       fit();

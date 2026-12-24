@@ -49,3 +49,11 @@ test("no impulso sin contacto en la pieza separada", () => {
   assert.ok(Math.abs(d.linvel().x) < 0.01);
   w.free();
 });
+import { windup } from "./flight.js";
+test("continuidad entre mano y vuelo", () => {
+  const a = [195, 626, 48],
+    b = [195, 216, 53];
+  assert.deepEqual(windup(0, a, b), a);
+  assert.deepEqual(windup(1, a, b), b);
+  assert.ok(windup(0.5, a, b)[1] > 216 && windup(0.5, a, b)[1] < 626);
+});
