@@ -10,3 +10,14 @@ export function aim(dx, dy, ms, W, H) {
     angle: Math.atan2(dx, dy),
   };
 }
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export function grip(x, y, W, H) {
+  return {
+    origin: clamp(x, W * 0.17, W * 0.83),
+    tilt: clamp(0.54 + (y / H - 0.735) * 6, 0.14, 1.24),
+  };
+}
+export function release(t, hand, v, W, H) {
+  const angle = Math.atan2(t.x - hand.origin, H * 0.742 - t.y);
+  return { ...t, ...hand, angle, power: clamp(0.24 + v * 0.47, 0.24, 1) };
+}

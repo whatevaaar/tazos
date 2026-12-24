@@ -1,3 +1,29 @@
+import { sound, unlock, toggle } from "./effects.js";
+let freeze = 0,
+  kick = 0,
+  nextSound = 0;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+function feedback(event, impulse, k) {
+  const strength = Math.min(1, impulse / 65);
+  if (event === "fall") {
+    if (performance.now() > nextSound) {
+      sound(2, Math.min(0.42, strength * 1.4));
+      nextSound = performance.now() + 175;
+    }
+    return;
+  }
+  sound(k === 2 ? 1 : 0, 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
+  if (!reduce.matches && event === "hit") {
+    freeze = 0.026 * strength;
+    kick = 4 * strength;
+    navigator.vibrate?.(Math.round(18 * strength));
+  }
+}
+import { turn, rotateFace } from "./camera.js";
+let yaw = 0,
+  orbit = null;
+import { windup, still } from "./flight.js";
+let prep = 1;
 import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
@@ -52,18 +78,19 @@ function fit() {
   X = Z = 0;
   S = W * 0.137;
   if (!game.pieces.length) return;
-  const pts = game.pieces.map((b) => b.translation());
+  const pts = game.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
     zs = pts.map((q) => q.z);
   X = (Math.min(...xs) + Math.max(...xs)) / 2;
   Z = (Math.min(...zs) + Math.max(...zs)) / 2;
   S = Math.min(
     S,
-    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.4),
-    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.4),
+    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
+    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.9),
   );
 }
-function project(q) {
+function project(point) {
+  const q = turn(point, yaw);
   return [W / 2 + (q.x - X) * S, H * 0.39 + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 function draw(x, y, r, i, b) {
@@ -72,7 +99,12 @@ function draw(x, y, r, i, b) {
     y: h,
     z: j,
     w: k,
-  } = b?.rotation() || { x: 0, y: 0, z: 0, w: 1 };
+  } = (b?.translation ? rotateFace(b.rotation(), yaw) : b?.rotation()) || {
+    x: 0,
+    y: 0,
+    z: 0,
+    w: 1,
+  };
   const A = 1 - 2 * (h * h + j * j),
     B = 1.6 * (a * j - h * k) - 1.2 * (a * h + j * k),
     C = 2 * (a * j + h * k),
@@ -85,11 +117,12 @@ function draw(x, y, r, i, b) {
     c.transform(A, B, C, D, 0, 0);
     c.beginPath();
     c.arc(0, 0, r, 0, 7);
-    c.fillStyle = n > 0 ? ["#246d74", "#dd9721", "#696873"][i] : "#fff2cd";
+    c.fillStyle =
+      n > 0 ? ["#246d74", "#dd9721", "#696873"][b?.kind ?? kind] : "#fff2cd";
     c.fill();
     if (!n) {
       c.clip();
-      if (!b || normal(b) > 0)
+      if (A * D - B * C > 0)
         c.drawImage(img, i * 400 + 5, 5, 390, 390, -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
@@ -99,6 +132,17 @@ function draw(x, y, r, i, b) {
         c.font = r * 0.45 + "px Anton";
         c.textAlign = "center";
         c.fillText("TAZOS", 0, r * 0.18);
+      }
+      if ((b?.kind ?? kind) === 2) {
+        const sheen = c.createLinearGradient(-r, -r, r, r);
+        ["#17243a55", "#fff0", "#ffffff66", "#fff0", "#839fbb44"].forEach(
+          (color, i) => sheen.addColorStop(i / 4, color),
+        );
+        c.fillStyle = sheen;
+        c.fillRect(-r, -r, r * 2, r * 2);
+        c.strokeStyle = "#cad2dd";
+        c.lineWidth = r * 0.105;
+        c.stroke();
       }
       c.strokeStyle = "#fff9";
       c.lineWidth = r * 0.035;
@@ -111,23 +155,69 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
-  let list = game.pieces.map((b, i) => ({ b, i: (i + 2) % 3, r: 1 }));
-  if (shot?.isEnabled()) list.push({ b: shot, i: kind, r: types[kind][0] });
+  let list = game.pieces.map((b, i) => ({
+    b,
+    i: (i + 2) % 3,
+    r: types[b.kind][0],
+  }));
+  if (shot?.isEnabled() && prep >= 1)
+    list.push({ b: shot, i: kind, r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
     c.beginPath();
-    c.ellipse(x + S * 0.1, y + S * 0.1, S * r, S * r * 0.8, 0, 0, 7);
+    c.ellipse(
+      x + S * (0.06 + q.y * 0.09),
+      y + S * (0.07 + q.y * 0.04),
+      S * r,
+      S * r * 0.8,
+      0,
+      0,
+      7,
+    );
     c.fillStyle = "#0005";
-    c.shadowBlur = 12;
+    c.shadowBlur = Math.min(40, 4 + q.y * 10);
     c.shadowColor = "black";
     c.fill();
     c.shadowBlur = 0;
   }
-  list.sort((a, b) => a.b.translation().y - b.b.translation().y);
+  const depth = (b) => {
+    const q = turn(b.translation(), yaw);
+    return 0.8 * q.y + 0.6 * q.z;
+  };
+  list.sort((a, b) => depth(a.b) - depth(b.b));
   for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
+  if (shot && prep < 1) {
+    const [x, y, r] = windup(
+      prep,
+      [origin(), H * 0.742, W * 0.124],
+      [...project(shot.translation()), S],
+    );
+    const q = rotateFace(shot.rotation(), yaw),
+      half = Math.acos(q.w),
+      f = 1;
+    draw(x, y, r * types[kind][0], kind, {
+      rotation: () => ({
+        x: q.x * f,
+        y: q.y,
+        z: q.z * f,
+        w: Math.cos(half * prep),
+      }),
+    });
+  }
   if (target) guide();
-  if (!shot) draw(W / 2, H * 0.742, W * 0.124 * types[kind][0], kind);
+  if (!shot) {
+    const a = target?.angle || 0,
+      h = drag ? hand.tilt / 2 : 0;
+    draw(origin(), H * 0.742, W * 0.124 * types[kind][0], kind, {
+      rotation: () => ({
+        x: -Math.cos(a) * Math.sin(h),
+        z: -Math.sin(a) * Math.sin(h),
+        y: 0,
+        w: Math.cos(h),
+      }),
+    });
+  }
 }
 function status() {
   $("output").innerText =
@@ -138,20 +228,38 @@ function status() {
     " / 5";
 }
 function reset() {
-  $("p").textContent = "Desliza hacia la torre y suelta";
+  yaw = 0;
+  freeze = kick = 0;
+  cv.style.transform = "";
+  orbit = null;
+  $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
   game?.w.free();
-  game = lab();
+  game = lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
   fit();
   status();
   render();
 }
-function launch(x, z, p, a) {
+function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("p").textContent = "";
-  shot = game.shoot(kind, x, z, p, a);
+  const pt = turn({ x, z }, -yaw);
+  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt);
+  const q = shot.rotation(),
+    cs = Math.cos(yaw / 2),
+    sn = Math.sin(yaw / 2);
+  shot.setRotation(
+    {
+      x: q.x * cs + q.z * sn,
+      y: -q.w * sn,
+      z: q.z * cs - q.x * sn,
+      w: q.w * cs,
+    },
+    true,
+  );
+  prep = 0;
   elapsed = 0;
   count++;
   let last = performance.now(),
@@ -159,23 +267,38 @@ function launch(x, z, p, a) {
     local = shot;
   function frame(now) {
     if (local !== shot) return;
-    acc += Math.min(0.05, (now - last) / 1000);
+    const delta = Math.min(0.05, (now - last) / 1000);
+    if (prep < 1) {
+      prep = Math.min(1, prep + delta / (0.24 - 0.09 * p));
+      last = now;
+      render();
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (freeze > 0) {
+      freeze = Math.max(0, freeze - delta);
+      last = now;
+      return requestAnimationFrame(frame);
+    }
+    kick *= 0.58;
+    cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
+    acc += delta;
     last = now;
     while (acc >= dt) {
       game.advance();
       elapsed += dt;
       acc -= dt;
+      if (freeze > 0) break;
     }
-    if (elapsed > 1.1 && shot.isEnabled()) shot.setEnabled(false);
-    if (
-      elapsed > 1.15 &&
-      (game.pieces.every(
-        (d) =>
-          Math.hypot(...Object.values(d.linvel())) < 0.1 &&
-          Math.hypot(...Object.values(d.angvel())) < 0.1,
-      ) ||
-        elapsed > 4)
-    ) {
+    const old = [X, Z, S];
+    fit();
+    const f = 1 - Math.exp(-delta * 12);
+    [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
+    if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
+      shot.setEnabled(false);
+      elapsed = 0;
+    }
+    if (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) {
       game.w.removeRigidBody(shot);
       shot = null;
       fit();
@@ -192,14 +315,46 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   buttons.forEach(
     (b, i) =>
       (b.onclick = () => {
-        if (shot) return;
+        if (shot || drag) return;
         kind = i;
         buttons.forEach((el) => el.setAttribute("aria-pressed", el === b));
         render();
       }),
   );
   buttons[0].click();
+  $("#mute").onclick = () => {
+    const on = toggle();
+    $("#mute").textContent = on ? "SFX" : "OFF";
+    $("#mute").setAttribute(
+      "aria-label",
+      on ? "Silenciar sonido" : "Activar sonido",
+    );
+  };
   $("#reset").onclick = reset;
+  // A touch drag can suppress the next compatibility click in Chromium.
+  for (const button of document.querySelectorAll("button")) {
+    const activate = button.onclick;
+    let lastTouch = -Infinity;
+    button.onclick = (e) => {
+      if (
+        e.detail === 0 ||
+        (e.timeStamp - lastTouch > 550 &&
+          e.pointerType !== "touch" &&
+          !e.sourceCapabilities?.firesTouchEvents)
+      )
+        activate();
+    };
+    button.onpointerup = (e) => {
+      if (
+        e.pointerType === "touch" &&
+        document.elementFromPoint(e.clientX, e.clientY) === button
+      ) {
+        e.preventDefault();
+        lastTouch = e.timeStamp;
+        activate();
+      }
+    };
+  }
   window.onresize = () => {
     cancel();
     resize();
@@ -208,53 +363,106 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   };
   cv.onpointerdown = (e) => {
     if (shot || drag || !e.isPrimary || e.button !== 0) return;
-    drag = e;
+    if (e.clientY < H * 0.54) {
+      orbit = { id: e.pointerId, x: e.clientX, yaw };
+      cv.setPointerCapture(e.pointerId);
+      $("p").textContent = "Gira la vista";
+      return;
+    }
+    unlock();
+    drag = anchor = previous = e;
+    velocity = 0;
+    hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
+    render();
     cv.setPointerCapture(e.pointerId);
     $("p").textContent = "Regresa al inicio para cancelar";
   };
   cv.onpointermove = (e) => {
+    if (orbit?.id === e.pointerId) {
+      yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
+      fit();
+      render();
+      return;
+    }
     if (e.pointerId === drag?.pointerId) {
       update(e);
       render();
     }
   };
   cv.onpointerup = (e) => {
+    if (orbit?.id === e.pointerId) {
+      cancel();
+      return;
+    }
     if (e.pointerId !== drag?.pointerId) return;
     if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
     const t = target;
-    cancel();
+    if (t) {
+      drag = target = null;
+    } else cancel();
     if (t)
       launch(
         X + (t.x - W / 2) / S,
         Z + (t.y - H * 0.39) / (0.8 * S),
         t.power,
         t.angle,
+        t.tilt,
       );
   };
   cv.onpointercancel = cv.onlostpointercapture = (e) => {
-    if (e.pointerId === drag?.pointerId) cancel();
+    if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId) cancel();
   };
   window.onblur = cancel;
   window.onkeydown = (e) => {
     if (e.key === "Escape") cancel();
   };
 });
-import { aim } from "./gesture.js";
-let lastX, lastY;
+import { aim, grip, release } from "./gesture.js";
+let lastX,
+  lastY,
+  hand,
+  anchor,
+  previous,
+  velocity = 0;
+function origin() {
+  return (drag || shot) && hand ? hand.origin : W / 2;
+}
 function update(e) {
   lastX = e.clientX;
   lastY = e.clientY;
-  target = aim(
-    e.clientX - drag.clientX,
-    drag.clientY - e.clientY,
+  const dy = drag.clientY - e.clientY;
+  if (!target && Math.abs(dy) < 16) {
+    anchor = e;
+    hand = grip(
+      e.clientX - cv.getBoundingClientRect().left,
+      drag.clientY,
+      W,
+      H,
+    );
+  }
+  const t = aim(
+    e.clientX - anchor.clientX,
+    dy,
     e.timeStamp - drag.timeStamp,
     W,
     H,
   );
+  const ms = e.timeStamp - previous.timeStamp;
+  if (ms > 0)
+    velocity = Math.max(
+      0,
+      ((previous.clientY - e.clientY) * 1000) / (H * Math.max(16, ms)),
+    );
+  previous = e;
+  target = t ? release(t, hand, velocity, W, H) : null;
+  $("p").textContent = target
+    ? "Regresa para cancelar"
+    : "Desliza hacia arriba";
 }
 function cancel() {
+  orbit = null;
   drag = target = null;
-  $("p").textContent = shot ? "" : "Desliza hacia la torre y suelta";
+  $("p").textContent = shot ? "" : "Gira arriba · Lanza desde abajo";
   render();
 }
 function guide() {
@@ -266,7 +474,7 @@ function guide() {
   c.shadowBlur = 4;
   c.setLineDash([3, 8]);
   c.beginPath();
-  c.moveTo(W / 2, H * 0.74);
+  c.moveTo(origin(), H * 0.74);
   c.lineTo(x, y);
   c.stroke();
   c.setLineDash([]);
@@ -279,7 +487,7 @@ function guide() {
   c.stroke();
   c.beginPath();
   c.arc(
-    W / 2,
+    origin(),
     H * 0.742,
     W * 0.124 * types[kind][0] + 9,
     Math.PI,

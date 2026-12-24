@@ -1,54 +1,55 @@
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
-  [1, 1],
-  [1.31, 1.55],
-  [1, 2.5],
+  [1, 1, 0.55, 1.7, 0.42],
+  [1.31, 1.55, 0.62, 2.1, 0.36],
+  [1, 2.5, 0.38, 1.12, 0.28],
 ];
 export const dt = 1 / 240;
 export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
 }
-export function lab(n = 5) {
+export function lab(n = 5, stack = [], feedback) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
   w.numSolverIterations = 8;
   w.maxCcdSubsteps = 4;
-  w.createCollider(
+  const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
       .setTranslation(0, -0.5, 0)
       .setFriction(0.62),
   );
   function disc(x, y, z, type = 0) {
-    const [r, m] = types[type];
+    const [r, m, friction, damping, bounce] = types[type];
     const b = w.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setTranslation(x, y, z)
         .setCcdEnabled(true)
         .setLinearDamping(0.85)
-        .setAngularDamping(1.7),
+        .setAngularDamping(damping),
     );
     w.createCollider(
       R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
         .setMass(m)
-        .setFriction(0.55)
-        .setRestitution(type === 2 ? 0.32 : 0.42),
+        .setFriction(friction)
+        .setRestitution(bounce),
       b,
     );
+    b.kind = type;
     return b;
   }
   const pieces = Array.from({ length: n }, (_, i) =>
-    disc(0, 0.091 + i * 0.182, 0),
+    disc(0, 0.091 + i * 0.182, 0, stack[i]),
   );
   for (let i = 0; i < 160; i++) w.step();
-  function shoot(type, x, z, p = 0.7, angle = 0) {
+  function shoot(type, x, z, p = 0.7, angle = 0, tilt) {
     const speed = (20 + 26 * p) / types[type][1] ** 0.28;
     const t = 4 / speed,
       dx = Math.sin(angle),
       dz = -Math.cos(angle);
     const b = disc(x - dx * 1.15, 5.05, z - dz * 1.15, type);
-    const a = 0.48 + p * 0.49;
+    const a = tilt ?? 0.48 + p * 0.49;
     b.setRotation(
       {
         x: -Math.cos(angle) * Math.sin(a / 2),
@@ -59,46 +60,144 @@ export function lab(n = 5) {
       true,
     );
     b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
-    resolve = () => {
-      const hit = pieces
-        .slice()
-        .reverse()
-        .find((d) => {
-          let touch = false;
-          w.contactPair(d.collider(0), b.collider(0), (m) => {
-            if (m.numSolverContacts()) touch = true;
+    current = b;
+    age = 0;
+    resting.clear();
+    for (const d of pieces) {
+      d.setLinearDamping(0.85);
+      d.setAngularDamping(types[d.kind][3]);
+      d.collider(0).setRestitution(types[d.kind][4]);
+    }
+    let incoming = speed;
+    let transfer;
+    function transmit(d, dx, dz, u) {
+      let steps = 4;
+      transfer = () => {
+        if (--steps <= 0) transfer = null;
+        for (const other of pieces) {
+          if (other === d || other.translation().y >= d.translation().y)
+            continue;
+          let impulse = 0;
+          w.contactPair(d.collider(0), other.collider(0), (m) => {
+            for (let i = 0; i < m.numContacts(); i++)
+              impulse += m.contactImpulse(i);
           });
-          return touch;
-        });
-      if (!hit) return;
-      resolve = null;
-      b.setLinvel({ x: dx * 3, y: 10, z: dz * 3 }, true);
-      const impact = speed * types[type][1] ** 0.48;
-      const pos = b.translation();
+          if (impulse < 1) continue;
+          const v = Math.min(u * (0.44 + 0.45 * p), impulse * 1.2),
+            q = other.translation();
+          other.applyImpulseAtPoint(
+            { x: dx * v * 0.65, y: v, z: dz * v * 0.65 },
+            { x: q.x + dx * 0.92, y: q.y, z: q.z + dz * 0.92 },
+            true,
+          );
+          transfer = null;
+          break;
+        }
+      };
+    }
+    let floorHit = false;
+    resolve = () => {
+      let struck = false;
       for (const d of pieces) {
+        let point;
+        w.contactPair(d.collider(0), b.collider(0), (m) => {
+          if (m.numSolverContacts()) point = m.solverContactPoint(0);
+        });
+        if (!point) continue;
+        struck = true;
         const q = d.translation(),
+          pos = b.translation(),
           dx = q.x - pos.x,
           dz = q.z - pos.z,
           r = Math.hypot(dx, dz);
-        if (r > 1.8 || r < 0.04) continue;
-        const u =
-          impact *
-          0.43 *
-          Math.sin((Math.PI * r) / 1.8) *
-          Math.exp(-Math.abs(q.y - hit.translation().y) * 2.4);
+        // Approximate flexion at the opposite lip only on contacting discs.
+        if (r < 0.08) continue;
+        const u = incoming * 0.47 * Math.sin(Math.PI * Math.min(1, r / 1.95));
+        if (r > 0.84) transmit(d, dx / r, dz / r, u);
         d.applyImpulseAtPoint(
           { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
-          { x: q.x + (dx * 0.78) / r, y: q.y, z: q.z + (dz * 0.78) / r },
+          { x: q.x + (dx * 0.87) / r, y: q.y, z: q.z + (dz * 0.87) / r },
           true,
         );
       }
+      if (struck) {
+        feedback?.("hit", incoming * b.mass(), type);
+        b.applyImpulse(
+          {
+            x: -b.linvel().x * 0.85 * b.mass(),
+            y: Math.max(0, incoming * 0.33 - b.linvel().y) * b.mass(),
+            z: -b.linvel().z * 0.85 * b.mass(),
+          },
+          true,
+        );
+        resolve = () => transfer?.();
+      }
+      if (!floorHit && feedback)
+        w.contactPair(floor, b.collider(0), (m) => {
+          if (m.numSolverContacts()) {
+            floorHit = true;
+            feedback("floor", incoming * b.mass(), type);
+          }
+        });
+      incoming = Math.max(incoming * 0.94, -b.linvel().y);
     };
+    b.kind = type;
     return b;
   }
-  let resolve;
+  let resolve,
+    current,
+    age = 0;
+  const resting = new Map();
   function advance() {
     w.step();
     resolve?.();
+    // Low-speed rolling resistance on rough concrete, only while grounded.
+    if (current && ++age > 230) {
+      for (const d of [...pieces, current]) {
+        if (!d.isValid() || !d.isEnabled() || d.isSleeping()) continue;
+        const { x, y, z } = d.linvel();
+        if (Math.hypot(x, y, z) > 3) {
+          resting.delete(d);
+          continue;
+        }
+        let grounded = false;
+        w.contactPairsWith(d.collider(0), (other) => {
+          w.contactPair(d.collider(0), other, (m) => {
+            if (m.numSolverContacts()) grounded = true;
+          });
+        });
+        if (!grounded) {
+          resting.delete(d);
+          continue;
+        }
+        const pos = d.translation(),
+          prev = resting.get(d);
+        if (
+          !prev ||
+          Math.hypot(pos.x - prev.x, pos.y - prev.y, pos.z - prev.z) > 0.04 ||
+          Math.hypot(...Object.values(d.angvel())) > 1.2
+        ) {
+          resting.set(d, { ...pos, start: age });
+        } else if (age - prev.start > 46) {
+          d.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          d.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          continue;
+        }
+        if (grounded) {
+          d.setLinearDamping(12);
+          d.setAngularDamping(18);
+          d.collider(0).setRestitution(0);
+        }
+      }
+    }
+    if (feedback)
+      for (const d of pieces)
+        w.contactPair(floor, d.collider(0), (m) => {
+          for (let i = 0; i < m.numContacts(); i++) {
+            const impulse = m.contactImpulse(i);
+            if (impulse > 3) feedback("fall", impulse, d.kind);
+          }
+        });
   }
   return { w, pieces, shoot, advance };
 }

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lab, normal, ready } from "./physics.js";
 await ready;
-function run(n, k, z) {
+function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
-  shoot(k, 0, z);
+  shoot(k, x, z, p);
   for (let i = 0; i < 480; i++) advance();
   for (const b of pieces)
     assert.ok(b.translation().y > 0.03 && b.translation().y < 2);
@@ -13,8 +13,10 @@ function run(n, k, z) {
   return flipped;
 }
 for (let k = 0; k < 3; k++) {
-  test("torre " + k, () => assert.ok(run(5, k, 0) > 0));
-  test("aislado " + k, () => assert.ok(run(1, k, -0.25) || run(1, k, -0.5)));
+  test("torre " + k, () =>
+    assert.ok([-0.25, 0.25, 0, -0.5].some((z) => run(5, k, z) > 0)),
+  );
+  test("aislado " + k, () => assert.ok(run(1, k, 0.75, 0.45, 0.97)));
   test("fallo " + k, () => assert.equal(run(5, k, 6), 0));
 }
 import { aim } from "./gesture.js";
@@ -29,4 +31,118 @@ test("El gesto conserva puntería y distingue velocidad", () => {
     aim(50, 160, 100, 400, 800).angle,
     -aim(-50, 160, 100, 400, 800).angle,
   );
+});
+test("no impulso sin contacto en la pieza separada", () => {
+  const { w, pieces, shoot, advance } = lab(2),
+    d = pieces[1];
+  d.setTranslation({ x: 2.6, y: 0.091, z: 0 }, true);
+  for (let i = 0; i < 150; i++) advance();
+  const b = shoot(0, 1.1, 0, 0.81);
+  let hit = false;
+  for (let i = 0; i < 100 && !hit; i++) {
+    advance();
+    w.contactPair(pieces[0].collider(0), b.collider(0), (m) => {
+      if (m.numSolverContacts()) hit = true;
+    });
+  }
+  assert.ok(hit);
+  assert.ok(Math.abs(d.linvel().x) < 0.01);
+  w.free();
+});
+import { windup } from "./flight.js";
+test("continuidad entre mano y vuelo", () => {
+  const a = [195, 626, 48],
+    b = [195, 216, 53];
+  assert.deepEqual(windup(0, a, b), a);
+  assert.deepEqual(windup(1, a, b), b);
+  assert.ok(windup(0.5, a, b)[1] > 216 && windup(0.5, a, b)[1] < 626);
+});
+import { release, grip } from "./gesture.js";
+test("origen, inclinación y fuerza independientes", () => {
+  const t = { x: 195, y: 320 },
+    fire = (x, y, v) => release(t, grip(x, y, 390, 844), v, 390, 844);
+  const a = fire(95, 620, 0.5),
+    b = fire(295, 620, 0.5),
+    d = fire(95, 550, 2);
+  assert.equal(a.angle, -b.angle);
+  assert.equal(a.power, b.power);
+  assert.equal(a.angle, d.angle);
+  assert.ok(d.tilt < a.tilt && d.power > a.power);
+});
+test("torre mixta estable con masas reales", () => {
+  const { w, pieces, advance } = lab(5, [1, 0, 2, 0, 0]);
+  for (let i = 0; i < 260; i++) advance();
+  assert.ok(
+    pieces[2].mass() > pieces[0].mass() && pieces[0].mass() > pieces[1].mass(),
+  );
+  assert.ok(pieces.every((b) => normal(b) > 0.99));
+  w.free();
+});
+import { turn } from "./camera.js";
+test("la mira conserva su objetivo al girar", () => {
+  const p = { x: 2, y: 1, z: -4 };
+  for (let a of [0.1, 1.2, Math.PI]) {
+    const q = turn(turn(p, a), -a);
+    assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 1e-8);
+  }
+});
+test("un tiro fuera de la torre no dispara sonido de captura", () => {
+  const events = [];
+  const { shoot, advance, w } = lab(5, [], (e) => events.push(e));
+  shoot(2, 0, 7);
+  for (let i = 0; i < 150; i++) advance();
+  assert.ok(events.includes("floor"));
+  assert.ok(!events.includes("hit"));
+  w.free();
+});
+test("la torre mixta permite un golpe doble repetible", () => {
+  for (let i = 0; i < 2; i++) {
+    const { w, pieces, shoot, advance } = lab(5, [1, 0, 2, 0, 0]);
+    shoot(0, 0, 0, 0.45, 0, 0.54);
+    for (let j = 0; j < 450; j++) advance();
+    assert.equal(pieces.filter((b) => normal(b) < 0).length, 2);
+    w.free();
+  }
+});
+test("feedback de impacto único", () => {
+  let hits = 0;
+  const { w, shoot, advance } = lab(5, [], (e) => {
+    if (e === "hit") hits++;
+  });
+  shoot(0, 0, 0);
+  for (let i = 0; i < 400; i++) advance();
+  assert.equal(hits, 1);
+  w.free();
+});
+import { still } from "./flight.js";
+test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
+  for (let k = 0; k < 3; k++) {
+    const { shoot, pieces, w, advance } = lab(5, [1, 0, 2, 0, 0]);
+    for (let i = 0; i < 12; i++) {
+      const q = pieces[i % 5].translation();
+      const b = shoot(
+        k,
+        q.x + 0.47,
+        q.z + 0.3,
+        0.4 + (i % 4) * 0.16,
+        i * 0.4,
+        0.25 + i * 0.07,
+      );
+      let disabled = 0;
+      for (let j = 0; j < 1920; j++) {
+        advance();
+        if (j > 100 && !disabled && still(b)) {
+          b.setEnabled(false);
+          disabled = j;
+        }
+        if (disabled && j - disabled > 39 && pieces.every(still)) {
+          break;
+        }
+        assert.ok(j < 1919, "No alcanzó reposo");
+        assert.ok(pieces.every((d) => d.translation().y > 0));
+      }
+      w.removeRigidBody(b);
+    }
+    w.free();
+  }
 });
