@@ -32,8 +32,11 @@ export function roll(rand = Math.random) {
 // A forced category for rival top-ups. The holographic Yeti keeps its odds.
 export function rollAs(k, holo, rand = Math.random) {
   let id = Math.floor(rand() * names.length);
-  while (holo && id === 0 && rand() > 0.07)
+  // A holographic Yeti survives only 7% of the time; otherwise reroll.
+  for (let tries = 0; holo && id === 0 && tries < 64; tries++) {
+    if (rand() < 0.07) break;
     id = Math.floor(rand() * names.length);
+  }
   return { id, k, holo: !!holo };
 }
 export function pack(s, now, instant = false) {
