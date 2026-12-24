@@ -621,6 +621,248 @@
         font: 800 13px system-ui;
         color: #ffd34d;
       }
+      .later {
+        opacity: 0.55;
+      }
+      .packet {
+        position: relative;
+        width: min(56vw, 30vh);
+        aspect-ratio: 0.72;
+        margin: 5vh auto 3vh;
+        cursor: pointer;
+        filter: drop-shadow(6px 8px 0 #0c1816);
+      }
+      .packet .body,
+      .packet .strip {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border: 4px solid #141915;
+        background: linear-gradient(
+          115deg,
+          #ffd34d,
+          #fff6c2 30%,
+          #ffb31a 48%,
+          #e0582c 70%,
+          #ffd34d
+        );
+      }
+      .packet .strip {
+        top: 0;
+        height: 14%;
+        border-bottom-style: dashed;
+        clip-path: polygon(
+          0 18%,
+          6% 0,
+          12% 18%,
+          18% 0,
+          24% 18%,
+          30% 0,
+          36% 18%,
+          42% 0,
+          48% 18%,
+          54% 0,
+          60% 18%,
+          66% 0,
+          72% 18%,
+          78% 0,
+          84% 18%,
+          90% 0,
+          96% 18%,
+          100% 0,
+          100% 100%,
+          0 100%
+        );
+        transition:
+          transform 0.4s ease-in,
+          opacity 0.4s;
+      }
+      .packet .body {
+        top: 13%;
+        bottom: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0 0 10px 10px;
+      }
+      .packet b {
+        color: #ffd34d;
+        font: clamp(34px, 7vh, 60px)/1 Anton, sans-serif;
+        transform: skew(-10deg) rotate(-8deg);
+        -webkit-text-stroke: 2px #141915;
+        text-shadow:
+          3px 4px #a63820,
+          5px 7px #141915;
+      }
+      .packet small {
+        color: #141915;
+        font-weight: 800;
+      }
+      .packet.torn .strip {
+        transform: translate(60%, -120%) rotate(28deg);
+        opacity: 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .packet:not(.torn) {
+          animation: wiggle 2.4s ease-in-out infinite;
+        }
+      }
+      @keyframes wiggle {
+        0%,
+        80%,
+        100% {
+          transform: rotate(0);
+        }
+        86% {
+          transform: rotate(-3deg);
+        }
+        93% {
+          transform: rotate(3deg);
+        }
+      }
+      .cards .card {
+        background: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-height: 0;
+        perspective: 600px;
+        font: 600 12px/1.25 system-ui;
+      }
+      .card .inner {
+        position: relative;
+        display: block;
+        width: min(26vw, 15vh);
+        aspect-ratio: 1;
+        margin: 0 auto;
+        transform-style: preserve-3d;
+        transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+      }
+      .card .face {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        margin: 0;
+        backface-visibility: hidden;
+      }
+      .card .front {
+        transform: rotateY(180deg);
+      }
+      .card.open .inner {
+        transform: rotateY(180deg);
+      }
+      .card em {
+        display: block;
+        font-style: normal;
+        min-height: 3em;
+        margin-top: 8px;
+      }
+      .card em strong {
+        display: block;
+        color: #ffd34d;
+        font: 15px Anton, sans-serif;
+        letter-spacing: 0.5px;
+      }
+      .card.special .inner:before {
+        content: "";
+        position: absolute;
+        inset: -30%;
+        border-radius: 50%;
+        background: repeating-conic-gradient(
+          #ffd34d66 0 8deg,
+          #fff0 8deg 22deg
+        );
+        transform: translateZ(-1px);
+        animation: rays 3s linear infinite;
+      }
+      @keyframes rays {
+        to {
+          rotate: 1turn;
+        }
+      }
+      #say {
+        position: absolute;
+        right: 5%;
+        top: 29%;
+        max-width: 62%;
+        padding: 7px 11px;
+        background: #fff4d5;
+        color: #17211e;
+        border: 2px solid #17211e;
+        border-radius: 12px 12px 2px 12px;
+        box-shadow: 3px 3px 0 #be5925;
+        font: 600 13px/1.3 system-ui;
+        pointer-events: none;
+      }
+      .foes {
+        display: flex;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .foes button {
+        flex: 1;
+        margin: 0;
+        padding: 6px 2px;
+        font: 600 12px/1.2 system-ui;
+      }
+      .foes button span {
+        display: block;
+        font: 16px Anton, sans-serif;
+      }
+      .foes button small {
+        margin: 0;
+        font-size: 10px;
+        line-height: 1.2;
+      }
+      .foes .face {
+        width: min(10vw, 5.5vh);
+        margin: 0 auto 3px;
+      }
+      .foes .on {
+        border: 2px solid #ffd34d;
+        color: #ffd34d;
+        background: #ffd34d18;
+      }
+      .quote {
+        font-style: italic;
+        margin-top: 14px !important;
+      }
+      main {
+        background: #4a4741;
+      }
+      section {
+        background: radial-gradient(at 40% 12%, #2f4a45, #0f1a19 78%), #0f1a19;
+      }
+      section > button,
+      .actions button {
+        border: 3px solid #0c1413;
+        background: #fff4d5;
+        color: #142524;
+        box-shadow: 4px 4px 0 #0c1413;
+        border-radius: 10px;
+      }
+      section > button.gold,
+      .actions button.gold {
+        background: #ffd34d;
+        box-shadow:
+          4px 4px 0 #be5925,
+          4px 4px 0 3px #0c1413;
+      }
+      section > button:active,
+      .actions button:active {
+        transform: translate(3px, 3px);
+        box-shadow: 1px 1px 0 #0c1413;
+      }
+      section > button.later {
+        background: #b9b2a0;
+      }
+      #grid button,
+      .foes button,
+      .tabs button {
+        border: 2px solid #fff4d533;
+        background: #ffffff0d;
+      }
     </style>
     <canvas></canvas>
     <header>
@@ -643,6 +885,7 @@
     </nav>
     <small id="read"></small>
     <div id="coach" hidden></div>
+    <div id="say" hidden></div>
     <div id="piles" hidden>
       <div class="me"></div>
       <div class="lola"></div>

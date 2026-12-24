@@ -50,8 +50,15 @@ export const fresh = (rand = Math.random) => ({
   next: 6,
   launcher: 1,
   bag: [0, 1, 2, 4, 9].map((id, i) => ({ id, k: 0, uid: i + 1, safe: true })),
-  rival: { next: 9, bag: rivalBag(rand) },
+  rivals: crew(rand),
 });
+export const crew = (rand = Math.random) =>
+  Object.fromEntries(
+    ["lola", "tono", "memo"].map((who) => [
+      who,
+      { next: 9, bag: rivalBag(rand) },
+    ]),
+  );
 export function roll(rand = Math.random) {
   const id = Math.floor(rand() * names.length),
     r = rand(),
@@ -77,27 +84,27 @@ export function pack(s, now, instant = false) {
 }
 const same = (a, b) => a.k === b.k && !!a.holo === !!b.holo;
 // The rival always holds at least three of every category she may have to match.
-export function stock(s, rand = Math.random) {
+export function stock(s, who = "lola", rand = Math.random) {
+  const r = s.rivals[who];
   for (const [k, holo] of [
     [0, false],
     [0, true],
     [1, false],
     [2, false],
   ]) {
-    let n = s.rival.bag.filter((d) => same(d, { k, holo })).length;
-    for (; n < 3; n++)
-      s.rival.bag.push({ ...rollAs(k, holo, rand), rid: s.rival.next++ });
+    let n = r.bag.filter((d) => same(d, { k, holo })).length;
+    for (; n < 3; n++) r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
   }
 }
 // Each tazo at risk is matched by one of the same material, preferring pieces
 // you lack. A protected tazo is matched by a piece that never changes owner.
-export function offer(s, stake) {
-  const owned = new Set(s.bag.map((d) => d.id)),
+export function offer(s, stake, who = "lola") {
+  const r = s.rivals[who],
+    owned = new Set(s.bag.map((d) => d.id)),
     used = new Set();
   return stake.map((mine, i) => {
-    if (mine.safe)
-      return { id: s.rival.bag[i % s.rival.bag.length].id, k: 0, play: true };
-    const pick = s.rival.bag
+    if (mine.safe) return { id: r.bag[i % r.bag.length].id, k: 0, play: true };
+    const pick = r.bag
       .filter((d) => !used.has(d.rid) && same(d, mine))
       .sort(
         (a, b) =>
@@ -122,20 +129,19 @@ export function finish(s, quit = false) {
   result.recovered = m.won[0].filter((d) => d.uid);
   result.played = m.won[0].filter((d) => d.play);
   if (!m.real) return result;
+  const r = s.rivals[m.rival ?? "lola"];
   result.lost = mineTaken.filter((d) => risk(s, d));
   result.safe = mineTaken.filter((d) => !risk(s, d));
   result.gained = m.won[0].filter((d) => d.rid && !d.play);
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
-  s.rival.bag = s.rival.bag.filter(
-    (d) => !result.gained.some((g) => g.rid === d.rid),
-  );
+  r.bag = r.bag.filter((d) => !result.gained.some((g) => g.rid === d.rid));
   const strip = ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) });
   result.gained = result.gained.map((d) => ({ ...strip(d), uid: s.next++ }));
   s.bag.push(...result.gained);
-  s.rival.bag.push(
+  r.bag.push(
     ...result.lost.map((d) => ({
       ...strip(d),
-      rid: s.rival.next++,
+      rid: r.next++,
       from: "you",
     })),
   );
@@ -144,7 +150,7 @@ export function finish(s, quit = false) {
 export function migrate(data, rand = Math.random) {
   if (data.version === 1) {
     data.version = 2;
-    data.rival = { next: 9, bag: rivalBag(rand) };
+    data.rivals = crew(rand);
     if (data.active)
       data.active.table = data.active.table.map((d) =>
         d.uid ? d : { ...d, play: true },
