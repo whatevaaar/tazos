@@ -13,8 +13,14 @@ export function take(m, indices) {
   m.won[m.turn].push(...captures);
   m.table = m.table.filter((_, i) => !indices.includes(i));
   if (!captures.length) m.turn = 1 - m.turn;
+  m.dry = captures.length ? 0 : (m.dry ?? 0) + 1;
   return captures;
 }
+// Nobody flips for a while: the leftovers go back into a tower, and a last
+// tazo left alone goes home to its owner.
+export const DRY = 4;
+export const regroup = (m) => m.dry >= DRY && m.table.length > 1;
+export const stranded = (m) => m.dry >= DRY + 1 && m.table.length === 1;
 const mix = ([a, b], t) => a + (b - a) * t;
 // Normal deviate from two uniforms (Box-Muller).
 const gauss = (rand) =>
