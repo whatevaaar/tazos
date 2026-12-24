@@ -85,15 +85,24 @@ const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
 export const fresh = (rand = Math.random) => ({
   version: 2,
-  next: 6,
+  next: 9,
   launcher: 1,
-  bag: [0, 1, 2, 4, 9].map((id, i) => ({
-    id,
-    k: 0,
-    uid: i + 1,
-    safe: true,
-    got: { how: "inicial" },
-  })),
+  bag: [
+    ...[0, 1, 2, 4, 9].map((id, i) => ({
+      id,
+      k: 0,
+      uid: i + 1,
+      safe: true,
+      got: { how: "inicial" },
+    })),
+    // Three repes to wager from the start: de a devis always has a stake.
+    ...[1, 2, 4].map((id, i) => ({
+      id,
+      k: 0,
+      uid: 6 + i,
+      got: { how: "inicial" },
+    })),
+  ],
   rivals: crew(rand),
 });
 export const crew = (rand = Math.random) =>

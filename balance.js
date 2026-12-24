@@ -2,7 +2,7 @@
 // when the game stops rewarding skill. `npm run balance`.
 import { lab, normal, ready, types, AIR } from "./physics.js";
 import { still } from "./flight.js";
-import { cpu, scatter } from "./rules.js";
+import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
 
 await ready;
@@ -116,14 +116,18 @@ export function skill(who, games = 40) {
   return { rate: hits / shots, flips: flips / shots };
 }
 // Full matches: turn passes on a miss, as in the game.
-export function duel(a, b, games = 40) {
-  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0 };
+// regroup: after that many dry shots in a row the leftovers go back into a
+// tower, as the game does (0 = never).
+export function duel(a, b, games = 40, regroup = DRY) {
+  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0, slog: 0 };
   for (let i = 0; i < games; i++) {
-    const g = lab(6, Array(6).fill(0)),
-      won = [0, 0],
+    let g = lab(6, Array(6).fill(0));
+    const won = [0, 0],
       best = [0, 0];
     let turn = i % 2,
-      guard = 0;
+      guard = 0,
+      dry = 0,
+      longest = 0;
     while (g.pieces.length && guard++ < 60) {
       const who = turn ? b : a;
       let run = 0,
@@ -132,6 +136,19 @@ export function duel(a, b, games = 40) {
         k = fire(g, kinds[who], players[who](g)).flips;
         run += k;
         res.shots++;
+        dry = k ? 0 : dry + 1;
+        longest = Math.max(longest, dry);
+        // The last tazo left alone goes home after a dry spell.
+        if (regroup && g.pieces.length === 1 && dry >= regroup + 1) {
+          g.w.removeRigidBody(g.pieces.pop());
+          break;
+        }
+        if (regroup && dry >= regroup && g.pieces.length > 1) {
+          const left = g.pieces.map((d) => d.kind);
+          g.w.free();
+          g = lab(left.length, left);
+          dry = 0;
+        }
       } while (k && g.pieces.length);
       won[turn] += run;
       best[turn] = Math.max(best[turn], run);
@@ -139,6 +156,8 @@ export function duel(a, b, games = 40) {
     }
     g.w.free();
     res.wins[won[0] > won[1] ? 0 : won[0] < won[1] ? 1 : 2]++;
+    res.dead += longest;
+    if (longest >= 6) res.slog++;
     for (const t of [0, 1]) if (best[t] >= 3) res.chain3[t]++;
   }
   return res;
@@ -311,7 +330,7 @@ if (
     tono = duel("aprendiz", "tono"),
     rookie = duel("novato", "lola"),
     pro = duel("experto", "lola"),
-    champ = duel("experto", "chuy", 80);
+    champ = duel("experto", "chuy", 200);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -325,6 +344,15 @@ if (
     rookie.chain3[1] + "/40 partidas con racha ≥3",
   );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
+  // The bottom pairing is where matches used to stall for half a minute.
+  check(
+    "las partidas no se atoran",
+    memo.dead / 40 <= 5 && memo.shots / 40 <= 26,
+    (memo.dead / 40).toFixed(1) +
+      " secos seguidos como máximo · " +
+      (memo.shots / 40).toFixed(1) +
+      " tiros por partida",
+  );
   check(
     "Chuy le pelea parejo al experto",
     share(champ) >= 0.45 && share(champ) <= 0.6,

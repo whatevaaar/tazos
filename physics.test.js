@@ -299,7 +299,7 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   };
   finish(s);
   finish(s);
-  assert.equal(s.bag.length, 11 - 2 + 1);
+  assert.equal(s.bag.length, 14 - 2 + 1);
   assert.ok(s.bag.includes(cards[0]));
   assert.equal(s.bag.filter((d) => d.safe).length, 5);
   assert.ok(!s.rivals.lola.bag.includes(prize));
@@ -336,7 +336,7 @@ test("apostar solo protegidos no puede ganar nada", () => {
   s.active.won[0].push(...s.active.table);
   const r = finish(s);
   assert.equal(r.gained.length, 0);
-  assert.equal(s.bag.length, 5);
+  assert.equal(s.bag.length, 8);
 });
 test("Lola iguala material y prefiere lo que te falta", () => {
   const s = fresh();
@@ -439,7 +439,7 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   db.write(s);
   assert.deepEqual(db.read(), s);
   finish(s, true);
-  assert.equal(s.bag.length, 5);
+  assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "./collection.js";
 test("48 diseños únicos, el Yeti holográfico es excepcional", () => {
@@ -539,15 +539,31 @@ test("cada rival tiene su propia colección", () => {
   assert.ok(!s.rivals.lola.bag.some((d) => d.from === "you"));
 });
 
-import { zone, tip, describe } from "./read.js";
+import { zone, tilt, force, tip, describe } from "./read.js";
 import { factors } from "./physics.js";
-test("la lectura llama Borde justo a lo que voltea", () => {
-  for (let lever = 0; lever <= 1.5; lever += 0.01)
-    assert.equal(
-      zone(lever) === "Borde",
-      factors(lever, 0.75, 1).edge >= 0.5,
-      "palanca " + lever.toFixed(2),
-    );
+test("la palabra del medio es justo lo que muerde completo", () => {
+  for (let v = 0; v <= 1.5; v += 0.005) {
+    const f = factors(v, v, v);
+    assert.equal(zone(v) === "Borde", f.edge === 1, "palanca " + v);
+    assert.equal(tilt(v) === "Medio canto", f.angle === 1, "canto " + v);
+    if (v <= 1)
+      assert.equal(force(v) !== "suave", f.force === 1, "fuerza " + v);
+  }
+});
+test("sin volteo, el consejo nunca contradice la lectura", () => {
+  const ideal = { edge: "Borde", angle: "Medio canto" };
+  for (let lever = 0; lever <= 1.5; lever += 0.03)
+    for (let t = 0.14; t <= 1.24; t += 0.03)
+      for (let p = 0.24; p <= 1; p += 0.04) {
+        const f = factors(lever, t, p);
+        if (f.edge * f.angle * f.force >= 0.5) continue;
+        const advice = tip(lever, t, p),
+          line = describe({ lever, t, p, touched: true, flipped: 0 });
+        if (/borde/.test(advice))
+          assert.notEqual(zone(lever), ideal.edge, line);
+        if (/canto/.test(advice)) assert.notEqual(tilt(t), ideal.angle, line);
+        if (/fuerza/.test(advice)) assert.equal(force(p), "suave", line);
+      }
 });
 test("sin volteo, la lectura dice qué cambiar", () => {
   assert.equal(tip(0.3, 0.75, 1), "pega más al borde");
@@ -555,6 +571,7 @@ test("sin volteo, la lectura dice qué cambiar", () => {
   assert.equal(tip(0.85, 0.2, 1), "dale más canto");
   assert.equal(tip(0.85, 1.2, 1), "menos canto");
   assert.equal(tip(0.85, 0.75, 0.3), "más fuerza");
+  assert.equal(tip(0.85, 0.75, 0.7), "pégale al de hasta arriba");
   const mine = describe({
     who: "TÚ",
     lever: 0.85,
@@ -640,4 +657,31 @@ test("cada tazo recuerda de dónde salió", async () => {
     /^Se lo ganaste a Lola · 24 dic/,
   );
   assert.equal(provenance({ id: 1, k: 0 }, rivals), "De tu colección");
+});
+
+test("desde el inicio hay qué arriesgar de a devis", async () => {
+  const { fresh, risk } = await import("./collection.js");
+  const s = fresh(() => 0.4);
+  const risky = s.bag.filter((d) => risk(s, d));
+  assert.equal(risky.length, 3);
+  // Repes of starters: losing one never empties a page of the album.
+  for (const d of risky) assert.ok(s.bag.some((o) => o !== d && o.id === d.id));
+  assert.equal(new Set(s.bag.map((d) => d.uid)).size, s.bag.length);
+  assert.ok(s.next > Math.max(...s.bag.map((d) => d.uid)));
+});
+
+test("si nadie voltea, se juntan; el último solo regresa a su dueño", async () => {
+  const { regroup, stranded, DRY } = await import("./rules.js");
+  const m = round([{ uid: 1 }, { uid: 2 }], [{ rid: 1 }, { rid: 2 }]);
+  for (let i = 0; i < DRY - 1; i++) take(m, []);
+  assert.ok(!regroup(m));
+  take(m, []);
+  assert.ok(regroup(m));
+  take(m, [0]);
+  assert.equal(m.dry, 0);
+  m.table = [m.table[0]];
+  for (let i = 0; i < DRY; i++) take(m, []);
+  assert.ok(!stranded(m) && !regroup(m));
+  take(m, []);
+  assert.ok(stranded(m));
 });

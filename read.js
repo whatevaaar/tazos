@@ -1,29 +1,26 @@
 // What the last shot did, in words, from the same numbers the physics uses.
 import { LIP, TILT, FORCE, factors } from "./physics.js";
-const mid = (a, b) => (a + b) / 2;
-// Where a hit stops flipping on its own: halfway down each ramp.
-const inner = mid(LIP[0], LIP[1]),
-  outer = mid(LIP[2], LIP[3]);
+// Every word names a stretch of the physics: the middle word is exactly the
+// part that bites in full, so a tip can never contradict the line above it.
 export function zone(lever) {
   if (lever < LIP[0]) return "Centro";
-  if (lever < inner) return "Casi borde";
-  if (lever <= outer) return "Borde";
+  if (lever < LIP[1]) return "Casi borde";
+  if (lever <= LIP[2]) return "Borde";
+  if (lever <= LIP[3]) return "Pasado";
   return "Fuera";
 }
 export const tilt = (t) =>
-  t < mid(TILT[0], TILT[1])
-    ? "Plano"
-    : t > mid(TILT[2], TILT[3])
-      ? "De canto"
-      : "Medio canto";
+  t < TILT[1] ? "Plano" : t > TILT[2] ? "De canto" : "Medio canto";
 export const force = (p) =>
-  p < mid(FORCE[0], FORCE[1]) ? "suave" : p < 0.75 ? "medio" : "fuerte";
+  p < FORCE[1] ? "suave" : p <= 0.75 ? "medio" : "fuerte";
 // The one thing to change next time: the weakest part of the hit.
 export function tip(lever, t, p) {
   const f = factors(lever, t, p),
     worst = ["angle", "force"].reduce((a, b) => (f[b] < f[a] ? b : a), "edge");
+  // A perfect hit that turned nothing landed on a covered piece.
+  if (f[worst] === 1) return "pégale al de hasta arriba";
   if (worst === "edge")
-    return lever < inner ? "pega más al borde" : "te pasaste del borde";
+    return lever < LIP[1] ? "pega más al borde" : "te pasaste del borde";
   if (worst === "angle") return t < TILT[1] ? "dale más canto" : "menos canto";
   return "más fuerza";
 }
