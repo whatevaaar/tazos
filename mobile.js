@@ -134,6 +134,8 @@ try {
   assert.equal((await read()).launcher, 8);
   await tap("Menú principal");
   await tap("De a mentís");
+  assert.ok(await page.locator(".gold").isDisabled());
+  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
   await tap("Jugar con Lola");
   await page.reload();
   await page.waitForSelector("footer[hidden]", {
@@ -155,8 +157,38 @@ try {
     { timeout: 35000 },
   );
   await page.screenshot({ path: "partida.png" });
-  await page.locator("#home").tap();
-  await tap("Abandonar");
+  // A reload in mid-flight resolves the committed shot instead of undoing it.
+  await page.waitForFunction(
+    () => /Tu turno|Vuelves/.test(document.querySelector("p").innerText),
+    null,
+    { timeout: 35000 },
+  );
+  const before = JSON.stringify((await read()).active.positions);
+  await touch("touchStart", 160, 416);
+  await touch("touchMove", 160, 302);
+  await touch("touchEnd");
+  await page.waitForTimeout(250);
+  assert.ok((await read()).active.pending);
+  await page.reload();
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  await page.waitForTimeout(600);
+  const after = (await read()).active;
+  assert.ok(!after || !after.pending);
+  assert.ok(
+    !after || after.turn === 1 || JSON.stringify(after.positions) !== before,
+  );
+  await page.screenshot({ path: "recarga.png" });
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("section").hidden ||
+      /Tu turno|Vuelves/.test(document.querySelector("p").innerText),
+    null,
+    { timeout: 60000 },
+  );
+  if ((await read()).active) {
+    await page.locator("#home").tap();
+    await tap("Abandonar");
+  } else await tap("Volver al menú");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);

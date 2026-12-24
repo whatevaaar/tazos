@@ -398,6 +398,34 @@
       #grid .token {
         font: 600 12px system-ui;
       }
+      .offer {
+        flex-shrink: 0;
+      }
+      .offer > div {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        font: 600 11px/1.25 system-ui;
+      }
+      .offer small {
+        margin: 4px auto 0;
+      }
+      .offer .face {
+        width: min(15vw, 8vh);
+      }
+      .token.empty .face {
+        border: 2px dashed #fff4d560;
+        box-shadow: none;
+        background: #0003;
+      }
+      .token.empty {
+        opacity: 0.6;
+      }
+      .token em {
+        display: block;
+        font-style: normal;
+        color: #ffd34d;
+        min-height: 1.2em;
+      }
     </style>
     <canvas></canvas>
     <header>

@@ -1,11 +1,13 @@
-export function round(mine, theirs, real = false) {
+export function round(mine, theirs, real = false, first = 0) {
   return {
     real,
     table: mine.flatMap((d, i) => [d, theirs[i]]),
     won: [[], []],
-    turn: 0,
+    turn: first,
+    first,
   };
 }
+export const toss = (rand = Math.random) => (rand() < 0.5 ? 0 : 1);
 export function take(m, indices) {
   const captures = m.table.filter((_, i) => indices.includes(i));
   m.won[m.turn].push(...captures);

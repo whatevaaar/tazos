@@ -13,11 +13,15 @@ export const names = [
   "Cerbero",
 ];
 export const materials = ["Plástico", "Jumbo", "Metálico"];
-export const fresh = () => ({
-  version: 1,
+const DAY = 86400000;
+const rivalBag = (rand) =>
+  Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
+export const fresh = (rand = Math.random) => ({
+  version: 2,
   next: 6,
   launcher: 1,
   bag: [0, 1, 2, 4, 9].map((id, i) => ({ id, k: 0, uid: i + 1, safe: true })),
+  rival: { next: 9, bag: rivalBag(rand) },
 });
 export function roll(rand = Math.random) {
   const id = Math.floor(rand() * names.length),
@@ -25,31 +29,102 @@ export function roll(rand = Math.random) {
     k = r < 0.1 ? 2 : r < 0.3 ? 1 : 0;
   return { id, k, holo: k === 0 && rand() < (id === 0 ? 0.008 : 0.11) };
 }
+// A forced category for rival top-ups. The holographic Yeti keeps its odds.
+export function rollAs(k, holo, rand = Math.random) {
+  let id = Math.floor(rand() * names.length);
+  while (holo && id === 0 && rand() > 0.07)
+    id = Math.floor(rand() * names.length);
+  return { id, k, holo: !!holo };
+}
 export function pack(s, now, instant = false) {
-  if (!instant && s.last != null && now - s.last < 86400000) return [];
+  if (!instant && s.last != null && now - s.last < DAY) return [];
   s.last = now;
   const cards = Array.from({ length: 3 }, () => ({ ...roll(), uid: s.next++ }));
   s.bag.push(...cards);
   return cards;
 }
+const same = (a, b) => a.k === b.k && !!a.holo === !!b.holo;
+// The rival always holds at least three of every category she may have to match.
+export function stock(s, rand = Math.random) {
+  for (const [k, holo] of [
+    [0, false],
+    [0, true],
+    [1, false],
+    [2, false],
+  ]) {
+    let n = s.rival.bag.filter((d) => same(d, { k, holo })).length;
+    for (; n < 3; n++)
+      s.rival.bag.push({ ...rollAs(k, holo, rand), rid: s.rival.next++ });
+  }
+}
+// Each tazo at risk is matched by one of the same material, preferring pieces
+// you lack. A protected tazo is matched by a piece that never changes owner.
+export function offer(s, stake) {
+  const owned = new Set(s.bag.map((d) => d.id)),
+    used = new Set();
+  return stake.map((mine, i) => {
+    if (mine.safe)
+      return { id: s.rival.bag[i % s.rival.bag.length].id, k: 0, play: true };
+    const pick = s.rival.bag
+      .filter((d) => !used.has(d.rid) && same(d, mine))
+      .sort(
+        (a, b) =>
+          owned.has(a.id) - owned.has(b.id) ||
+          (b.from === "you") - (a.from === "you") ||
+          a.rid - b.rid,
+      )[0];
+    used.add(pick.rid);
+    return { ...pick };
+  });
+}
+export const risk = (s, d) => !d.safe && d.uid !== s.launcher;
+// Settles a finished match once: real captures move between both collections.
 export function finish(s, quit = false) {
   const m = s.active;
   s.active = null;
-  if (!m?.real) return "";
-  const lost = [...m.won[1], ...(quit ? m.table : [])].filter(
-    (d) => d.uid && !d.safe && d.uid !== s.launcher,
+  const result = { gained: [], lost: [], recovered: [], played: [] };
+  if (!m) return result;
+  const mineTaken = [...m.won[1], ...(quit ? m.table : [])].filter(
+    (d) => d.uid,
   );
-  const gains = m.won[0].filter((d) => !d.uid);
-  s.bag = s.bag.filter((d) => !lost.some((l) => l.uid === d.uid));
-  s.bag.push(...gains.map((d) => ({ ...d, uid: s.next++ })));
-  return "Ganaste " + gains.length + " · Perdiste " + lost.length;
+  result.recovered = m.won[0].filter((d) => d.uid);
+  result.played = m.won[0].filter((d) => d.play);
+  if (!m.real) return result;
+  result.lost = mineTaken.filter((d) => risk(s, d));
+  result.gained = m.won[0].filter((d) => d.rid && !d.play);
+  s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
+  s.rival.bag = s.rival.bag.filter(
+    (d) => !result.gained.some((g) => g.rid === d.rid),
+  );
+  const strip = ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) });
+  result.gained = result.gained.map((d) => ({ ...strip(d), uid: s.next++ }));
+  s.bag.push(...result.gained);
+  s.rival.bag.push(
+    ...result.lost.map((d) => ({
+      ...strip(d),
+      rid: s.rival.next++,
+      from: "you",
+    })),
+  );
+  return result;
+}
+export function migrate(data, rand = Math.random) {
+  if (data.version === 1) {
+    data.version = 2;
+    data.rival = { next: 9, bag: rivalBag(rand) };
+    if (data.active)
+      data.active.table = data.active.table.map((d) =>
+        d.uid ? d : { ...d, play: true },
+      );
+  }
+  if (data.version !== 2) throw Error("Versión desconocida");
+  return data;
 }
 export function repository(storage) {
   return {
     read() {
-      const data = JSON.parse(storage.getItem("tazos.v1"));
-      if (data && data.version !== 1) throw Error("Versión desconocida");
-      return data ?? fresh();
+      const data = JSON.parse(storage.getItem("tazos.v1")) ?? null;
+      return data ? migrate(data) : fresh();
     },
     write(data) {
       storage.setItem("tazos.v1", JSON.stringify(data));

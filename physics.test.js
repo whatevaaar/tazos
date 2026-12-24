@@ -256,18 +256,126 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   assert.equal(pack(s, 86399999).length, 0);
   assert.equal(pack(s, 86400000).length, 3);
   s.launcher = cards[0].uid;
+  const prize = s.rival.bag[0];
   s.active = {
     real: true,
     won: [
-      [{ id: 1, k: 1 }, s.bag[1]],
+      [prize, s.bag[1]],
       [...cards, s.bag[0]],
     ],
+    table: [],
   };
   finish(s);
   finish(s);
-  assert.equal(s.bag.length, 10);
+  assert.equal(s.bag.length, 11 - 2 + 1);
   assert.ok(s.bag.includes(cards[0]));
   assert.equal(s.bag.filter((d) => d.safe).length, 5);
+  assert.ok(!s.rival.bag.includes(prize));
+  assert.equal(s.rival.bag.filter((d) => d.from === "you").length, 2);
+});
+import { offer, stock, migrate } from "./collection.js";
+test("apostar solo protegidos no puede ganar nada", () => {
+  const s = fresh();
+  stock(s);
+  const stake = s.bag.slice(1, 4),
+    theirs = offer(s, stake);
+  assert.ok(theirs.every((d) => d.play));
+  s.active = round(stake, theirs, true);
+  s.active.won[0].push(...s.active.table);
+  const r = finish(s);
+  assert.equal(r.gained.length, 0);
+  assert.equal(s.bag.length, 5);
+});
+test("Lola iguala material y prefiere lo que te falta", () => {
+  const s = fresh();
+  stock(s);
+  const metal = { id: 3, k: 2, uid: 50 },
+    holo = { id: 5, k: 0, holo: true, uid: 51 },
+    plain = { id: 6, k: 0, uid: 52 };
+  s.bag.push(metal, holo, plain);
+  const theirs = offer(s, [metal, holo, plain]);
+  assert.deepEqual(
+    theirs.map((d) => [d.k, !!d.holo]),
+    [
+      [2, false],
+      [0, true],
+      [0, false],
+    ],
+  );
+  assert.equal(new Set(theirs.map((d) => d.rid)).size, 3);
+  const owned = new Set(s.bag.map((d) => d.id));
+  const missing = s.rival.bag.filter((d) => d.k === 2 && !owned.has(d.id));
+  if (missing.length) assert.ok(!owned.has(theirs[0].id));
+});
+test("lo que pierdes vuelve en la oferta de revancha", () => {
+  const s = fresh();
+  const mine = { id: 7, k: 1, uid: 60 };
+  s.bag.push(mine);
+  s.active = { real: true, won: [[], [mine]], table: [] };
+  finish(s);
+  stock(s);
+  const back = offer(s, [{ id: 2, k: 1, uid: 61 }])[0];
+  assert.equal(back.id, 7);
+  assert.equal(back.from, "you");
+});
+test("guardado v1 migra a v2 sin perder colección", () => {
+  const old = {
+    version: 1,
+    next: 9,
+    launcher: 1,
+    bag: [{ id: 0, k: 0, uid: 1, safe: true }],
+    active: {
+      real: true,
+      table: [
+        { id: 0, uid: 1 },
+        { id: 3, k: 0 },
+      ],
+      won: [[], []],
+      turn: 0,
+    },
+  };
+  const s = migrate(old);
+  assert.equal(s.version, 2);
+  assert.equal(s.rival.bag.length, 8);
+  assert.ok(s.active.table[1].play && !s.active.table[0].play);
+  assert.throws(() => migrate({ version: 9 }));
+});
+import { toss } from "./rules.js";
+test("el volado decide quién abre", () => {
+  assert.equal(
+    toss(() => 0.2),
+    0,
+  );
+  assert.equal(
+    toss(() => 0.8),
+    1,
+  );
+  assert.equal(round([1], [2], false, 1).turn, 1);
+});
+test("un tiro comprometido se repite idéntico desde la foto guardada", () => {
+  const snap = (() => {
+    const g = lab(6, [0, 1, 2, 0, 0, 1]);
+    g.shoot(0, 0.2, 0.3, 0.8);
+    for (let i = 0; i < 900; i++) g.advance();
+    const p = g.pieces.map((b) => ({ p: b.translation(), q: b.rotation() }));
+    g.w.free();
+    return JSON.parse(JSON.stringify(p));
+  })();
+  const play = () => {
+    const g = lab(6, [0, 1, 2, 0, 0, 1]);
+    snap.forEach(({ p, q }, i) => {
+      g.pieces[i].setTranslation(p, true);
+      g.pieces[i].setRotation(q, true);
+    });
+    const h = g.hold(2, { x: 0.4, y: 12, z: 15 });
+    h.setRotation({ x: 0.1, y: 0, z: 0, w: Math.sqrt(0.99) }, true);
+    g.shoot(2, 0.4, 0.1, 0.9, 0.05, 0.6, h);
+    for (let i = 0; i < 1200; i++) g.advance();
+    const out = g.pieces.map((b) => [b.translation(), b.rotation()]);
+    g.w.free();
+    return JSON.stringify(out);
+  };
+  assert.equal(play(), play());
 });
 test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   const s = fresh();

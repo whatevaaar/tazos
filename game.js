@@ -41,7 +41,9 @@ let sinceImpact = Infinity,
   kick = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+let quiet = false;
 function feedback(event, impulse, k) {
+  if (quiet) return;
   const strength = Math.min(1, impulse / 65);
   if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
@@ -300,16 +302,34 @@ function reset() {
   status();
   render();
 }
-function launch(x, z, p, a, tilt) {
-  if (shot) return;
-  $("#stack").hidden = true;
-  $("p").textContent = "";
-  const pt = turn({ x, z }, -yaw);
-  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt, held);
+// Matches rebuild the world from the saved snapshot before every shot, so a
+// committed shot replays to the same result after a reload.
+function rebuild() {
+  game.w.free();
   held = null;
+  game = lab(
+    match.table.length,
+    match.table.map((d) => d.k),
+    feedback,
+  );
+  const zero = { x: 0, y: 0, z: 0 };
+  match.positions?.forEach(({ p, q }, i) => {
+    const b = game.pieces[i];
+    b.setTranslation(p, true);
+    b.setRotation(q, true);
+    b.setLinvel(zero, true);
+    b.setAngvel(zero, true);
+  });
+}
+let flight = 0;
+function fire(o) {
+  kind = o.kind;
+  const b = game.hold(o.kind, o.pos);
+  b.setRotation(o.rot, true);
+  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b);
   const q = shot.rotation(),
-    cs = Math.cos(yaw / 2),
-    sn = Math.sin(yaw / 2);
+    cs = Math.cos(o.yaw / 2),
+    sn = Math.sin(o.yaw / 2);
   shot.setRotation(
     {
       x: q.x * cs + q.z * sn,
@@ -319,8 +339,59 @@ function launch(x, z, p, a, tilt) {
     },
     true,
   );
-
-  elapsed = 0;
+  elapsed = flight = 0;
+}
+// One fixed step; true once the shot and every piece are at rest.
+function step() {
+  game.advance();
+  elapsed += dt;
+  flight += dt;
+  if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
+    shot.setEnabled(false);
+    elapsed = 0;
+    return false;
+  }
+  return (
+    (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) ||
+    flight > 14
+  );
+}
+function land() {
+  game.w.removeRigidBody(shot);
+  shot = null;
+  fit();
+  status();
+  if (match) settle();
+  else $("p").textContent = "Desliza para otro tiro";
+}
+function launch(x, z, p, a, tilt) {
+  if (shot) return;
+  $("#stack").hidden = true;
+  $("p").textContent = "";
+  const pt = turn({ x, z }, -yaw),
+    angle = a + yaw,
+    params = {
+      kind,
+      x: pt.x,
+      z: pt.z,
+      p,
+      angle,
+      tilt,
+      yaw,
+      pos: held?.translation() ?? {
+        x: pt.x - Math.sin(angle) * 15,
+        y: 12,
+        z: pt.z + Math.cos(angle) * 15,
+      },
+      rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
+    };
+  if (match) {
+    match.pending = params;
+    save();
+    rebuild();
+  } else if (held) game.w.removeRigidBody(held);
+  held = null;
+  fire(params);
   count++;
   let last = performance.now(),
     acc = 0,
@@ -337,32 +408,31 @@ function launch(x, z, p, a, tilt) {
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
     acc += delta;
     last = now;
+    let done = false;
     while (acc >= dt) {
-      game.advance();
-      elapsed += dt;
       acc -= dt;
-      if (freeze > 0) break;
+      if ((done = step()) || freeze > 0) break;
     }
     const old = [X, Z, S];
     fit();
     sinceImpact += delta;
     const f = follow(delta, sinceImpact);
     [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
-    if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
-      shot.setEnabled(false);
-      elapsed = 0;
-    }
-    if (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) {
-      game.w.removeRigidBody(shot);
-      shot = null;
-      fit();
-      status();
-      if (match) settle();
-      else $("p").textContent = "Desliza para otro tiro";
-    } else requestAnimationFrame(frame);
+    if (done) land();
+    else requestAnimationFrame(frame);
     render();
   }
   requestAnimationFrame(frame);
+}
+// A shot interrupted by a reload resolves exactly as it would have.
+function replay() {
+  quiet = true;
+  rebuild();
+  fire(match.pending);
+  while (!step());
+  quiet = false;
+  land();
+  render();
 }
 Promise.all([
   ready,
@@ -589,7 +659,7 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu } from "./rules.js";
+import { round, take, cpu, toss } from "./rules.js";
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
@@ -614,11 +684,12 @@ function screen(title, body, actions) {
 import {
   repository,
   pack,
-  roll,
   names,
   materials,
   finish,
   fresh,
+  offer,
+  stock,
 } from "./collection.js";
 let state,
   store,
@@ -640,7 +711,9 @@ function save() {
   }
 }
 const title = (d) =>
-  names[d.id] + " · " + (d.holo ? "Holográfico" : materials[d.k]);
+  names[d.id] +
+  " · " +
+  (d.play ? "De a mentís" : d.holo ? "Holográfico" : materials[d.k]);
 const urls = new Map();
 function token(d) {
   if (!urls.has(d.id))
@@ -757,30 +830,45 @@ function collection() {
 }
 function prepare(real) {
   const pool = state.bag.filter((d) => d.uid !== state.launcher);
-  let mine = pool.slice(0, 3);
-  const offer = Array.from({ length: 3 }, () => roll());
+  let mine = [];
+  stock(state);
+  save();
+  const owned = new Set(state.bag.map((d) => d.id));
+  function slot(d, i) {
+    if (!mine[i])
+      return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
+    const note =
+      !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
+    return token(d).replace("</span>", "<em>" + note + "</em></span>");
+  }
   function choose() {
-    const risky = mine.some((d) => !d.safe);
-    const theirs = offer.map((d) => (risky ? d : { id: d.id, k: 0 }));
+    const theirs = offer(state, mine);
     screen(
       real ? "De a devis" : "De a mentís",
       "<small>" +
         (real
-          ? "Pierdes los que capture Lola salvo los iniciales."
+          ? "Lola iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
           : "Nada cambia en tu colección.") +
         "<br>Lanzas con " +
         title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><small class="offer">Lola pone<br>' +
-        theirs.map(title).join("　") +
-        "</small>",
+        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>Lola pone</small><div>' +
+        [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
+        "</div></div>",
       [
         [
           "Jugar con Lola",
           () => {
             if (mine.length !== 3) return;
-            state.active = match = round(mine, theirs, real);
+            state.active = match = round(
+              mine,
+              offer(state, mine),
+              real,
+              toss(),
+            );
             save();
             board();
+            $("p").textContent =
+              "Volado · " + (match.turn ? "empieza Lola" : "empiezas tú");
           },
           "gold",
         ],
@@ -813,11 +901,8 @@ function board() {
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
   reset();
   if (match) {
-    match.positions?.forEach(({ p, q }, i) => {
-      const b = game.pieces[i];
-      b.setTranslation(p, true);
-      b.setRotation(q, true);
-    });
+    if (match.pending) return replay();
+    rebuild();
     fit();
     turnReady();
     render();
@@ -829,6 +914,7 @@ function turnReady() {
     p: b.translation(),
     q: b.rotation(),
   }));
+  match.pending = null;
   save();
 
   status();
@@ -859,12 +945,19 @@ function settle() {
   fit();
   status();
   if (!match.table.length) {
-    const summary = finish(state);
+    const r = finish(state);
     save();
     const [a, b] = match.won.map((w) => w.length);
     screen(
       a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
-      "<small>Tú " + a + "　·　Lola " + b + "<br>" + summary + "</small>",
+      "<small>Tú " +
+        a +
+        "　·　Lola " +
+        b +
+        (match.real
+          ? "<br>Ganaste " + r.gained.length + " · Perdiste " + r.lost.length
+          : "") +
+        "</small>",
       [["Volver al menú", home, "gold"]],
     );
     return;
