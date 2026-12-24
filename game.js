@@ -79,7 +79,7 @@ function feedback(event, impulse, k, at) {
     navigator.vibrate?.(Math.round(18 * strength));
   }
 }
-import { follow, turn, rotateFace } from "./camera.js";
+import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
@@ -113,52 +113,49 @@ function resize() {
   texture = concrete(W, H);
 }
 // Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+// Illustrated sidewalk: flat tone, halftone shading, inked cracks.
 function concrete(W, H) {
   const t = document.createElement("canvas");
   t.width = W;
   t.height = H;
   const g = t.getContext("2d"),
-    base = g.createRadialGradient(
-      W * 0.45,
-      H * 0.4,
-      0,
-      W * 0.45,
-      H * 0.4,
-      H * 0.75,
-    );
-  base.addColorStop(0, "#77736a");
-  base.addColorStop(0.6, "#5c5952");
-  base.addColorStop(1, "#33312d");
-  g.fillStyle = base;
+    cx = W * 0.45,
+    cy = H * 0.4;
+  g.fillStyle = "#6f695e";
   g.fillRect(0, 0, W, H);
-  for (let i = 0; i < W * H * 0.5; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
-    g.fillRect(
-      Math.random() * W,
-      Math.random() * H,
-      1 + Math.random() * 1.5,
-      1,
-    );
-  }
-  for (let i = 0; i < 14; i++) {
-    const r = 3 + Math.random() * 7;
-    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
+  // Halftone: dots grow toward the edges instead of a soft gradient.
+  const step = 8;
+  g.fillStyle = "#2b2721";
+  for (let y = 0; y < H + step; y += step)
+    for (let x = (y / step) % 2 ? step / 2 : 0; x < W + step; x += step) {
+      const d = Math.hypot((x - cx) / W, (y - cy) / H),
+        r = Math.max(0, (d - 0.28) * 7.5);
+      if (r < 0.35) continue;
+      g.beginPath();
+      g.arc(x, y, Math.min(step * 0.62, r), 0, 7);
+      g.fill();
+    }
+  // A few light speckles keep it from reading as plastic.
+  g.fillStyle = "#8a8376";
+  for (let i = 0; i < (W * H) / 900; i++) {
     g.beginPath();
-    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 1.4, 0, 7);
     g.fill();
   }
-  g.strokeStyle = "#1a181530";
-  g.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
+  // Long inked hairline cracks.
+  g.strokeStyle = "#1d1a1699";
+  g.lineCap = g.lineJoin = "round";
+  for (let i = 0; i < 3; i++) {
     let x = Math.random() * W,
-      y = Math.random() * H;
+      y = Math.random() * H,
+      dir = Math.random() * Math.PI * 2;
+    g.lineWidth = 1.3;
     g.beginPath();
     g.moveTo(x, y);
-    for (let j = 0; j < 18; j++)
-      g.lineTo(
-        (x += (Math.random() - 0.4) * 14),
-        (y += (Math.random() - 0.5) * 10),
-      );
+    for (let j = 0; j < 22; j++) {
+      dir += (Math.random() - 0.5) * 0.9;
+      g.lineTo((x += Math.cos(dir) * 14), (y += Math.sin(dir) * 9));
+    }
     g.stroke();
   }
   return t;
@@ -167,11 +164,11 @@ function concrete(W, H) {
 function joints() {
   c.save();
   for (const [color, dy] of [
-    ["#00000045", 0],
-    ["#ffffff16", 1.5],
+    ["#1d1a16b0", 0],
+    ["#8a8376", 2.5],
   ]) {
     c.strokeStyle = color;
-    c.lineWidth = 2;
+    c.lineWidth = dy ? 1.5 : 3;
     c.beginPath();
     for (let k = -4; k <= 4; k++) {
       const v = k * 13 + 6.5;
@@ -223,7 +220,7 @@ function circle() {
 }
 function fit() {
   X = Z = 0;
-  S = W * 0.137;
+  S = Math.min(W * 0.16, H * 0.075);
   if (!game.pieces.length) return;
   const pts = game.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
@@ -233,12 +230,12 @@ function fit() {
   S = Math.min(
     S,
     (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
-    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.9),
+    (H * 0.44) / (Math.max(...zs) - Math.min(...zs) + 2.9),
   );
 }
 function project(point) {
   const q = turn(point, yaw);
-  return [W / 2 + (q.x - X) * S, H * 0.39 + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
+  return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 function draw(x, y, r, i, b) {
   const {
@@ -349,11 +346,15 @@ function render() {
     // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
       match?.turn
-        ? { x: X, y: 4, z: Z - 1.4 }
+        ? {
+            x: X,
+            y: 12,
+            z: Z + (7.2 - ((CY - 0.17) * H) / S) / 0.8,
+          }
         : {
             x: X + (origin() - W / 2) / S,
             y: 12,
-            z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
+            z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
           },
       -yaw,
     );
@@ -761,7 +762,7 @@ Promise.all([
       if (t)
         launch(
           X + (t.x - W / 2) / S,
-          Z + (t.y - H * 0.39) / (0.8 * S),
+          Z + (t.y - H * CY) / (0.8 * S),
           t.power,
           t.angle,
           t.tilt,
@@ -882,7 +883,7 @@ function guide() {
     a = target.angle,
     l = r * Math.cos(target.tilt);
   const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * 0.39) / (0.8 * S) },
+    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
     -yaw,
   );
   const top = Math.max(
