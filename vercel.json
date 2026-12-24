@@ -1,4 +1,10 @@
 {
-  "buildCommand": "npm run build && mkdir -p dist && cp Tazos.html dist/index.html",
-  "outputDirectory": "dist"
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
 }
