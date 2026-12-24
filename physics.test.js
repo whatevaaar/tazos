@@ -273,6 +273,26 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   assert.ok(!s.rival.bag.includes(prize));
   assert.equal(s.rival.bag.filter((d) => d.from === "you").length, 2);
 });
+test("la liquidación separa ganados, perdidos, recuperados y a salvo", () => {
+  const s = fresh();
+  const risky = { id: 3, k: 0, uid: 40 },
+    prize = s.rival.bag[2];
+  s.bag.push(risky);
+  s.active = {
+    real: true,
+    won: [
+      [prize, s.bag[2]],
+      [risky, s.bag[3]],
+    ],
+    table: [],
+  };
+  const r = finish(s);
+  assert.deepEqual(
+    [r.gained.length, r.lost.length, r.recovered.length, r.safe.length],
+    [1, 1, 1, 1],
+  );
+  assert.ok(r.gained[0].uid && !r.gained[0].rid);
+});
 import { offer, stock, migrate } from "./collection.js";
 test("apostar solo protegidos no puede ganar nada", () => {
   const s = fresh();

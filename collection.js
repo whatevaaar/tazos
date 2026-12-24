@@ -85,7 +85,7 @@ export const risk = (s, d) => !d.safe && d.uid !== s.launcher;
 export function finish(s, quit = false) {
   const m = s.active;
   s.active = null;
-  const result = { gained: [], lost: [], recovered: [], played: [] };
+  const result = { gained: [], lost: [], recovered: [], played: [], safe: [] };
   if (!m) return result;
   const mineTaken = [...m.won[1], ...(quit ? m.table : [])].filter(
     (d) => d.uid,
@@ -94,6 +94,7 @@ export function finish(s, quit = false) {
   result.played = m.won[0].filter((d) => d.play);
   if (!m.real) return result;
   result.lost = mineTaken.filter((d) => risk(s, d));
+  result.safe = mineTaken.filter((d) => !risk(s, d));
   result.gained = m.won[0].filter((d) => d.rid && !d.play);
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
   s.rival.bag = s.rival.bag.filter(

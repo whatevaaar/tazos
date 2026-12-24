@@ -263,15 +263,11 @@ function render() {
 }
 function status() {
   if (match) {
-    $("output").innerText =
-      "TÚ " +
-      match.won[0].length +
-      " · LOLA " +
-      match.won[1].length +
-      "\nMESA " +
-      match.table.length;
+    $("output").innerText = "EN LA MESA\n" + match.table.length;
+    piles();
     return;
   }
+  piles();
   $("output").innerText =
     "TIROS  " +
     count +
@@ -498,6 +494,7 @@ Promise.all([
     if (
       !panel.hidden ||
       match?.turn ||
+      match?.table.length === 0 ||
       shot ||
       drag ||
       !e.isPrimary ||
@@ -665,6 +662,7 @@ const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
   panel.hidden = false;
+  $("#piles").hidden = true;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -715,19 +713,81 @@ const title = (d) =>
   " · " +
   (d.play ? "De a mentís" : d.holo ? "Holográfico" : materials[d.k]);
 const urls = new Map();
-function token(d) {
+function url(d) {
   if (!urls.has(d.id))
     urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
-  return (
-    '<span class="token"><i class="face k' +
-    d.k +
-    (d.holo ? " foil" : "") +
-    '" style="background-image:url(' +
-    urls.get(d.id) +
-    ')"></i>' +
-    title(d) +
-    "</span>"
-  );
+  return urls.get(d.id);
+}
+const face = (d) =>
+  '<i class="face k' +
+  d.k +
+  (d.holo ? " foil" : "") +
+  '" style="background-image:url(' +
+  url(d) +
+  ')"></i>';
+const token = (d, note = "") =>
+  '<span class="token">' +
+  face(d) +
+  title(d) +
+  (note ? "<em>" + note + "</em>" : "") +
+  "</span>";
+// Captured tazos stack beside their new owner during the match.
+const inflight = [0, 0];
+function piles() {
+  const root = $("#piles");
+  root.hidden = !match || !panel.hidden;
+  if (root.hidden) return;
+  match.won.forEach((list, i) => {
+    const shown = list.slice(0, list.length - inflight[i]);
+    root.children[i].innerHTML =
+      "<span>" +
+      (i ? "LOLA " : "TÚ ") +
+      shown.length +
+      "</span><div>" +
+      shown.slice(-4).map(face).join("") +
+      "</div>";
+  });
+}
+function fly(d, [x, y], size, who, delay) {
+  inflight[who]++;
+  const pile = $("#piles").children[who].getBoundingClientRect(),
+    box = $("main").getBoundingClientRect(),
+    el = document.createElement("div");
+  el.className = "fly";
+  el.innerHTML = face(d);
+  el.style.width = size + "px";
+  $("main").append(el);
+  const tx = pile.left - box.left + 4,
+    ty = pile.top - box.top + 18,
+    x0 = x - size / 2,
+    y0 = y - size / 2,
+    end = () => {
+      el.remove();
+      inflight[who] = Math.max(0, inflight[who] - 1);
+      piles();
+    };
+  if (reduce.matches) return setTimeout(end, 200 + delay);
+  setTimeout(() => {
+    sound(cue("hit", d.k === 2 ? 2 : 0), 0.35, 1.7);
+    navigator.vibrate?.(12);
+  }, delay);
+  el.animate(
+    [
+      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(180deg)` },
+      {
+        transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
+        offset: 0.4,
+      },
+      {
+        transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
+        offset: 0.55,
+      },
+      {
+        transform: `translate(${tx}px,${ty}px) scale(${44 / size}) rotateX(0deg)`,
+      },
+    ],
+    { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
+  ).onfinish = end;
 }
 function inspect(d) {
   screen(
@@ -828,7 +888,7 @@ function collection() {
     $("#grid").append(b);
   }
 }
-function prepare(real) {
+function prepare(real, again = false) {
   const pool = state.bag.filter((d) => d.uid !== state.launcher);
   let mine = [];
   stock(state);
@@ -839,12 +899,12 @@ function prepare(real) {
       return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
     const note =
       !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
-    return token(d).replace("</span>", "<em>" + note + "</em></span>");
+    return token(d, note || "&nbsp;");
   }
   function choose() {
     const theirs = offer(state, mine);
     screen(
-      real ? "De a devis" : "De a mentís",
+      again ? "Revancha" : real ? "De a devis" : "De a mentís",
       "<small>" +
         (real
           ? "Lola iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
@@ -895,6 +955,7 @@ function prepare(real) {
 }
 function board() {
   panel.hidden = true;
+  inflight.fill(0);
   $("footer").hidden = !!match;
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
@@ -932,6 +993,17 @@ function turnReady() {
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
   match.declined = false;
+  const who = match.turn;
+  ids.forEach((i, j) => {
+    const b = game.pieces[i];
+    fly(
+      match.table[i],
+      project(b.translation()),
+      2 * S * types[b.kind][0],
+      who,
+      j * 180,
+    );
+  });
   const n = take(match, ids).length;
   game.pieces.splice(
     0,
@@ -945,27 +1017,69 @@ function settle() {
   fit();
   status();
   if (!match.table.length) {
-    const r = finish(state);
+    const owned = new Set(state.bag.map((d) => d.id)),
+      r = finish(state),
+      m = match;
     save();
-    const [a, b] = match.won.map((w) => w.length);
-    screen(
-      a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
-      "<small>Tú " +
-        a +
-        "　·　Lola " +
-        b +
-        (match.real
-          ? "<br>Ganaste " + r.gained.length + " · Perdiste " + r.lost.length
-          : "") +
-        "</small>",
-      [["Volver al menú", home, "gold"]],
-    );
+    setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
     return;
   }
   turnReady();
   if (n)
     $("p").textContent =
       (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+}
+// One headline with one meaning: the collection in de a devis, the count in de a mentís.
+function results(m, r, owned) {
+  const [a, b] = m.won.map((w) => w.length),
+    net = r.gained.length - r.lost.length,
+    group = (label, list, cls, note = () => "") =>
+      list.length
+        ? '<div class="haul ' +
+          cls +
+          '"><small>' +
+          label +
+          "</small><div>" +
+          list.map((d) => token(d, note(d))).join("") +
+          "</div></div>"
+        : "";
+  const body = m.real
+    ? "<small>" +
+      (net > 0 ? "+" : "") +
+      net +
+      " en tu colección</small>" +
+      group("Te llevas", r.gained, "won", (d) =>
+        owned.has(d.id) ? "" : "¡Nuevo!",
+      ) +
+      group("Se llevó Lola", r.lost, "lost") +
+      group("Recuperaste", r.recovered, "") +
+      group("Regresan a salvo", r.safe, "")
+    : "<small>De a mentís · Tú " +
+      a +
+      " · Lola " +
+      b +
+      "</small>" +
+      group("Volteaste", m.won[0], "won") +
+      group("Volteó Lola", m.won[1], "lost");
+  screen(
+    m.real
+      ? net > 0
+        ? "Ganaste"
+        : net < 0
+          ? "Perdiste"
+          : "Tablas"
+      : a === b
+        ? "Empate"
+        : a > b
+          ? "Ganaste"
+          : "Ganó Lola",
+    body,
+    [
+      [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
+      ["Menú principal", home],
+    ],
+  );
+  piles();
 }
 function menu() {
   if (shot || drag) return;

@@ -412,6 +412,11 @@
       .offer .face {
         width: min(15vw, 8vh);
       }
+      .offer .token,
+      .haul .token {
+        font: 600 12px/1.25 system-ui;
+        margin: 4px auto;
+      }
       .token.empty .face {
         border: 2px dashed #fff4d560;
         box-shadow: none;
@@ -425,6 +430,96 @@
         font-style: normal;
         color: #ffd34d;
         min-height: 1.2em;
+      }
+      #piles > div {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 12px system-ui;
+        pointer-events: none;
+        min-height: 60px;
+      }
+      #piles .me {
+        left: 5%;
+        bottom: max(2.5%, env(safe-area-inset-bottom));
+      }
+      #piles .lola {
+        right: 5%;
+        top: 21%;
+        flex-direction: row-reverse;
+      }
+      #piles div div {
+        display: flex;
+        width: 72px;
+        height: 52px;
+        position: relative;
+      }
+      #piles .face {
+        position: absolute;
+        width: 44px;
+        margin: 0;
+      }
+      #piles .face:nth-child(2) {
+        transform: translate(7px, -3px) rotate(9deg);
+      }
+      #piles .face:nth-child(3) {
+        transform: translate(14px, -6px) rotate(-6deg);
+      }
+      #piles .face:nth-child(4) {
+        transform: translate(21px, -9px) rotate(4deg);
+      }
+      .fly {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 3;
+        pointer-events: none;
+        perspective: 400px;
+      }
+      .fly .face {
+        width: 100%;
+        margin: 0;
+        box-shadow: 0 10px 18px #000a;
+      }
+      .haul > div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        font: 600 11px/1.25 system-ui;
+      }
+      .haul .token {
+        width: 31%;
+      }
+      .haul .face {
+        width: min(20vw, 10vh);
+      }
+      .haul small {
+        margin: 12px auto 0;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .haul.won .face {
+        box-shadow:
+          0 0 0 3px #ffd34d,
+          0 0 22px #ffd34daa;
+      }
+      .haul.lost .face {
+        filter: grayscale(0.85) brightness(0.65);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .haul .token {
+          animation: deal 0.45s backwards;
+        }
+        .haul .token:nth-child(2) {
+          animation-delay: 0.12s;
+        }
+        .haul .token:nth-child(3) {
+          animation-delay: 0.24s;
+        }
+        .haul .token:nth-child(4) {
+          animation-delay: 0.36s;
+        }
       }
     </style>
     <canvas></canvas>
@@ -446,6 +541,10 @@
       <button id="home">Menú</button
       ><button hidden id="stack">Proponer torre</button>
     </nav>
+    <div id="piles" hidden>
+      <div class="me"></div>
+      <div class="lola"></div>
+    </div>
     <section hidden></section>
   </main>
   <img hidden src="data:image/webp;base64,ARTDATA" />
