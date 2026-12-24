@@ -58,6 +58,26 @@ export const rivals = {
     },
   },
 };
+// For whoever already beats Lola: the same physics, thrown like you would.
+rivals.chuy = {
+  name: "Chuy",
+  tag: "El campeón de la cuadra",
+  launcher: { id: 0, k: 0 },
+  aim: 0.15,
+  power: [0.6, 0.72],
+  tilt: [0.6, 0.9],
+  restack: "behind",
+  lines: {
+    start: ["A ver qué traes.", "Tira tú primero, si quieres."],
+    capture: ["Borde, medio canto. Siempre.", "Así mero."],
+    miss: ["Mmm. Me apuré.", "Ese te lo regalo."],
+    yours: ["Buen tiro, eh.", "Ya le vas agarrando."],
+    yes: ["Apílalos. Me gusta la torre."],
+    no: ["Así está bien."],
+    win: ["Vuelve cuando quieras."],
+    lose: ["Ahora sí me ganaste. Otra."],
+  },
+};
 export function line(who, event, rand = Math.random) {
   const list = rivals[who].lines[event];
   return list[Math.floor(rand() * list.length)];

@@ -1123,7 +1123,9 @@ function inspect(d) {
     names[d.id],
     '<div id="inspect">' +
       token(d) +
-      "</div><small>Gen I · " +
+      "</div><small>Gen " +
+      (d.id < 24 ? "I" : "II") +
+      " · " +
       families[family(d.id)] +
       "</small>",
     [
@@ -1170,7 +1172,7 @@ function home() {
   }
   screen(
     "TAZOS",
-    "<small>GEN I　/　LA BANQUETA " +
+    "<small>GEN I · II　/　LA BANQUETA " +
       warning +
       '</small><div class="hero">' +
       [7, 0, 9]
@@ -1182,7 +1184,7 @@ function home() {
       ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
       ["De a mentís", () => prepare(false), state.warmed ? "gold" : ""],
       ["De a devis", () => prepare(true)],
-      ["Álbum · " + owned().size + "/24", () => collection()],
+      ["Álbum · " + owned().size + "/" + names.length, () => collection()],
       wait()
         ? ["Sobre en " + wait(), () => {}, "later"]
         : ["Abrir sobre gratis", openPack],
@@ -1216,7 +1218,7 @@ function openPack() {
     "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>3 piezas</small></div></div>' +
       '<div class="reveal cards" hidden>' +
       pieces.map((d, i) => card(d, i)).join("") +
       "</div><small class=hint>Toca el sobre para abrirlo</small>",
