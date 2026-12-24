@@ -15,13 +15,15 @@ export function take(m, indices) {
   if (!captures.length) m.turn = 1 - m.turn;
   return captures;
 }
-export function cpu(table, rand = Math.random) {
+const loose = { spread: 1.3, power: [0.42, 0.97], tilt: [0.28, 0.93] };
+const mix = ([a, b], t) => a + (b - a) * t;
+export function cpu(table, rand = Math.random, style = loose) {
   const target = table.reduce((a, b) => (b.y > a.y ? b : a));
   return [
-    target.x + (rand() - 0.5) * 1.3,
-    target.z + (rand() - 0.35) * 1.3,
-    0.42 + rand() * 0.55,
+    target.x + (rand() - 0.5) * style.spread,
+    target.z + (rand() - 0.35) * style.spread,
+    mix(style.power, rand()),
     0,
-    0.28 + rand() * 0.65,
+    mix(style.tilt, rand()),
   ];
 }

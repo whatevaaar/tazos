@@ -19,7 +19,7 @@ function face(paint) {
   map.colorSpace = T.SRGBColorSpace;
   return new T.MeshPhongMaterial({ map, specular: 0x222222 });
 }
-function mats(i, k, paint) {
+function mats(i, k, paint, back) {
   const key = i + ":" + k;
   if (!cache.has(key))
     cache.set(key, [
@@ -35,18 +35,11 @@ function mats(i, k, paint) {
         c.arc(192, 192, 192, 0, 7);
         c.stroke();
       }),
-      face((c) => {
-        c.fillStyle = "#14242a";
-        c.fillRect(0, 0, 384, 384);
-        c.fillStyle = "#ffd04b";
-        c.font = "80px Anton";
-        c.textAlign = "center";
-        c.fillText("TAZOS", 192, 224);
-      }),
+      face((c) => back(c, i)),
     ]);
   return cache.get(key);
 }
-export function discs(ctx, list, W, H, S, X, Z, yaw, paint) {
+export function discs(ctx, list, W, H, S, X, Z, yaw, paint, back) {
   if (renderer === undefined) {
     const canvas = document.createElement("canvas");
     renderer = canvas.getContext("webgl2")
@@ -67,7 +60,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, paint) {
   cam.updateProjectionMatrix();
   while (scene.children.length > 2) scene.remove(scene.children.at(-1));
   for (const { b, i, r } of list) {
-    const mesh = new T.Mesh(geo, mats(i, b.kind, paint)),
+    const mesh = new T.Mesh(geo, mats(i, b.kind, paint, back)),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     mesh.position.set(p.x - X, p.y, p.z - Z);
