@@ -4,11 +4,14 @@ import { lab, normal, ready, types, AIR } from "./physics.js";
 import { still } from "./flight.js";
 import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
+import { grip, REST_Y } from "./gesture.js";
 
 await ready;
 let seed = 20261223;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const mix = ([a, b]) => a + (b - a) * rand();
+// The tilt of a thumb resting on its own tazo, from the game's own gesture.
+const REST = grip(195, REST_Y * 844, 390, 844).tilt;
 
 function settle(g, b) {
   let el = 0,
@@ -69,6 +72,34 @@ export const players = {
       mix([0.3, 1.1]),
     ];
   },
+  // Never looks: the same straight swipe from a resting thumb every time. On
+  // screen that is a fixed spot below the middle of the pile, which the camera
+  // keeps centred, so in the world it is the pile's middle plus a near lip.
+  recto: (g) => {
+    const q = g.pieces.map((d) => d.translation()),
+      xs = q.map((v) => v.x),
+      zs = q.map((v) => v.z),
+      S0 = 62.4,
+      S = Math.min(
+        S0,
+        366.6 / (Math.max(...xs) - Math.min(...xs) + 2.9),
+        371.4 / (Math.max(...zs) - Math.min(...zs) + 2.9),
+      ),
+      p = mix([0.5, 0.75]);
+    return [
+      ...scatter(
+        (Math.min(...xs) + Math.max(...xs)) / 2 +
+          ((rand() - 0.5) * 0.32 * S0) / S,
+        (Math.min(...zs) + Math.max(...zs)) / 2 +
+          ((0.86 + (rand() - 0.5) * 0.42) * S0) / S,
+        p,
+        rand,
+      ),
+      p,
+      0,
+      REST,
+    ];
+  },
   // Has learned the lip, half edge and controlled force.
   experto: (g) => {
     const t = top(g),
@@ -92,6 +123,7 @@ const kinds = {
   novato: 0,
   aprendiz: 0,
   experto: 0,
+  recto: 0,
   lola: 1,
   tono: 2,
   memo: 0,
@@ -330,7 +362,8 @@ if (
     tono = duel("aprendiz", "tono"),
     rookie = duel("novato", "lola"),
     pro = duel("experto", "lola"),
-    champ = duel("experto", "chuy", 200);
+    champ = duel("experto", "chuy", 200),
+    blind = duel("recto", "lola", 80);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -342,6 +375,11 @@ if (
     "Lola no arrasa al novato con rachas",
     rookie.chain3[1] <= 0.3 * 40,
     rookie.chain3[1] + "/40 partidas con racha ≥3",
+  );
+  check(
+    "deslizar recto sin mirar pierde con Lola",
+    share(blind) <= 0.4,
+    pct(share(blind)) + " · inclinación en reposo " + REST.toFixed(2),
   );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
   // The bottom pairing is where matches used to stall for half a minute.
