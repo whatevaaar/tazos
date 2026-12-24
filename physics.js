@@ -13,8 +13,8 @@ export function normal(b) {
 // Collision groups (membership << 16 | filter). A piece in the air after a
 // kick only meets the floor, so neighbours cannot spoil a good hit.
 const FLOOR = 0x0004ffff,
-  SOLID = 0x0001ffff,
-  AIR = 0x00020004;
+  SOLID = 0x0001ffff;
+export const AIR = 0x00020004;
 const ramp = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
 // Trapezoid: 0 outside [a, d], 1 inside [b, c].
 const band = (v, a, b, c, d) => Math.min(ramp(v, a, b), 1 - ramp(v, c, d));
@@ -131,30 +131,86 @@ export function lab(n = 5, stack = [], feedback) {
     const kicks = [],
       done = new Set();
     // Each struck piece gets one deterministic kick sized by the hit quality.
-    const fan = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
-    const airborne = [];
-    function launchKick({ d, h, q, k }) {
-      if (!d.isValid()) return;
+    const airborne = [],
+      landed = [];
+    // Picks where a kicked piece comes down: as close to straight away from
+    // the hit as possible, clear of every resting piece and every landing
+    // already promised, so nothing ends up stacked or interpenetrating.
+    function landing(d, h, near, far, bias = 0) {
       const r = types[d.kind][0],
+        from = d.translation(),
+        still = pieces.filter((o) => o !== d && !done.has(o)),
+        clear = (x, z) =>
+          Math.min(
+            ...still.map(
+              (o) =>
+                Math.hypot(o.translation().x - x, o.translation().z - z) -
+                types[o.kind][0] -
+                r,
+            ),
+            ...landed.map((l) => Math.hypot(l.x - x, l.z - z) - l.r - r),
+            9,
+          );
+      let best = null;
+      for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.45, -1.45])
+        for (const dist of [near, (near + far) / 2, far]) {
+          const t = a + bias;
+          const x = from.x + (h.x * Math.cos(t) - h.z * Math.sin(t)) * dist,
+            z = from.z + (h.x * Math.sin(t) + h.z * Math.cos(t)) * dist,
+            // The early, low part of the flight must not skim a neighbour.
+            path = Math.min(
+              ...[0.15, 0.3].map((f) =>
+                clear(from.x + (x - from.x) * f, from.z + (z - from.z) * f),
+              ),
+            ),
+            room = Math.min(clear(x, z), path + 0.6);
+          if (room > 0.35) return { x, z };
+          if (!best || room > best.room) best = { x, z, room };
+        }
+      return best;
+    }
+    function launchKick({ d, h, q, k }) {
+      // Lower pieces the slam did not turn simply stay in the pile.
+      if (!d.isValid() || (k && q < 0.5)) return;
+      const r = types[d.kind][0],
+        from = d.translation(),
         flip = q >= 0.5,
-        // Air time long enough that a pivot on the struck lip clears the floor.
-        air = 0.45 * Math.sqrt(r) * (flip ? 1 : 0.5 + 0.4 * q),
+        // Harder, cleaner hits throw a little higher.
+        air =
+          0.45 *
+          Math.sqrt(r) *
+          (flip ? 0.94 + 0.12 * q * p - 0.03 * k : 0.5 + 0.4 * q),
         vy = 35 * air,
         spin = flip
           ? (1.15 * Math.PI) / air
           : Math.min(vy / r, (0.9 * q) / air),
-        t = fan[k % fan.length],
-        dir = {
-          x: h.x * Math.cos(t) - h.z * Math.sin(t),
-          z: h.x * Math.sin(t) + h.z * Math.cos(t),
-        },
-        slide = (flip ? 6 + 2.5 * k : 1.5 + 2 * q) * (0.7 + 0.3 * q);
-      // Pieces in the air pass through each other and land apart.
-      d.collider(0).setCollisionGroups(AIR);
-      airborne.push({ d, until: age + Math.round(air * 240) + 6 });
+        spot = flip
+          ? // Each piece down the column fans a little to alternate sides.
+            landing(
+              d,
+              h,
+              2.4 + 0.5 * k,
+              4.4 + 0.6 * k,
+              k ? (k % 2 ? 0.3 : -0.3) : 0,
+            )
+          : landing(d, h, 0.4 + q, 1 + 1.5 * q),
+        dx = spot.x - from.x,
+        dz = spot.z - from.z,
+        dist = Math.hypot(dx, dz) || 1,
+        dir = { x: dx / dist, z: dz / dist },
+        // Horizontal speed that covers the distance despite air damping.
+        c = d.linearDamping(),
+        speed = (dist * c) / (1 - Math.exp(-c * air));
+      landed.push({ x: spot.x, z: spot.z, r });
+      // A flipping piece only meets the floor in the air; its landing spot is
+      // free. A nudge stays solid: it barely leaves the ground.
+      if (flip) {
+        d.collider(0).setCollisionGroups(AIR);
+        airborne.push({ d, from: age, until: age + Math.round(air * 240) + 6 });
+      }
       d.setAngularDamping(0.2);
-      d.setLinvel({ x: dir.x * slide, y: vy, z: dir.z * slide }, true);
-      d.setAngvel({ x: -h.z * spin, y: 0, z: h.x * spin }, true);
+      d.setLinvel({ x: dir.x * speed, y: vy, z: dir.z * speed }, true);
+      d.setAngvel({ x: -dir.z * spin, y: 0, z: dir.x * spin }, true);
     }
     function strike(d, point, glance = false) {
       const q = at(d),
@@ -187,7 +243,7 @@ export function lab(n = 5, stack = [], feedback) {
             h,
             q: score * depth(p) ** (k + 1),
             k: k + 1,
-            at: age + 2 + 3 * (k + 1),
+            at: age + 2 + 6 * (k + 1),
           });
         });
       return score;
@@ -219,8 +275,22 @@ export function lab(n = 5, stack = [], feedback) {
         }
       }
       for (let i = airborne.length - 1; i >= 0; i--)
-        if (airborne[i].until <= age && airborne[i].d.isValid())
-          airborne.splice(i, 1)[0].d.collider(0).setCollisionGroups(SOLID);
+        // Solid again once it comes back down near the floor: whatever drifted
+        // into its landing gets bumped instead of passed through.
+        if (
+          airborne[i].until <= age ||
+          (airborne[i].d.isValid() &&
+            age > airborne[i].from + 20 &&
+            airborne[i].d.linvel().y < 0 &&
+            airborne[i].d.translation().y < 0.45)
+        ) {
+          const { d } = airborne.splice(i, 1)[0];
+          if (!d.isValid()) continue;
+          d.collider(0).setCollisionGroups(SOLID);
+          // Land where it was sent instead of skating on.
+          const v = d.linvel();
+          d.setLinvel({ x: v.x * 0.25, y: v.y, z: v.z * 0.25 }, true);
+        }
       for (let i = kicks.length - 1; i >= 0; i--)
         if (kicks[i].at <= age) launchKick(kicks.splice(i, 1)[0]);
       if (hitAt && !struck) {
