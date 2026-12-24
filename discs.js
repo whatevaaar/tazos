@@ -10,6 +10,27 @@ cam.lookAt(0, 0, 0);
 const sun = new T.DirectionalLight(0xfff7e8, 2);
 sun.position.set(-3, 6, 2);
 scene.add(sun, new T.AmbientLight(0xffffff, 1.7));
+// Cel shading in three flat steps, like the printed art.
+const steps = new T.DataTexture(
+  new Uint8Array([120, 190, 255]),
+  3,
+  1,
+  T.RedFormat,
+);
+steps.minFilter = steps.magFilter = T.NearestFilter;
+steps.needsUpdate = true;
+// Ink outline: a slightly larger back-facing shell behind every disc.
+const ink = new T.MeshBasicMaterial({ color: 0x16130f, side: T.BackSide });
+const pool = [];
+function slot(n) {
+  while (pool.length <= n) {
+    const disc = new T.Mesh(geo),
+      line = new T.Mesh(geo, ink);
+    scene.add(line, disc);
+    pool.push({ disc, line });
+  }
+  return pool[n];
+}
 function face(paint) {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 384;
@@ -17,15 +38,15 @@ function face(paint) {
   paint(c);
   const map = new T.CanvasTexture(cv);
   map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshPhongMaterial({ map, specular: 0x222222 });
+  return new T.MeshToonMaterial({ map, gradientMap: steps });
 }
 function mats(i, k, paint, back) {
   const key = i + ":" + k;
   if (!cache.has(key))
     cache.set(key, [
-      new T.MeshPhongMaterial({
+      new T.MeshToonMaterial({
         color: [0x237973, 0xffb31a, 0x909aae][k],
-        specular: k === 2 ? 0xffffff : 0x333333,
+        gradientMap: steps,
       }),
       face((c) => {
         paint(c, i);
@@ -58,16 +79,21 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, paint, back) {
     bottom: (-H * 0.61) / S,
   });
   cam.updateProjectionMatrix();
-  while (scene.children.length > 2) scene.remove(scene.children.at(-1));
-  for (const { b, i, r } of list) {
-    const mesh = new T.Mesh(geo, mats(i, b.kind, paint, back)),
+  list.forEach(({ b, i, r }, n) => {
+    const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
-    mesh.position.set(p.x - X, p.y, p.z - Z);
-    mesh.scale.set(r, 1, r);
-    mesh.quaternion.set(q.x, q.y, q.z, q.w);
-    scene.add(mesh);
-  }
+    disc.material = mats(i, b.kind, paint, back);
+    for (const m of [disc, line]) {
+      m.visible = true;
+      m.position.set(p.x - X, p.y, p.z - Z);
+      m.quaternion.set(q.x, q.y, q.z, q.w);
+    }
+    disc.scale.set(r, 1, r);
+    line.scale.set(r + 0.06, 1.45, r + 0.06);
+  });
+  for (let n = list.length; n < pool.length; n++)
+    pool[n].disc.visible = pool[n].line.visible = false;
   renderer.render(scene, cam);
   ctx.drawImage(renderer.domElement, 0, 0, W, H);
   return true;

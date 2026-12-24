@@ -18,7 +18,9 @@
       gap: 6px;
     }
     #grid button {
-      font: 13px system-ui;
+      font:
+        13px "Barlow Condensed",
+        sans-serif;
       padding: 8px 2px;
     }
     .token {
@@ -38,6 +40,16 @@
     @font-face {
       font-family: Anton;
       src: url(data:font/woff2;base64,FONTDATA);
+    }
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-weight: 400 650;
+      src: url(data:font/woff2;base64,BARLOW6);
+    }
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-weight: 651 900;
+      src: url(data:font/woff2;base64,BARLOW8);
     }
     * {
       box-sizing: border-box;
@@ -141,7 +153,9 @@
       text-align: right;
       margin-left: auto;
       margin-right: 15px;
-      font: bold 13px/1.55 system-ui;
+      font:
+        bold 13px/1.55 "Barlow Condensed",
+        sans-serif;
     }
     output {
       white-space: nowrap;
@@ -168,7 +182,9 @@
       justify-content: space-between;
     }
     nav button {
-      font: bold 13px system-ui;
+      font:
+        bold 13px "Barlow Condensed",
+        sans-serif;
       padding: 0 13px;
     }
     section {
@@ -202,7 +218,9 @@
     }
     section small {
       display: block;
-      font: 500 14px/1.5 system-ui;
+      font:
+        500 14px/1.5 "Barlow Condensed",
+        sans-serif;
       color: #d6dfd6;
       margin: 10px auto;
     }
@@ -256,7 +274,9 @@
         width: 20px;
         background: #ffd34d;
         color: #132520;
-        font: bold 15px/20px system-ui;
+        font:
+          bold 15px/20px "Barlow Condensed",
+          sans-serif;
         position: absolute;
         top: 3px;
         right: 3px;
@@ -403,7 +423,9 @@
         grid-template-columns: repeat(3, 1fr);
       }
       #grid .token {
-        font: 600 12px system-ui;
+        font:
+          600 12px "Barlow Condensed",
+          sans-serif;
       }
       .offer {
         flex-shrink: 0;
@@ -411,7 +433,9 @@
       .offer > div {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        font: 600 11px/1.25 system-ui;
+        font:
+          600 11px/1.25 "Barlow Condensed",
+          sans-serif;
       }
       .offer small {
         margin: 4px auto 0;
@@ -421,7 +445,9 @@
       }
       .offer .token,
       .haul .token {
-        font: 600 12px/1.25 system-ui;
+        font:
+          600 12px/1.25 "Barlow Condensed",
+          sans-serif;
         margin: 4px auto;
       }
       .token.empty .face {
@@ -443,7 +469,9 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        font: 600 12px system-ui;
+        font:
+          600 12px "Barlow Condensed",
+          sans-serif;
         pointer-events: none;
         min-height: 60px;
       }
@@ -493,7 +521,9 @@
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        font: 600 11px/1.25 system-ui;
+        font:
+          600 11px/1.25 "Barlow Condensed",
+          sans-serif;
       }
       .haul .token {
         width: 31%;
@@ -533,7 +563,9 @@
         bottom: 17%;
         width: 100%;
         text-align: center;
-        font: 600 12px system-ui;
+        font:
+          600 12px "Barlow Condensed",
+          sans-serif;
         letter-spacing: 0.4px;
         color: #ffe9a8;
         text-shadow: 0 1px 3px #000;
@@ -550,7 +582,9 @@
         border: 3px solid #17211e;
         border-radius: 12px;
         box-shadow: 4px 4px 0 #be5925;
-        font: 600 14px/1.35 system-ui;
+        font:
+          600 14px/1.35 "Barlow Condensed",
+          sans-serif;
         text-align: center;
         pointer-events: none;
       }
@@ -572,7 +606,9 @@
         flex: 1;
         margin: 0;
         min-height: 40px;
-        font: 600 11px system-ui;
+        font:
+          600 11px "Barlow Condensed",
+          sans-serif;
         padding: 0 4px;
       }
       .tabs .on {
@@ -625,7 +661,9 @@
         position: absolute;
         top: 6px;
         right: 8px;
-        font: 800 13px system-ui;
+        font:
+          800 13px "Barlow Condensed",
+          sans-serif;
         color: #ffd34d;
       }
       .later {
@@ -737,7 +775,9 @@
         margin: 0;
         min-height: 0;
         perspective: 600px;
-        font: 600 12px/1.25 system-ui;
+        font:
+          600 12px/1.25 "Barlow Condensed",
+          sans-serif;
       }
       .card .inner {
         position: relative;
@@ -803,7 +843,9 @@
         border: 2px solid #17211e;
         border-radius: 12px 12px 2px 12px;
         box-shadow: 3px 3px 0 #be5925;
-        font: 600 13px/1.3 system-ui;
+        font:
+          600 13px/1.3 "Barlow Condensed",
+          sans-serif;
         pointer-events: none;
       }
       .foes {
@@ -815,7 +857,9 @@
         flex: 1;
         margin: 0;
         padding: 6px 2px;
-        font: 600 12px/1.2 system-ui;
+        font:
+          600 12px/1.2 "Barlow Condensed",
+          sans-serif;
       }
       .foes button span {
         display: block;
@@ -877,13 +921,162 @@
         background: #ffffff0d;
       }
     </style>
+    <style>
+      /* Identidad: todo sale del tazo impreso. Tinta, papel, medio tono. */
+      :root {
+        --ink: #16130f;
+        --paper: #f6ead0;
+        --sun: #ffd34d;
+        --chili: #e2552b;
+        --deep: #123c38;
+      }
+      section {
+        background:
+          radial-gradient(circle, #ffd34d14 1.3px, transparent 1.8px) 0 0 / 10px
+            10px,
+          radial-gradient(circle, #0000003d 1.3px, transparent 1.8px) 5px 5px /
+            10px 10px,
+          var(--deep);
+      }
+      section h1,
+      b,
+      .packet b {
+        -webkit-text-stroke: 2px var(--ink);
+        paint-order: stroke fill;
+        text-shadow:
+          3px 4px 0 var(--chili),
+          5px 7px 0 var(--ink);
+      }
+      section small {
+        color: #eadfc4;
+        font-weight: 600;
+      }
+      button {
+        border-radius: 10px;
+      }
+      header button,
+      nav button,
+      footer button,
+      #grid button,
+      .foes button,
+      .tabs button {
+        background: var(--paper);
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        box-shadow: 3px 3px 0 var(--ink);
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 800;
+      }
+      nav button,
+      footer button {
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        font-size: 14px;
+      }
+      #mute {
+        font-size: 13px !important;
+        font-weight: 800 !important;
+      }
+      header button:active,
+      nav button:active,
+      footer button:active {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0 var(--ink);
+      }
+      [aria-pressed="true"],
+      .tabs .on,
+      .foes .on,
+      #grid .selected {
+        background: var(--sun);
+        color: var(--ink);
+        border-color: var(--ink);
+        box-shadow: 3px 3px 0 var(--chili);
+      }
+      #grid .token em,
+      .foes .token em {
+        color: var(--chili);
+      }
+      #grid .missing {
+        background: #e4d6b4;
+        border-style: dashed;
+        color: #16130f88;
+      }
+      .count {
+        color: var(--chili);
+      }
+      .pip {
+        border-color: #16130f66;
+      }
+      .foes button small {
+        color: #16130fcc;
+      }
+      output,
+      #piles > div {
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 800;
+        font-size: 14px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        color: var(--paper);
+        text-shadow:
+          2px 2px 0 var(--ink),
+          -1px -1px 0 var(--ink),
+          1px -1px 0 var(--ink),
+          -1px 1px 0 var(--ink);
+      }
+      #read {
+        font-weight: 700;
+        font-size: 14px;
+        color: var(--paper);
+        text-shadow:
+          2px 2px 0 var(--ink),
+          -1px -1px 0 var(--ink);
+      }
+      #coach,
+      #say {
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 600;
+        font-size: 15px;
+        border-color: var(--ink);
+        box-shadow: 4px 4px 0 var(--chili);
+      }
+      .packet .body,
+      .packet .strip {
+        border-color: var(--ink);
+        background:
+          radial-gradient(circle, #e2552b66 1.6px, transparent 2.1px) 0 0 / 9px
+            9px,
+          linear-gradient(
+            115deg,
+            var(--sun) 0 52%,
+            var(--chili) 52% 68%,
+            var(--sun) 68%
+          );
+      }
+      .packet small {
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        padding: 2px 8px;
+        border-radius: 6px;
+      }
+      .face {
+        box-shadow:
+          0 0 0 2px var(--ink),
+          3px 4px 0 var(--ink);
+      }
+    </style>
     <canvas></canvas>
     <header>
       <b>TAZOS</b><output></output
       ><button
         id="mute"
         aria-label="Silenciar sonido"
-        style="font: bold 12px system-ui; margin-right: 5px"
+        style="
+          font:
+            bold 12px &quot;Barlow Condensed&quot;,
+            sans-serif;
+          margin-right: 5px;
+        "
       >
         SFX</button
       ><button id="reset" aria-label="Reiniciar torre">↻</button>

@@ -113,52 +113,49 @@ function resize() {
   texture = concrete(W, H);
 }
 // Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+// Illustrated sidewalk: flat tone, halftone shading, inked cracks.
 function concrete(W, H) {
   const t = document.createElement("canvas");
   t.width = W;
   t.height = H;
   const g = t.getContext("2d"),
-    base = g.createRadialGradient(
-      W * 0.45,
-      H * 0.4,
-      0,
-      W * 0.45,
-      H * 0.4,
-      H * 0.75,
-    );
-  base.addColorStop(0, "#77736a");
-  base.addColorStop(0.6, "#5c5952");
-  base.addColorStop(1, "#33312d");
-  g.fillStyle = base;
+    cx = W * 0.45,
+    cy = H * 0.4;
+  g.fillStyle = "#6f695e";
   g.fillRect(0, 0, W, H);
-  for (let i = 0; i < W * H * 0.5; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
-    g.fillRect(
-      Math.random() * W,
-      Math.random() * H,
-      1 + Math.random() * 1.5,
-      1,
-    );
-  }
-  for (let i = 0; i < 14; i++) {
-    const r = 3 + Math.random() * 7;
-    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
+  // Halftone: dots grow toward the edges instead of a soft gradient.
+  const step = 8;
+  g.fillStyle = "#2b2721";
+  for (let y = 0; y < H + step; y += step)
+    for (let x = (y / step) % 2 ? step / 2 : 0; x < W + step; x += step) {
+      const d = Math.hypot((x - cx) / W, (y - cy) / H),
+        r = Math.max(0, (d - 0.28) * 7.5);
+      if (r < 0.35) continue;
+      g.beginPath();
+      g.arc(x, y, Math.min(step * 0.62, r), 0, 7);
+      g.fill();
+    }
+  // A few light speckles keep it from reading as plastic.
+  g.fillStyle = "#8a8376";
+  for (let i = 0; i < (W * H) / 900; i++) {
     g.beginPath();
-    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 1.4, 0, 7);
     g.fill();
   }
-  g.strokeStyle = "#1a181530";
-  g.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
+  // Long inked hairline cracks.
+  g.strokeStyle = "#1d1a16";
+  g.lineCap = g.lineJoin = "round";
+  for (let i = 0; i < 3; i++) {
     let x = Math.random() * W,
-      y = Math.random() * H;
+      y = Math.random() * H,
+      dir = Math.random() * Math.PI * 2;
+    g.lineWidth = 1.8;
     g.beginPath();
     g.moveTo(x, y);
-    for (let j = 0; j < 18; j++)
-      g.lineTo(
-        (x += (Math.random() - 0.4) * 14),
-        (y += (Math.random() - 0.5) * 10),
-      );
+    for (let j = 0; j < 22; j++) {
+      dir += (Math.random() - 0.5) * 0.9;
+      g.lineTo((x += Math.cos(dir) * 14), (y += Math.sin(dir) * 9));
+    }
     g.stroke();
   }
   return t;
@@ -167,11 +164,11 @@ function concrete(W, H) {
 function joints() {
   c.save();
   for (const [color, dy] of [
-    ["#00000045", 0],
-    ["#ffffff16", 1.5],
+    ["#1d1a16b0", 0],
+    ["#8a8376", 2.5],
   ]) {
     c.strokeStyle = color;
-    c.lineWidth = 2;
+    c.lineWidth = dy ? 1.5 : 3;
     c.beginPath();
     for (let k = -4; k <= 4; k++) {
       const v = k * 13 + 6.5;
@@ -349,7 +346,7 @@ function render() {
     // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
       match?.turn
-        ? { x: X, y: 4, z: Z - 1.4 }
+        ? { x: X, y: 12, z: Z + (7.2 - ((0.39 - 0.15) * H) / S) / 0.8 }
         : {
             x: X + (origin() - W / 2) / S,
             y: 12,
