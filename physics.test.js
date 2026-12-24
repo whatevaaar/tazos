@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lab, normal, ready } from "./physics.js";
+import { lab, normal, ready, quality, depth } from "./physics.js";
+import { scatter, wobble } from "./rules.js";
 await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
@@ -104,13 +105,38 @@ test("un tiro fuera de la torre no dispara sonido de captura", () => {
   w.free();
 });
 test("la torre mixta permite un golpe doble repetible", () => {
-  for (let i = 0; i < 2; i++) {
+  const flips = (z) => {
     const { w, pieces, shoot, advance } = lab(5, [1, 0, 2, 0, 0]);
-    shoot(0, 0, 0.3, 0.45, 0, 0.54);
-    for (let j = 0; j < 450; j++) advance();
-    assert.equal(pieces.filter((b) => normal(b) < 0).length, 2);
+    shoot(0, 0, z, 0.8, 0, 0.75);
+    for (let j = 0; j < 600; j++) advance();
+    const n = pieces.filter((b) => normal(b) < 0).length;
     w.free();
-  }
+    return n;
+  };
+  const lip = flips(0.86);
+  assert.ok(lip >= 2);
+  assert.equal(flips(0.86), lip);
+  assert.equal(flips(0.3), 0);
+});
+test("calidad: borde, medio canto y fuerza; el centro nunca", () => {
+  assert.equal(quality(0.1, 0.75, 1), 0);
+  assert.equal(quality(0.85, 0.75, 1), 1);
+  assert.equal(quality(0.85, 0.14, 1), 0);
+  assert.equal(quality(0.85, 1.24, 1), 0);
+  assert.equal(quality(0.85, 0.75, 0.25), 0);
+  assert.ok(quality(0.6, 0.75, 1) < quality(0.8, 0.75, 1));
+  assert.ok(depth(1) > depth(0.6));
+});
+test("la fuerza cuesta precisión", () => {
+  assert.ok(wobble(1) > 3 * wobble(0.5));
+  let seed = 3;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const miss = (p) => {
+    let sum = 0;
+    for (let i = 0; i < 400; i++) sum += Math.hypot(...scatter(0, 0, p, rand));
+    return sum / 400;
+  };
+  assert.ok(miss(1) > 2 * miss(0.5));
 });
 test("feedback de impacto único", () => {
   let hits = 0;
@@ -238,17 +264,22 @@ test("solo los volteados salen, repetir al capturar, cambiar al fallar", () => {
   ]);
   assert.equal(m.table.length, 0);
 });
-test("la rival apunta a la pieza más alta aunque salga del centro", () =>
-  assert.equal(
-    cpu(
-      [
-        { x: 0, y: 0, z: 0 },
-        { x: 6, y: 1, z: 2 },
-      ],
-      () => 0.5,
-    )[0],
-    6,
-  ));
+test("la rival apunta al borde de la pieza más alta", () => {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const table = [
+    { x: 0, y: 0, z: 0 },
+    { x: 6, y: 1, z: 2 },
+  ];
+  let x = 0,
+    z = 0;
+  for (let i = 0; i < 300; i++) {
+    const s = cpu(table, rand);
+    x += s[0] / 300;
+    z += s[1] / 300;
+  }
+  assert.ok(Math.abs(x - 6) < 0.1 && Math.abs(z - 2.86) < 0.1);
+});
 import { fresh, pack, finish, repository } from "./collection.js";
 test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
   const s = fresh();

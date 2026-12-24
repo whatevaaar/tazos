@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test physics.test.js && node build.js && node mobile.js",
-    "build": "node build.js"
+    "build": "node build.js",
+    "balance": "node balance.js"
   },
   "keywords": [],
   "author": "",

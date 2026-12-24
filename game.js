@@ -52,9 +52,11 @@ let sinceImpact = Infinity,
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
   lastHit = null,
+  lastLever = null,
   slow = 0;
 function feedback(event, impulse, k, at) {
   if (quiet) return;
+  if (event === "strike") return void (lastLever = k);
   if (event === "hit") {
     lastHit = at;
     if (!reduce.matches) slow = 0.22;
@@ -477,7 +479,7 @@ function step() {
 }
 const COACH = [
   "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Donde empiezas importa: más arriba pegas plano, más abajo de canto.",
+  "Pega en el borde del tazo, nunca en el centro. Empezar más abajo tira más de canto.",
   "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
 ];
 function coach() {
@@ -494,9 +496,18 @@ function readout(flipped) {
   const o = lastShot;
   $("#read").textContent =
     (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
-    (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
+    (lastLever == null
+      ? ""
+      : (lastLever < 0.5
+          ? "Centro"
+          : lastLever < 0.74
+            ? "Casi borde"
+            : lastLever <= 1
+              ? "Borde"
+              : "Fuera") + " · ") +
+    (o.tilt < 0.55 ? "Plano" : o.tilt <= 0.92 ? "Medio canto" : "De canto") +
     " · " +
-    (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
+    (o.p < 0.5 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
     " · " +
     (lastHit
       ? flipped
@@ -543,6 +554,8 @@ function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("#stack").hidden = true;
   $("p").textContent = "";
+  // People miss too: the rival's error is already inside its numbers.
+  if (!match?.turn) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -561,7 +574,7 @@ function launch(x, z, p, a, tilt) {
       rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
-  lastHit = null;
+  lastHit = lastLever = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
     state.coach = (state.coach ?? 0) + 1;
     save();
@@ -893,7 +906,7 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu, toss } from "./rules.js";
+import { round, take, cpu, toss, scatter } from "./rules.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
 const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
@@ -1437,7 +1450,10 @@ function turnReady() {
     : "Tu turno · Desliza hacia arriba";
   if (match.turn)
     timer = setTimeout(() => {
-      const coords = game.pieces.map((b) => turn(b.translation(), yaw));
+      const coords = game.pieces.map((b) => ({
+        ...turn(b.translation(), yaw),
+        r: types[b.kind][0],
+      }));
       launch(...cpu(coords, Math.random, foe()));
     }, 850);
 }
