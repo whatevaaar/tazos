@@ -142,7 +142,10 @@ try {
   assert.equal(await page.locator(".spill .tz").count(), 3);
   // Each revealed tazo rises to full size; a tap sets it back down.
   let lifted = 0;
-  for (let round = 0; round < 14; round++) {
+  // Physics runs at the frame rate; slow machines need longer, so wait on
+  // the outcome with a deadline rather than a fixed number of rounds.
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
     if (await page.locator(".lift").count()) {
       lifted++;
       await page.waitForTimeout(800);
@@ -158,7 +161,7 @@ try {
     const down = page.locator(".spill .tz:not(.shown)");
     // A covered tazo is tapped on its visible part; click it directly.
     if (await down.count()) await down.first().dispatchEvent("click");
-    await page.waitForTimeout(1800);
+    await page.waitForTimeout(1500);
   }
   assert.equal(lifted, 3);
   assert.equal(await page.locator(".spill .tags em").count(), 3);
