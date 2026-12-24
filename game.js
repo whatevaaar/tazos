@@ -987,7 +987,7 @@ function screen(title, body, actions) {
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
-  if ($("#grid")) {
+  if ($("#grid") || $(".hero-win")) {
     actionsRoot = document.createElement("div");
     actionsRoot.className = "actions";
     panel.append(actionsRoot);
@@ -1653,6 +1653,28 @@ function results(m, r, owned) {
           list.map((d) => token(d, note(d))).join("") +
           "</div></div>"
         : "";
+  // The tazo worth looking at, as big as the vitrina: a new one first.
+  const star = m.real
+      ? (r.gained.find((d) => !owned.has(d.id)) ?? r.gained[0])
+      : a > b
+        ? m.won[0][0]
+        : null,
+    hero = star
+      ? '<div class="hero-win"><i class="front' +
+        (star.holo ? " foil" : "") +
+        (star.k === 2 ? " metal" : "") +
+        '" style="background-image:url(' +
+        url(star) +
+        ')"></i><b>' +
+        names[star.id] +
+        "</b><small>" +
+        (m.real
+          ? (owned.has(star.id) ? "" : "¡Nuevo! · ") +
+            finishName(star) +
+            " · ahora es tuyo"
+          : "De a mentís · no cambia de dueño") +
+        "</small></div>"
+      : "";
   const body = m.real
     ? "<small>" +
       (net > 0 ? "+" : "") +
@@ -1692,7 +1714,7 @@ function results(m, r, owned) {
         : a > b
           ? "Ganaste"
           : "Ganó " + foe().name,
-    body + (lead ? quote : ""),
+    hero + body + (lead ? quote : ""),
     [
       [
         m.real ? "Revancha" : "Otra",

@@ -290,6 +290,13 @@
       .actions .gold {
         flex: 1.6;
       }
+      /* Results: the rematch stays under the thumb however long the haul. */
+      section:has(.hero-win) .actions {
+        position: sticky;
+        bottom: 0;
+        padding: 10px 0 4px;
+        background: linear-gradient(#0000, var(--deep) 30%);
+      }
       .actions button {
         flex: 1;
         font-size: 15px;
@@ -621,6 +628,42 @@
         margin: 12px auto 0;
         letter-spacing: 1px;
         text-transform: uppercase;
+      }
+      .hero-win {
+        perspective: 700px;
+        text-align: center;
+        margin: 1vh 0 2vh;
+      }
+      .hero-win .front {
+        display: block;
+        width: min(58vw, 30vh);
+        aspect-ratio: 1;
+        margin: 0 auto 10px;
+        border-radius: 50%;
+        background-size: cover;
+        position: relative;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 3px var(--ink),
+          0 0 0 7px var(--sun),
+          0 0 40px #ffd34d88;
+      }
+      .hero-win .metal {
+        border: 5px solid #c7d5da;
+      }
+      .hero-win b {
+        display: block;
+        font-size: clamp(26px, 4.4vh, 38px);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .hero-win .front {
+          animation: unveil 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+        }
+      }
+      @keyframes unveil {
+        from {
+          transform: rotateY(540deg) scale(0.3);
+        }
       }
       .haul.won .face {
         box-shadow:
