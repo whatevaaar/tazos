@@ -15,7 +15,8 @@ let W,
   count = 0,
   elapsed = 0,
   texture,
-  started = false;
+  drag = null,
+  target = null;
 function resize() {
   W = cv.clientWidth;
   H = cv.clientHeight;
@@ -125,6 +126,7 @@ function render() {
   }
   list.sort((a, b) => a.b.translation().y - b.b.translation().y);
   for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
+  if (target) guide();
   if (!shot) draw(W / 2, H * 0.742, W * 0.124 * types[kind][0], kind);
 }
 function status() {
@@ -136,6 +138,8 @@ function status() {
     " / 5";
 }
 function reset() {
+  $("p").textContent = "Desliza hacia la torre y suelta";
+  drag = target = null;
   game?.w.free();
   game = lab();
   shot = null;
@@ -146,6 +150,7 @@ function reset() {
 }
 function launch(x, z, p, a) {
   if (shot) return;
+  $("p").textContent = "";
   shot = game.shoot(kind, x, z, p, a);
   elapsed = 0;
   count++;
@@ -175,6 +180,7 @@ function launch(x, z, p, a) {
       shot = null;
       fit();
       status();
+      $("p").textContent = "Desliza para otro tiro";
     } else requestAnimationFrame(frame);
     render();
   }
@@ -195,9 +201,90 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   buttons[0].click();
   $("#reset").onclick = reset;
   window.onresize = () => {
+    cancel();
     resize();
     fit();
     render();
   };
-  cv.onpointerdown = () => launch(0, 0, 0.7, 0);
+  cv.onpointerdown = (e) => {
+    if (shot || drag || !e.isPrimary || e.button !== 0) return;
+    drag = e;
+    cv.setPointerCapture(e.pointerId);
+    $("p").textContent = "Regresa al inicio para cancelar";
+  };
+  cv.onpointermove = (e) => {
+    if (e.pointerId === drag?.pointerId) {
+      update(e);
+      render();
+    }
+  };
+  cv.onpointerup = (e) => {
+    if (e.pointerId !== drag?.pointerId) return;
+    if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
+    const t = target;
+    cancel();
+    if (t)
+      launch(
+        X + (t.x - W / 2) / S,
+        Z + (t.y - H * 0.39) / (0.8 * S),
+        t.power,
+        t.angle,
+      );
+  };
+  cv.onpointercancel = cv.onlostpointercapture = (e) => {
+    if (e.pointerId === drag?.pointerId) cancel();
+  };
+  window.onblur = cancel;
+  window.onkeydown = (e) => {
+    if (e.key === "Escape") cancel();
+  };
 });
+import { aim } from "./gesture.js";
+let lastX, lastY;
+function update(e) {
+  lastX = e.clientX;
+  lastY = e.clientY;
+  target = aim(
+    e.clientX - drag.clientX,
+    drag.clientY - e.clientY,
+    e.timeStamp - drag.timeStamp,
+    W,
+    H,
+  );
+}
+function cancel() {
+  drag = target = null;
+  $("p").textContent = shot ? "" : "Desliza hacia la torre y suelta";
+  render();
+}
+function guide() {
+  const { x, y, power } = target;
+  c.save();
+  c.strokeStyle = "#ffdf68";
+  c.lineWidth = 2.5;
+  c.shadowColor = "#161a13";
+  c.shadowBlur = 4;
+  c.setLineDash([3, 8]);
+  c.beginPath();
+  c.moveTo(W / 2, H * 0.74);
+  c.lineTo(x, y);
+  c.stroke();
+  c.setLineDash([]);
+  c.beginPath();
+  c.ellipse(x, y, 18, 14, 0, 0, 7);
+  c.stroke();
+  c.lineWidth = 4;
+  c.beginPath();
+  c.arc(x, y, 4, 0, 7);
+  c.stroke();
+  c.beginPath();
+  c.arc(
+    W / 2,
+    H * 0.742,
+    W * 0.124 * types[kind][0] + 9,
+    Math.PI,
+    Math.PI * (1 + power),
+  );
+  c.stroke();
+  c.restore();
+}
