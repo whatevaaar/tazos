@@ -54,7 +54,7 @@ export const fresh = (rand = Math.random) => ({
 });
 export const crew = (rand = Math.random) =>
   Object.fromEntries(
-    ["lola", "tono", "memo"].map((who) => [
+    ["lola", "tono", "memo", "chuy"].map((who) => [
       who,
       { next: 9, bag: rivalBag(rand) },
     ]),
@@ -157,6 +157,8 @@ export function migrate(data, rand = Math.random) {
       );
   }
   if (data.version !== 2) throw Error("Versión desconocida");
+  // Rivals added later arrive with their own bag; nobody else's changes.
+  for (const [who, bag] of Object.entries(crew(rand))) data.rivals[who] ??= bag;
   return data;
 }
 export function repository(storage) {

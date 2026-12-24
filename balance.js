@@ -88,7 +88,15 @@ export const players = {
 };
 for (const who in rivals)
   players[who] = (g) => cpu([top(g)], rand, rivals[who]);
-const kinds = { novato: 0, aprendiz: 0, experto: 0, lola: 1, tono: 2, memo: 0 };
+const kinds = {
+  novato: 0,
+  aprendiz: 0,
+  experto: 0,
+  lola: 1,
+  tono: 2,
+  memo: 0,
+  chuy: 0,
+};
 
 // Per-shot capture rate across real match states (towers and spreads).
 export function skill(who, games = 40) {
@@ -302,7 +310,8 @@ if (
     lola = duel("aprendiz", "lola"),
     tono = duel("aprendiz", "tono"),
     rookie = duel("novato", "lola"),
-    pro = duel("experto", "lola");
+    pro = duel("experto", "lola"),
+    champ = duel("experto", "chuy", 80);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -316,6 +325,11 @@ if (
     rookie.chain3[1] + "/40 partidas con racha ≥3",
   );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
+  check(
+    "Chuy le pelea parejo al experto",
+    share(champ) >= 0.45 && share(champ) <= 0.6,
+    pct(share(champ)),
+  );
   for (const who in rivals)
     console.log(
       `  ${who}: ${pct(s[who].rate)} por tiro · ${s[who].flips.toFixed(2)} volteos`,

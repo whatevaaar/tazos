@@ -585,3 +585,13 @@ test("sin volteo, la lectura dice qué cambiar", () => {
     /Fuera · Medio canto · fuerte · 1 volteado ¡de rebote!/,
   );
 });
+
+test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
+  const { fresh } = await import("./collection.js");
+  const s = fresh(() => 0.4);
+  delete s.rivals.chuy;
+  const lola = JSON.stringify(s.rivals.lola);
+  const m = migrate(JSON.parse(JSON.stringify(s)), () => 0.4);
+  assert.equal(m.rivals.chuy.bag.length, 8);
+  assert.equal(JSON.stringify(m.rivals.lola), lola);
+});
