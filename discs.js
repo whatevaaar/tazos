@@ -1,5 +1,5 @@
 import * as T from "three";
-import { rotateFace, turn } from "./camera.js";
+import { rotateFace, turn, CY } from "./camera.js";
 let renderer;
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300),
@@ -75,8 +75,8 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, paint, back) {
   Object.assign(cam, {
     left: -W / 2 / S,
     right: W / 2 / S,
-    top: (H * 0.39) / S,
-    bottom: (-H * 0.61) / S,
+    top: (H * CY) / S,
+    bottom: (-H * (1 - CY)) / S,
   });
   cam.updateProjectionMatrix();
   list.forEach(({ b, i, r }, n) => {
