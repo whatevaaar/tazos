@@ -211,16 +211,23 @@ try {
   );
   await page.screenshot({ path: "partida.png" });
   // A reload in mid-flight resolves the committed shot instead of undoing it.
-  const myTurn = () =>
-    page.waitForFunction(
-      () =>
-        !document.querySelector("section").hidden ||
-        /Tu turno|Vuelves|empiezas tú/.test(
-          document.querySelector("p").innerText,
-        ),
-      null,
-      { timeout: 60000 },
-    );
+  // A dry spell may stop to ask about a new tower; keep the table as it is.
+  const myTurn = async () => {
+    for (;;) {
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("section").hidden ||
+          !document.querySelector("#ask").hidden ||
+          /Tu turno|Vuelves|empiezas tú/.test(
+            document.querySelector("p").innerText,
+          ),
+        null,
+        { timeout: 60000 },
+      );
+      if (await page.locator("#ask").isHidden()) return;
+      await tap("Así se queda");
+    }
+  };
   await myTurn();
   while (!(await read()).active) {
     await tap("Menú principal");
@@ -243,13 +250,7 @@ try {
     !after || after.turn === 1 || JSON.stringify(after.positions) !== before,
   );
   await page.screenshot({ path: "recarga.png" });
-  await page.waitForFunction(
-    () =>
-      !document.querySelector("section").hidden ||
-      /Tu turno|Vuelves/.test(document.querySelector("p").innerText),
-    null,
-    { timeout: 60000 },
-  );
+  await myTurn();
   if (!(await read()).active) {
     // "Otra" goes straight back to the table with the same stake.
     await tap("Otra");
