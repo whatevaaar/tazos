@@ -1310,28 +1310,115 @@ function openPack() {
   let opened = 0,
     scene,
     x0 = null;
-  const shown = new Set();
+  const shown = new Set(),
+    queue = [],
+    fresh = pieces.map((d) => !have.has(d.id) && !!have.add(d.id));
+  let lifted = false;
+  // Each tazo that turns face up rises to full size before it rests.
   function reveal(i) {
     if (shown.has(i)) return;
     shown.add(i);
+    queue.push(i);
+    next();
+  }
+  function next() {
+    if (lifted || !queue.length) return;
+    lifted = true;
+    const i = queue.shift();
+    lift(i, () => {
+      lifted = false;
+      label(i);
+      next();
+    });
+  }
+  function lift(i, done) {
+    const d = pieces[i],
+      special = d.holo || d.k === 2,
+      el = scene.els[i],
+      from = el.getBoundingClientRect(),
+      o = document.createElement("div");
+    o.className = "lift" + (special ? " special" : "");
+    o.innerHTML =
+      '<div class="disc' +
+      (d.k === 2 ? " metal" : "") +
+      '"><i class="front' +
+      (d.holo ? " foil" : "") +
+      '" style="background-image:url(' +
+      url(d) +
+      ')"></i></div><h2>' +
+      names[d.id] +
+      '</h2><span class="sub">' +
+      finishName(d) +
+      " · " +
+      families[family(d.id)] +
+      "</span>" +
+      (fresh[i] ? "<strong>¡Nuevo!</strong>" : "<small>Repe</small>") +
+      "<em>Toca para seguir</em>";
+    panel.append(o);
+    el.style.visibility = "hidden";
+    if (special) {
+      sound(cue("hit", 2), 0.7, 0.85);
+      navigator.vibrate?.([20, 40, 30]);
+    } else sound(cue("hit", 0), 0.4, 1.3);
+    const disc = o.querySelector(".disc"),
+      to = disc.getBoundingClientRect(),
+      start =
+        "translate(" +
+        (from.left + from.width / 2 - to.left - to.width / 2) +
+        "px," +
+        (from.top + from.height / 2 - to.top - to.height / 2) +
+        "px) scale(" +
+        from.width / to.width +
+        ")",
+      time = reduce.matches ? 0 : 650;
+    disc.animate(
+      [
+        { transform: start + " rotateY(0)" },
+        {
+          transform: "translate(0,0) scale(1.06) rotateY(330deg)",
+          offset: 0.75,
+        },
+        { transform: "translate(0,0) scale(1) rotateY(360deg)" },
+      ],
+      { duration: time, easing: "cubic-bezier(.3,.7,.4,1)" },
+    );
+    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time * 0.4 });
+    let leaving = false;
+    o.onclick = () => {
+      if (leaving) return;
+      leaving = true;
+      const back = disc.animate([{ transform: "none" }, { transform: start }], {
+        duration: time * 0.6,
+        easing: "ease-in",
+        fill: "forwards",
+      });
+      o.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: time * 0.6,
+        fill: "forwards",
+      });
+      const end = () => {
+        o.remove();
+        el.style.visibility = "";
+        done();
+      };
+      if (time) back.onfinish = end;
+      else end();
+    };
+  }
+  function label(i) {
     const d = pieces[i],
       special = d.holo || d.k === 2,
       el = scene.els[i],
       box = el.getBoundingClientRect(),
       root = $(".spill").getBoundingClientRect(),
       tag = document.createElement("em");
-    tag.innerHTML =
-      title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
+    tag.innerHTML = title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
     tag.style.left = box.left + box.width / 2 - root.left + "px";
-    tag.style.top = box.bottom - root.top + 4 + "px";
+    tag.style.top =
+      Math.min(box.bottom - root.top + 4, root.height - 40) + "px";
     $(".tags").append(tag);
     el.classList.add("shown");
     if (special) el.classList.add("special");
-    have.add(d.id);
-    if (special) {
-      sound(cue("hit", 2), 0.7, 0.85);
-      navigator.vibrate?.([20, 40, 30]);
-    } else sound(cue("hit", 0), 0.4, 1.3);
     if (++opened === pieces.length) {
       hint.textContent = testing
         ? "Fase de pruebas · sin espera de 24 h"
@@ -1361,6 +1448,13 @@ function openPack() {
     scene.els.forEach((el, i) => {
       el.onclick = () => {
         if (!shown.has(i)) scene.hop(i);
+        else if (!lifted) {
+          lifted = true;
+          lift(i, () => {
+            lifted = false;
+            next();
+          });
+        }
       };
     });
   }

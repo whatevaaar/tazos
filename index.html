@@ -1385,6 +1385,98 @@
           15px Anton,
           sans-serif;
       }
+      /* A revealed tazo rises from the floor to full size. */
+      .lift {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.8vh;
+        padding: 0 6%;
+        background: radial-gradient(
+          circle at 50% 40%,
+          #2f4a45f0,
+          #0c1413f8 72%
+        );
+        perspective: 1000px;
+        cursor: pointer;
+      }
+      .lift .disc {
+        position: relative;
+        width: min(84vw, 44vh);
+        aspect-ratio: 1;
+        transform-style: preserve-3d;
+      }
+      .lift .front {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background-size: cover;
+        box-shadow:
+          0 0 0 4px var(--ink),
+          8px 10px 0 var(--ink);
+        overflow: hidden;
+      }
+      .lift .metal .front {
+        border: 7px solid #c7d5da;
+      }
+      .lift.special .disc:before {
+        content: "";
+        position: absolute;
+        inset: -20%;
+        border-radius: 50%;
+        background: repeating-conic-gradient(
+          #ffd34d55 0 8deg,
+          #fff0 8deg 22deg
+        );
+        transform: translateZ(-2px);
+        animation: rays 3s linear infinite;
+      }
+      .lift h2 {
+        margin: 2.5vh 0 0;
+        color: #ffd34d;
+        font:
+          clamp(36px, 6.5vh, 60px)/1 Anton,
+          sans-serif;
+        transform: skew(-8deg) rotate(-4deg);
+        text-shadow:
+          3px 4px #b63c1f,
+          5px 7px #0c1816;
+      }
+      .lift .sub {
+        margin: 0.6vh 0 0;
+        font:
+          700 17px "Barlow Condensed",
+          sans-serif;
+      }
+      .lift strong {
+        color: #ffd34d;
+        font:
+          28px Anton,
+          sans-serif;
+        letter-spacing: 1px;
+      }
+      .lift small {
+        font:
+          700 15px "Barlow Condensed",
+          sans-serif;
+        opacity: 0.75;
+      }
+      .lift em {
+        position: absolute;
+        bottom: max(4vh, env(safe-area-inset-bottom));
+        font-style: normal;
+        font-size: 13px;
+        opacity: 0.6;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .lift strong {
+          animation: deal 0.4s 0.5s backwards;
+        }
+      }
       @media (prefers-reduced-motion: no-preference) {
         .spill .tags em {
           animation: deal 0.35s backwards;
