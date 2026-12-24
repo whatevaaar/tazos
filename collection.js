@@ -23,16 +23,54 @@ export const names = [
   "Quimera",
   "Pegaso",
   "Escila",
+  // Gen II: IDs 24–47, append-only.
+  "Devoralunas",
+  "Ojo Infinito",
+  "Dios Ciego",
+  "Sinrostro",
+  "Carne Estelar",
+  "El Durmiente",
+  "La Grieta",
+  "Hilandero",
+  "Kraken",
+  "Leviatán",
+  "Serpiente Marina",
+  "Pez Diablo",
+  "Calamar Colosal",
+  "Sirena Abisal",
+  "Cangrejo Fantasma",
+  "Medusa Abisal",
+  "Kappa",
+  "Tengu",
+  "Oni",
+  "Kitsune",
+  "Nekomata",
+  "Rokurokubi",
+  "Karakasa",
+  "Yuki-onna",
 ];
 export const families = [
   "Críptidos",
   "Invasores extraterrestres",
   "Mitología griega",
+  "Horrores Cósmicos",
+  "Abisales",
+  "Yōkai",
 ];
-// IDs 0–11 and 12–23 are both grouped four per family.
-export const family = (id) => (id % 12) >> 2;
-export const members = (f) =>
-  [0, 1, 2, 3].flatMap((i) => [f * 4 + i, 12 + f * 4 + i]);
+// Who belongs where, in album order. A fixed table, never a formula, so a
+// new generation never moves a saved tazo to another page. Append only.
+export const roster = [
+  [0, 12, 1, 13, 2, 14, 3, 15],
+  [4, 16, 5, 17, 6, 18, 7, 19],
+  [8, 20, 9, 21, 10, 22, 11, 23],
+  [24, 25, 26, 27, 28, 29, 30, 31],
+  [32, 33, 34, 35, 36, 37, 38, 39],
+  [40, 41, 42, 43, 44, 45, 46, 47],
+];
+const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
+const where = new Map(home);
+export const family = (id) => where.get(id);
+export const members = (f) => roster[f];
 // Finishes in album order: plástico, holográfico, jumbo, metálico.
 export const finish4 = (d) => (d.holo ? 1 : d.k === 0 ? 0 : d.k + 1);
 // A repe has a twin of the same character and finish; an único is the only copy of its character.

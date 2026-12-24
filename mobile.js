@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
+import { family, members } from "./collection.js";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -140,8 +141,8 @@ try {
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });
   const newest = (await read()).bag.at(-1),
-    f = (newest.id % 12) >> 2,
-    slot = 2 * ((newest.id % 12) % 4) + (newest.id >= 12 ? 1 : 0);
+    f = family(newest.id),
+    slot = members(f).indexOf(newest.id);
   await page.locator(".tab").nth(f).tap();
   assert.equal(await page.locator("#grid button").count(), 8);
   await page.locator("#grid button").nth(slot).tap();
