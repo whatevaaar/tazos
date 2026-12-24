@@ -442,8 +442,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 5);
 });
 import { names, roll } from "./collection.js";
-test("24 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 24);
+test("48 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 48);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -594,4 +594,21 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   const m = migrate(JSON.parse(JSON.stringify(s)), () => 0.4);
   assert.equal(m.rivals.chuy.bag.length, 8);
   assert.equal(JSON.stringify(m.rivals.lola), lola);
+});
+
+test("Gen II: seis familias de ocho y los de Gen I no se mueven", async () => {
+  const { roster, family, members, names, families } =
+    await import("./collection.js");
+  assert.equal(names.length, 48);
+  assert.equal(families.length, 6);
+  const all = roster.flat().sort((a, b) => a - b);
+  assert.deepEqual(all, [...Array(48).keys()]);
+  for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
+  // The old formula, frozen: a saved Gen I tazo stays on its page.
+  for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
+  for (let id = 24; id < 48; id++)
+    assert.equal(family(id), 3 + ((id - 24) >> 3));
+  assert.equal(new Set(names).size, 48);
+  // Printed on the art itself; Gen I keeps the plain Medusa.
+  assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
