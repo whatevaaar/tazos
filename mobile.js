@@ -146,10 +146,18 @@ try {
   await page.locator(".tab").nth(f).tap();
   assert.equal(await page.locator("#grid button").count(), 8);
   await page.locator("#grid button").nth(slot).tap();
-  if (await page.getByText("Elige uno para verlo", { exact: false }).count())
-    await page.locator("#grid button").last().tap();
+  // Vitrina: the newest copy carries its story; pick it and throw with it.
+  await page
+    .locator(".copies button", { hasText: "Salió en un sobre" })
+    .last()
+    .tap();
+  assert.ok(
+    (await page.locator(".vitrina .disc").boundingBox()).width >= 0.7 * 320 ||
+      (await page.locator(".vitrina .disc").boundingBox()).width >= 0.38 * 568,
+  );
   await page.screenshot({ path: "inspeccion.png" });
-  await tap("Usar como lanzador");
+  await tap("Lanzar con este");
+  await tap("Volver al álbum");
   const chosen = await read();
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");

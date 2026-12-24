@@ -1014,6 +1014,8 @@ import {
   fresh,
   offer,
   stock,
+  roster,
+  provenance,
 } from "./collection.js";
 let state,
   store,
@@ -1118,41 +1120,115 @@ function fly(d, [x, y], size, who, delay) {
     { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
   ).onfinish = end;
 }
-function inspect(d) {
+// Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
+// its family's back; every copy says where it came from.
+const finishName = (d) => (d.holo ? "Holográfico" : materials[d.k]);
+function inspect(d, flipped = false) {
+  const id = d.id,
+    copies = state.bag
+      .filter((o) => o.id === id)
+      .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
+    shelf = roster.flat().filter((n) => owned().has(n)),
+    at = shelf.indexOf(id),
+    go = (step) => {
+      const next = shelf[(at + step + shelf.length) % shelf.length];
+      inspect(state.bag.find((o) => o.id === next));
+    };
   screen(
-    names[d.id],
-    '<div id="inspect">' +
-      token(d) +
-      "</div><small>Gen " +
-      (d.id < 24 ? "I" : "II") +
+    names[id],
+    '<div id="inspect" class="vitrina"><div class="disc' +
+      (d.k === 2 ? " metal" : "") +
+      '"><i class="front' +
+      (d.holo ? " foil" : "") +
+      '" style="background-image:url(' +
+      url(d) +
+      ')"></i><i class="back" style="background-image:url(' +
+      backs[family(id)].src +
+      ')"></i></div></div><div class="shelf"><button class="prev" aria-label="Anterior">‹</button><small>#' +
+      (id + 1) +
       " · " +
-      families[family(d.id)] +
-      "</small>",
+      families[family(id)] +
+      " · Gen " +
+      (id < 24 ? "I" : "II") +
+      "<br>Arrastra para darle la vuelta</small>" +
+      '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
+      copies
+        .map(
+          (o) =>
+            '<button data-uid="' +
+            o.uid +
+            '" class="' +
+            (o === d ? "on" : "") +
+            '"><span class="fin">' +
+            finishName(o) +
+            (o.uid === state.launcher ? " · ✓ Lanzador" : "") +
+            '</span><span class="from">' +
+            provenance(o, rivals) +
+            "</span></button>",
+        )
+        .join("") +
+      "</div>",
     [
-      [
-        "Usar como lanzador",
-        () => {
-          state.launcher = d.uid;
-          save();
-          collection(family(d.id));
-        },
-        "gold",
-      ],
-      ["Volver al álbum", () => collection(family(d.id))],
+      d.uid === state.launcher
+        ? ["Es tu lanzador", () => {}, "later"]
+        : [
+            "Lanzar con este",
+            () => {
+              state.launcher = d.uid;
+              save();
+              inspect(d, turned);
+            },
+            "gold",
+          ],
+      ["Volver al álbum", () => collection(family(id))],
     ],
   );
-  const v = $("#inspect .face");
-  v.onpointerdown = (e) => v.setPointerCapture(e.pointerId);
-  v.onpointermove = (e) => {
-    if (v.hasPointerCapture(e.pointerId))
-      v.style.transform =
-        "perspective(450px) rotateY(" +
-        (e.clientX / innerWidth - 0.5) * 110 +
-        "deg) rotateZ(" +
-        (e.clientY / innerHeight - 0.45) * 60 +
-        "deg)";
+  panel.querySelector(".prev").onclick = () => go(-1);
+  panel.querySelector(".next").onclick = () => go(1);
+  panel.querySelector(".prev").hidden = panel.querySelector(".next").hidden =
+    shelf.length < 2;
+  panel.querySelectorAll(".copies button").forEach(
+    (b) =>
+      (b.onclick = () =>
+        inspect(
+          copies.find((o) => o.uid === +b.dataset.uid),
+          turned,
+        )),
+  );
+  // Turn with the finger; let go and it settles on whichever side faces you.
+  const disc = panel.querySelector(".disc");
+  let turned = flipped,
+    angle = flipped ? 180 : 0,
+    from = null,
+    moved = 0;
+  const show = (a, tilt = 0) => {
+    disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
+    disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
   };
-  v.onlostpointercapture = () => (v.style.transform = "");
+  show(angle);
+  disc.onpointerdown = (e) => {
+    disc.setPointerCapture(e.pointerId);
+    from = { x: e.clientX, y: e.clientY, a: angle };
+    moved = 0;
+    disc.classList.add("held");
+  };
+  disc.onpointermove = (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x,
+      dy = e.clientY - from.y;
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+    angle = from.a + dx * 0.8;
+    show(angle, Math.max(-25, Math.min(25, -dy * 0.25)));
+  };
+  disc.onlostpointercapture = () => {
+    if (!from) return;
+    // A tap turns it over; a drag keeps the nearest side.
+    angle = moved < 6 ? from.a + 180 : Math.round(angle / 180) * 180;
+    turned = Math.round(angle / 180) % 2 !== 0;
+    from = null;
+    disc.classList.remove("held");
+    show(angle);
+  };
 }
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
@@ -1344,31 +1420,8 @@ function collection(f = 0) {
         (copies.length > 1
           ? '<span class="count">×' + copies.length + "</span>"
           : "");
-      b.onclick = () =>
-        copies.length === 1 ? inspect(copies[0]) : variants(id);
+      b.onclick = () => inspect(best);
     }
-    $("#grid").append(b);
-  }
-}
-function variants(id) {
-  screen(
-    names[id],
-    '<small>Elige uno para verlo o usarlo de lanzador</small><div id="grid"></div>',
-    [["Volver al álbum", () => collection(family(id))]],
-  );
-  for (const d of state.bag.filter((d) => d.id === id)) {
-    const b = document.createElement("button"),
-      tag = label(state.bag, d);
-    b.innerHTML =
-      token(d) +
-      (state.launcher === d.uid
-        ? "✓ Lanzador"
-        : d.safe
-          ? "Inicial protegido"
-          : tag === "repe"
-            ? "Repe"
-            : "");
-    b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }

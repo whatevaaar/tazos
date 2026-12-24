@@ -612,3 +612,32 @@ test("Gen II: seis familias de ocho y los de Gen I no se mueven", async () => {
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
+
+test("cada tazo recuerda de dónde salió", async () => {
+  const { fresh, pack, finish, provenance } = await import("./collection.js");
+  const s = fresh(() => 0.4);
+  assert.equal(provenance(s.bag[0], rivals), "De los primeros cinco");
+  const [card] = pack(s, Date.UTC(2026, 11, 24, 18), true);
+  assert.match(provenance(card, rivals), /^Salió en un sobre · 24 dic/);
+  // A tazo Lola had taken from you comes back as recovered.
+  s.active = {
+    real: true,
+    rival: "lola",
+    won: [
+      [
+        { id: 3, k: 0, rid: 1, from: "you" },
+        { id: 5, k: 1, rid: 2 },
+      ],
+      [],
+    ],
+    table: [],
+  };
+  s.rivals.lola.bag.push(...s.active.won[0]);
+  const r = finish(s, false, Date.UTC(2026, 11, 24, 18));
+  assert.match(provenance(r.gained[0], rivals), /^Se lo recuperaste a Lola/);
+  assert.match(
+    provenance(r.gained[1], rivals),
+    /^Se lo ganaste a Lola · 24 dic/,
+  );
+  assert.equal(provenance({ id: 1, k: 0 }, rivals), "De tu colección");
+});

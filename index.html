@@ -415,9 +415,95 @@
           transform: translateY(40px) rotate(-18deg);
         }
       }
-      #inspect .face {
-        width: min(60vw, 34vh);
+      .vitrina {
+        perspective: 900px;
+        margin: 1vh auto 0;
+      }
+      .vitrina .disc {
+        position: relative;
+        width: min(84vw, 40vh);
+        aspect-ratio: 1;
+        margin: 0 auto;
+        transform-style: preserve-3d;
+        transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
         touch-action: none;
+        cursor: grab;
+      }
+      .vitrina .disc.held {
+        transition: none;
+      }
+      .vitrina .front,
+      .vitrina .back {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background-size: cover;
+        backface-visibility: hidden;
+        box-shadow:
+          0 0 0 3px var(--ink),
+          6px 8px 0 var(--ink);
+        overflow: hidden;
+      }
+      .vitrina .back {
+        transform: rotateY(180deg);
+      }
+      .vitrina .metal .front,
+      .vitrina .metal .back {
+        border: 6px solid #c7d5da;
+      }
+      .vitrina .foil:after {
+        animation: none;
+        background-position: var(--shine, 30%);
+      }
+      .shelf {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 2vh 0 1vh;
+      }
+      .shelf small {
+        flex: 1;
+        text-align: center;
+        line-height: 1.4;
+      }
+      .shelf button {
+        width: 48px;
+        min-height: 48px;
+        margin: 0;
+        font-size: 28px;
+        line-height: 1;
+      }
+      .copies {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 1vh;
+      }
+      .copies button {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        min-height: 44px;
+        padding: 6px 12px;
+        text-align: left;
+        font:
+          600 13px "Barlow Condensed",
+          sans-serif;
+      }
+      .copies .fin {
+        font-weight: 800;
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .copies .from {
+        font-weight: 500;
+        opacity: 0.85;
+        text-align: right;
+      }
+      .copies .on {
+        background: #ffd34d;
+        color: #142524;
       }
       #grid {
         grid-template-columns: repeat(3, 1fr);
