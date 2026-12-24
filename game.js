@@ -88,6 +88,7 @@ import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
+import { pour } from "./pack.js";
 let held;
 import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
@@ -1277,26 +1278,23 @@ function wait() {
     m = total % 60;
   return h ? h + " h " + m + " min" : m + " min";
 }
+let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
 function openPack() {
   const have = owned(),
     pieces = pack(state, Date.now(), testing);
   if (!pieces.length) return home();
   save();
-  const card = (d, i) =>
-    '<button class="card" data-i="' +
-    i +
-    '"><span class="inner"><i class="face back" style="background-image:url(' +
-    backs[family(d.id)].src +
-    ')"></i>' +
-    face(d).replace('class="face', 'class="face front') +
-    "</span><em></em></button>";
+  const logos = [0, 2, 4]
+    .map((f) => '<i style="background-image:url(' + backs[f].src + ')"></i>')
+    .join("");
   screen(
     "Tu sobre",
-    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>3 piezas</small></div></div>' +
-      '<div class="reveal cards" hidden>' +
-      pieces.map((d, i) => card(d, i)).join("") +
-      "</div><small class=hint>Toca el sobre para abrirlo</small>",
+    '<div class="spill"><div class="plane"></div>' +
+      '<div class="packet"><div class="strip"><span class="rip"></span></div><div class="body"><span class="logos">' +
+      logos +
+      "</span><b>TAZOS</b><small>3 piezas · Gen I · II</small></div></div>" +
+      '<div class="tags"></div></div><small class=hint>Desliza el dedo sobre la tira para romperlo</small>',
     [
       ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
@@ -1304,42 +1302,98 @@ function openPack() {
   );
   const actions = [...panel.querySelectorAll(":scope > button")];
   actions.forEach((el) => (el.hidden = true));
-  let open = 0;
-  $(".packet").onclick = () => {
-    $(".packet").classList.add("torn");
+  const packet = $(".packet"),
+    hint = $(".hint");
+  // The same concrete as the table.
+  floor ??= "url(" + texture.toDataURL("image/jpeg", 0.8) + ")";
+  $(".plane").style.setProperty("--floor", floor);
+  let opened = 0,
+    scene,
+    x0 = null;
+  const shown = new Set();
+  function reveal(i) {
+    if (shown.has(i)) return;
+    shown.add(i);
+    const d = pieces[i],
+      special = d.holo || d.k === 2,
+      el = scene.els[i],
+      box = el.getBoundingClientRect(),
+      root = $(".spill").getBoundingClientRect(),
+      tag = document.createElement("em");
+    tag.innerHTML =
+      title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
+    tag.style.left = box.left + box.width / 2 - root.left + "px";
+    tag.style.top = box.bottom - root.top + 4 + "px";
+    $(".tags").append(tag);
+    el.classList.add("shown");
+    if (special) el.classList.add("special");
+    have.add(d.id);
+    if (special) {
+      sound(cue("hit", 2), 0.7, 0.85);
+      navigator.vibrate?.([20, 40, 30]);
+    } else sound(cue("hit", 0), 0.4, 1.3);
+    if (++opened === pieces.length) {
+      hint.textContent = testing
+        ? "Fase de pruebas · sin espera de 24 h"
+        : "El próximo sobre llega en 24 h";
+      actions.forEach((b) => (b.hidden = false));
+    }
+  }
+  function pourOut() {
+    scene = pour(
+      $(".plane"),
+      pieces.map((d) => ({
+        kind: d.k,
+        r: types[d.k][0],
+        front: url(d),
+        back: backs[family(d.id)].src,
+        metal: d.k === 2,
+        holo: d.holo,
+      })),
+      {
+        instant: reduce.matches,
+        onImpact: (i, v) => sound(cue("hit", 0), Math.min(0.5, v / 40), 1.4),
+        // Whatever lands face up is revealed by the fall itself.
+        onFace: reveal,
+      },
+    );
+    hint.textContent = "Toca cada tazo para voltearlo";
+    scene.els.forEach((el, i) => {
+      el.onclick = () => {
+        if (!shown.has(i)) scene.hop(i);
+      };
+    });
+  }
+  function tear() {
+    if (packet.classList.contains("torn")) return;
+    packet.classList.add("torn");
     sound(cue("slide"), 0.5, 1.2);
     navigator.vibrate?.(15);
-    setTimeout(
-      () => {
-        $(".packet").hidden = true;
-        $(".cards").hidden = false;
-        $(".hint").textContent = "Voltea cada tazo";
-      },
-      reduce.matches ? 0 : 420,
-    );
+    hint.textContent = "";
+    const wait = reduce.matches ? 0 : 380;
+    setTimeout(() => packet.classList.add("pour"), wait);
+    setTimeout(pourOut, wait * 1.6);
+    setTimeout(() => (packet.hidden = true), wait * 2.6);
+  }
+  // Drag along the strip to rip it; a plain tap tears it too.
+  packet.onpointerdown = (e) => {
+    x0 = e.clientX;
+    packet.setPointerCapture(e.pointerId);
   };
-  panel.querySelectorAll(".card").forEach((el) => {
-    el.onclick = () => {
-      if (el.classList.contains("open")) return;
-      const d = pieces[+el.dataset.i],
-        special = d.holo || d.k === 2;
-      el.classList.add("open");
-      if (special) el.classList.add("special");
-      el.querySelector("em").innerHTML =
-        title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
-      have.add(d.id);
-      if (special) {
-        sound(cue("hit", 2), 0.7, 0.85);
-        navigator.vibrate?.([20, 40, 30]);
-      } else sound(cue("hit", 0), 0.4, 1.3);
-      if (++open === pieces.length) {
-        $(".hint").textContent = testing
-          ? "Fase de pruebas · sin espera de 24 h"
-          : "El próximo sobre llega en 24 h";
-        actions.forEach((b) => (b.hidden = false));
-      }
-    };
-  });
+  packet.onpointermove = (e) => {
+    if (x0 == null) return;
+    const rip = Math.min(1, Math.abs(e.clientX - x0) / packet.offsetWidth);
+    packet.style.setProperty("--rip", rip);
+    if (rip > 0.55) {
+      x0 = null;
+      tear();
+    }
+  };
+  packet.onpointerup = packet.onpointercancel = (e) => {
+    if (x0 != null && Math.abs(e.clientX - x0) < 8) tear();
+    else packet.style.setProperty("--rip", 0);
+    x0 = null;
+  };
 }
 const shades = new Map();
 function silhouette(id) {

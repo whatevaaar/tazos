@@ -134,9 +134,16 @@ try {
   assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
   await page.locator(".packet").tap();
-  await page.waitForTimeout(500);
-  for (const card of await page.locator(".card").all()) await card.tap();
-  await page.waitForTimeout(700);
+  // The tazos fall onto the floor; tap the ones still face down until all show.
+  await page.waitForTimeout(2500);
+  assert.equal(await page.locator(".spill .tz").count(), 3);
+  for (let round = 0; round < 6; round++) {
+    if ((await page.locator(".spill .tags em").count()) === 3) break;
+    for (const tz of await page.locator(".spill .tz:not(.shown)").all())
+      await tz.tap({ force: true }).catch(() => {});
+    await page.waitForTimeout(2200);
+  }
+  assert.equal(await page.locator(".spill .tags em").count(), 3);
   await page.screenshot({ path: "sobre.png" });
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });
