@@ -55,10 +55,15 @@ let quiet = false,
   rivalGo = null,
   lastHit = null,
   lastLever = null,
+  lastStruck = null,
   slow = 0;
 function feedback(event, impulse, k, at) {
   if (quiet) return;
-  if (event === "strike") return void (lastLever = k);
+  if (event === "strike") {
+    lastLever = k;
+    lastStruck = at;
+    return;
+  }
   if (event === "hit") {
     lastHit = at;
     if (!reduce.matches) slow = 0.22;
@@ -84,7 +89,7 @@ let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
 let held;
-import { lab, ready, dt, types, normal } from "./physics.js";
+import { lab, ready, dt, types, normal, TILT, FORCE } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -485,7 +490,7 @@ function step() {
 }
 const COACH = [
   "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Pega en el borde del tazo, nunca en el centro. Empezar más abajo tira más de canto.",
+  "Pega en el borde del tazo, nunca en el centro. Deja las dos marcas en verde: canto a la derecha, fuerza a la izquierda.",
   "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
 ];
 function coach() {
@@ -500,26 +505,21 @@ let lastShot = null;
 function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
-  $("#read").textContent =
-    (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
-    (lastLever == null
-      ? ""
-      : (lastLever < 0.5
-          ? "Centro"
-          : lastLever < 0.74
-            ? "Casi borde"
-            : lastLever <= 1
-              ? "Borde"
-              : "Fuera") + " · ") +
-    (o.tilt < 0.55 ? "Plano" : o.tilt <= 0.92 ? "Medio canto" : "De canto") +
-    " · " +
-    (o.p < 0.5 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
-    " · " +
-    (lastHit
-      ? flipped
-        ? flipped + (flipped > 1 ? " volteados" : " volteado")
-        : "sin volteo"
-      : "no tocó la torre");
+  const [line, hint] = describe({
+    who: match ? (o.who ? foe().name.toUpperCase() : "TÚ") : "",
+    lever: lastLever,
+    t: o.tilt,
+    p: o.p,
+    touched: !!lastHit,
+    flipped,
+    // Something turned, but not the piece the shot actually read.
+    rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
+  }).split(": ");
+  // The shot on one line, what to change on its own line below.
+  const el = $("#read"),
+    em = document.createElement("em");
+  em.textContent = hint ?? "";
+  el.replaceChildren(line, ...(hint ? [em] : []));
 }
 let challenge = null;
 function land() {
@@ -580,7 +580,7 @@ function launch(x, z, p, a, tilt) {
       rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
-  lastHit = lastLever = null;
+  lastHit = lastLever = lastStruck = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
     state.coach = (state.coach ?? 0) + 1;
     save();
@@ -841,29 +841,70 @@ function chalk([x, y]) {
   c.restore();
 }
 // Where the thumb started sets the tilt: higher is flatter.
-function gauge() {
-  const x = Math.min(W - 30, origin() + W * 0.124 * types[kind][0] + 34),
-    top = H * 0.655,
-    bottom = H * 0.8,
-    f = (hand.tilt - 0.14) / 1.1,
-    y = top + (bottom - top) * f;
+// Inked vertical scale: bands for the good stretch, a marker for the hand.
+function meter(x, top, bottom, f, bands, labels) {
+  const y = (v) => top + (bottom - top) * v;
   c.save();
-  c.strokeStyle = "#fff4d580";
-  c.lineWidth = 2;
+  c.lineCap = "round";
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 9;
   c.beginPath();
   c.moveTo(x, top);
   c.lineTo(x, bottom);
   c.stroke();
+  c.strokeStyle = "#f6ead0";
+  c.lineWidth = 4;
+  c.stroke();
+  for (const [from, to, color] of bands) {
+    c.strokeStyle = color;
+    c.beginPath();
+    c.moveTo(x, y(from));
+    c.lineTo(x, y(to));
+    c.stroke();
+  }
   c.fillStyle = "#ffd34d";
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 3;
   c.beginPath();
-  c.arc(x, y, 6, 0, 7);
+  c.arc(x, y(Math.min(1, Math.max(0, f))), 7, 0, 7);
   c.fill();
-  c.font = "bold 10px system-ui";
+  c.stroke();
+  c.font = "800 11px 'Barlow Condensed', sans-serif";
   c.textAlign = "center";
-  c.fillStyle = "#fff4d5";
-  c.fillText("PLANO", x, top - 6);
-  c.fillText("CANTO", x, bottom + 14);
+  c.fillStyle = "#f6ead0";
+  c.shadowColor = "#16130f";
+  c.shadowOffsetX = c.shadowOffsetY = 1.5;
+  c.fillText(labels[0], x, top - 9);
+  c.fillText(labels[1], x, bottom + 17);
   c.restore();
+}
+// Where the thumb started sets the tilt; how fast it moves sets the force.
+function gauge() {
+  const r = S * types[kind][0],
+    top = H * 0.655,
+    bottom = H * 0.8,
+    tf = (v) => (v - 0.14) / 1.1;
+  meter(
+    Math.min(W - 24, origin() + r + 30),
+    top,
+    bottom,
+    tf(hand.tilt),
+    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
+    ["PLANO", "CANTO"],
+  );
+  // Force reads bottom (soft) to top (hard): green bites, red gambles.
+  const pf = (v) => 1 - (v - 0.24) / 0.76;
+  meter(
+    Math.max(24, origin() - r - 30),
+    top,
+    bottom,
+    pf(target?.power ?? 0.24),
+    [
+      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
+      [pf(1), pf(0.75), "#e2552b"],
+    ],
+    ["FUERTE", "SUAVE"],
+  );
 }
 function guide() {
   const { x, y, power } = target;
@@ -922,6 +963,7 @@ function guide() {
   c.restore();
 }
 import { round, take, cpu, toss, scatter } from "./rules.js";
+import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
 const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
@@ -1081,7 +1123,9 @@ function inspect(d) {
     names[d.id],
     '<div id="inspect">' +
       token(d) +
-      "</div><small>Gen I · " +
+      "</div><small>Gen " +
+      (d.id < 24 ? "I" : "II") +
+      " · " +
       families[family(d.id)] +
       "</small>",
     [
@@ -1113,6 +1157,11 @@ function inspect(d) {
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
+function warm() {
+  state.warmed = true;
+  save();
+  board();
+}
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
@@ -1123,7 +1172,7 @@ function home() {
   }
   screen(
     "TAZOS",
-    "<small>GEN I　/　LA BANQUETA " +
+    "<small>GEN I · II　/　LA BANQUETA " +
       warning +
       '</small><div class="hero">' +
       [7, 0, 9]
@@ -1131,13 +1180,15 @@ function home() {
         .join("") +
       "</div>",
     [
-      ["De a mentís", () => prepare(false), "gold"],
+      // First time here, the warm-up leads: it is where the throw is taught.
+      ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
+      ["De a mentís", () => prepare(false), state.warmed ? "gold" : ""],
       ["De a devis", () => prepare(true)],
-      ["Álbum · " + owned().size + "/24", () => collection()],
+      ["Álbum · " + owned().size + "/" + names.length, () => collection()],
       wait()
         ? ["Sobre en " + wait(), () => {}, "later"]
         : ["Abrir sobre gratis", openPack],
-      ["Calentar", () => board()],
+      ...(state.warmed ? [["Calentar", warm]] : []),
     ],
   );
 }
@@ -1167,7 +1218,7 @@ function openPack() {
     "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>3 piezas</small></div></div>' +
       '<div class="reveal cards" hidden>' +
       pieces.map((d, i) => card(d, i)).join("") +
       "</div><small class=hint>Toca el sobre para abrirlo</small>",
@@ -1319,13 +1370,22 @@ function variants(id) {
     $("#grid").append(b);
   }
 }
-function prepare(real, again = false) {
+// quick: practice rematch straight to the table with the same stake.
+function prepare(real, again = false, quick = false) {
   const rank = (d) =>
     d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
   const pool = state.bag
     .filter((d) => d.uid !== state.launcher)
     .sort((a, b) => rank(a) - rank(b));
-  let mine = [];
+  // Practice remembers your last three; a real stake always starts empty.
+  const kept = real
+    ? []
+    : (state.practice ?? [])
+        .map((uid) => pool.find((d) => d.uid === uid))
+        .filter(Boolean);
+  let mine = real
+    ? []
+    : [...kept, ...pool.filter((d) => !kept.includes(d))].slice(0, 3);
   match = null;
   state.foe ??= "lola";
   for (const who in rivals) stock(state, who);
@@ -1379,6 +1439,7 @@ function prepare(real, again = false) {
           "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
+            if (!real) state.practice = mine.map((d) => d.uid);
             state.active = match = round(
               mine,
               offer(state, mine, state.foe),
@@ -1399,6 +1460,10 @@ function prepare(real, again = false) {
       ],
     );
     panel.querySelector(".gold").disabled = mine.length !== 3;
+    if (quick && mine.length === 3) {
+      quick = false;
+      return panel.querySelector(".gold").click();
+    }
     panel.querySelectorAll(".foes button").forEach(
       (b) =>
         (b.onclick = () => {
@@ -1574,7 +1639,11 @@ function results(m, r, owned) {
           : "Ganó " + foe().name,
     body + (lead ? quote : ""),
     [
-      [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
+      [
+        m.real ? "Revancha" : "Otra",
+        () => prepare(m.real, m.real, !m.real),
+        "gold",
+      ],
       ["Menú principal", home],
     ],
   );

@@ -1,4 +1,4 @@
-// Gen I expansion fronts (IDs 12–23, append-only) and one back per family.
+// Fronts for IDs 12 onward (append-only) and one back per family.
 import nessie from "./assets/gen1/fronts/nessie.webp";
 import jersey from "./assets/gen1/fronts/jersey-devil.webp";
 import mokele from "./assets/gen1/fronts/mokele-mbembe.webp";
@@ -14,6 +14,33 @@ import escila from "./assets/gen1/fronts/escila.webp";
 import criptidos from "./assets/gen1/backs/criptidos.webp";
 import invasores from "./assets/gen1/backs/invasores.webp";
 import mitologia from "./assets/gen1/backs/mitologia.webp";
+import g2devoralunas from "./assets/gen2/fronts/devoralunas.webp";
+import g2ojoInfinito from "./assets/gen2/fronts/ojo-infinito.webp";
+import g2diosCiego from "./assets/gen2/fronts/dios-ciego.webp";
+import g2sinrostro from "./assets/gen2/fronts/sinrostro.webp";
+import g2carneEstelar from "./assets/gen2/fronts/carne-estelar.webp";
+import g2elDurmiente from "./assets/gen2/fronts/el-durmiente.webp";
+import g2laGrieta from "./assets/gen2/fronts/la-grieta.webp";
+import g2hilandero from "./assets/gen2/fronts/hilandero.webp";
+import g2kraken from "./assets/gen2/fronts/kraken.webp";
+import g2leviatan from "./assets/gen2/fronts/leviatan.webp";
+import g2serpienteMarina from "./assets/gen2/fronts/serpiente-marina.webp";
+import g2pezDiablo from "./assets/gen2/fronts/pez-diablo.webp";
+import g2calamarColosal from "./assets/gen2/fronts/calamar-colosal.webp";
+import g2sirenaAbisal from "./assets/gen2/fronts/sirena-abisal.webp";
+import g2cangrejoFantasma from "./assets/gen2/fronts/cangrejo-fantasma.webp";
+import g2medusaAbisal from "./assets/gen2/fronts/medusa-abisal.webp";
+import g2kappa from "./assets/gen2/fronts/kappa.webp";
+import g2tengu from "./assets/gen2/fronts/tengu.webp";
+import g2oni from "./assets/gen2/fronts/oni.webp";
+import g2kitsune from "./assets/gen2/fronts/kitsune.webp";
+import g2nekomata from "./assets/gen2/fronts/nekomata.webp";
+import g2rokurokubi from "./assets/gen2/fronts/rokurokubi.webp";
+import g2karakasa from "./assets/gen2/fronts/karakasa.webp";
+import g2yukiOnna from "./assets/gen2/fronts/yuki-onna.webp";
+import b2horroresCosmicos from "./assets/gen2/backs/horrores-cosmicos.webp";
+import b2abisales from "./assets/gen2/backs/abisales.webp";
+import b2yokai from "./assets/gen2/backs/yokai.webp";
 const load = (src) => {
   const i = new Image();
   i.src = src;
@@ -32,6 +59,37 @@ export const fronts = [
   quimera,
   pegaso,
   escila,
+  g2devoralunas,
+  g2ojoInfinito,
+  g2diosCiego,
+  g2sinrostro,
+  g2carneEstelar,
+  g2elDurmiente,
+  g2laGrieta,
+  g2hilandero,
+  g2kraken,
+  g2leviatan,
+  g2serpienteMarina,
+  g2pezDiablo,
+  g2calamarColosal,
+  g2sirenaAbisal,
+  g2cangrejoFantasma,
+  g2medusaAbisal,
+  g2kappa,
+  g2tengu,
+  g2oni,
+  g2kitsune,
+  g2nekomata,
+  g2rokurokubi,
+  g2karakasa,
+  g2yukiOnna,
 ].map(load);
-export const backs = [criptidos, invasores, mitologia].map(load);
+export const backs = [
+  criptidos,
+  invasores,
+  mitologia,
+  b2horroresCosmicos,
+  b2abisales,
+  b2yokai,
+].map(load);
 export const loaded = Promise.all([...fronts, ...backs].map((i) => i.decode()));
