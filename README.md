@@ -1,17 +1,28 @@
 # Tazos
-Práctica libre en vertical. Con Node 22+, ejecuta `npm ci`, `npx playwright install chromium` y `npm test`. Abre Tazos.html sin servidor. Para recompilar usa `npm run build`.
- 
-Rapier a 240 Hz, cilindros redondeados y proyección ortográfica en Canvas. El primer contacto añade un impulso excéntrico para aproximar la flexión del plástico y separar el lanzador. El giro final se mide con la normal física. El laboratorio cuenta caras invertidas y deja todas las piezas en el suelo. No hay turnos ni inventario.
 
-Desliza hacia arriba en el campo y ajusta la mira antes de soltar. La rapidez y el recorrido controlan la fuerza. Regresa el dedo a la altura inicial para cancelar. Elige otro lanzador abajo o reinicia la torre con ↻. Se reutilizan tres ilustraciones de referencia en esta fase.
+Juego web de tazos en vertical, como en la banqueta y el recreo de los noventa.
 
-## Control de tiro 1.7
+Con Node 22+: `npm ci`, `npx playwright install chromium` y `npm test`. `npm run build` genera `Tazos.html`, que se abre sin servidor.
 
-- Arrastra horizontalmente en la mitad superior para rodear la torre.
-- Abajo, desliza primero de lado para cambiar el origen. Comienza más arriba para un golpe plano o más abajo para entrar de canto. Sube para apuntar, termina rápido para aumentar la fuerza o regresa a la altura inicial para cancelar.
-- SFX activa o silencia los efectos. La vibración depende del navegador. La preferencia de movimiento reducido desactiva la sacudida y la pausa de impacto.
-- La torre de práctica contiene un jumbo, tres plásticos y un metálico. Los discos volteados siguen en juego.
+## Cómo se juega
 
-El modelo aproxima la flexión con impulsos en el disco tocado y, si Rapier mide suficiente impulso de contacto en los cuatro pasos siguientes, en un apoyo directo. El giro final lo resuelve la simulación. La preparación interpola la pose en pantalla hasta la suelta física. La vista usa proyección ortográfica y orden de profundidad por centro.
+- **De a mentís:** nada cambia en tu colección.
+- **De a devis:** lo que volteas es tuyo. El rival (Lola, Toño o Memo) iguala cada tazo en riesgo con uno del mismo material; contra un protegido pone uno de a mentís. Los cinco iniciales y tu lanzador nunca se pierden.
+- Un volado decide quién abre. Si volteas, repites. Los tazos se quedan donde caen y solo se reapila si el rival acepta, según su carácter.
+- El tiro se guarda antes de soltarlo: recargar la página lo resuelve, no lo deshace.
+- **Calentar:** torre de práctica con tazo objetivo y racha.
+- **Álbum:** 3 familias × 8 personajes × 4 acabados (plástico, holográfico, jumbo, metálico). Un sobre gratis cada 24 h.
 
-Para repetir el barrido de 90 lanzamientos ejecuta `node balance.js`. Cada columna representa un punto de mira y cada cifra el número de volteos. No estima una tasa de éxito humana.
+## Control
+
+Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclinación (más arriba, plano; más abajo, de canto) y aparece un medidor junto al pulgar. Desliza de lado antes de subir para cambiar el origen. La rapidez final da la fuerza; regresa al inicio para cancelar. Arriba de la torre, arrastra para girar la vista.
+
+## Pruebas
+
+- `?prueba` en la URL quita la espera de 24 h de los sobres.
+- `node balance.js` repite el barrido de 90 lanzamientos (volteos por punto de mira; no es una tasa humana).
+- CI corre las pruebas de lógica y física, el recorrido móvil con Playwright y SonarCloud con quality gate.
+
+## Arquitectura
+
+Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild para un HTML autocontenido. `game.js` orquesta; `physics.js`, `gesture.js`, `camera.js`, `discs.js`, `rules.js`, `collection.js`, `rivals.js`, `art.js` y `effects.js` hacen una cosa cada uno.
