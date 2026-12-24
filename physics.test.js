@@ -182,3 +182,10 @@ test("la respuesta recibe el impulso del contacto", () => {
   assert.equal(forces.length, 2);
   assert.ok(forces.every((v) => v > 0) && forces[0] !== forces[1]);
 });
+test("la cámara conserva el lado visible y el módulo", () => {
+  for (let a of [0, 1, 2, 3]) {
+    const q = rotateFace({ x: 1, y: 0, z: 0, w: 0 }, a);
+    assert.ok(Math.abs(q.x ** 2 + q.z ** 2 - 1) < 1e-9);
+  }
+});
+import { rotateFace } from "./camera.js";

@@ -1,3 +1,7 @@
+import { discs } from "./discs.js";
+function paint(c, i) {
+  c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
+}
 import { sound, unlock, toggle } from "./effects.js";
 let freeze = 0,
   kick = 0,
@@ -185,8 +189,6 @@ function render() {
     return 0.8 * q.y + 0.6 * q.z;
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
-  for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
-  if (target) guide();
   if (!shot) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
@@ -215,8 +217,12 @@ function render() {
       ),
       true,
     );
-    draw(...project(pos), S * types[kind][0], kind, held);
+    list.push({ b: held, r: types[kind][0], i: kind });
   }
+  if (!discs(c, list, W, H, S, X, Z, yaw, paint))
+    for (let { b, r, i } of list)
+      draw(...project(b.translation()), r * S, i, b);
+  if (target) guide();
 }
 function status() {
   $("output").innerText =
