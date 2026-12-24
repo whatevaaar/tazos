@@ -106,28 +106,116 @@ function resize() {
   cv.width = W * d;
   cv.height = H * d;
   c.scale(d, d);
-  texture = document.createElement("canvas");
-  texture.width = W;
-  texture.height = H;
-  let g = texture.getContext("2d");
-  for (let i = 0; i < W * H * 0.45; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0002" : "#fff1";
-    g.fillRect(Math.random() * W, Math.random() * H, Math.random() * 2, 1);
-  }
+  texture = concrete(W, H);
 }
-function circle() {
-  const g = c;
-  g.save();
-  g.translate(W * 0.5 - X * S, H * 0.39 - Z * S * 0.8);
-  g.scale(S, S);
-  g.strokeStyle = "#fff5dd55";
+// Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+function concrete(W, H) {
+  const t = document.createElement("canvas");
+  t.width = W;
+  t.height = H;
+  const g = t.getContext("2d"),
+    base = g.createRadialGradient(
+      W * 0.45,
+      H * 0.4,
+      0,
+      W * 0.45,
+      H * 0.4,
+      H * 0.75,
+    );
+  base.addColorStop(0, "#77736a");
+  base.addColorStop(0.6, "#5c5952");
+  base.addColorStop(1, "#33312d");
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H * 0.5; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
+    g.fillRect(
+      Math.random() * W,
+      Math.random() * H,
+      1 + Math.random() * 1.5,
+      1,
+    );
+  }
   for (let i = 0; i < 14; i++) {
+    const r = 3 + Math.random() * 7;
+    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
     g.beginPath();
-    g.ellipse(0, 0, 3, 2.4, -0.06, i * 0.47, i * 0.47 + 0.37 + 0.05);
-    g.lineWidth = 1.8 / S;
+    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.fill();
+  }
+  g.strokeStyle = "#1a181530";
+  g.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    let x = Math.random() * W,
+      y = Math.random() * H;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 18; j++)
+      g.lineTo(
+        (x += (Math.random() - 0.4) * 14),
+        (y += (Math.random() - 0.5) * 10),
+      );
     g.stroke();
   }
-  g.restore();
+  return t;
+}
+// Slab joints live in the world, so they turn and slide with the view.
+function joints() {
+  c.save();
+  for (const [color, dy] of [
+    ["#00000045", 0],
+    ["#ffffff16", 1.5],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let k = -4; k <= 4; k++) {
+      const v = k * 13 + 6.5;
+      for (const [p, q] of [
+        [
+          { x: v, y: 0, z: -60 },
+          { x: v, y: 0, z: 60 },
+        ],
+        [
+          { x: -60, y: 0, z: v },
+          { x: 60, y: 0, z: v },
+        ],
+      ]) {
+        const [x1, y1] = project(p),
+          [x2, y2] = project(q);
+        c.moveTo(x1, y1 + dy);
+        c.lineTo(x2, y2 + dy);
+      }
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+// Hand-drawn chalk: two slightly different passes that never quite close.
+const wobble = Array.from({ length: 2 }, () =>
+  [0, 1, 2, 3].map(() => Math.random() * 7),
+);
+function circle() {
+  c.save();
+  c.lineCap = "round";
+  wobble.forEach(([p, q, gap, start], pass) => {
+    c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
+    c.lineWidth = pass ? 1.6 : 3;
+    c.beginPath();
+    for (let i = 0; i <= 118; i++) {
+      const a = start + (i / 120) * Math.PI * 2,
+        r =
+          3.1 +
+          0.07 * Math.sin(a * 3 + p) +
+          0.035 * Math.sin(a * 8 + q) +
+          pass * 0.07,
+        [x, y] = project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
+      const skip = Math.sin(a * 5 + gap) > 0.93;
+      c[i && !skip ? "lineTo" : "moveTo"](x, y);
+    }
+    c.stroke();
+  });
+  c.restore();
 }
 function fit() {
   X = Z = 0;
@@ -204,6 +292,7 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
+  joints();
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
