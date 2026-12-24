@@ -24,11 +24,23 @@ export function tip(lever, t, p) {
   if (worst === "angle") return t < TILT[1] ? "dale más canto" : "menos canto";
   return "más fuerza";
 }
-export function describe({ who, lever, t, p, touched, flipped, rebound }) {
+// Plain is for matches: what happened, never how to aim. Practice reads it all.
+export function describe({
+  who,
+  lever,
+  t,
+  p,
+  touched,
+  flipped,
+  rebound,
+  plain,
+}) {
   const parts = [];
   if (who) parts.push(who);
-  if (lever != null) parts.push(zone(lever));
-  parts.push(tilt(t), force(p));
+  if (!plain) {
+    if (lever != null) parts.push(zone(lever));
+    parts.push(tilt(t), force(p));
+  }
   let result;
   if (!touched) result = "no tocó la torre";
   else if (flipped)
@@ -38,6 +50,7 @@ export function describe({ who, lever, t, p, touched, flipped, rebound }) {
       (rebound ? " ¡de rebote!" : "");
   else
     result =
-      "sin volteo" + (who === "TÚ" || !who ? ": " + tip(lever ?? 9, t, p) : "");
+      "sin volteo" +
+      (!plain && (who === "TÚ" || !who) ? ": " + tip(lever ?? 9, t, p) : "");
   return parts.join(" · ") + " · " + result;
 }

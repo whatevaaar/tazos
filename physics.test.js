@@ -603,6 +603,38 @@ test("sin volteo, la lectura dice qué cambiar", () => {
   );
 });
 
+test("en partida la lectura dice qué pasó, nunca cómo apuntar", () => {
+  for (const lever of [0.3, 0.85, 1.1, 1.3])
+    for (const t of [0.2, 0.75, 1.1])
+      for (const p of [0.3, 0.7, 0.9]) {
+        const said = describe({
+          who: "TÚ",
+          lever,
+          t,
+          p,
+          touched: true,
+          flipped: 0,
+          plain: true,
+        });
+        assert.equal(said, "TÚ · sin volteo");
+      }
+  assert.equal(
+    describe({
+      who: "LOLA",
+      t: 1,
+      p: 1,
+      touched: true,
+      flipped: 2,
+      plain: true,
+    }),
+    "LOLA · 2 volteados",
+  );
+  assert.equal(
+    describe({ who: "TÚ", t: 1, p: 1, touched: false, plain: true }),
+    "TÚ · no tocó la torre",
+  );
+});
+
 test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   const { fresh } = await import("./collection.js");
   const s = fresh(() => 0.4);
