@@ -6,6 +6,8 @@ export const types = [
   [1, 2.5, 0.38, 1.12, 0.28],
 ];
 export const dt = 1 / 240;
+// Radius of the chalk circle drawn on the table.
+export const RING = 3.1;
 export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
@@ -405,7 +407,39 @@ export function lab(n = 5, stack = [], feedback) {
           }
         });
   }
-  return { w, pieces, shoot, advance, hold };
+  // The chalk circle is the table: whatever leaves it comes back inside, to the
+  // nearest free spot on its way to the middle.
+  function corral() {
+    let moved = 0;
+    for (const b of pieces) {
+      const q = b.translation(),
+        r = types[b.kind][0],
+        d = Math.hypot(q.x, q.z);
+      if (d + r * 0.5 <= RING) continue;
+      const ux = q.x / d,
+        uz = q.z / d;
+      for (let t = RING - r; t > 0; t -= 0.15) {
+        const x = ux * t,
+          z = uz * t,
+          free = pieces.every((o) => {
+            if (o === b) return true;
+            const p = o.translation();
+            return Math.hypot(p.x - x, p.z - z) > r + types[o.kind][0] - 0.05;
+          });
+        if (free || t <= 0.2) {
+          // Captures already left the table, so what is left lies face up.
+          b.setTranslation({ x, y: 0.1, z }, true);
+          b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+          b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          moved++;
+          break;
+        }
+      }
+    }
+    return moved;
+  }
+  return { w, pieces, shoot, advance, hold, corral };
 }
 
 // A pack poured onto the floor: the same gravity, discs and floor as the
