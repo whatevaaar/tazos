@@ -89,7 +89,7 @@ let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
 let held;
-import { lab, ready, dt, types, normal } from "./physics.js";
+import { lab, ready, dt, types, normal, TILT, FORCE } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -490,7 +490,7 @@ function step() {
 }
 const COACH = [
   "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Pega en el borde del tazo, nunca en el centro. Empezar más abajo tira más de canto.",
+  "Pega en el borde del tazo, nunca en el centro. Deja las dos marcas en verde: canto a la derecha, fuerza a la izquierda.",
   "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
 ];
 function coach() {
@@ -841,29 +841,70 @@ function chalk([x, y]) {
   c.restore();
 }
 // Where the thumb started sets the tilt: higher is flatter.
-function gauge() {
-  const x = Math.min(W - 30, origin() + W * 0.124 * types[kind][0] + 34),
-    top = H * 0.655,
-    bottom = H * 0.8,
-    f = (hand.tilt - 0.14) / 1.1,
-    y = top + (bottom - top) * f;
+// Inked vertical scale: bands for the good stretch, a marker for the hand.
+function meter(x, top, bottom, f, bands, labels) {
+  const y = (v) => top + (bottom - top) * v;
   c.save();
-  c.strokeStyle = "#fff4d580";
-  c.lineWidth = 2;
+  c.lineCap = "round";
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 9;
   c.beginPath();
   c.moveTo(x, top);
   c.lineTo(x, bottom);
   c.stroke();
+  c.strokeStyle = "#f6ead0";
+  c.lineWidth = 4;
+  c.stroke();
+  for (const [from, to, color] of bands) {
+    c.strokeStyle = color;
+    c.beginPath();
+    c.moveTo(x, y(from));
+    c.lineTo(x, y(to));
+    c.stroke();
+  }
   c.fillStyle = "#ffd34d";
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 3;
   c.beginPath();
-  c.arc(x, y, 6, 0, 7);
+  c.arc(x, y(Math.min(1, Math.max(0, f))), 7, 0, 7);
   c.fill();
-  c.font = "bold 10px system-ui";
+  c.stroke();
+  c.font = "800 11px 'Barlow Condensed', sans-serif";
   c.textAlign = "center";
-  c.fillStyle = "#fff4d5";
-  c.fillText("PLANO", x, top - 6);
-  c.fillText("CANTO", x, bottom + 14);
+  c.fillStyle = "#f6ead0";
+  c.shadowColor = "#16130f";
+  c.shadowOffsetX = c.shadowOffsetY = 1.5;
+  c.fillText(labels[0], x, top - 9);
+  c.fillText(labels[1], x, bottom + 17);
   c.restore();
+}
+// Where the thumb started sets the tilt; how fast it moves sets the force.
+function gauge() {
+  const r = S * types[kind][0],
+    top = H * 0.655,
+    bottom = H * 0.8,
+    tf = (v) => (v - 0.14) / 1.1;
+  meter(
+    Math.min(W - 24, origin() + r + 30),
+    top,
+    bottom,
+    tf(hand.tilt),
+    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
+    ["PLANO", "CANTO"],
+  );
+  // Force reads bottom (soft) to top (hard): green bites, red gambles.
+  const pf = (v) => 1 - (v - 0.24) / 0.76;
+  meter(
+    Math.max(24, origin() - r - 30),
+    top,
+    bottom,
+    pf(target?.power ?? 0.24),
+    [
+      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
+      [pf(1), pf(0.75), "#e2552b"],
+    ],
+    ["FUERTE", "SUAVE"],
+  );
 }
 function guide() {
   const { x, y, power } = target;
