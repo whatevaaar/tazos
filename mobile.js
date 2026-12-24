@@ -235,6 +235,18 @@ try {
   await tap("Abandonar");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 11);
+  // Reta: two names, a table from your collection, nobody wins tazos.
+  await tap("Reta con un amigo");
+  await page.locator("#two").fill("Beto");
+  await tap("¡A jugar!");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  const reta = (await read()).active;
+  assert.deepEqual(reta.duo, ["Tú", "Beto"]);
+  assert.equal(reta.table.length, 6);
+  assert.match(await page.locator("p").innerText(), /Beto|Tú/);
+  await page.locator("#home").tap();
+  await tap("Abandonar");
+  assert.equal((await read()).bag.length, 11);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
