@@ -163,7 +163,7 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: (i + 2) % 3,
+    i: match?.table[i].id ?? (i + 2) % 3,
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled()) list.push({ b: shot, i: kind, r: types[kind][0] });
@@ -227,6 +227,16 @@ function render() {
   if (target) guide();
 }
 function status() {
+  if (match) {
+    $("output").innerText =
+      "TÚ " +
+      match.won[0].length +
+      " · LOLA " +
+      match.won[1].length +
+      "\nMESA " +
+      match.table.length;
+    return;
+  }
   $("output").innerText =
     "TIROS  " +
     count +
@@ -244,7 +254,13 @@ function reset() {
   drag = target = null;
   held = null;
   game?.w.free();
-  game = lab(5, [1, 0, 2, 0, 0], feedback);
+  game = match
+    ? lab(
+        match.table.length,
+        match.table.map((d) => d.k),
+        feedback,
+      )
+    : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
   fit();
@@ -253,6 +269,7 @@ function reset() {
 }
 function launch(x, z, p, a, tilt) {
   if (shot) return;
+  $("#stack").hidden = true;
   $("p").textContent = "";
   const pt = turn({ x, z }, -yaw);
   shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt, held);
@@ -307,7 +324,8 @@ function launch(x, z, p, a, tilt) {
       shot = null;
       fit();
       status();
-      $("p").textContent = "Desliza para otro tiro";
+      if (match) settle();
+      else $("p").textContent = "Desliza para otro tiro";
     } else requestAnimationFrame(frame);
     render();
   }
@@ -335,6 +353,8 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     );
   };
   $("#reset").onclick = reset;
+  $("#home").onclick = menu;
+  $("#stack").onclick = propose;
   // A touch drag can suppress the next compatibility click in Chromium.
   for (const button of document.querySelectorAll("button")) {
     const activate = button.onclick;
@@ -359,6 +379,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       }
     };
   }
+  if (location.hash !== "#practica") home();
   window.onresize = () => {
     cancel();
     resize();
@@ -366,7 +387,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     render();
   };
   cv.onpointerdown = (e) => {
-    if (shot || drag || !e.isPrimary || e.button !== 0) return;
+    if (match?.turn || shot || drag || !e.isPrimary || e.button !== 0) return;
     if (e.clientY < H * 0.54) {
       orbit = { id: e.pointerId, x: e.clientX, yaw };
       cv.setPointerCapture(e.pointerId);
@@ -521,4 +542,107 @@ function guide() {
   );
   c.stroke();
   c.restore();
+}
+import { round, take, cpu } from "./rules.js";
+let match, timer;
+const panel = $("section");
+function screen(title, body, actions) {
+  clearTimeout(timer);
+  panel.hidden = false;
+  panel.innerHTML = "<h1>" + title + "</h1>" + body;
+  for (const [text, fn, cls] of actions) {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.className = cls || "";
+    b.onclick = fn;
+    panel.append(b);
+  }
+}
+function home() {
+  $("#stack").hidden = true;
+  match = null;
+  screen("TAZOS", "<small>GEN I　/　LA BANQUETA</small>", [
+    ["De a mentís", () => start(false), "gold"],
+    ["Práctica libre", () => board()],
+  ]);
+}
+function start(real) {
+  const mine = [0, 1, 2].map((id) => ({ id, k: 0 })),
+    theirs = [1, 0, 2].map((id) => ({ id, k: 0 }));
+  match = round(mine, theirs, real);
+  board();
+}
+function board() {
+  panel.hidden = true;
+  $("footer").hidden = !!match;
+  $("#reset").hidden = !!match;
+  kind = 0;
+  buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
+  reset();
+  if (match) turnReady();
+}
+function turnReady() {
+  status();
+  $("#stack").hidden = !!match.turn || match.table.length < 2;
+  $("p").textContent = match.turn
+    ? "Lola prepara el tiro…"
+    : "Tu turno · Desliza hacia arriba";
+  if (match.turn)
+    timer = setTimeout(() => {
+      const coords = game.pieces.map((b) => turn(b.translation(), yaw));
+      launch(...cpu(coords));
+    }, 850);
+}
+function settle() {
+  const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+  const n = take(match, ids).length;
+  game.pieces.splice(
+    0,
+    game.pieces.length,
+    ...game.pieces.filter((b, i) => {
+      if (!ids.includes(i)) return true;
+      game.w.removeRigidBody(b);
+      return false;
+    }),
+  );
+  fit();
+  status();
+  if (!match.table.length) {
+    const [a, b] = match.won.map((w) => w.length);
+    screen(
+      a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
+      "<small>Tú " + a + "　·　Lola " + b + "</small>",
+      [["Volver al menú", home, "gold"]],
+    );
+    return;
+  }
+  turnReady();
+  if (n)
+    $("p").textContent =
+      (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+}
+function menu() {
+  if (shot || drag) return;
+  if (!match) return home();
+  screen("Pausa", "<small>Tres tazos por lado. Si volteas, repites.</small>", [
+    [
+      "Continuar",
+      () => {
+        panel.hidden = true;
+        turnReady();
+      },
+      "gold",
+    ],
+    ["Abandonar", home],
+  ]);
+}
+function propose() {
+  if (!match || match.turn || shot) return;
+  if (Math.random() < 0.5) {
+    $("p").textContent = "Lola prefiere seguir así";
+    $("#stack").hidden = true;
+    return;
+  }
+  board();
+  $("p").textContent = "Lola aceptó · Tu turno";
 }

@@ -224,3 +224,28 @@ for (const n of [1, 3, 5, 10])
       g.w.free();
     }
   });
+import { round, take, cpu } from "./rules.js";
+test("solo los volteados salen, repetir al capturar, cambiar al fallar", () => {
+  const m = round([1, 2], [3, 4]);
+  assert.deepEqual(take(m, [1, 2]), [3, 2]);
+  assert.equal(m.turn, 0);
+  take(m, []);
+  assert.equal(m.turn, 1);
+  take(m, [0, 1]);
+  assert.deepEqual(m.won, [
+    [3, 2],
+    [1, 4],
+  ]);
+  assert.equal(m.table.length, 0);
+});
+test("la rival apunta a la pieza más alta aunque salga del centro", () =>
+  assert.equal(
+    cpu(
+      [
+        { x: 0, y: 0, z: 0 },
+        { x: 6, y: 1, z: 2 },
+      ],
+      () => 0.5,
+    )[0],
+    6,
+  ));

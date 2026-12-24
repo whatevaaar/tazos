@@ -13,7 +13,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(new URL("Tazos.html", import.meta.url).href);
+  await page.goto(new URL("Tazos.html", import.meta.url).href + "#practica");
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
   const touch = (type, x, y) =>
@@ -91,7 +91,7 @@ try {
     await page.screenshot({ path: width + ".png" });
     assert.ok(
       await page.evaluate(() =>
-        [...document.querySelectorAll("button")].every((b) => {
+        [...document.querySelectorAll("button:not([hidden])")].every((b) => {
           const r = b.getBoundingClientRect();
           return (
             r.left >= 0 &&

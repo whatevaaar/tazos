@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
-  /><title>Tazos · Práctica</title>
+  /><title>Tazos · Gen I</title>
   <style>
     @font-face {
       font-family: Anton;
@@ -125,7 +125,7 @@
         left: 3%;
       }
     }
-  </style>
+nav{position:absolute;top:13%;left:5%;width:90%;display:flex;justify-content:space-between} nav button{font: bold 13px system-ui;padding:0 13px}section{position:absolute;inset:0;background:radial-gradient(at 40% 15%,#32504be6,#0d1818fc 80%);text-align:center;overflow:auto;padding:6% 6% max(6%,env(safe-area-inset-bottom));touch-action:pan-y}section *{touch-action:pan-y}section h1{margin:8vh auto 4vh;color:#ffd34d;transform:skew(-8deg) rotate(-5deg);font:clamp(56px,12vh,100px)/1 Anton;text-shadow:3px 5px #b63c1f,6px 8px #0c1816}section button{width:100%;margin:5px auto;min-height:52px;letter-spacing:.5px}section small{display:block;font:500 14px/1.5 system-ui;color:#d6dfd6;margin:10px auto} .gold{background:#ffd34d;color:#142524;box-shadow:0 4px #be5925} [hidden]{display:none!important} </style>
   <main>
     <canvas></canvas>
     <header>
@@ -142,6 +142,7 @@
     <footer>
       <button>Plástico</button><button>Jumbo</button><button>Metálico</button>
     </footer>
+    <nav><button id="home">Menú</button><button hidden id="stack">Proponer torre</button></nav><section hidden></section>
   </main>
   <img hidden src="data:image/webp;base64,ARTDATA" />
   <script>
