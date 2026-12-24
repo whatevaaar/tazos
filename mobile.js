@@ -134,9 +134,31 @@ try {
   assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
   await page.locator(".packet").tap();
-  await page.waitForTimeout(500);
-  for (const card of await page.locator(".card").all()) await card.tap();
-  await page.waitForTimeout(700);
+  // The tazos fall onto the floor; tap the ones still face down until all show.
+  await page.waitForTimeout(2500);
+  assert.equal(await page.locator(".spill .tz").count(), 3);
+  // Each revealed tazo rises to full size; a tap sets it back down.
+  let lifted = 0;
+  for (let round = 0; round < 14; round++) {
+    if (await page.locator(".lift").count()) {
+      lifted++;
+      await page.waitForTimeout(800);
+      const big = await page
+        .locator(".lift .disc")
+        .evaluate((e) => e.offsetWidth);
+      assert.ok(big >= 0.7 * 320, "revelado en grande: " + big);
+      await page.locator(".lift").tap();
+      await page.waitForTimeout(600);
+      continue;
+    }
+    if ((await page.locator(".spill .tags em").count()) === 3) break;
+    const down = page.locator(".spill .tz:not(.shown)");
+    // A covered tazo is tapped on its visible part; click it directly.
+    if (await down.count()) await down.first().dispatchEvent("click");
+    await page.waitForTimeout(1800);
+  }
+  assert.equal(lifted, 3);
+  assert.equal(await page.locator(".spill .tags em").count(), 3);
   await page.screenshot({ path: "sobre.png" });
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });

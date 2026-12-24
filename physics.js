@@ -406,3 +406,66 @@ export function lab(n = 5, stack = [], feedback) {
   }
   return { w, pieces, shoot, advance, hold };
 }
+
+// A pack poured onto the floor: the same gravity, discs and floor as the
+// table, boxed in so nothing rolls off screen. Pieces start face down.
+export function tumble(list, hx, hz, rand = Math.random) {
+  const w = new R.World({ x: 0, y: -70, z: 0 });
+  w.timestep = dt;
+  w.createCollider(
+    R.ColliderDesc.cuboid(100, 0.5, 100)
+      .setTranslation(0, -0.5, 0)
+      .setFriction(0.62),
+  );
+  for (const [x, z, a, b] of [
+    [hx + 0.5, 0, 0.5, hz + 1],
+    [-hx - 0.5, 0, 0.5, hz + 1],
+    [0, hz + 0.5, hx + 1, 0.5],
+    [0, -hz - 0.5, hx + 1, 0.5],
+  ])
+    w.createCollider(
+      R.ColliderDesc.cuboid(a, 6, b).setTranslation(x, 6, z).setFriction(0),
+    );
+  const pieces = list.map((type, i) => {
+    const [r, m, friction, damping, bounce] = types[type];
+    const b = w.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation((i - (list.length - 1) / 2) * 0.7, 3 + i * 0.5, -hz + r)
+        .setRotation({ x: 1, y: 0, z: 0, w: 0 })
+        .setLinvel(
+          (i - (list.length - 1) / 2) * 3.5 + (rand() - 0.5) * 3,
+          8 + rand() * 4,
+          2 + ((i * 2 + 1) % 3) * 2.6 + rand() * 1.5,
+        )
+        .setAngvel({
+          x: (rand() - 0.5) * 3,
+          y: (rand() - 0.5) * 8,
+          z: (rand() - 0.5) * 3,
+        })
+        .setCcdEnabled(true)
+        .setLinearDamping(0.85)
+        .setAngularDamping(damping),
+    );
+    w.createCollider(
+      R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
+        .setMass(m)
+        .setFriction(friction)
+        .setRestitution(bounce),
+      b,
+    );
+    return b;
+  });
+  // A tap hops a piece over: enough spin to land on its other face.
+  function hop(b) {
+    const flip = normal(b) < 0 ? 1 : -1;
+    b.setLinvel({ x: 0, y: 19, z: 0 }, true);
+    b.setAngvel({ x: flip * 9.5, y: (rand() - 0.5) * 2, z: 0 }, true);
+  }
+  // One left on its edge is pushed back toward the middle to fall flat.
+  function nudge(b) {
+    const q = b.translation();
+    b.setLinvel({ x: -q.x * 2, y: 8, z: -q.z * 2 }, true);
+    b.setAngvel({ x: (rand() - 0.5) * 6, y: 0, z: (rand() - 0.5) * 6 }, true);
+  }
+  return { w, pieces, step: () => w.step(), hop, nudge };
+}

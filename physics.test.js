@@ -717,3 +717,30 @@ test("si nadie voltea, se juntan; el último solo regresa a su dueño", async ()
   take(m, []);
   assert.ok(stranded(m));
 });
+
+test("el sobre vacía sus tazos al piso y un toque los voltea", async () => {
+  const { tumble, normal, ready } = await import("./physics.js");
+  await ready;
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let flipped = 0,
+    hops = 0;
+  for (let g = 0; g < 12; g++) {
+    const world = tumble([0, 1, 2], 2.9, 2.9, rand);
+    for (let i = 0; i < 240 * 5; i++) world.step();
+    for (const b of world.pieces) {
+      const q = b.translation();
+      assert.ok(Math.abs(q.x) < 3 && Math.abs(q.z) < 3 && q.y < 1, "dentro");
+    }
+    for (const b of world.pieces) {
+      if (Math.abs(normal(b)) < 0.8) continue;
+      const before = Math.sign(normal(b));
+      world.hop(b);
+      for (let i = 0; i < 240 * 3; i++) world.step();
+      hops++;
+      if (Math.sign(normal(b)) !== before) flipped++;
+    }
+    world.w.free();
+  }
+  assert.ok(flipped / hops >= 0.8, flipped + "/" + hops);
+});
