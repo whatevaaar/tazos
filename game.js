@@ -132,12 +132,12 @@ function render() {
   if (shot && prep < 1) {
     const [x, y, r] = windup(
       prep,
-      [W / 2, H * 0.742, W * 0.124],
+      [origin(), H * 0.742, W * 0.124],
       [...project(shot.translation()), S],
     );
     const q = shot.rotation(),
       half = Math.acos(q.w),
-      f = Math.sin(half * prep) / Math.sin(half);
+      f = 1;
     draw(x, y, r * types[kind][0], kind, {
       rotation: () => ({
         x: q.x * f,
@@ -148,7 +148,18 @@ function render() {
     });
   }
   if (target) guide();
-  if (!shot) draw(W / 2, H * 0.742, W * 0.124 * types[kind][0], kind);
+  if (!shot) {
+    const a = target?.angle || 0,
+      h = drag ? hand.tilt / 2 : 0;
+    draw(origin(), H * 0.742, W * 0.124 * types[kind][0], kind, {
+      rotation: () => ({
+        x: -Math.cos(a) * Math.sin(h),
+        z: -Math.sin(a) * Math.sin(h),
+        y: 0,
+        w: Math.cos(h),
+      }),
+    });
+  }
 }
 function status() {
   $("output").innerText =
@@ -159,7 +170,7 @@ function status() {
     " / 5";
 }
 function reset() {
-  $("p").textContent = "Desliza hacia la torre y suelta";
+  $("p").textContent = "Mueve de lado y desliza hacia la torre";
   drag = target = null;
   game?.w.free();
   game = lab();
@@ -169,10 +180,10 @@ function reset() {
   status();
   render();
 }
-function launch(x, z, p, a) {
+function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("p").textContent = "";
-  shot = game.shoot(kind, x, z, p, a);
+  shot = game.shoot(kind, x, z, p, a, tilt);
   prep = 0;
   elapsed = 0;
   count++;
@@ -217,7 +228,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   buttons.forEach(
     (b, i) =>
       (b.onclick = () => {
-        if (shot) return;
+        if (shot || drag) return;
         kind = i;
         buttons.forEach((el) => el.setAttribute("aria-pressed", el === b));
         render();
@@ -233,7 +244,10 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   };
   cv.onpointerdown = (e) => {
     if (shot || drag || !e.isPrimary || e.button !== 0) return;
-    drag = e;
+    drag = anchor = previous = e;
+    velocity = 0;
+    hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
+    render();
     cv.setPointerCapture(e.pointerId);
     $("p").textContent = "Regresa al inicio para cancelar";
   };
@@ -247,13 +261,16 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     if (e.pointerId !== drag?.pointerId) return;
     if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
     const t = target;
-    cancel();
+    if (t) {
+      drag = target = null;
+    } else cancel();
     if (t)
       launch(
         X + (t.x - W / 2) / S,
         Z + (t.y - H * 0.39) / (0.8 * S),
         t.power,
         t.angle,
+        t.tilt,
       );
   };
   cv.onpointercancel = cv.onlostpointercapture = (e) => {
@@ -264,22 +281,51 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     if (e.key === "Escape") cancel();
   };
 });
-import { aim } from "./gesture.js";
-let lastX, lastY;
+import { aim, grip, release } from "./gesture.js";
+let lastX,
+  lastY,
+  hand,
+  anchor,
+  previous,
+  velocity = 0;
+function origin() {
+  return (drag || shot) && hand ? hand.origin : W / 2;
+}
 function update(e) {
   lastX = e.clientX;
   lastY = e.clientY;
-  target = aim(
-    e.clientX - drag.clientX,
-    drag.clientY - e.clientY,
+  const dy = drag.clientY - e.clientY;
+  if (!target && Math.abs(dy) < 16) {
+    anchor = e;
+    hand = grip(
+      e.clientX - cv.getBoundingClientRect().left,
+      drag.clientY,
+      W,
+      H,
+    );
+  }
+  const t = aim(
+    e.clientX - anchor.clientX,
+    dy,
     e.timeStamp - drag.timeStamp,
     W,
     H,
   );
+  const ms = e.timeStamp - previous.timeStamp;
+  if (ms > 0)
+    velocity = Math.max(
+      0,
+      ((previous.clientY - e.clientY) * 1000) / (H * Math.max(16, ms)),
+    );
+  previous = e;
+  target = t ? release(t, hand, velocity, W, H) : null;
+  $("p").textContent = target
+    ? "Regresa para cancelar"
+    : "Desliza hacia arriba";
 }
 function cancel() {
   drag = target = null;
-  $("p").textContent = shot ? "" : "Desliza hacia la torre y suelta";
+  $("p").textContent = shot ? "" : "Mueve de lado y desliza hacia la torre";
   render();
 }
 function guide() {
@@ -291,7 +337,7 @@ function guide() {
   c.shadowBlur = 4;
   c.setLineDash([3, 8]);
   c.beginPath();
-  c.moveTo(W / 2, H * 0.74);
+  c.moveTo(origin(), H * 0.74);
   c.lineTo(x, y);
   c.stroke();
   c.setLineDash([]);
@@ -304,7 +350,7 @@ function guide() {
   c.stroke();
   c.beginPath();
   c.arc(
-    W / 2,
+    origin(),
     H * 0.742,
     W * 0.124 * types[kind][0] + 9,
     Math.PI,

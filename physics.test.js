@@ -57,3 +57,15 @@ test("continuidad entre mano y vuelo", () => {
   assert.deepEqual(windup(1, a, b), b);
   assert.ok(windup(0.5, a, b)[1] > 216 && windup(0.5, a, b)[1] < 626);
 });
+import { release, grip } from "./gesture.js";
+test("origen, inclinación y fuerza independientes", () => {
+  const t = { x: 195, y: 320 },
+    fire = (x, y, v) => release(t, grip(x, y, 390, 844), v, 390, 844);
+  const a = fire(95, 620, 0.5),
+    b = fire(295, 620, 0.5),
+    d = fire(95, 550, 2);
+  assert.equal(a.angle, -b.angle);
+  assert.equal(a.power, b.power);
+  assert.equal(a.angle, d.angle);
+  assert.ok(d.tilt < a.tilt && d.power > a.power);
+});

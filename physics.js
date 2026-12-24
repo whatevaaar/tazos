@@ -42,13 +42,13 @@ export function lab(n = 5) {
     disc(0, 0.091 + i * 0.182, 0),
   );
   for (let i = 0; i < 160; i++) w.step();
-  function shoot(type, x, z, p = 0.7, angle = 0) {
+  function shoot(type, x, z, p = 0.7, angle = 0, tilt) {
     const speed = (20 + 26 * p) / types[type][1] ** 0.28;
     const t = 4 / speed,
       dx = Math.sin(angle),
       dz = -Math.cos(angle);
     const b = disc(x - dx * 1.15, 5.05, z - dz * 1.15, type);
-    const a = 0.48 + p * 0.49;
+    const a = tilt ?? 0.48 + p * 0.49;
     b.setRotation(
       {
         x: -Math.cos(angle) * Math.sin(a / 2),
