@@ -69,3 +69,12 @@ test("origen, inclinación y fuerza independientes", () => {
   assert.equal(a.angle, d.angle);
   assert.ok(d.tilt < a.tilt && d.power > a.power);
 });
+test("torre mixta estable con masas reales", () => {
+  const { w, pieces, advance } = lab(5, [1, 0, 2, 0, 0]);
+  for (let i = 0; i < 260; i++) advance();
+  assert.ok(
+    pieces[2].mass() > pieces[0].mass() && pieces[0].mass() > pieces[1].mass(),
+  );
+  assert.ok(pieces.every((b) => normal(b) > 0.99));
+  w.free();
+});

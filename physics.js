@@ -1,16 +1,16 @@
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
-  [1, 1],
-  [1.31, 1.55],
-  [1, 2.5],
+  [1, 1, 0.55, 1.7, 0.42],
+  [1.31, 1.55, 0.62, 2.1, 0.36],
+  [1, 2.5, 0.38, 1.12, 0.28],
 ];
 export const dt = 1 / 240;
 export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
 }
-export function lab(n = 5) {
+export function lab(n = 5, stack = []) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
   w.numSolverIterations = 8;
@@ -21,25 +21,26 @@ export function lab(n = 5) {
       .setFriction(0.62),
   );
   function disc(x, y, z, type = 0) {
-    const [r, m] = types[type];
+    const [r, m, friction, damping, bounce] = types[type];
     const b = w.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setTranslation(x, y, z)
         .setCcdEnabled(true)
         .setLinearDamping(0.85)
-        .setAngularDamping(1.7),
+        .setAngularDamping(damping),
     );
     w.createCollider(
       R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
         .setMass(m)
-        .setFriction(0.55)
-        .setRestitution(type === 2 ? 0.32 : 0.42),
+        .setFriction(friction)
+        .setRestitution(bounce),
       b,
     );
+    b.kind = type;
     return b;
   }
   const pieces = Array.from({ length: n }, (_, i) =>
-    disc(0, 0.091 + i * 0.182, 0),
+    disc(0, 0.091 + i * 0.182, 0, stack[i]),
   );
   for (let i = 0; i < 160; i++) w.step();
   function shoot(type, x, z, p = 0.7, angle = 0, tilt) {
@@ -96,6 +97,7 @@ export function lab(n = 5) {
       }
       incoming = Math.max(incoming * 0.94, -b.linvel().y);
     };
+    b.kind = type;
     return b;
   }
   let resolve;

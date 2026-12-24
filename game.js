@@ -87,7 +87,8 @@ function draw(x, y, r, i, b) {
     c.transform(A, B, C, D, 0, 0);
     c.beginPath();
     c.arc(0, 0, r, 0, 7);
-    c.fillStyle = n > 0 ? ["#246d74", "#dd9721", "#696873"][i] : "#fff2cd";
+    c.fillStyle =
+      n > 0 ? ["#246d74", "#dd9721", "#696873"][b?.kind ?? kind] : "#fff2cd";
     c.fill();
     if (!n) {
       c.clip();
@@ -102,6 +103,17 @@ function draw(x, y, r, i, b) {
         c.textAlign = "center";
         c.fillText("TAZOS", 0, r * 0.18);
       }
+      if ((b?.kind ?? kind) === 2) {
+        const sheen = c.createLinearGradient(-r, -r, r, r);
+        ["#17243a55", "#fff0", "#ffffff66", "#fff0", "#839fbb44"].forEach(
+          (color, i) => sheen.addColorStop(i / 4, color),
+        );
+        c.fillStyle = sheen;
+        c.fillRect(-r, -r, r * 2, r * 2);
+        c.strokeStyle = "#cad2dd";
+        c.lineWidth = r * 0.105;
+        c.stroke();
+      }
       c.strokeStyle = "#fff9";
       c.lineWidth = r * 0.035;
       c.stroke();
@@ -113,7 +125,11 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
-  let list = game.pieces.map((b, i) => ({ b, i: (i + 2) % 3, r: 1 }));
+  let list = game.pieces.map((b, i) => ({
+    b,
+    i: (i + 2) % 3,
+    r: types[b.kind][0],
+  }));
   if (shot?.isEnabled() && prep >= 1)
     list.push({ b: shot, i: kind, r: types[kind][0] });
   for (let { b, r } of list) {
@@ -173,7 +189,7 @@ function reset() {
   $("p").textContent = "Mueve de lado y desliza hacia la torre";
   drag = target = null;
   game?.w.free();
-  game = lab();
+  game = lab(5, [1, 0, 2, 0, 0]);
   shot = null;
   count = 0;
   fit();
