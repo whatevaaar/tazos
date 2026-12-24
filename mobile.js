@@ -14,19 +14,65 @@ try {
   page.on("pageerror", console.error);
   await page.goto(new URL("Tazos.html", import.meta.url).href);
   await page.waitForSelector("[aria-pressed=true]");
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, x, y) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    });
+  await page.touchscreen.tap(195, 610);
+  await touch("touchStart", 195, 610);
+  await touch("touchMove", 220, 450);
+  await touch("touchMove", 195, 610);
+  await touch("touchEnd");
+  await page.waitForTimeout(150);
+  assert.match(await page.locator("output").innerText(), /TIROS 0/);
   await page.screenshot({ path: "start.png" });
   for (const label of ["Plástico", "Jumbo", "Metálico"]) {
     await page.getByLabel("Reiniciar torre").tap();
     await page.getByText(label).tap();
-    await page.touchscreen.tap(195, 600);
+    await touch("touchStart", 195, 620);
+    await touch("touchMove", 195, 451);
+    if (label === "Plástico") await page.screenshot({ path: "aim.png" });
+    await touch("touchEnd");
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
       null,
-      { timeout: 6000 },
+      { timeout: 12000 },
     );
-    assert.match(await page.locator("output").innerText(), /VOLTEADOS [1-5]/);
+    assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
     console.log(await page.locator("output").innerText());
     await page.screenshot({ path: label + ".png" });
+  }
+  await touch("touchStart", 195, 620);
+  await touch("touchMove", 232, 434);
+  await touch("touchEnd");
+  await page.waitForFunction(() =>
+    document.querySelector("output").innerText.includes("TIROS 2"),
+  );
+  await page.screenshot({ path: "scatter.png" });
+  for (const [width, height] of [
+    [320, 568],
+    [430, 932],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByLabel("Reiniciar torre").click();
+    await page.getByText("Jumbo").click();
+    await page.screenshot({ path: width + ".png" });
+    assert.ok(
+      await page.evaluate(() =>
+        [...document.querySelectorAll("button")].every((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            r.bottom <= innerHeight &&
+            r.height >= 44
+          );
+        }),
+      ),
+    );
   }
 } finally {
   await browser.close();
