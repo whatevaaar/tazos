@@ -21,7 +21,7 @@ export const force = (p) =>
 // The one thing to change next time: the weakest part of the hit.
 export function tip(lever, t, p) {
   const f = factors(lever, t, p),
-    worst = Object.entries(f).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+    worst = ["angle", "force"].reduce((a, b) => (f[b] < f[a] ? b : a), "edge");
   if (worst === "edge")
     return lever < inner ? "pega más al borde" : "te pasaste del borde";
   if (worst === "angle") return t < TILT[1] ? "dale más canto" : "menos canto";
