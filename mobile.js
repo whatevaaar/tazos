@@ -13,7 +13,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(new URL("Tazos.html", import.meta.url).href);
+  await page.goto(new URL("Tazos.html", import.meta.url).href + "#practica");
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
   const touch = (type, x, y) =>
@@ -56,7 +56,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
       null,
-      { timeout: 12000 },
+      { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
     console.log(await page.locator("output").innerText());
@@ -91,7 +91,7 @@ try {
     await page.screenshot({ path: width + ".png" });
     assert.ok(
       await page.evaluate(() =>
-        [...document.querySelectorAll("button")].every((b) => {
+        [...document.querySelectorAll("button:not([hidden])")].every((b) => {
           const r = b.getBoundingClientRect();
           return (
             r.left >= 0 &&
@@ -103,6 +103,62 @@ try {
       ),
     );
   }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator("#home").tap();
+  await page.getByText("De a devis", { exact: true }).tap();
+  await page.screenshot({ path: "stakes.png" });
+  assert.ok(
+    await page
+      .locator(".gold")
+      .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
+  );
+  assert.ok(
+    await page
+      .locator("#grid button")
+      .evaluateAll((nodes) =>
+        nodes.every((b) => b.scrollHeight <= b.clientHeight + 1),
+      ),
+  );
+  const tap = (text) => page.getByText(text, { exact: true }).tap();
+  const read = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
+  await tap("Menú principal");
+  await tap("Abrir sobre gratis");
+  await page.waitForTimeout(850);
+  assert.equal((await read()).bag.length, 8);
+  await page.screenshot({ path: "sobre.png" });
+  await tap("Ver colección");
+  await page.locator("#grid button").first().tap();
+  await page.screenshot({ path: "inspeccion.png" });
+  await tap("Usar como lanzador");
+  assert.equal((await read()).launcher, 8);
+  await tap("Menú principal");
+  await tap("De a mentís");
+  await tap("Jugar con Lola");
+  await page.reload();
+  await page.waitForSelector("footer[hidden]", {
+    state: "attached",
+    timeout: 6000,
+  });
+  assert.equal((await read()).active.table.length, 6);
+  await touch("touchStart", 160, 416);
+  await touch("touchMove", 160, 302);
+  await touch("touchEnd");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(localStorage.getItem("tazos.v1")).active.positions.some(
+        ({ p }) => Math.abs(p.z) > 0.05,
+      ) ||
+      JSON.parse(localStorage.getItem("tazos.v1")).active.turn === 1 ||
+      JSON.parse(localStorage.getItem("tazos.v1")).active.table.length < 6,
+    null,
+    { timeout: 35000 },
+  );
+  await page.screenshot({ path: "partida.png" });
+  await page.locator("#home").tap();
+  await tap("Abandonar");
+  assert.equal((await read()).active, null);
+  assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

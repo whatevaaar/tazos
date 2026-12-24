@@ -1,29 +1,68 @@
-import { sound, unlock, toggle } from "./effects.js";
-let freeze = 0,
+import { discs } from "./discs.js";
+const art = (d) => d.id + (d.holo ? 12 : 0);
+const images = new Map();
+function artwork(key) {
+  if (images.has(key)) return images.get(key);
+  const v = document.createElement("canvas");
+  v.width = v.height = 384;
+  const c = v.getContext("2d"),
+    i = key % 12;
+  if (i >= 3)
+    c.drawImage(
+      $("#atlas"),
+      (i % 3) * 320 + 4,
+      Math.floor((i - 3) / 3) * 320 + 4,
+      312,
+      312,
+      0,
+      0,
+      384,
+      384,
+    );
+  else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
+  if (key >= 12) {
+    const g = c.createLinearGradient(0, 0, 384, 250);
+    ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
+      g.addColorStop(i / 4, v),
+    );
+    c.globalCompositeOperation = "screen";
+    c.fillStyle = g;
+    c.fillRect(0, 0, 384, 384);
+  }
+  images.set(key, v);
+  return v;
+}
+function paint(c, i) {
+  c.drawImage(artwork(i), 0, 0);
+}
+import { cue, sound, unlock, toggle } from "./effects.js";
+let sinceImpact = Infinity,
+  freeze = 0,
   kick = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 function feedback(event, impulse, k) {
   const strength = Math.min(1, impulse / 65);
-  if (event === "fall") {
+  if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
-      sound(2, Math.min(0.42, strength * 1.4));
+      sound(cue(event, k), Math.min(0.42, strength * 1.4));
       nextSound = performance.now() + 175;
     }
     return;
   }
-  sound(k === 2 ? 1 : 0, 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
+  sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
   if (!reduce.matches && event === "hit") {
+    sinceImpact = 0;
     freeze = 0.026 * strength;
     kick = 4 * strength;
     navigator.vibrate?.(Math.round(18 * strength));
   }
 }
-import { turn, rotateFace } from "./camera.js";
+import { follow, turn, rotateFace } from "./camera.js";
 let yaw = 0,
   orbit = null;
-import { windup, still } from "./flight.js";
-let prep = 1;
+import { still } from "./flight.js";
+let held;
 import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
@@ -58,21 +97,20 @@ function resize() {
     g.fillStyle = Math.random() < 0.5 ? "#0002" : "#fff1";
     g.fillRect(Math.random() * W, Math.random() * H, Math.random() * 2, 1);
   }
+}
+function circle() {
+  const g = c;
+  g.save();
+  g.translate(W * 0.5 - X * S, H * 0.39 - Z * S * 0.8);
+  g.scale(S, S);
   g.strokeStyle = "#fff5dd55";
   for (let i = 0; i < 14; i++) {
     g.beginPath();
-    g.ellipse(
-      W * 0.5,
-      H * 0.388,
-      W * 0.4 + Math.random() * 4,
-      W * 0.3 + Math.random() * 3,
-      -0.06,
-      i * 0.47,
-      i * 0.47 + 0.37 + Math.random() * 0.15,
-    );
-    g.lineWidth = 1 + Math.random() * 2;
+    g.ellipse(0, 0, 3, 2.4, -0.06, i * 0.47, i * 0.47 + 0.37 + 0.05);
+    g.lineWidth = 1.8 / S;
     g.stroke();
   }
+  g.restore();
 }
 function fit() {
   X = Z = 0;
@@ -122,8 +160,7 @@ function draw(x, y, r, i, b) {
     c.fill();
     if (!n) {
       c.clip();
-      if (A * D - B * C > 0)
-        c.drawImage(img, i * 400 + 5, 5, 390, 390, -r, -r, 2 * r, 2 * r);
+      if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
         c.fillStyle = "#222b32";
@@ -155,13 +192,14 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
+  circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: (i + 2) % 3,
+    i: match ? art(match.table[i]) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
-  if (shot?.isEnabled() && prep >= 1)
-    list.push({ b: shot, i: kind, r: types[kind][0] });
+  if (shot?.isEnabled())
+    list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -186,40 +224,52 @@ function render() {
     return 0.8 * q.y + 0.6 * q.z;
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
-  for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
-  if (shot && prep < 1) {
-    const [x, y, r] = windup(
-      prep,
-      [origin(), H * 0.742, W * 0.124],
-      [...project(shot.translation()), S],
-    );
-    const q = rotateFace(shot.rotation(), yaw),
-      half = Math.acos(q.w),
-      f = 1;
-    draw(x, y, r * types[kind][0], kind, {
-      rotation: () => ({
-        x: q.x * f,
-        y: q.y,
-        z: q.z * f,
-        w: Math.cos(half * prep),
-      }),
-    });
-  }
-  if (target) guide();
   if (!shot) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
-    draw(origin(), H * 0.742, W * 0.124 * types[kind][0], kind, {
-      rotation: () => ({
-        x: -Math.cos(a) * Math.sin(h),
-        z: -Math.sin(a) * Math.sin(h),
-        y: 0,
-        w: Math.cos(h),
-      }),
-    });
+    const pos = turn(
+      {
+        x: X + (origin() - W / 2) / S,
+        y: 12,
+        z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
+      },
+      -yaw,
+    );
+    if (!held || held.kind !== kind) {
+      if (held) game.w.removeRigidBody(held);
+      held = game.hold(kind, pos);
+    }
+    held.setTranslation(pos, true);
+    held.setRotation(
+      rotateFace(
+        {
+          x: -Math.cos(a) * Math.sin(h),
+          y: 0,
+          z: -Math.sin(a) * Math.sin(h),
+          w: Math.cos(h),
+        },
+        -yaw,
+      ),
+      true,
+    );
+    list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
+  if (!discs(c, list, W, H, S, X, Z, yaw, paint))
+    for (let { b, r, i } of list)
+      draw(...project(b.translation()), r * S, i, b);
+  if (target) guide();
 }
 function status() {
+  if (match) {
+    $("output").innerText =
+      "TÚ " +
+      match.won[0].length +
+      " · LOLA " +
+      match.won[1].length +
+      "\nMESA " +
+      match.table.length;
+    return;
+  }
   $("output").innerText =
     "TIROS  " +
     count +
@@ -229,13 +279,21 @@ function status() {
 }
 function reset() {
   yaw = 0;
+  sinceImpact = Infinity;
   freeze = kick = 0;
   cv.style.transform = "";
   orbit = null;
   $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
+  held = null;
   game?.w.free();
-  game = lab(5, [1, 0, 2, 0, 0], feedback);
+  game = match
+    ? lab(
+        match.table.length,
+        match.table.map((d) => d.k),
+        feedback,
+      )
+    : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
   fit();
@@ -244,9 +302,11 @@ function reset() {
 }
 function launch(x, z, p, a, tilt) {
   if (shot) return;
+  $("#stack").hidden = true;
   $("p").textContent = "";
   const pt = turn({ x, z }, -yaw);
-  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt);
+  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt, held);
+  held = null;
   const q = shot.rotation(),
     cs = Math.cos(yaw / 2),
     sn = Math.sin(yaw / 2);
@@ -259,7 +319,7 @@ function launch(x, z, p, a, tilt) {
     },
     true,
   );
-  prep = 0;
+
   elapsed = 0;
   count++;
   let last = performance.now(),
@@ -268,13 +328,6 @@ function launch(x, z, p, a, tilt) {
   function frame(now) {
     if (local !== shot) return;
     const delta = Math.min(0.05, (now - last) / 1000);
-    if (prep < 1) {
-      prep = Math.min(1, prep + delta / (0.24 - 0.09 * p));
-      last = now;
-      render();
-      requestAnimationFrame(frame);
-      return;
-    }
     if (freeze > 0) {
       freeze = Math.max(0, freeze - delta);
       last = now;
@@ -292,7 +345,8 @@ function launch(x, z, p, a, tilt) {
     }
     const old = [X, Z, S];
     fit();
-    const f = 1 - Math.exp(-delta * 12);
+    sinceImpact += delta;
+    const f = follow(delta, sinceImpact);
     [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
     if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
       shot.setEnabled(false);
@@ -303,13 +357,19 @@ function launch(x, z, p, a, tilt) {
       shot = null;
       fit();
       status();
-      $("p").textContent = "Desliza para otro tiro";
+      if (match) settle();
+      else $("p").textContent = "Desliza para otro tiro";
     } else requestAnimationFrame(frame);
     render();
   }
   requestAnimationFrame(frame);
 }
-Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
+Promise.all([
+  ready,
+  img.decode(),
+  $("#atlas").decode(),
+  document.fonts.ready,
+]).then(() => {
   resize();
   reset();
   buttons.forEach(
@@ -331,6 +391,8 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     );
   };
   $("#reset").onclick = reset;
+  $("#home").onclick = menu;
+  $("#stack").onclick = propose;
   // A touch drag can suppress the next compatibility click in Chromium.
   for (const button of document.querySelectorAll("button")) {
     const activate = button.onclick;
@@ -355,6 +417,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       }
     };
   }
+  if (location.hash !== "#practica") home();
   window.onresize = () => {
     cancel();
     resize();
@@ -362,7 +425,15 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     render();
   };
   cv.onpointerdown = (e) => {
-    if (shot || drag || !e.isPrimary || e.button !== 0) return;
+    if (
+      !panel.hidden ||
+      match?.turn ||
+      shot ||
+      drag ||
+      !e.isPrimary ||
+      e.button !== 0
+    )
+      return;
     if (e.clientY < H * 0.54) {
       orbit = { id: e.pointerId, x: e.clientX, yaw };
       cv.setPointerCapture(e.pointerId);
@@ -370,7 +441,9 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       return;
     }
     unlock();
-    drag = anchor = previous = e;
+    drag = anchor = e;
+    samples = [];
+    flick(samples, e, H);
     velocity = 0;
     hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
     render();
@@ -395,9 +468,10 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       return;
     }
     if (e.pointerId !== drag?.pointerId) return;
-    if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
+    update(e);
     const t = target;
     if (t) {
+      render();
       drag = target = null;
     } else cancel();
     if (t)
@@ -417,12 +491,12 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     if (e.key === "Escape") cancel();
   };
 });
-import { aim, grip, release } from "./gesture.js";
+import { flick, aim, grip, release } from "./gesture.js";
 let lastX,
   lastY,
   hand,
   anchor,
-  previous,
+  samples,
   velocity = 0;
 function origin() {
   return (drag || shot) && hand ? hand.origin : W / 2;
@@ -447,13 +521,7 @@ function update(e) {
     W,
     H,
   );
-  const ms = e.timeStamp - previous.timeStamp;
-  if (ms > 0)
-    velocity = Math.max(
-      0,
-      ((previous.clientY - e.clientY) * 1000) / (H * Math.max(16, ms)),
-    );
-  previous = e;
+  velocity = flick(samples, e, H);
   target = t ? release(t, hand, velocity, W, H) : null;
   $("p").textContent = target
     ? "Regresa para cancelar"
@@ -479,11 +547,36 @@ function guide() {
   c.stroke();
   c.setLineDash([]);
   c.beginPath();
-  c.ellipse(x, y, 18, 14, 0, 0, 7);
+  const r = S * types[kind][0],
+    a = target.angle,
+    l = r * Math.cos(target.tilt);
+  const pt = turn(
+    { x: X + (x - W / 2) / S, z: Z + (y - H * 0.39) / (0.8 * S) },
+    -yaw,
+  );
+  const top = Math.max(
+    0,
+    ...game.pieces.map((d) => {
+      let q = d.translation();
+      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
+        ? q.y + 0.09
+        : 0;
+    }),
+  );
+  const edge = y - 0.6 * S * top;
+  c.ellipse(
+    x - Math.sin(a) * l,
+    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
+    r,
+    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
+    a,
+    0,
+    7,
+  );
   c.stroke();
   c.lineWidth = 4;
   c.beginPath();
-  c.arc(x, y, 4, 0, 7);
+  c.arc(x, edge, 4, 0, 7);
   c.stroke();
   c.beginPath();
   c.arc(
@@ -495,4 +588,324 @@ function guide() {
   );
   c.stroke();
   c.restore();
+}
+import { round, take, cpu } from "./rules.js";
+let match, timer;
+const panel = $("section");
+function screen(title, body, actions) {
+  clearTimeout(timer);
+  panel.hidden = false;
+  panel.scrollTop = 0;
+  panel.innerHTML = "<h1>" + title + "</h1>" + body;
+  let actionsRoot = panel;
+  if ($("#grid")) {
+    actionsRoot = document.createElement("div");
+    actionsRoot.className = "actions";
+    panel.append(actionsRoot);
+  }
+  for (const [text, fn, cls] of actions) {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.className = cls || "";
+    b.onclick = fn;
+    actionsRoot.append(b);
+  }
+}
+import {
+  repository,
+  pack,
+  roll,
+  names,
+  materials,
+  finish,
+  fresh,
+} from "./collection.js";
+let state,
+  store,
+  warning = "";
+try {
+  store = repository(localStorage);
+  state = store.read();
+} catch {
+  state = fresh();
+  store = null;
+  warning = "Sin guardado local";
+}
+function save() {
+  try {
+    store?.write(state);
+  } catch {
+    warning = "No se pudo guardar";
+    $("p").textContent = warning;
+  }
+}
+const title = (d) =>
+  names[d.id] + " · " + (d.holo ? "Holográfico" : materials[d.k]);
+const urls = new Map();
+function token(d) {
+  if (!urls.has(d.id))
+    urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
+  return (
+    '<span class="token"><i class="face k' +
+    d.k +
+    (d.holo ? " foil" : "") +
+    '" style="background-image:url(' +
+    urls.get(d.id) +
+    ')"></i>' +
+    title(d) +
+    "</span>"
+  );
+}
+function inspect(d) {
+  screen(
+    names[d.id],
+    '<div id="inspect">' +
+      token(d) +
+      "</div><small>Gen I · " +
+      ["Críptidos", "Invasores extraterrestres", "Mitología griega"][
+        Math.floor(d.id / 4)
+      ] +
+      "</small>",
+    [
+      [
+        "Usar como lanzador",
+        () => {
+          state.launcher = d.uid;
+          save();
+          collection();
+        },
+        "gold",
+      ],
+      ["Volver a colección", collection],
+    ],
+  );
+  const v = $("#inspect .face");
+  v.onpointerdown = (e) => v.setPointerCapture(e.pointerId);
+  v.onpointermove = (e) => {
+    if (v.hasPointerCapture(e.pointerId))
+      v.style.transform =
+        "perspective(450px) rotateY(" +
+        (e.clientX / innerWidth - 0.5) * 110 +
+        "deg) rotateZ(" +
+        (e.clientY / innerHeight - 0.45) * 60 +
+        "deg)";
+  };
+  v.onlostpointercapture = () => (v.style.transform = "");
+}
+const launcher = () => state.bag.find((d) => d.uid === state.launcher);
+const shooter = () =>
+  match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
+function home() {
+  if (location.hash === "#practica") location.hash = "";
+  $("#stack").hidden = true;
+  match = state.active;
+  if (match) {
+    board();
+    return;
+  }
+  screen(
+    "TAZOS",
+    "<small>GEN I　/　LA BANQUETA " +
+      warning +
+      '</small><div class="hero">' +
+      [7, 0, 9]
+        .map((id) => token({ id, k: 0 }).match(/<i .*?<\/i>/)[0])
+        .join("") +
+      "</div>",
+    [
+      ["De a mentís", () => prepare(false), "gold"],
+      ["De a devis", () => prepare(true)],
+      ["Colección · " + state.bag.length, collection],
+      ["Abrir sobre gratis", openPack],
+      ["Práctica libre", () => board()],
+    ],
+  );
+}
+function openPack() {
+  const pieces = pack(state, Date.now(), true);
+  save();
+  screen(
+    "Tu sobre",
+    '<div class="reveal">' +
+      pieces.map(token).join("") +
+      "</div>" +
+      "<small>Prueba · Sin espera de 24 h</small>",
+    [
+      ["Ver colección", collection, "gold"],
+      ["Menú principal", home],
+    ],
+  );
+}
+function collection() {
+  screen(
+    "Colección",
+    '<small>Elige tu lanzador · Siempre está a salvo</small><div id="grid"></div>',
+    [["Menú principal", home]],
+  );
+  for (const d of [...state.bag].reverse()) {
+    const b = document.createElement("button");
+    b.innerHTML =
+      token(d) +
+      (state.launcher === d.uid
+        ? "✓ Lanzador"
+        : d.safe
+          ? "Inicial protegido"
+          : "Elegir");
+    b.onclick = () => inspect(d);
+    $("#grid").append(b);
+  }
+}
+function prepare(real) {
+  const pool = state.bag.filter((d) => d.uid !== state.launcher);
+  let mine = pool.slice(0, 3);
+  const offer = Array.from({ length: 3 }, () => roll());
+  function choose() {
+    const risky = mine.some((d) => !d.safe);
+    const theirs = offer.map((d) => (risky ? d : { id: d.id, k: 0 }));
+    screen(
+      real ? "De a devis" : "De a mentís",
+      "<small>" +
+        (real
+          ? "Pierdes los que capture Lola salvo los iniciales."
+          : "Nada cambia en tu colección.") +
+        "<br>Lanzas con " +
+        title(launcher()) +
+        ' · Elige tres</small><div id="grid"></div><small class="offer">Lola pone<br>' +
+        theirs.map(title).join("　") +
+        "</small>",
+      [
+        [
+          "Jugar con Lola",
+          () => {
+            if (mine.length !== 3) return;
+            state.active = match = round(mine, theirs, real);
+            save();
+            board();
+          },
+          "gold",
+        ],
+        ["Menú principal", home],
+      ],
+    );
+    panel.querySelector(".gold").disabled = mine.length !== 3;
+    for (const d of pool) {
+      const b = document.createElement("button");
+      b.className = mine.includes(d) ? "selected" : "";
+      b.innerHTML =
+        token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
+      b.onclick = () => {
+        const y = $("#grid").scrollTop;
+        if (mine.includes(d)) mine = mine.filter((v) => v !== d);
+        else if (mine.length < 3) mine.push(d);
+        choose();
+        $("#grid").scrollTop = y;
+      };
+      $("#grid").append(b);
+    }
+  }
+  choose();
+}
+function board() {
+  panel.hidden = true;
+  $("footer").hidden = !!match;
+  $("#reset").hidden = !!match;
+  kind = match ? shooter().k : 0;
+  buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
+  reset();
+  if (match) {
+    match.positions?.forEach(({ p, q }, i) => {
+      const b = game.pieces[i];
+      b.setTranslation(p, true);
+      b.setRotation(q, true);
+    });
+    fit();
+    turnReady();
+    render();
+  }
+}
+function turnReady() {
+  kind = shooter().k;
+  match.positions = game.pieces.map((b) => ({
+    p: b.translation(),
+    q: b.rotation(),
+  }));
+  save();
+
+  status();
+  $("#stack").hidden =
+    !!match.declined || !!match.turn || match.table.length < 2;
+  $("p").textContent = match.turn
+    ? "Lola prepara el tiro…"
+    : "Tu turno · Desliza hacia arriba";
+  if (match.turn)
+    timer = setTimeout(() => {
+      const coords = game.pieces.map((b) => turn(b.translation(), yaw));
+      launch(...cpu(coords));
+    }, 850);
+}
+function settle() {
+  const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+  match.declined = false;
+  const n = take(match, ids).length;
+  game.pieces.splice(
+    0,
+    game.pieces.length,
+    ...game.pieces.filter((b, i) => {
+      if (!ids.includes(i)) return true;
+      game.w.removeRigidBody(b);
+      return false;
+    }),
+  );
+  fit();
+  status();
+  if (!match.table.length) {
+    const summary = finish(state);
+    save();
+    const [a, b] = match.won.map((w) => w.length);
+    screen(
+      a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
+      "<small>Tú " + a + "　·　Lola " + b + "<br>" + summary + "</small>",
+      [["Volver al menú", home, "gold"]],
+    );
+    return;
+  }
+  turnReady();
+  if (n)
+    $("p").textContent =
+      (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+}
+function menu() {
+  if (shot || drag) return;
+  if (!match) return home();
+  screen("Pausa", "<small>Tres tazos por lado. Si volteas, repites.</small>", [
+    [
+      "Continuar",
+      () => {
+        panel.hidden = true;
+        turnReady();
+      },
+      "gold",
+    ],
+    [
+      match.real ? "Abandonar y ceder los restantes" : "Abandonar",
+      () => {
+        finish(state, true);
+        save();
+        home();
+      },
+    ],
+  ]);
+}
+function propose() {
+  if (!match || match.turn || shot) return;
+  if (Math.random() < 0.5) {
+    match.declined = true;
+    save();
+    $("p").textContent = "Lola prefiere seguir así";
+    $("#stack").hidden = true;
+    return;
+  }
+  match.positions = null;
+  board();
+  $("p").textContent = "Lola aceptó · Tu turno";
 }

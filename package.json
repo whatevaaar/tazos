@@ -17,6 +17,7 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "three": "^0.180.0"
   }
 }

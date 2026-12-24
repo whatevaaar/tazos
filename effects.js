@@ -1,4 +1,4 @@
-import clips from "./clips.json";
+import clips from "./clips.json" with { type: "json" };
 let ctx,
   bank = [],
   enabled = true;
@@ -28,4 +28,9 @@ export function sound(i, volume, rate = 1) {
   gain.gain.value = volume;
   s.connect(gain).connect(ctx.destination);
   s.start();
+}
+export function cue(event, k) {
+  if (event === "floor") return k === 2 ? 1 : 3;
+  if (event === "hit") return k === 2 ? 4 : 0;
+  return event === "roll" ? 5 : event === "slide" ? 6 : 2;
 }

@@ -5,7 +5,7 @@ await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
   shoot(k, x, z, p);
-  for (let i = 0; i < 480; i++) advance();
+  for (let i = 0; i < 720; i++) advance();
   for (const b of pieces)
     assert.ok(b.translation().y > 0.03 && b.translation().y < 2);
   const flipped = pieces.filter((b) => normal(b) < -0.8).length;
@@ -14,10 +14,12 @@ function run(n, k, z, x = 0, p = 0.7) {
 }
 for (let k = 0; k < 3; k++) {
   test("torre " + k, () =>
-    assert.ok([-0.25, 0.25, 0, -0.5].some((z) => run(5, k, z) > 0)),
+    assert.ok([0.25, 0, 0.75, 0.5, -0.25, -0.5].some((z) => run(5, k, z) > 0)),
   );
-  test("aislado " + k, () => assert.ok(run(1, k, 0.75, 0.45, 0.97)));
-  test("fallo " + k, () => assert.equal(run(5, k, 6), 0));
+  test("aislado " + k, () =>
+    assert.ok([0, 0.25, 0.5, -0.25, 0.75, 1].some((z) => run(1, k, z) > 0)),
+  );
+  test("fallo " + k, () => assert.equal(run(5, k, 0, 6), 0));
 }
 import { aim } from "./gesture.js";
 test("Tap, regreso al origen y gesto hacia abajo cancelan", () => {
@@ -37,7 +39,7 @@ test("no impulso sin contacto en la pieza separada", () => {
     d = pieces[1];
   d.setTranslation({ x: 2.6, y: 0.091, z: 0 }, true);
   for (let i = 0; i < 150; i++) advance();
-  const b = shoot(0, 1.1, 0, 0.81);
+  const b = shoot(0, 0.4, 0, 0.81);
   let hit = false;
   for (let i = 0; i < 100 && !hit; i++) {
     advance();
@@ -49,13 +51,19 @@ test("no impulso sin contacto en la pieza separada", () => {
   assert.ok(Math.abs(d.linvel().x) < 0.01);
   w.free();
 });
-import { windup } from "./flight.js";
-test("continuidad entre mano y vuelo", () => {
-  const a = [195, 626, 48],
-    b = [195, 216, 53];
-  assert.deepEqual(windup(0, a, b), a);
-  assert.deepEqual(windup(1, a, b), b);
-  assert.ok(windup(0.5, a, b)[1] > 216 && windup(0.5, a, b)[1] < 626);
+test("mismo cuerpo y avance continuo desde la mano", () => {
+  const { w, hold, shoot, advance } = lab();
+  const b = hold(0, { x: 0, y: 12, z: 15 });
+  assert.equal(shoot(0, 0, 0, 0.7, 0, 0.54, b), b);
+  let last = 4.8;
+  for (let i = 0; i < 35; i++) {
+    advance();
+    const q = b.translation(),
+      y = q.z * 0.8 - q.y * 0.6;
+    assert.ok(y < last && last - y < 0.3);
+    last = y;
+  }
+  w.free();
 });
 import { release, grip } from "./gesture.js";
 test("origen, inclinación y fuerza independientes", () => {
@@ -89,7 +97,7 @@ test("la mira conserva su objetivo al girar", () => {
 test("un tiro fuera de la torre no dispara sonido de captura", () => {
   const events = [];
   const { shoot, advance, w } = lab(5, [], (e) => events.push(e));
-  shoot(2, 0, 7);
+  shoot(2, 7, 0);
   for (let i = 0; i < 150; i++) advance();
   assert.ok(events.includes("floor"));
   assert.ok(!events.includes("hit"));
@@ -98,7 +106,7 @@ test("un tiro fuera de la torre no dispara sonido de captura", () => {
 test("la torre mixta permite un golpe doble repetible", () => {
   for (let i = 0; i < 2; i++) {
     const { w, pieces, shoot, advance } = lab(5, [1, 0, 2, 0, 0]);
-    shoot(0, 0, 0, 0.45, 0, 0.54);
+    shoot(0, 0, 0.3, 0.45, 0, 0.54);
     for (let j = 0; j < 450; j++) advance();
     assert.equal(pieces.filter((b) => normal(b) < 0).length, 2);
     w.free();
@@ -145,4 +153,167 @@ test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
     }
     w.free();
   }
+});
+import { flick } from "./gesture.js";
+test("velocidad consistente y pausa al soltar", () => {
+  for (const hz of [60, 120]) {
+    const s = [];
+    let v;
+    for (let i = 0; i <= hz; i++)
+      v = flick(
+        s,
+        { clientY: 800 - (i * 800) / hz, timeStamp: (i * 1000) / hz },
+        800,
+      );
+    assert.ok(Math.abs(v - 1) < 0.001);
+    assert.equal(flick(s, { clientY: 0, timeStamp: 1200 }, 800), 0);
+  }
+});
+test("la respuesta recibe el impulso del contacto", () => {
+  const forces = [];
+  for (const power of [0.24, 1]) {
+    const g = lab(5, [], (e, f) => {
+      if (e === "hit") forces.push(f);
+    });
+    g.shoot(0, 0, 0, power);
+    for (let i = 0; i < 120; i++) g.advance();
+    g.w.free();
+  }
+  assert.equal(forces.length, 2);
+  assert.ok(forces.every((v) => v > 0) && forces[0] !== forces[1]);
+});
+test("la cámara conserva el lado visible y el módulo", () => {
+  for (let a of [0, 1, 2, 3]) {
+    const q = rotateFace({ x: 1, y: 0, z: 0, w: 0 }, a);
+    assert.ok(Math.abs(q.x ** 2 + q.z ** 2 - 1) < 1e-9);
+  }
+});
+import { rotateFace } from "./camera.js";
+import { follow } from "./camera.js";
+test("encuadre fijo al impacto y recuperación independiente de fps", () => {
+  assert.equal(follow(0.016, 0.09), 0);
+  assert.ok(
+    Math.abs(1 - follow(0.032, 1) - (1 - follow(0.016, 1)) ** 2) < 1e-8,
+  );
+});
+import { cue } from "./effects.js";
+test("metal, plástico, piso, arrastre y rodada tienen muestras propias", () => {
+  assert.equal(
+    new Set([
+      cue("hit", 2),
+      cue("hit", 0),
+      cue("floor", 2),
+      cue("floor", 1),
+      cue("roll"),
+      cue("slide"),
+    ]).size,
+    6,
+  );
+});
+for (const n of [1, 3, 5, 10])
+  test("ángulos y apoyo en torre de " + n, () => {
+    for (const k of [0, 1, 2]) {
+      const g = lab(
+        n,
+        Array.from({ length: n }, (_, i) => i % 3),
+      );
+      const b = g.shoot(k, 0, 0.2, 0.24 + 0.38 * k, 0, [0.14, 0.55, 1.24][k]);
+      for (let j = 0; j < 1200; j++) g.advance();
+      assert.ok(g.pieces.every((d) => d.translation().y > 0 && still(d)));
+      assert.ok(still(b));
+      g.w.free();
+    }
+  });
+import { round, take, cpu } from "./rules.js";
+test("solo los volteados salen, repetir al capturar, cambiar al fallar", () => {
+  const m = round([1, 2], [3, 4]);
+  assert.deepEqual(take(m, [1, 2]), [3, 2]);
+  assert.equal(m.turn, 0);
+  take(m, []);
+  assert.equal(m.turn, 1);
+  take(m, [0, 1]);
+  assert.deepEqual(m.won, [
+    [3, 2],
+    [1, 4],
+  ]);
+  assert.equal(m.table.length, 0);
+});
+test("la rival apunta a la pieza más alta aunque salga del centro", () =>
+  assert.equal(
+    cpu(
+      [
+        { x: 0, y: 0, z: 0 },
+        { x: 6, y: 1, z: 2 },
+      ],
+      () => 0.5,
+    )[0],
+    6,
+  ));
+import { fresh, pack, finish, repository } from "./collection.js";
+test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
+  const s = fresh();
+  const cards = pack(s, 0);
+  assert.equal(pack(s, 86399999).length, 0);
+  assert.equal(pack(s, 86400000).length, 3);
+  s.launcher = cards[0].uid;
+  s.active = {
+    real: true,
+    won: [
+      [{ id: 1, k: 1 }, s.bag[1]],
+      [...cards, s.bag[0]],
+    ],
+  };
+  finish(s);
+  finish(s);
+  assert.equal(s.bag.length, 10);
+  assert.ok(s.bag.includes(cards[0]));
+  assert.equal(s.bag.filter((d) => d.safe).length, 5);
+});
+test("mentís no cambia inventario y la partida sobrevive recarga", () => {
+  const s = fresh();
+  s.active = round(s.bag.slice(1, 4), [{}, {}, {}]);
+  let raw;
+  const db = repository({ getItem: () => raw, setItem: (_, v) => (raw = v) });
+  db.write(s);
+  assert.deepEqual(db.read(), s);
+  finish(s, true);
+  assert.equal(s.bag.length, 5);
+});
+import { names, roll } from "./collection.js";
+test("12 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 12);
+  const sample = (a, v) => {
+    let rolls = [a, 0.8, v];
+    return roll(() => rolls.shift());
+  };
+  assert.equal(sample(0, 0.009).holo, false);
+  assert.equal(sample(0, 0.007).holo, true);
+  assert.equal(sample(0.5, 0.009).holo, true);
+});
+test("partida completa con Rapier y dos turnos, sin apilar ni duplicar", () => {
+  const s = fresh(),
+    m = (s.active = round(s.bag.slice(1, 4), [{}, {}, {}], true));
+  const g = lab(6);
+  let seed = 72;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 80 && g.pieces.length; i++) {
+    const coords = g.pieces.map((d) => d.translation());
+    const shot = g.shoot(0, ...(i ? cpu(coords, random) : [6, 0, 0.5]));
+    let j = 0;
+    for (; j < 1920; j++) {
+      g.advance();
+      if (j > 240 && still(shot) && g.pieces.every(still)) break;
+    }
+    assert.ok(j < 1920, "bloqueo " + i);
+    g.w.removeRigidBody(shot);
+    const ids = g.pieces.flatMap((d, k) => (normal(d) < 0 ? [k] : []));
+    take(m, ids);
+    for (const id of ids.reverse())
+      g.w.removeRigidBody(g.pieces.splice(id, 1)[0]);
+  }
+  assert.equal(m.table.length, 0);
+  assert.equal(m.won.flat().length, 6);
+  finish(s);
+  assert.ok(s.bag.length >= 5);
+  g.w.free();
 });

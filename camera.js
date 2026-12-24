@@ -15,3 +15,6 @@ export function rotateFace({ x, y, z, w }, a) {
     w: c * w - s * y,
   };
 }
+export function follow(delta, age) {
+  return age < 0.11 ? 0 : 1 - Math.exp(-Math.min(0.05, delta) * 7);
+}
