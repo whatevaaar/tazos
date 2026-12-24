@@ -1123,7 +1123,9 @@ function inspect(d) {
     names[d.id],
     '<div id="inspect">' +
       token(d) +
-      "</div><small>Gen I · " +
+      "</div><small>Gen " +
+      (d.id < 24 ? "I" : "II") +
+      " · " +
       families[family(d.id)] +
       "</small>",
     [
@@ -1155,6 +1157,11 @@ function inspect(d) {
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
+function warm() {
+  state.warmed = true;
+  save();
+  board();
+}
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
@@ -1165,7 +1172,7 @@ function home() {
   }
   screen(
     "TAZOS",
-    "<small>GEN I　/　LA BANQUETA " +
+    "<small>GEN I · II　/　LA BANQUETA " +
       warning +
       '</small><div class="hero">' +
       [7, 0, 9]
@@ -1173,13 +1180,15 @@ function home() {
         .join("") +
       "</div>",
     [
-      ["De a mentís", () => prepare(false), "gold"],
+      // First time here, the warm-up leads: it is where the throw is taught.
+      ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
+      ["De a mentís", () => prepare(false), state.warmed ? "gold" : ""],
       ["De a devis", () => prepare(true)],
-      ["Álbum · " + owned().size + "/24", () => collection()],
+      ["Álbum · " + owned().size + "/" + names.length, () => collection()],
       wait()
         ? ["Sobre en " + wait(), () => {}, "later"]
         : ["Abrir sobre gratis", openPack],
-      ["Calentar", () => board()],
+      ...(state.warmed ? [["Calentar", warm]] : []),
     ],
   );
 }
@@ -1209,7 +1218,7 @@ function openPack() {
     "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>3 piezas</small></div></div>' +
       '<div class="reveal cards" hidden>' +
       pieces.map((d, i) => card(d, i)).join("") +
       "</div><small class=hint>Toca el sobre para abrirlo</small>",
@@ -1361,13 +1370,22 @@ function variants(id) {
     $("#grid").append(b);
   }
 }
-function prepare(real, again = false) {
+// quick: practice rematch straight to the table with the same stake.
+function prepare(real, again = false, quick = false) {
   const rank = (d) =>
     d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
   const pool = state.bag
     .filter((d) => d.uid !== state.launcher)
     .sort((a, b) => rank(a) - rank(b));
-  let mine = [];
+  // Practice remembers your last three; a real stake always starts empty.
+  const kept = real
+    ? []
+    : (state.practice ?? [])
+        .map((uid) => pool.find((d) => d.uid === uid))
+        .filter(Boolean);
+  let mine = real
+    ? []
+    : [...kept, ...pool.filter((d) => !kept.includes(d))].slice(0, 3);
   match = null;
   state.foe ??= "lola";
   for (const who in rivals) stock(state, who);
@@ -1421,6 +1439,7 @@ function prepare(real, again = false) {
           "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
+            if (!real) state.practice = mine.map((d) => d.uid);
             state.active = match = round(
               mine,
               offer(state, mine, state.foe),
@@ -1441,6 +1460,10 @@ function prepare(real, again = false) {
       ],
     );
     panel.querySelector(".gold").disabled = mine.length !== 3;
+    if (quick && mine.length === 3) {
+      quick = false;
+      return panel.querySelector(".gold").click();
+    }
     panel.querySelectorAll(".foes button").forEach(
       (b) =>
         (b.onclick = () => {
@@ -1616,7 +1639,11 @@ function results(m, r, owned) {
           : "Ganó " + foe().name,
     body + (lead ? quote : ""),
     [
-      [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
+      [
+        m.real ? "Revancha" : "Otra",
+        () => prepare(m.real, m.real, !m.real),
+        "gold",
+      ],
       ["Menú principal", home],
     ],
   );
