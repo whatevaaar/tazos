@@ -14,7 +14,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function grip(x, y, W, H) {
   return {
     origin: clamp(x, W * 0.17, W * 0.83),
-    tilt: clamp(0.54 + (y / H - 0.735) * 6, 0.14, 1.24),
+    tilt: clamp(0.72 + (y / H - 0.735) * 6, 0.14, 1.24),
   };
 }
 export function release(t, hand, v, W, H) {

@@ -51,10 +51,14 @@ let sinceImpact = Infinity,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
+  hurry = false,
+  rivalGo = null,
   lastHit = null,
+  lastLever = null,
   slow = 0;
 function feedback(event, impulse, k, at) {
   if (quiet) return;
+  if (event === "strike") return void (lastLever = k);
   if (event === "hit") {
     lastHit = at;
     if (!reduce.matches) slow = 0.22;
@@ -75,7 +79,7 @@ function feedback(event, impulse, k, at) {
     navigator.vibrate?.(Math.round(18 * strength));
   }
 }
-import { follow, turn, rotateFace } from "./camera.js";
+import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
@@ -109,52 +113,49 @@ function resize() {
   texture = concrete(W, H);
 }
 // Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+// Illustrated sidewalk: flat tone, halftone shading, inked cracks.
 function concrete(W, H) {
   const t = document.createElement("canvas");
   t.width = W;
   t.height = H;
   const g = t.getContext("2d"),
-    base = g.createRadialGradient(
-      W * 0.45,
-      H * 0.4,
-      0,
-      W * 0.45,
-      H * 0.4,
-      H * 0.75,
-    );
-  base.addColorStop(0, "#77736a");
-  base.addColorStop(0.6, "#5c5952");
-  base.addColorStop(1, "#33312d");
-  g.fillStyle = base;
+    cx = W * 0.45,
+    cy = H * 0.4;
+  g.fillStyle = "#6f695e";
   g.fillRect(0, 0, W, H);
-  for (let i = 0; i < W * H * 0.5; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
-    g.fillRect(
-      Math.random() * W,
-      Math.random() * H,
-      1 + Math.random() * 1.5,
-      1,
-    );
-  }
-  for (let i = 0; i < 14; i++) {
-    const r = 3 + Math.random() * 7;
-    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
+  // Halftone: dots grow toward the edges instead of a soft gradient.
+  const step = 8;
+  g.fillStyle = "#2b2721";
+  for (let y = 0; y < H + step; y += step)
+    for (let x = (y / step) % 2 ? step / 2 : 0; x < W + step; x += step) {
+      const d = Math.hypot((x - cx) / W, (y - cy) / H),
+        r = Math.max(0, (d - 0.28) * 7.5);
+      if (r < 0.35) continue;
+      g.beginPath();
+      g.arc(x, y, Math.min(step * 0.62, r), 0, 7);
+      g.fill();
+    }
+  // A few light speckles keep it from reading as plastic.
+  g.fillStyle = "#8a8376";
+  for (let i = 0; i < (W * H) / 900; i++) {
     g.beginPath();
-    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 1.4, 0, 7);
     g.fill();
   }
-  g.strokeStyle = "#1a181530";
-  g.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
+  // Long inked hairline cracks.
+  g.strokeStyle = "#1d1a1699";
+  g.lineCap = g.lineJoin = "round";
+  for (let i = 0; i < 3; i++) {
     let x = Math.random() * W,
-      y = Math.random() * H;
+      y = Math.random() * H,
+      dir = Math.random() * Math.PI * 2;
+    g.lineWidth = 1.3;
     g.beginPath();
     g.moveTo(x, y);
-    for (let j = 0; j < 18; j++)
-      g.lineTo(
-        (x += (Math.random() - 0.4) * 14),
-        (y += (Math.random() - 0.5) * 10),
-      );
+    for (let j = 0; j < 22; j++) {
+      dir += (Math.random() - 0.5) * 0.9;
+      g.lineTo((x += Math.cos(dir) * 14), (y += Math.sin(dir) * 9));
+    }
     g.stroke();
   }
   return t;
@@ -163,11 +164,11 @@ function concrete(W, H) {
 function joints() {
   c.save();
   for (const [color, dy] of [
-    ["#00000045", 0],
-    ["#ffffff16", 1.5],
+    ["#1d1a16b0", 0],
+    ["#8a8376", 2.5],
   ]) {
     c.strokeStyle = color;
-    c.lineWidth = 2;
+    c.lineWidth = dy ? 1.5 : 3;
     c.beginPath();
     for (let k = -4; k <= 4; k++) {
       const v = k * 13 + 6.5;
@@ -219,7 +220,7 @@ function circle() {
 }
 function fit() {
   X = Z = 0;
-  S = W * 0.137;
+  S = Math.min(W * 0.16, H * 0.075);
   if (!game.pieces.length) return;
   const pts = game.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
@@ -229,12 +230,12 @@ function fit() {
   S = Math.min(
     S,
     (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
-    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.9),
+    (H * 0.44) / (Math.max(...zs) - Math.min(...zs) + 2.9),
   );
 }
 function project(point) {
   const q = turn(point, yaw);
-  return [W / 2 + (q.x - X) * S, H * 0.39 + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
+  return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 function draw(x, y, r, i, b) {
   const {
@@ -342,12 +343,19 @@ function render() {
   if (!shot) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
+    // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
-      {
-        x: X + (origin() - W / 2) / S,
-        y: 12,
-        z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
-      },
+      match?.turn
+        ? {
+            x: X,
+            y: 12,
+            z: Z + (7.2 - ((CY - 0.17) * H) / S) / 0.8,
+          }
+        : {
+            x: X + (origin() - W / 2) / S,
+            y: 12,
+            z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
+          },
       -yaw,
     );
     if (!held || held.kind !== kind) {
@@ -477,7 +485,7 @@ function step() {
 }
 const COACH = [
   "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Donde empiezas importa: más arriba pegas plano, más abajo de canto.",
+  "Pega en el borde del tazo, nunca en el centro. Empezar más abajo tira más de canto.",
   "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
 ];
 function coach() {
@@ -494,9 +502,18 @@ function readout(flipped) {
   const o = lastShot;
   $("#read").textContent =
     (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
-    (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
+    (lastLever == null
+      ? ""
+      : (lastLever < 0.5
+          ? "Centro"
+          : lastLever < 0.74
+            ? "Casi borde"
+            : lastLever <= 1
+              ? "Borde"
+              : "Fuera") + " · ") +
+    (o.tilt < 0.55 ? "Plano" : o.tilt <= 0.92 ? "Medio canto" : "De canto") +
     " · " +
-    (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
+    (o.p < 0.5 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
     " · " +
     (lastHit
       ? flipped
@@ -543,6 +560,8 @@ function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("#stack").hidden = true;
   $("p").textContent = "";
+  // People miss too: the rival's error is already inside its numbers.
+  if (!match?.turn) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -561,7 +580,7 @@ function launch(x, z, p, a, tilt) {
       rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
-  lastHit = null;
+  lastHit = lastLever = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
     state.coach = (state.coach ?? 0) + 1;
     save();
@@ -588,7 +607,7 @@ function launch(x, z, p, a, tilt) {
     }
     kick *= 0.58;
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
-    acc += delta * (slow > 0 ? 0.3 : 1);
+    acc += delta * (hurry && match?.turn ? 3 : slow > 0 ? 0.3 : 1);
     slow -= delta;
     last = now;
     let done = false;
@@ -680,6 +699,15 @@ Promise.all([
       render();
     };
     cv.onpointerdown = (e) => {
+      // Tapping during the rival's turn hurries it along.
+      if (panel.hidden && match?.turn && e.isPrimary) {
+        hurry = true;
+        if (rivalGo) {
+          clearTimeout(timer);
+          rivalGo();
+        }
+        return;
+      }
       if (
         !panel.hidden ||
         match?.turn ||
@@ -734,7 +762,7 @@ Promise.all([
       if (t)
         launch(
           X + (t.x - W / 2) / S,
-          Z + (t.y - H * 0.39) / (0.8 * S),
+          Z + (t.y - H * CY) / (0.8 * S),
           t.power,
           t.angle,
           t.tilt,
@@ -855,7 +883,7 @@ function guide() {
     a = target.angle,
     l = r * Math.cos(target.tilt);
   const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * 0.39) / (0.8 * S) },
+    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
     -yaw,
   );
   const top = Math.max(
@@ -893,7 +921,7 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu, toss } from "./rules.js";
+import { round, take, cpu, toss, scatter } from "./rules.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
 const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
@@ -910,6 +938,7 @@ let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
+  rivalGo = null;
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
@@ -1433,13 +1462,21 @@ function turnReady() {
   $("#stack").hidden =
     !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
-    ? foe().name + " prepara el tiro…"
+    ? foe().name + " prepara el tiro… · toca para acelerar"
     : "Tu turno · Desliza hacia arriba";
-  if (match.turn)
-    timer = setTimeout(() => {
-      const coords = game.pieces.map((b) => turn(b.translation(), yaw));
+  if (!match.turn) hurry = false;
+  coach();
+  if (match.turn) {
+    rivalGo = () => {
+      rivalGo = null;
+      const coords = game.pieces.map((b) => ({
+        ...turn(b.translation(), yaw),
+        r: types[b.kind][0],
+      }));
       launch(...cpu(coords, Math.random, foe()));
-    }, 850);
+    };
+    timer = setTimeout(rivalGo, hurry ? 120 : 850);
+  }
 }
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));

@@ -15,15 +15,28 @@ export function take(m, indices) {
   if (!captures.length) m.turn = 1 - m.turn;
   return captures;
 }
-const loose = { spread: 1.3, power: [0.42, 0.97], tilt: [0.28, 0.93] };
 const mix = ([a, b], t) => a + (b - a) * t;
+// Normal deviate from two uniforms (Box-Muller).
+const gauss = (rand) =>
+  Math.sqrt(-2 * Math.log(1 - rand() * 0.999)) * Math.cos(2 * Math.PI * rand());
+// Execution error grows with power: a hard throw is a gamble.
+export const wobble = (p) => 0.09 + 0.42 * p ** 3;
+export function scatter(x, z, p, rand = Math.random) {
+  const s = wobble(p);
+  return [x + gauss(rand) * s, z + gauss(rand) * s];
+}
+const loose = { aim: 0.3, power: [0.45, 0.85], tilt: [0.4, 1] };
+// Throws from across the circle at the near lip of the top piece,
+// then misses like a person would.
 export function cpu(table, rand = Math.random, style = loose) {
-  const target = table.reduce((a, b) => (b.y > a.y ? b : a));
-  return [
-    target.x + (rand() - 0.5) * style.spread,
-    target.z + (rand() - 0.35) * style.spread,
-    mix(style.power, rand()),
-    0,
-    mix(style.tilt, rand()),
-  ];
+  const target = table.reduce((a, b) => (b.y > a.y ? b : a)),
+    lip = -0.86 * (target.r ?? 1),
+    p = mix(style.power, rand()),
+    [x, z] = scatter(
+      target.x + gauss(rand) * style.aim,
+      target.z + lip + gauss(rand) * style.aim,
+      p,
+      rand,
+    );
+  return [x, z, p, Math.PI, mix(style.tilt, rand())];
 }

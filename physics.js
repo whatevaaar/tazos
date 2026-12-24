@@ -10,6 +10,25 @@ export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
 }
+// Collision groups (membership << 16 | filter). A piece in the air after a
+// kick only meets the floor, so neighbours cannot spoil a good hit.
+const FLOOR = 0x0004ffff,
+  SOLID = 0x0001ffff,
+  AIR = 0x00020004;
+const ramp = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+// Trapezoid: 0 outside [a, d], 1 inside [b, c].
+const band = (v, a, b, c, d) => Math.min(ramp(v, a, b), 1 - ramp(v, c, d));
+// How good a hit is, 0..1. Lip hits flip, centre hits never do;
+// half-edge tilt bites, flat slaps and full edges slip; soft taps only nudge.
+export function quality(lever, tilt, power) {
+  return (
+    band(lever, 0.5, 0.74, 1, 1.24) *
+    band(tilt, 0.35, 0.55, 0.92, 1.12) *
+    ramp(power, 0.3, 0.62)
+  );
+}
+// Share of the hit that reaches each piece further down the column.
+export const depth = (power) => 0.5 + 0.25 * power;
 export function lab(n = 5, stack = [], feedback) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
@@ -18,7 +37,8 @@ export function lab(n = 5, stack = [], feedback) {
   const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
       .setTranslation(0, -0.5, 0)
-      .setFriction(0.62),
+      .setFriction(0.62)
+      .setCollisionGroups(FLOOR),
   );
   function disc(x, y, z, type = 0) {
     const [r, m, friction, damping, bounce] = types[type];
@@ -33,7 +53,8 @@ export function lab(n = 5, stack = [], feedback) {
       R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
         .setMass(m)
         .setFriction(friction)
-        .setRestitution(bounce),
+        .setRestitution(bounce)
+        .setCollisionGroups(SOLID),
       b,
     );
     b.kind = type;
@@ -99,40 +120,81 @@ export function lab(n = 5, stack = [], feedback) {
       d.setAngularDamping(types[d.kind][3]);
       d.collider(0).setRestitution(types[d.kind][4]);
     }
-    let incoming = speed;
-    let transfer;
-    function transmit(d, dx, dz, u) {
-      let steps = 4;
-      transfer = () => {
-        if (--steps <= 0) transfer = null;
-        for (const other of pieces) {
-          if (other === d || other.translation().y >= d.translation().y)
-            continue;
-          let impulse = 0;
-          w.contactPair(d.collider(0), other.collider(0), (m) => {
-            for (let i = 0; i < m.numContacts(); i++)
-              impulse += m.contactImpulse(i);
-          });
-          if (impulse < 1) continue;
-          const v = Math.min(u * (0.44 + 0.45 * p), impulse * 1.2),
-            q = other.translation();
-          other.applyImpulseAtPoint(
-            { x: dx * v * 0.65, y: v, z: dz * v * 0.65 },
-            { x: q.x + dx * 0.92, y: q.y, z: q.z + dz * 0.92 },
-            true,
-          );
-          transfer = null;
-          break;
-        }
-      };
+    let incoming = speed,
+      struck = false,
+      floorHit = false,
+      rubbed = false;
+    let back;
+    // Where every piece sat when the shot left the hand: what the player saw.
+    const start = new Map(pieces.map((d) => [d, d.translation()]));
+    const at = (d) => start.get(d) ?? d.translation();
+    const kicks = [],
+      done = new Set();
+    // Each struck piece gets one deterministic kick sized by the hit quality.
+    const fan = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
+    const airborne = [];
+    function launchKick({ d, h, q, k }) {
+      if (!d.isValid()) return;
+      const r = types[d.kind][0],
+        flip = q >= 0.5,
+        // Air time long enough that a pivot on the struck lip clears the floor.
+        air = 0.45 * Math.sqrt(r) * (flip ? 1 : 0.5 + 0.4 * q),
+        vy = 35 * air,
+        spin = flip
+          ? (1.15 * Math.PI) / air
+          : Math.min(vy / r, (0.9 * q) / air),
+        t = fan[k % fan.length],
+        dir = {
+          x: h.x * Math.cos(t) - h.z * Math.sin(t),
+          z: h.x * Math.sin(t) + h.z * Math.cos(t),
+        },
+        slide = (flip ? 6 + 2.5 * k : 1.5 + 2 * q) * (0.7 + 0.3 * q);
+      // Pieces in the air pass through each other and land apart.
+      d.collider(0).setCollisionGroups(AIR);
+      airborne.push({ d, until: age + Math.round(air * 240) + 6 });
+      d.setAngularDamping(0.2);
+      d.setLinvel({ x: dir.x * slide, y: vy, z: dir.z * slide }, true);
+      d.setAngvel({ x: -h.z * spin, y: 0, z: h.x * spin }, true);
     }
-    let floorHit = false;
-    let rubbed = false;
+    function strike(d, point, glance = false) {
+      const q = at(d),
+        r = types[d.kind][0],
+        ox = q.x - point.x,
+        oz = q.z - point.z,
+        off = Math.hypot(ox, oz),
+        h = off > 1e-3 ? { x: ox / off, z: oz / off } : { x: dx, z: dz },
+        column = (o) => {
+          const t = at(o);
+          return Math.hypot(t.x - q.x, t.z - q.z) < r * 0.9;
+        },
+        covered = pieces.some(
+          (o) => o !== d && at(o).y > q.y + 0.05 && column(o),
+        ),
+        // A side swipe at a piece with weight on it only shoves it.
+        score = quality(off / r, a, p) * (covered || glance ? 0.2 : 1);
+      feedback?.("strike", score, glance ? 9 : off / r, d);
+      done.add(d);
+      kicks.push({ d, h, q: score, k: 0, at: age + 2 });
+      back ??= h;
+      // The slam travels down the column under the struck piece.
+      pieces
+        .filter((o) => !done.has(o) && at(o).y < q.y - 0.05 && column(o))
+        .sort((m, n) => at(n).y - at(m).y)
+        .forEach((o, k) => {
+          done.add(o);
+          kicks.push({
+            d: o,
+            h,
+            q: score * depth(p) ** (k + 1),
+            k: k + 1,
+            at: age + 2 + 3 * (k + 1),
+          });
+        });
+      return score;
+    }
     resolve = () => {
-      let struck = false,
-        hitAt,
-        total = 0,
-        budget = incoming * 0.6;
+      let hitAt,
+        total = 0;
       for (const d of pieces) {
         let point,
           force = 0;
@@ -143,63 +205,45 @@ export function lab(n = 5, stack = [], feedback) {
         });
         if (!point || force < 0.05) continue;
         total += force;
-        struck = true;
         hitAt ??= { x: point.x, y: point.y, z: point.z };
-        const q = d.translation(),
-          pos = b.translation(),
-          dx = q.x - pos.x,
-          dz = q.z - pos.z,
-          r = Math.hypot(dx, dz);
-        // Approximate flexion at the opposite lip only on contacting discs.
-        if (r < 0.08) continue;
-        const lever = Math.min(
-          1,
-          Math.hypot(q.x - point.x, q.z - point.z) / types[d.kind][0],
-        );
-        const u = Math.min(
-          budget,
-          force * 1.35,
-          incoming *
-            (0.44 + 0.09 * lever) *
-            Math.sin(Math.PI * Math.min(1, r / 1.95)),
-        );
-        budget -= u;
-        if (r > 0.84) transmit(d, dx / r, dz / r, u);
-        d.applyImpulseAtPoint(
-          { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
-          { x: q.x + (dx * 0.87) / r, y: q.y, z: q.z + (dz * 0.87) / r },
-          true,
-        );
+        if (!struck && !done.size) {
+          // One decisive read per shot: the top piece under the aim point.
+          const under = pieces
+            .filter((o) => {
+              const t = at(o);
+              return Math.hypot(t.x - x, t.z - z) < types[o.kind][0] * 1.3;
+            })
+            .sort((m, n) => at(n).y - at(m).y)[0];
+          if (under) strike(under, { x, z });
+          else strike(d, point, true);
+        }
       }
-      if (struck) {
+      for (let i = airborne.length - 1; i >= 0; i--)
+        if (airborne[i].until <= age && airborne[i].d.isValid())
+          airborne.splice(i, 1)[0].d.collider(0).setCollisionGroups(SOLID);
+      for (let i = kicks.length - 1; i >= 0; i--)
+        if (kicks[i].at <= age) launchKick(kicks.splice(i, 1)[0]);
+      if (hitAt && !struck) {
+        struck = true;
         feedback?.("hit", total, type, hitAt);
-        b.applyImpulse(
-          {
-            x: -b.linvel().x * 0.85 * b.mass(),
-            y:
-              Math.max(
-                0,
-                Math.min(total / b.mass(), incoming) * 0.33 - b.linvel().y,
-              ) * b.mass(),
-            z: -b.linvel().z * 0.85 * b.mass(),
-          },
-          true,
-        );
-        resolve = () => {
-          transfer?.();
-          if (!rubbed && age > 120 && b.translation().y < 1.1) {
-            const v = b.linvel(),
-              speed = Math.hypot(v.x, v.z);
-            if (speed > 2) {
-              feedback?.(
-                Math.abs(normal(b)) < 0.6 ? "roll" : "slide",
-                Math.min(14, speed),
-                type,
-              );
-              rubbed = true;
-            }
-          }
-        };
+        // The launcher dies on impact instead of plowing through.
+        const k = back ?? { x: 0, z: 0 };
+        b.setLinvel({ x: -k.x * 3.5, y: 4.5, z: -k.z * 3.5 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        b.collider(0).setCollisionGroups(AIR);
+        airborne.push({ d: b, until: age + 60 });
+      }
+      if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
+        const v = b.linvel(),
+          speed = Math.hypot(v.x, v.z);
+        if (speed > 2) {
+          feedback?.(
+            Math.abs(normal(b)) < 0.6 ? "roll" : "slide",
+            Math.min(14, speed),
+            type,
+          );
+          rubbed = true;
+        }
       }
       if (!floorHit && feedback)
         w.contactPair(floor, b.collider(0), (m) => {
