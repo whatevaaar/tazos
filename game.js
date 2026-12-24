@@ -308,6 +308,10 @@ function render() {
   }));
   if (shot?.isEnabled())
     list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
+  // The lifted rival tazo stays in view until its throw comes on screen.
+  if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
+    list.push(ghost);
+  else ghost = null;
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -350,7 +354,7 @@ function render() {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
     // The rival holds its tazo on the far side, across the circle.
-    const pos = turn(
+    let pos = turn(
       cpuTurn()
         ? {
             x: X,
@@ -364,6 +368,8 @@ function render() {
           },
       -yaw,
     );
+    // Winding up: the rival's tazo rises and pulls back to where it throws.
+    if (windup) pos = windup(performance.now());
     if (!held || held.kind !== kind) {
       if (held) game.w.removeRigidBody(held);
       held = game.hold(kind, pos);
@@ -558,8 +564,12 @@ function warmup(flipped) {
     next
   );
 }
+let windup = null,
+  wound = false,
+  ghost = null;
+const WIND = 320;
 function launch(x, z, p, a, tilt) {
-  if (shot) return;
+  if (shot || windup) return;
   $("#stack").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
@@ -585,6 +595,47 @@ function launch(x, z, p, a, tilt) {
       },
       rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
     };
+  // The rival's tazo does not vanish: it is seen lifting to its throw first.
+  if (
+    rival &&
+    held &&
+    !wound &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    const from = held.translation(),
+      to = params.pos,
+      t0 = performance.now(),
+      m = match;
+    windup = (now) => {
+      const k = Math.min(1, (now - t0) / WIND),
+        e = k * k * (3 - 2 * k);
+      // A short lift in place, pulled a touch toward the circle.
+      return {
+        x: from.x + (to.x - from.x) * -0.03 * e,
+        y: from.y + 0.7 * e,
+        z: from.z + (to.z - from.z) * -0.03 * e,
+      };
+    };
+    const tick = (now) => {
+      render();
+      if (now - t0 < WIND) return requestAnimationFrame(tick);
+      const end = windup(t0 + WIND),
+        turnTo = held.rotation(),
+        k = held.kind;
+      windup = null;
+      if (match !== m || shot) return;
+      ghost = {
+        b: { translation: () => end, rotation: () => turnTo, kind: k },
+        r: types[k][0],
+        i: art(shooter()),
+      };
+      wound = true;
+      launch(x, z, p, a, tilt);
+      wound = false;
+    };
+    requestAnimationFrame(tick);
+    return;
+  }
   lastShot = { ...params, who: match?.turn ?? 0 };
   lastHit = lastLever = lastStruck = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
