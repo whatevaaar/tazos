@@ -57,7 +57,10 @@ export function lab(n = 5, stack = [], feedback) {
     const from = b.translation();
     b.setBodyType(R.RigidBodyType.Dynamic, true);
     b.setLinearDamping(0);
-    const t = (0.34 - 0.16 * p) * types[type][1] ** 0.16;
+    const t = Math.max(
+      (0.34 - 0.16 * p) * types[type][1] ** 0.16,
+      Math.hypot(x - from.x, z - from.z) / 95,
+    );
     const lead = types[type][0] * Math.cos(a);
     const height =
       types[type][0] * Math.sin(a) +
@@ -240,6 +243,14 @@ export function lab(n = 5, stack = [], feedback) {
         });
         if (!grounded) {
           resting.delete(d);
+          continue;
+        }
+        if (
+          age > 960 &&
+          Math.hypot(x, y, z) < 0.45 &&
+          Math.hypot(...Object.values(d.angvel())) < 1.6
+        ) {
+          d.sleep();
           continue;
         }
         const pos = d.translation(),

@@ -210,3 +210,17 @@ test("metal, plástico, piso, arrastre y rodada tienen muestras propias", () => 
     6,
   );
 });
+for (const n of [1, 3, 5, 10])
+  test("ángulos y apoyo en torre de " + n, () => {
+    for (const k of [0, 1, 2]) {
+      const g = lab(
+        n,
+        Array.from({ length: n }, (_, i) => i % 3),
+      );
+      const b = g.shoot(k, 0, 0.2, 0.24 + 0.38 * k, 0, [0.14, 0.55, 1.24][k]);
+      for (let j = 0; j < 1200; j++) g.advance();
+      assert.ok(g.pieces.every((d) => d.translation().y > 0 && still(d)));
+      assert.ok(still(b));
+      g.w.free();
+    }
+  });
