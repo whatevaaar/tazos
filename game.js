@@ -55,10 +55,15 @@ let quiet = false,
   rivalGo = null,
   lastHit = null,
   lastLever = null,
+  lastStruck = null,
   slow = 0;
 function feedback(event, impulse, k, at) {
   if (quiet) return;
-  if (event === "strike") return void (lastLever = k);
+  if (event === "strike") {
+    lastLever = k;
+    lastStruck = at;
+    return;
+  }
   if (event === "hit") {
     lastHit = at;
     if (!reduce.matches) slow = 0.22;
@@ -500,26 +505,21 @@ let lastShot = null;
 function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
-  $("#read").textContent =
-    (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
-    (lastLever == null
-      ? ""
-      : (lastLever < 0.5
-          ? "Centro"
-          : lastLever < 0.74
-            ? "Casi borde"
-            : lastLever <= 1
-              ? "Borde"
-              : "Fuera") + " · ") +
-    (o.tilt < 0.55 ? "Plano" : o.tilt <= 0.92 ? "Medio canto" : "De canto") +
-    " · " +
-    (o.p < 0.5 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
-    " · " +
-    (lastHit
-      ? flipped
-        ? flipped + (flipped > 1 ? " volteados" : " volteado")
-        : "sin volteo"
-      : "no tocó la torre");
+  const [line, hint] = describe({
+    who: match ? (o.who ? foe().name.toUpperCase() : "TÚ") : "",
+    lever: lastLever,
+    t: o.tilt,
+    p: o.p,
+    touched: !!lastHit,
+    flipped,
+    // Something turned, but not the piece the shot actually read.
+    rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
+  }).split(": ");
+  // The shot on one line, what to change on its own line below.
+  const el = $("#read"),
+    em = document.createElement("em");
+  em.textContent = hint ?? "";
+  el.replaceChildren(line, ...(hint ? [em] : []));
 }
 let challenge = null;
 function land() {
@@ -580,7 +580,7 @@ function launch(x, z, p, a, tilt) {
       rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
-  lastHit = lastLever = null;
+  lastHit = lastLever = lastStruck = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
     state.coach = (state.coach ?? 0) + 1;
     save();
@@ -922,6 +922,7 @@ function guide() {
   c.restore();
 }
 import { round, take, cpu, toss, scatter } from "./rules.js";
+import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
 const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];

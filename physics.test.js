@@ -538,3 +538,50 @@ test("cada rival tiene su propia colección", () => {
   assert.ok(s.rivals.tono.bag.some((d) => d.from === "you"));
   assert.ok(!s.rivals.lola.bag.some((d) => d.from === "you"));
 });
+
+import { zone, tip, describe } from "./read.js";
+import { factors } from "./physics.js";
+test("la lectura llama Borde justo a lo que voltea", () => {
+  for (let lever = 0; lever <= 1.5; lever += 0.01)
+    assert.equal(
+      zone(lever) === "Borde",
+      factors(lever, 0.75, 1).edge >= 0.5,
+      "palanca " + lever.toFixed(2),
+    );
+});
+test("sin volteo, la lectura dice qué cambiar", () => {
+  assert.equal(tip(0.3, 0.75, 1), "pega más al borde");
+  assert.equal(tip(1.2, 0.75, 1), "te pasaste del borde");
+  assert.equal(tip(0.85, 0.2, 1), "dale más canto");
+  assert.equal(tip(0.85, 1.2, 1), "menos canto");
+  assert.equal(tip(0.85, 0.75, 0.3), "más fuerza");
+  const mine = describe({
+    who: "TÚ",
+    lever: 0.85,
+    t: 0.2,
+    p: 0.8,
+    touched: true,
+    flipped: 0,
+  });
+  assert.match(mine, /Borde · Plano · fuerte · sin volteo: dale más canto/);
+  const hers = describe({
+    who: "LOLA",
+    lever: 0.3,
+    t: 0.75,
+    p: 0.8,
+    touched: true,
+    flipped: 0,
+  });
+  assert.doesNotMatch(hers, /:/);
+  assert.match(
+    describe({
+      lever: 1.3,
+      t: 0.75,
+      p: 0.8,
+      touched: true,
+      flipped: 1,
+      rebound: true,
+    }),
+    /Fuera · Medio canto · fuerte · 1 volteado ¡de rebote!/,
+  );
+});

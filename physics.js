@@ -20,12 +20,18 @@ const ramp = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
 const band = (v, a, b, c, d) => Math.min(ramp(v, a, b), 1 - ramp(v, c, d));
 // How good a hit is, 0..1. Lip hits flip, centre hits never do;
 // half-edge tilt bites, flat slaps and full edges slip; soft taps only nudge.
+export const LIP = [0.5, 0.74, 1, 1.24],
+  TILT = [0.35, 0.55, 0.92, 1.12],
+  FORCE = [0.3, 0.62];
+// The three parts of a hit, each 0..1, so the game can say which one failed.
+export const factors = (lever, tilt, power) => ({
+  edge: band(lever, ...LIP),
+  angle: band(tilt, ...TILT),
+  force: ramp(power, ...FORCE),
+});
 export function quality(lever, tilt, power) {
-  return (
-    band(lever, 0.5, 0.74, 1, 1.24) *
-    band(tilt, 0.35, 0.55, 0.92, 1.12) *
-    ramp(power, 0.3, 0.62)
-  );
+  const f = factors(lever, tilt, power);
+  return f.edge * f.angle * f.force;
 }
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
