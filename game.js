@@ -166,7 +166,8 @@ function render() {
     i: match?.table[i].id ?? (i + 2) % 3,
     r: types[b.kind][0],
   }));
-  if (shot?.isEnabled()) list.push({ b: shot, i: kind, r: types[kind][0] });
+  if (shot?.isEnabled())
+    list.push({ b: shot, i: shooter().id, r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -219,7 +220,7 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[kind][0], i: kind });
+    list.push({ b: held, r: types[kind][0], i: shooter().id });
   }
   if (!discs(c, list, W, H, S, X, Z, yaw, paint))
     for (let { b, r, i } of list)
@@ -558,30 +559,167 @@ function screen(title, body, actions) {
     panel.append(b);
   }
 }
+import {
+  repository,
+  pack,
+  roll,
+  names,
+  materials,
+  finish,
+  fresh,
+} from "./collection.js";
+let state,
+  store,
+  warning = "";
+try {
+  store = repository(localStorage);
+  state = store.read();
+} catch {
+  state = fresh();
+  store = null;
+  warning = "Sin guardado local";
+}
+function save() {
+  try {
+    store?.write(state);
+  } catch {
+    warning = "No se pudo guardar";
+    $("p").textContent = warning;
+  }
+}
+const title = (d) =>
+  names[d.id] + " · " + (d.holo ? "Holográfico" : materials[d.k]);
+const token = (d) => '<span class="token">' + title(d) + "</span>";
+const launcher = () => state.bag.find((d) => d.uid === state.launcher);
+const shooter = () =>
+  match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
 function home() {
   $("#stack").hidden = true;
-  match = null;
-  screen("TAZOS", "<small>GEN I　/　LA BANQUETA</small>", [
-    ["De a mentís", () => start(false), "gold"],
+  match = state.active;
+  if (match) {
+    board();
+    return;
+  }
+  screen("TAZOS", "<small>GEN I　/　LA BANQUETA<br>" + warning + "</small>", [
+    ["De a mentís", () => prepare(false), "gold"],
+    ["De a devis", () => prepare(true)],
+    ["Colección · " + state.bag.length, collection],
+    ["Abrir sobre gratis", openPack],
     ["Práctica libre", () => board()],
   ]);
 }
-function start(real) {
-  const mine = [0, 1, 2].map((id) => ({ id, k: 0 })),
-    theirs = [1, 0, 2].map((id) => ({ id, k: 0 }));
-  match = round(mine, theirs, real);
-  board();
+function openPack() {
+  const pieces = pack(state, Date.now(), true);
+  save();
+  screen(
+    "Tu sobre",
+    pieces.map(token).join("") + "<small>Prueba · Sin espera de 24 h</small>",
+    [
+      ["Ver colección", collection, "gold"],
+      ["Menú principal", home],
+    ],
+  );
+}
+function collection() {
+  screen(
+    "Colección",
+    '<small>Elige tu lanzador · Siempre está a salvo</small><div id="grid"></div>',
+    [["Menú principal", home]],
+  );
+  for (const d of [...state.bag].reverse()) {
+    const b = document.createElement("button");
+    b.innerHTML =
+      token(d) +
+      (state.launcher === d.uid
+        ? "✓ Lanzador"
+        : d.safe
+          ? "Inicial protegido"
+          : "Elegir");
+    b.onclick = () => {
+      state.launcher = d.uid;
+      save();
+      collection();
+    };
+    $("#grid").append(b);
+  }
+}
+function prepare(real) {
+  const pool = state.bag.filter((d) => d.uid !== state.launcher);
+  let mine = pool.slice(0, 3);
+  function choose() {
+    const risky = mine.some((d) => !d.safe);
+    screen(
+      real ? "De a devis" : "De a mentís",
+      "<small>" +
+        (real
+          ? "Pierdes los que capture Lola salvo los iniciales."
+          : "Nada cambia en tu colección.") +
+        "<br>Lanzas con " +
+        title(launcher()) +
+        ' · Elige tres</small><div id="grid"></div>',
+      [
+        [
+          "Jugar con Lola",
+          () => {
+            if (mine.length !== 3) return;
+            const theirs = mine.map(() =>
+              risky
+                ? roll()
+                : { id: Math.floor(Math.random() * names.length), k: 0 },
+            );
+            state.active = match = round(mine, theirs, real);
+            save();
+            board();
+          },
+          "gold",
+        ],
+        ["Menú principal", home],
+      ],
+    );
+    panel.querySelector(".gold").disabled = mine.length !== 3;
+    for (const d of pool) {
+      const b = document.createElement("button");
+      b.className = mine.includes(d) ? "selected" : "";
+      b.innerHTML =
+        token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
+      b.onclick = () => {
+        const y = panel.scrollTop;
+        if (mine.includes(d)) mine = mine.filter((v) => v !== d);
+        else if (mine.length < 3) mine.push(d);
+        choose();
+        panel.scrollTop = y;
+      };
+      $("#grid").append(b);
+    }
+  }
+  choose();
 }
 function board() {
   panel.hidden = true;
   $("footer").hidden = !!match;
   $("#reset").hidden = !!match;
-  kind = 0;
+  kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
   reset();
-  if (match) turnReady();
+  if (match) {
+    match.positions?.forEach(({ p, q }, i) => {
+      const b = game.pieces[i];
+      b.setTranslation(p, true);
+      b.setRotation(q, true);
+    });
+    fit();
+    turnReady();
+    render();
+  }
 }
 function turnReady() {
+  kind = shooter().k;
+  match.positions = game.pieces.map((b) => ({
+    p: b.translation(),
+    q: b.rotation(),
+  }));
+  save();
+
   status();
   $("#stack").hidden = !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
@@ -608,10 +746,12 @@ function settle() {
   fit();
   status();
   if (!match.table.length) {
+    const summary = finish(state);
+    save();
     const [a, b] = match.won.map((w) => w.length);
     screen(
       a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
-      "<small>Tú " + a + "　·　Lola " + b + "</small>",
+      "<small>Tú " + a + "　·　Lola " + b + "<br>" + summary + "</small>",
       [["Volver al menú", home, "gold"]],
     );
     return;
@@ -633,7 +773,14 @@ function menu() {
       },
       "gold",
     ],
-    ["Abandonar", home],
+    [
+      match.real ? "Abandonar y ceder los restantes" : "Abandonar",
+      () => {
+        finish(state, true);
+        save();
+        home();
+      },
+    ],
   ]);
 }
 function propose() {
@@ -643,6 +790,7 @@ function propose() {
     $("#stack").hidden = true;
     return;
   }
+  match.positions = null;
   board();
   $("p").textContent = "Lola aceptó · Tu turno";
 }

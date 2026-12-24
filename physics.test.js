@@ -249,3 +249,33 @@ test("la rival apunta a la pieza más alta aunque salga del centro", () =>
     )[0],
     6,
   ));
+import { fresh, pack, finish, repository } from "./collection.js";
+test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
+  const s = fresh();
+  const cards = pack(s, 0);
+  assert.equal(pack(s, 86399999).length, 0);
+  assert.equal(pack(s, 86400000).length, 3);
+  s.launcher = cards[0].uid;
+  s.active = {
+    real: true,
+    won: [
+      [{ id: 1, k: 1 }, s.bag[1]],
+      [...cards, s.bag[0]],
+    ],
+  };
+  finish(s);
+  finish(s);
+  assert.equal(s.bag.length, 10);
+  assert.ok(s.bag.includes(cards[0]));
+  assert.equal(s.bag.filter((d) => d.safe).length, 5);
+});
+test("mentís no cambia inventario y la partida sobrevive recarga", () => {
+  const s = fresh();
+  s.active = round(s.bag.slice(1, 4), [{}, {}, {}]);
+  let raw;
+  const db = repository({ getItem: () => raw, setItem: (_, v) => (raw = v) });
+  db.write(s);
+  assert.deepEqual(db.read(), s);
+  finish(s, true);
+  assert.equal(s.bag.length, 5);
+});
