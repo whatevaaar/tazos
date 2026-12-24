@@ -51,6 +51,8 @@ let sinceImpact = Infinity,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
+  hurry = false,
+  rivalGo = null,
   lastHit = null,
   lastLever = null,
   slow = 0;
@@ -344,12 +346,15 @@ function render() {
   if (!shot) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
+    // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
-      {
-        x: X + (origin() - W / 2) / S,
-        y: 12,
-        z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
-      },
+      match?.turn
+        ? { x: X, y: 4, z: Z - 1.4 }
+        : {
+            x: X + (origin() - W / 2) / S,
+            y: 12,
+            z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
+          },
       -yaw,
     );
     if (!held || held.kind !== kind) {
@@ -601,7 +606,7 @@ function launch(x, z, p, a, tilt) {
     }
     kick *= 0.58;
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
-    acc += delta * (slow > 0 ? 0.3 : 1);
+    acc += delta * (hurry && match?.turn ? 3 : slow > 0 ? 0.3 : 1);
     slow -= delta;
     last = now;
     let done = false;
@@ -693,6 +698,15 @@ Promise.all([
       render();
     };
     cv.onpointerdown = (e) => {
+      // Tapping during the rival's turn hurries it along.
+      if (panel.hidden && match?.turn && e.isPrimary) {
+        hurry = true;
+        if (rivalGo) {
+          clearTimeout(timer);
+          rivalGo();
+        }
+        return;
+      }
       if (
         !panel.hidden ||
         match?.turn ||
@@ -923,6 +937,7 @@ let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
+  rivalGo = null;
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
@@ -1446,16 +1461,21 @@ function turnReady() {
   $("#stack").hidden =
     !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
-    ? foe().name + " prepara el tiro…"
+    ? foe().name + " prepara el tiro… · toca para acelerar"
     : "Tu turno · Desliza hacia arriba";
-  if (match.turn)
-    timer = setTimeout(() => {
+  if (!match.turn) hurry = false;
+  coach();
+  if (match.turn) {
+    rivalGo = () => {
+      rivalGo = null;
       const coords = game.pieces.map((b) => ({
         ...turn(b.translation(), yaw),
         r: types[b.kind][0],
       }));
       launch(...cpu(coords, Math.random, foe()));
-    }, 850);
+    };
+    timer = setTimeout(rivalGo, hurry ? 120 : 850);
+  }
 }
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));

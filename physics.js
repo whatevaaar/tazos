@@ -10,6 +10,11 @@ export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
 }
+// Collision groups (membership << 16 | filter). A piece in the air after a
+// kick only meets the floor, so neighbours cannot spoil a good hit.
+const FLOOR = 0x0004ffff,
+  SOLID = 0x0001ffff,
+  AIR = 0x00020004;
 const ramp = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
 // Trapezoid: 0 outside [a, d], 1 inside [b, c].
 const band = (v, a, b, c, d) => Math.min(ramp(v, a, b), 1 - ramp(v, c, d));
@@ -23,7 +28,7 @@ export function quality(lever, tilt, power) {
   );
 }
 // Share of the hit that reaches each piece further down the column.
-export const depth = (power) => 0.62 + 0.24 * power;
+export const depth = (power) => 0.5 + 0.25 * power;
 export function lab(n = 5, stack = [], feedback) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
@@ -32,7 +37,8 @@ export function lab(n = 5, stack = [], feedback) {
   const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
       .setTranslation(0, -0.5, 0)
-      .setFriction(0.62),
+      .setFriction(0.62)
+      .setCollisionGroups(FLOOR),
   );
   function disc(x, y, z, type = 0) {
     const [r, m, friction, damping, bounce] = types[type];
@@ -47,7 +53,8 @@ export function lab(n = 5, stack = [], feedback) {
       R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
         .setMass(m)
         .setFriction(friction)
-        .setRestitution(bounce),
+        .setRestitution(bounce)
+        .setCollisionGroups(SOLID),
       b,
     );
     b.kind = type;
@@ -143,8 +150,8 @@ export function lab(n = 5, stack = [], feedback) {
         },
         slide = (flip ? 6 + 2.5 * k : 1.5 + 2 * q) * (0.7 + 0.3 * q);
       // Pieces in the air pass through each other and land apart.
-      d.collider(0).setCollisionGroups(0x00020001);
-      airborne.push({ d, until: age + Math.round(air * 240 * 0.85) });
+      d.collider(0).setCollisionGroups(AIR);
+      airborne.push({ d, until: age + Math.round(air * 240) + 6 });
       d.setAngularDamping(0.2);
       d.setLinvel({ x: dir.x * slide, y: vy, z: dir.z * slide }, true);
       d.setAngvel({ x: -h.z * spin, y: 0, z: h.x * spin }, true);
@@ -165,7 +172,7 @@ export function lab(n = 5, stack = [], feedback) {
         ),
         // A side swipe at a piece with weight on it only shoves it.
         score = quality(off / r, a, p) * (covered || glance ? 0.2 : 1);
-      feedback?.("strike", score, off / r);
+      feedback?.("strike", score, glance ? 9 : off / r, d);
       done.add(d);
       kicks.push({ d, h, q: score, k: 0, at: age + 2 });
       back ??= h;
@@ -213,7 +220,7 @@ export function lab(n = 5, stack = [], feedback) {
       }
       for (let i = airborne.length - 1; i >= 0; i--)
         if (airborne[i].until <= age && airborne[i].d.isValid())
-          airborne.splice(i, 1)[0].d.collider(0).setCollisionGroups(0xffffffff);
+          airborne.splice(i, 1)[0].d.collider(0).setCollisionGroups(SOLID);
       for (let i = kicks.length - 1; i >= 0; i--)
         if (kicks[i].at <= age) launchKick(kicks.splice(i, 1)[0]);
       if (hitAt && !struck) {
@@ -223,7 +230,7 @@ export function lab(n = 5, stack = [], feedback) {
         const k = back ?? { x: 0, z: 0 };
         b.setLinvel({ x: -k.x * 3.5, y: 4.5, z: -k.z * 3.5 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        b.collider(0).setCollisionGroups(0x00020001);
+        b.collider(0).setCollisionGroups(AIR);
         airborne.push({ d: b, until: age + 60 });
       }
       if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
