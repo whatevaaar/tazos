@@ -1,3 +1,6 @@
+import { turn, rotateFace } from "./camera.js";
+let yaw = 0,
+  orbit = null;
 import { windup, still } from "./flight.js";
 let prep = 1;
 import { lab, ready, dt, types, normal } from "./physics.js";
@@ -54,18 +57,19 @@ function fit() {
   X = Z = 0;
   S = W * 0.137;
   if (!game.pieces.length) return;
-  const pts = game.pieces.map((b) => b.translation());
+  const pts = game.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
     zs = pts.map((q) => q.z);
   X = (Math.min(...xs) + Math.max(...xs)) / 2;
   Z = (Math.min(...zs) + Math.max(...zs)) / 2;
   S = Math.min(
     S,
-    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.4),
-    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.4),
+    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
+    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.9),
   );
 }
-function project(q) {
+function project(point) {
+  const q = turn(point, yaw);
   return [W / 2 + (q.x - X) * S, H * 0.39 + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 function draw(x, y, r, i, b) {
@@ -74,7 +78,12 @@ function draw(x, y, r, i, b) {
     y: h,
     z: j,
     w: k,
-  } = b?.rotation() || { x: 0, y: 0, z: 0, w: 1 };
+  } = (b?.translation ? rotateFace(b.rotation(), yaw) : b?.rotation()) || {
+    x: 0,
+    y: 0,
+    z: 0,
+    w: 1,
+  };
   const A = 1 - 2 * (h * h + j * j),
     B = 1.6 * (a * j - h * k) - 1.2 * (a * h + j * k),
     C = 2 * (a * j + h * k),
@@ -92,7 +101,7 @@ function draw(x, y, r, i, b) {
     c.fill();
     if (!n) {
       c.clip();
-      if (!b || normal(b) > 0)
+      if (A * D - B * C > 0)
         c.drawImage(img, i * 400 + 5, 5, 390, 390, -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
@@ -136,14 +145,26 @@ function render() {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
     c.beginPath();
-    c.ellipse(x + S * 0.1, y + S * 0.1, S * r, S * r * 0.8, 0, 0, 7);
+    c.ellipse(
+      x + S * (0.06 + q.y * 0.09),
+      y + S * (0.07 + q.y * 0.04),
+      S * r,
+      S * r * 0.8,
+      0,
+      0,
+      7,
+    );
     c.fillStyle = "#0005";
-    c.shadowBlur = 12;
+    c.shadowBlur = Math.min(40, 4 + q.y * 10);
     c.shadowColor = "black";
     c.fill();
     c.shadowBlur = 0;
   }
-  list.sort((a, b) => a.b.translation().y - b.b.translation().y);
+  const depth = (b) => {
+    const q = turn(b.translation(), yaw);
+    return 0.8 * q.y + 0.6 * q.z;
+  };
+  list.sort((a, b) => depth(a.b) - depth(b.b));
   for (let { b, r, i } of list) draw(...project(b.translation()), r * S, i, b);
   if (shot && prep < 1) {
     const [x, y, r] = windup(
@@ -151,13 +172,13 @@ function render() {
       [origin(), H * 0.742, W * 0.124],
       [...project(shot.translation()), S],
     );
-    const q = shot.rotation(),
+    const q = rotateFace(shot.rotation(), yaw),
       half = Math.acos(q.w),
       f = 1;
     draw(x, y, r * types[kind][0], kind, {
       rotation: () => ({
         x: q.x * f,
-        y: 0,
+        y: q.y,
         z: q.z * f,
         w: Math.cos(half * prep),
       }),
@@ -186,7 +207,9 @@ function status() {
     " / 5";
 }
 function reset() {
-  $("p").textContent = "Mueve de lado y desliza hacia la torre";
+  yaw = 0;
+  orbit = null;
+  $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
   game?.w.free();
   game = lab(5, [1, 0, 2, 0, 0]);
@@ -199,7 +222,20 @@ function reset() {
 function launch(x, z, p, a, tilt) {
   if (shot) return;
   $("p").textContent = "";
-  shot = game.shoot(kind, x, z, p, a, tilt);
+  const pt = turn({ x, z }, -yaw);
+  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt);
+  const q = shot.rotation(),
+    cs = Math.cos(yaw / 2),
+    sn = Math.sin(yaw / 2);
+  shot.setRotation(
+    {
+      x: q.x * cs + q.z * sn,
+      y: -q.w * sn,
+      z: q.z * cs - q.x * sn,
+      w: q.w * cs,
+    },
+    true,
+  );
   prep = 0;
   elapsed = 0;
   count++;
@@ -223,6 +259,10 @@ function launch(x, z, p, a, tilt) {
       elapsed += dt;
       acc -= dt;
     }
+    const old = [X, Z, S];
+    fit();
+    const f = 1 - Math.exp(-delta * 12);
+    [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
     if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
       shot.setEnabled(false);
       elapsed = 0;
@@ -260,6 +300,12 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   };
   cv.onpointerdown = (e) => {
     if (shot || drag || !e.isPrimary || e.button !== 0) return;
+    if (e.clientY < H * 0.54) {
+      orbit = { id: e.pointerId, x: e.clientX, yaw };
+      cv.setPointerCapture(e.pointerId);
+      $("p").textContent = "Gira la vista";
+      return;
+    }
     drag = anchor = previous = e;
     velocity = 0;
     hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
@@ -268,12 +314,22 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     $("p").textContent = "Regresa al inicio para cancelar";
   };
   cv.onpointermove = (e) => {
+    if (orbit?.id === e.pointerId) {
+      yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
+      fit();
+      render();
+      return;
+    }
     if (e.pointerId === drag?.pointerId) {
       update(e);
       render();
     }
   };
   cv.onpointerup = (e) => {
+    if (orbit?.id === e.pointerId) {
+      cancel();
+      return;
+    }
     if (e.pointerId !== drag?.pointerId) return;
     if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
     const t = target;
@@ -290,7 +346,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       );
   };
   cv.onpointercancel = cv.onlostpointercapture = (e) => {
-    if (e.pointerId === drag?.pointerId) cancel();
+    if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId) cancel();
   };
   window.onblur = cancel;
   window.onkeydown = (e) => {
@@ -340,8 +396,9 @@ function update(e) {
     : "Desliza hacia arriba";
 }
 function cancel() {
+  orbit = null;
   drag = target = null;
-  $("p").textContent = shot ? "" : "Mueve de lado y desliza hacia la torre";
+  $("p").textContent = shot ? "" : "Gira arriba · Lanza desde abajo";
   render();
 }
 function guide() {

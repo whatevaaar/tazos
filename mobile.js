@@ -31,6 +31,9 @@ try {
   for (const label of ["Plástico", "Jumbo", "Metálico"]) {
     await page.getByLabel("Reiniciar torre").tap();
     await page.getByText(label).tap();
+    await touch("touchStart", 95, 310);
+    await touch("touchMove", 195, 310);
+    await touch("touchEnd");
     await touch("touchStart", 195, 620);
     await touch("touchMove", 195, 451);
     if (label === "Plástico") await page.screenshot({ path: "aim.png" });

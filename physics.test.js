@@ -78,3 +78,11 @@ test("torre mixta estable con masas reales", () => {
   assert.ok(pieces.every((b) => normal(b) > 0.99));
   w.free();
 });
+import { turn } from "./camera.js";
+test("la mira conserva su objetivo al girar", () => {
+  const p = { x: 2, y: 1, z: -4 };
+  for (let a of [0.1, 1.2, Math.PI]) {
+    const q = turn(turn(p, a), -a);
+    assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 1e-8);
+  }
+});
