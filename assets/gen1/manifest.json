@@ -1,0 +1,23 @@
+{
+  "generation": 1,
+  "textureSize": 294,
+  "families": [
+    {"id":"criptidos","name":"Críptidos","back":"backs/criptidos.webp","existingIds":[0,1,2,3]},
+    {"id":"invasores","name":"Invasores","back":"backs/invasores.webp","existingIds":[4,5,6,7]},
+    {"id":"mitologia","name":"Mitología","back":"backs/mitologia.webp","existingIds":[8,9,10,11]}
+  ],
+  "newFronts": [
+    {"id":12,"name":"Nessie","family":"criptidos","front":"fronts/nessie.webp"},
+    {"id":13,"name":"Jersey Devil","family":"criptidos","front":"fronts/jersey-devil.webp"},
+    {"id":14,"name":"Mokele-Mbembe","family":"criptidos","front":"fronts/mokele-mbembe.webp"},
+    {"id":15,"name":"Hombre Rana","family":"criptidos","front":"fronts/hombre-rana.webp"},
+    {"id":16,"name":"Cerebro de Marte","family":"invasores","front":"fronts/cerebro-de-marte.webp"},
+    {"id":17,"name":"Insectoide","family":"invasores","front":"fronts/insectoide.webp"},
+    {"id":18,"name":"Gusano Lunar","family":"invasores","front":"fronts/gusano-lunar.webp"},
+    {"id":19,"name":"Robot Sonda","family":"invasores","front":"fronts/robot-sonda.webp"},
+    {"id":20,"name":"Hidra","family":"mitologia","front":"fronts/hidra.webp"},
+    {"id":21,"name":"Quimera","family":"mitologia","front":"fronts/quimera.webp"},
+    {"id":22,"name":"Pegaso","family":"mitologia","front":"fronts/pegaso.webp"},
+    {"id":23,"name":"Escila","family":"mitologia","front":"fronts/escila.webp"}
+  ]
+}
