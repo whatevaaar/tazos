@@ -95,3 +95,22 @@ test("un tiro fuera de la torre no dispara sonido de captura", () => {
   assert.ok(!events.includes("hit"));
   w.free();
 });
+test("la torre mixta permite un golpe doble repetible", () => {
+  for (let i = 0; i < 2; i++) {
+    const { w, pieces, shoot, advance } = lab(5, [1, 0, 2, 0, 0]);
+    shoot(0, 0, 0, 0.45, 0, 0.54);
+    for (let j = 0; j < 450; j++) advance();
+    assert.equal(pieces.filter((b) => normal(b) < 0).length, 2);
+    w.free();
+  }
+});
+test("feedback de impacto único", () => {
+  let hits = 0;
+  const { w, shoot, advance } = lab(5, [], (e) => {
+    if (e === "hit") hits++;
+  });
+  shoot(0, 0, 0);
+  for (let i = 0; i < 400; i++) advance();
+  assert.equal(hits, 1);
+  w.free();
+});

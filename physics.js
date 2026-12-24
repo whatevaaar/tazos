@@ -61,6 +61,32 @@ export function lab(n = 5, stack = [], feedback) {
     );
     b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
     let incoming = speed;
+    let transfer;
+    function transmit(d, dx, dz, u) {
+      let steps = 4;
+      transfer = () => {
+        if (--steps <= 0) transfer = null;
+        for (const other of pieces) {
+          if (other === d || other.translation().y >= d.translation().y)
+            continue;
+          let impulse = 0;
+          w.contactPair(d.collider(0), other.collider(0), (m) => {
+            for (let i = 0; i < m.numContacts(); i++)
+              impulse += m.contactImpulse(i);
+          });
+          if (impulse < 1) continue;
+          const v = Math.min(u * (0.44 + 0.45 * p), impulse * 1.2),
+            q = other.translation();
+          other.applyImpulseAtPoint(
+            { x: dx * v * 0.65, y: v, z: dz * v * 0.65 },
+            { x: q.x + dx * 0.92, y: q.y, z: q.z + dz * 0.92 },
+            true,
+          );
+          transfer = null;
+          break;
+        }
+      };
+    }
     let floorHit = false;
     resolve = () => {
       let struck = false;
@@ -79,6 +105,7 @@ export function lab(n = 5, stack = [], feedback) {
         // Approximate flexion at the opposite lip only on contacting discs.
         if (r < 0.08) continue;
         const u = incoming * 0.47 * Math.sin(Math.PI * Math.min(1, r / 1.95));
+        if (r > 0.84) transmit(d, dx / r, dz / r, u);
         d.applyImpulseAtPoint(
           { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
           { x: q.x + (dx * 0.87) / r, y: q.y, z: q.z + (dz * 0.87) / r },
@@ -95,7 +122,7 @@ export function lab(n = 5, stack = [], feedback) {
           },
           true,
         );
-        resolve = null;
+        resolve = () => transfer?.();
       }
       if (!floorHit && feedback)
         w.contactPair(floor, b.collider(0), (m) => {

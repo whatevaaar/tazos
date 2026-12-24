@@ -11,7 +11,8 @@ try {
     hasTouch: true,
     isMobile: true,
   });
-  page.on("pageerror", console.error);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(new URL("Tazos.html", import.meta.url).href);
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
@@ -28,6 +29,18 @@ try {
   await page.waitForTimeout(150);
   assert.match(await page.locator("output").innerText(), /TIROS 0/);
   await page.screenshot({ path: "start.png" });
+  await page.locator("#mute").tap();
+  await page.waitForFunction(
+    () => document.querySelector("#mute").textContent === "OFF",
+    null,
+    { timeout: 4000 },
+  );
+  await page.locator("#mute").tap();
+  await page.waitForFunction(
+    () => document.querySelector("#mute").textContent === "SFX",
+    null,
+    { timeout: 4000 },
+  );
   for (const label of ["Plástico", "Jumbo", "Metálico"]) {
     await page.getByLabel("Reiniciar torre").tap();
     await page.getByText(label).tap();
@@ -38,6 +51,8 @@ try {
     await touch("touchMove", 195, 451);
     if (label === "Plástico") await page.screenshot({ path: "aim.png" });
     await touch("touchEnd");
+    await page.waitForTimeout(80);
+    await page.screenshot({ path: "mid.png" });
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
       null,
@@ -62,6 +77,17 @@ try {
     await page.setViewportSize({ width, height });
     await page.getByLabel("Reiniciar torre").click();
     await page.getByText("Jumbo").click();
+    assert.ok(
+      await page
+        .locator("output")
+        .evaluate(
+          (o) =>
+            o.offsetHeight <=
+              2.1 * parseFloat(getComputedStyle(o).lineHeight) &&
+            o.getBoundingClientRect().left >
+              document.querySelector("header b").getBoundingClientRect().right,
+        ),
+    );
     await page.screenshot({ path: width + ".png" });
     assert.ok(
       await page.evaluate(() =>
@@ -77,6 +103,7 @@ try {
       ),
     );
   }
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }

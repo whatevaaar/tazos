@@ -325,9 +325,36 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
   $("#mute").onclick = () => {
     const on = toggle();
     $("#mute").textContent = on ? "SFX" : "OFF";
-    $("#mute").ariaLabel = on ? "Silenciar sonido" : "Activar sonido";
+    $("#mute").setAttribute(
+      "aria-label",
+      on ? "Silenciar sonido" : "Activar sonido",
+    );
   };
   $("#reset").onclick = reset;
+  // A touch drag can suppress the next compatibility click in Chromium.
+  for (const button of document.querySelectorAll("button")) {
+    const activate = button.onclick;
+    let lastTouch = -Infinity;
+    button.onclick = (e) => {
+      if (
+        e.detail === 0 ||
+        (e.timeStamp - lastTouch > 550 &&
+          e.pointerType !== "touch" &&
+          !e.sourceCapabilities?.firesTouchEvents)
+      )
+        activate();
+    };
+    button.onpointerup = (e) => {
+      if (
+        e.pointerType === "touch" &&
+        document.elementFromPoint(e.clientX, e.clientY) === button
+      ) {
+        e.preventDefault();
+        lastTouch = e.timeStamp;
+        activate();
+      }
+    };
+  }
   window.onresize = () => {
     cancel();
     resize();
