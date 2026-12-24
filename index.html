@@ -828,6 +828,41 @@
         font-style: italic;
         margin-top: 14px !important;
       }
+      main {
+        background: #4a4741;
+      }
+      section {
+        background: radial-gradient(at 40% 12%, #2f4a45, #0f1a19 78%), #0f1a19;
+      }
+      section > button,
+      .actions button {
+        border: 3px solid #0c1413;
+        background: #fff4d5;
+        color: #142524;
+        box-shadow: 4px 4px 0 #0c1413;
+        border-radius: 10px;
+      }
+      section > button.gold,
+      .actions button.gold {
+        background: #ffd34d;
+        box-shadow:
+          4px 4px 0 #be5925,
+          4px 4px 0 3px #0c1413;
+      }
+      section > button:active,
+      .actions button:active {
+        transform: translate(3px, 3px);
+        box-shadow: 1px 1px 0 #0c1413;
+      }
+      section > button.later {
+        background: #b9b2a0;
+      }
+      #grid button,
+      .foes button,
+      .tabs button {
+        border: 2px solid #fff4d533;
+        background: #ffffff0d;
+      }
     </style>
     <canvas></canvas>
     <header>
