@@ -1812,6 +1812,39 @@ function turnReady() {
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
 }
+// The chalk circle is the table: whatever leaves it comes back inside, to the
+// nearest free spot on its way to the middle.
+const RING = 3.1;
+function corral() {
+  let moved = 0;
+  for (const b of game.pieces) {
+    const q = b.translation(),
+      r = types[b.kind][0],
+      d = Math.hypot(q.x, q.z);
+    if (d + r * 0.5 <= RING) continue;
+    const ux = q.x / d,
+      uz = q.z / d;
+    for (let t = RING - r; t > 0; t -= 0.15) {
+      const x = ux * t,
+        z = uz * t,
+        free = game.pieces.every((o) => {
+          if (o === b) return true;
+          const p = o.translation();
+          return Math.hypot(p.x - x, p.z - z) > r + types[o.kind][0] - 0.05;
+        });
+      if (free || t <= 0.2) {
+        // Captures already left the table, so what is left lies face up.
+        b.setTranslation({ x, y: 0.1, z }, true);
+        b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        moved++;
+        break;
+      }
+    }
+  }
+  return moved;
+}
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
   match.declined = false;
@@ -1840,6 +1873,7 @@ function settle() {
       return false;
     }),
   );
+  const back = corral();
   fit();
   status();
   // The last tazo nobody can flip goes home; the match ends there.
@@ -1860,6 +1894,11 @@ function settle() {
   // Asked once per match; after that "Proponer torre" is always there.
   if (regroup(match) && !match.asked) return ask(n);
   carryOn(n);
+  if (back)
+    $("p").textContent +=
+      " · " +
+      (back > 1 ? back + " tazos regresaron" : "un tazo regresó") +
+      " al círculo";
 }
 let asking = false,
   answer = null;
