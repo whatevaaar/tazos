@@ -154,3 +154,18 @@ test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
     w.free();
   }
 });
+import { flick } from "./gesture.js";
+test("velocidad consistente y pausa al soltar", () => {
+  for (const hz of [60, 120]) {
+    const s = [];
+    let v;
+    for (let i = 0; i <= hz; i++)
+      v = flick(
+        s,
+        { clientY: 800 - (i * 800) / hz, timeStamp: (i * 1000) / hz },
+        800,
+      );
+    assert.ok(Math.abs(v - 1) < 0.001);
+    assert.equal(flick(s, { clientY: 0, timeStamp: 1200 }, 800), 0);
+  }
+});

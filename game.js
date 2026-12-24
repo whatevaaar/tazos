@@ -364,7 +364,9 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       return;
     }
     unlock();
-    drag = anchor = previous = e;
+    drag = anchor = e;
+    samples = [];
+    flick(samples, e, H);
     velocity = 0;
     hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
     render();
@@ -389,7 +391,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       return;
     }
     if (e.pointerId !== drag?.pointerId) return;
-    if (!target || e.clientX !== lastX || e.clientY !== lastY) update(e);
+    update(e);
     const t = target;
     if (t) {
       render();
@@ -412,12 +414,12 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
     if (e.key === "Escape") cancel();
   };
 });
-import { aim, grip, release } from "./gesture.js";
+import { flick, aim, grip, release } from "./gesture.js";
 let lastX,
   lastY,
   hand,
   anchor,
-  previous,
+  samples,
   velocity = 0;
 function origin() {
   return (drag || shot) && hand ? hand.origin : W / 2;
@@ -442,13 +444,7 @@ function update(e) {
     W,
     H,
   );
-  const ms = e.timeStamp - previous.timeStamp;
-  if (ms > 0)
-    velocity = Math.max(
-      0,
-      ((previous.clientY - e.clientY) * 1000) / (H * Math.max(16, ms)),
-    );
-  previous = e;
+  velocity = flick(samples, e, H);
   target = t ? release(t, hand, velocity, W, H) : null;
   $("p").textContent = target
     ? "Regresa para cancelar"
@@ -474,11 +470,36 @@ function guide() {
   c.stroke();
   c.setLineDash([]);
   c.beginPath();
-  c.ellipse(x, y, 18, 14, 0, 0, 7);
+  const r = S * types[kind][0],
+    a = target.angle,
+    l = r * Math.cos(target.tilt);
+  const pt = turn(
+    { x: X + (x - W / 2) / S, z: Z + (y - H * 0.39) / (0.8 * S) },
+    -yaw,
+  );
+  const top = Math.max(
+    0,
+    ...game.pieces.map((d) => {
+      let q = d.translation();
+      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
+        ? q.y + 0.09
+        : 0;
+    }),
+  );
+  const edge = y - 0.6 * S * top;
+  c.ellipse(
+    x - Math.sin(a) * l,
+    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
+    r,
+    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
+    a,
+    0,
+    7,
+  );
   c.stroke();
   c.lineWidth = 4;
   c.beginPath();
-  c.arc(x, y, 4, 0, 7);
+  c.arc(x, edge, 4, 0, 7);
   c.stroke();
   c.beginPath();
   c.arc(

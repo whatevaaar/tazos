@@ -21,3 +21,13 @@ export function release(t, hand, v, W, H) {
   const angle = Math.atan2(t.x - hand.origin, H * 0.742 - t.y);
   return { ...t, ...hand, angle, power: clamp(0.24 + v * 0.47, 0.24, 1) };
 }
+export function flick(samples, e, H) {
+  samples.push({ y: e.clientY, t: e.timeStamp });
+  while (samples.length > 2 && samples[1].t <= e.timeStamp - 80)
+    samples.shift();
+  const first = samples[0];
+  return Math.max(
+    0,
+    ((first.y - e.clientY) * 1000) / (H * Math.max(16, e.timeStamp - first.t)),
+  );
+}
