@@ -669,3 +669,19 @@ test("desde el inicio hay qué arriesgar de a devis", async () => {
   assert.equal(new Set(s.bag.map((d) => d.uid)).size, s.bag.length);
   assert.ok(s.next > Math.max(...s.bag.map((d) => d.uid)));
 });
+
+test("si nadie voltea, se juntan; el último solo regresa a su dueño", async () => {
+  const { regroup, stranded, DRY } = await import("./rules.js");
+  const m = round([{ uid: 1 }, { uid: 2 }], [{ rid: 1 }, { rid: 2 }]);
+  for (let i = 0; i < DRY - 1; i++) take(m, []);
+  assert.ok(!regroup(m));
+  take(m, []);
+  assert.ok(regroup(m));
+  take(m, [0]);
+  assert.equal(m.dry, 0);
+  m.table = [m.table[0]];
+  for (let i = 0; i < DRY; i++) take(m, []);
+  assert.ok(!stranded(m) && !regroup(m));
+  take(m, []);
+  assert.ok(stranded(m));
+});

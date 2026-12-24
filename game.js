@@ -962,7 +962,7 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu, toss, scatter } from "./rules.js";
+import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
 import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
@@ -1619,6 +1619,8 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
+  // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
+  match.pending = null;
   readout(n);
   if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
@@ -1632,12 +1634,27 @@ function settle() {
   );
   fit();
   status();
+  // The last tazo nobody can flip goes home; the match ends there.
+  if (stranded(match)) {
+    match.stranded = names[match.table[0].id];
+    match.table = [];
+    for (const b of game.pieces.splice(0)) game.w.removeRigidBody(b);
+  }
   if (!match.table.length) {
     const owned = new Set(state.bag.map((d) => d.id)),
       r = finish(state),
       m = match;
     save();
     setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
+    return;
+  }
+  if (regroup(match)) {
+    match.dry = 0;
+    match.positions = null;
+    board();
+    $("p").textContent =
+      "Nadie voltea: ¡a juntarlos! · " +
+      (match.turn ? "tira " + foe().name : "Tu turno");
     return;
   }
   turnReady();
@@ -1708,6 +1725,11 @@ function results(m, r, owned) {
       ": “" +
       line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
       "”</small>";
+  const gone =
+    m.stranded &&
+    '<small class="quote">Nadie volteó a ' +
+      m.stranded +
+      ": regresó a su dueño</small>";
   screen(
     m.real
       ? net > 0
@@ -1720,7 +1742,7 @@ function results(m, r, owned) {
         : a > b
           ? "Ganaste"
           : "Ganó " + foe().name,
-    hero + body + (lead ? quote : ""),
+    hero + body + (gone || "") + (lead ? quote : ""),
     [
       [
         m.real ? "Revancha" : "Otra",
