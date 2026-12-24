@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
+import { family, members } from "./collection.js";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -107,7 +108,11 @@ try {
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#home").tap();
+  // First visit: the warm-up leads the menu.
+  assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
   await page.getByText("De a devis", { exact: true }).tap();
+  // A real stake never starts filled in.
+  assert.ok(await page.locator(".gold").isDisabled());
   await page.screenshot({ path: "stakes.png" });
   assert.ok(
     await page
@@ -136,8 +141,8 @@ try {
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });
   const newest = (await read()).bag.at(-1),
-    f = (newest.id % 12) >> 2,
-    slot = 2 * ((newest.id % 12) % 4) + (newest.id >= 12 ? 1 : 0);
+    f = family(newest.id),
+    slot = members(f).indexOf(newest.id);
   await page.locator(".tab").nth(f).tap();
   assert.equal(await page.locator("#grid button").count(), 8);
   await page.locator("#grid button").nth(slot).tap();
@@ -149,8 +154,8 @@ try {
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
   await tap("De a mentís");
-  assert.ok(await page.locator(".gold").isDisabled());
-  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  // Practice comes ready: one tap to play.
+  assert.ok(await page.locator(".gold").isEnabled());
   await tap("Jugar con Lola");
   await page.reload();
   await page.waitForSelector("footer[hidden]", {
@@ -187,7 +192,6 @@ try {
   while (!(await read()).active) {
     await tap("Menú principal");
     await tap("De a mentís");
-    for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
     await tap("Jugar con Lola");
     await myTurn();
   }
@@ -213,10 +217,14 @@ try {
     null,
     { timeout: 60000 },
   );
-  if ((await read()).active) {
-    await page.locator("#home").tap();
-    await tap("Abandonar");
-  } else await tap("Menú principal");
+  if (!(await read()).active) {
+    // "Otra" goes straight back to the table with the same stake.
+    await tap("Otra");
+    await page.waitForSelector("footer[hidden]", { state: "attached" });
+    assert.ok((await read()).active);
+  }
+  await page.locator("#home").tap();
+  await tap("Abandonar");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);
