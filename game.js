@@ -563,7 +563,8 @@ function launch(x, z, p, a, tilt) {
   $("#stack").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
-  if (!cpuTurn()) [x, z] = scatter(x, z, p);
+  const rival = cpuTurn();
+  if (!rival) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -574,12 +575,15 @@ function launch(x, z, p, a, tilt) {
       angle,
       tilt,
       yaw,
-      pos: held?.translation() ?? {
+      // The rival's tazo is drawn high on the far side, but physically that
+      // spot hangs over the near side: it throws from across the circle, as
+      // the balance harness models it, or it drops backwards and whiffs.
+      pos: (!rival && held?.translation()) || {
         x: pt.x - Math.sin(angle) * 15,
         y: 12,
         z: pt.z + Math.cos(angle) * 15,
       },
-      rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
+      rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
   lastHit = lastLever = lastStruck = null;
