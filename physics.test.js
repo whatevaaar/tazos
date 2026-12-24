@@ -299,7 +299,7 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   };
   finish(s);
   finish(s);
-  assert.equal(s.bag.length, 11 - 2 + 1);
+  assert.equal(s.bag.length, 14 - 2 + 1);
   assert.ok(s.bag.includes(cards[0]));
   assert.equal(s.bag.filter((d) => d.safe).length, 5);
   assert.ok(!s.rivals.lola.bag.includes(prize));
@@ -336,7 +336,7 @@ test("apostar solo protegidos no puede ganar nada", () => {
   s.active.won[0].push(...s.active.table);
   const r = finish(s);
   assert.equal(r.gained.length, 0);
-  assert.equal(s.bag.length, 5);
+  assert.equal(s.bag.length, 8);
 });
 test("Lola iguala material y prefiere lo que te falta", () => {
   const s = fresh();
@@ -439,7 +439,7 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   db.write(s);
   assert.deepEqual(db.read(), s);
   finish(s, true);
-  assert.equal(s.bag.length, 5);
+  assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "./collection.js";
 test("48 diseños únicos, el Yeti holográfico es excepcional", () => {
@@ -640,4 +640,15 @@ test("cada tazo recuerda de dónde salió", async () => {
     /^Se lo ganaste a Lola · 24 dic/,
   );
   assert.equal(provenance({ id: 1, k: 0 }, rivals), "De tu colección");
+});
+
+test("desde el inicio hay qué arriesgar de a devis", async () => {
+  const { fresh, risk } = await import("./collection.js");
+  const s = fresh(() => 0.4);
+  const risky = s.bag.filter((d) => risk(s, d));
+  assert.equal(risky.length, 3);
+  // Repes of starters: losing one never empties a page of the album.
+  for (const d of risky) assert.ok(s.bag.some((o) => o !== d && o.id === d.id));
+  assert.equal(new Set(s.bag.map((d) => d.uid)).size, s.bag.length);
+  assert.ok(s.next > Math.max(...s.bag.map((d) => d.uid)));
 });

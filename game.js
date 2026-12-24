@@ -1014,6 +1014,7 @@ import {
   fresh,
   offer,
   stock,
+  risk,
   roster,
   provenance,
 } from "./collection.js";
@@ -1514,7 +1515,12 @@ function prepare(real, again = false, quick = false) {
         ["Menú principal", home],
       ],
     );
-    panel.querySelector(".gold").disabled = mine.length !== 3;
+    // De a devis means something is at stake; otherwise it is de a mentís.
+    const stakes = !real || mine.some((d) => risk(state, d));
+    panel.querySelector(".gold").disabled = mine.length !== 3 || !stakes;
+    if (mine.length === 3 && !stakes)
+      panel.querySelector(".offer small").textContent =
+        "Arriesga al menos uno: con puros protegidos es de a mentís";
     if (quick && mine.length === 3) {
       quick = false;
       return panel.querySelector(".gold").click();

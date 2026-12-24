@@ -131,7 +131,7 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
   await tap("Menú principal");
   await tap("Abrir sobre gratis");
-  assert.equal((await read()).bag.length, 8);
+  assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
   await page.locator(".packet").tap();
   await page.waitForTimeout(500);
@@ -234,7 +234,7 @@ try {
   await page.locator("#home").tap();
   await tap("Abandonar");
   assert.equal((await read()).active, null);
-  assert.equal((await read()).bag.length, 8);
+  assert.equal((await read()).bag.length, 11);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
