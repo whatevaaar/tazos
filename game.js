@@ -1,13 +1,18 @@
 import { discs } from "./discs.js";
-const art = (d) => d.id + (d.holo ? 12 : 0);
+import { fronts, backs, loaded } from "./art.js";
+const art = (d) => d.id + (d.holo ? 100 : 0);
 const images = new Map();
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
   const c = v.getContext("2d"),
-    i = key % 12;
-  if (i >= 3)
+    i = key % 100;
+  c.beginPath();
+  c.arc(192, 192, 192, 0, 7);
+  c.clip();
+  if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
+  else if (i >= 3)
     c.drawImage(
       $("#atlas"),
       (i % 3) * 320 + 4,
@@ -20,7 +25,7 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (key >= 12) {
+  if (key >= 100) {
     const g = c.createLinearGradient(0, 0, 384, 250);
     ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
       g.addColorStop(i / 4, v),
@@ -35,13 +40,25 @@ function artwork(key) {
 function paint(c, i) {
   c.drawImage(artwork(i), 0, 0);
 }
+// The back shows only the family: never identity, material or rarity.
+function back(c, i, size = 384) {
+  c.drawImage(backs[family(i % 100)], 0, 0, size, size);
+}
 import { cue, sound, unlock, toggle } from "./effects.js";
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-function feedback(event, impulse, k) {
+let quiet = false,
+  lastHit = null,
+  slow = 0;
+function feedback(event, impulse, k, at) {
+  if (quiet) return;
+  if (event === "hit") {
+    lastHit = at;
+    if (!reduce.matches) slow = 0.22;
+  }
   const strength = Math.min(1, impulse / 65);
   if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
@@ -89,28 +106,116 @@ function resize() {
   cv.width = W * d;
   cv.height = H * d;
   c.scale(d, d);
-  texture = document.createElement("canvas");
-  texture.width = W;
-  texture.height = H;
-  let g = texture.getContext("2d");
-  for (let i = 0; i < W * H * 0.45; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0002" : "#fff1";
-    g.fillRect(Math.random() * W, Math.random() * H, Math.random() * 2, 1);
-  }
+  texture = concrete(W, H);
 }
-function circle() {
-  const g = c;
-  g.save();
-  g.translate(W * 0.5 - X * S, H * 0.39 - Z * S * 0.8);
-  g.scale(S, S);
-  g.strokeStyle = "#fff5dd55";
+// Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+function concrete(W, H) {
+  const t = document.createElement("canvas");
+  t.width = W;
+  t.height = H;
+  const g = t.getContext("2d"),
+    base = g.createRadialGradient(
+      W * 0.45,
+      H * 0.4,
+      0,
+      W * 0.45,
+      H * 0.4,
+      H * 0.75,
+    );
+  base.addColorStop(0, "#77736a");
+  base.addColorStop(0.6, "#5c5952");
+  base.addColorStop(1, "#33312d");
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H * 0.5; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
+    g.fillRect(
+      Math.random() * W,
+      Math.random() * H,
+      1 + Math.random() * 1.5,
+      1,
+    );
+  }
   for (let i = 0; i < 14; i++) {
+    const r = 3 + Math.random() * 7;
+    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
     g.beginPath();
-    g.ellipse(0, 0, 3, 2.4, -0.06, i * 0.47, i * 0.47 + 0.37 + 0.05);
-    g.lineWidth = 1.8 / S;
+    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.fill();
+  }
+  g.strokeStyle = "#1a181530";
+  g.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    let x = Math.random() * W,
+      y = Math.random() * H;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 18; j++)
+      g.lineTo(
+        (x += (Math.random() - 0.4) * 14),
+        (y += (Math.random() - 0.5) * 10),
+      );
     g.stroke();
   }
-  g.restore();
+  return t;
+}
+// Slab joints live in the world, so they turn and slide with the view.
+function joints() {
+  c.save();
+  for (const [color, dy] of [
+    ["#00000045", 0],
+    ["#ffffff16", 1.5],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let k = -4; k <= 4; k++) {
+      const v = k * 13 + 6.5;
+      for (const [p, q] of [
+        [
+          { x: v, y: 0, z: -60 },
+          { x: v, y: 0, z: 60 },
+        ],
+        [
+          { x: -60, y: 0, z: v },
+          { x: 60, y: 0, z: v },
+        ],
+      ]) {
+        const [x1, y1] = project(p),
+          [x2, y2] = project(q);
+        c.moveTo(x1, y1 + dy);
+        c.lineTo(x2, y2 + dy);
+      }
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+// Hand-drawn chalk: two slightly different passes that never quite close.
+const wobble = Array.from({ length: 2 }, () =>
+  [0, 1, 2, 3].map(() => Math.random() * 7),
+);
+function circle() {
+  c.save();
+  c.lineCap = "round";
+  wobble.forEach(([p, q, gap, start], pass) => {
+    c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
+    c.lineWidth = pass ? 1.6 : 3;
+    c.beginPath();
+    for (let i = 0; i <= 118; i++) {
+      const a = start + (i / 120) * Math.PI * 2,
+        r =
+          3.1 +
+          0.07 * Math.sin(a * 3 + p) +
+          0.035 * Math.sin(a * 8 + q) +
+          pass * 0.07,
+        [x, y] = project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
+      const skip = Math.sin(a * 5 + gap) > 0.93;
+      c[i && !skip ? "lineTo" : "moveTo"](x, y);
+    }
+    c.stroke();
+  });
+  c.restore();
 }
 function fit() {
   X = Z = 0;
@@ -163,12 +268,7 @@ function draw(x, y, r, i, b) {
       if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
-        c.fillStyle = "#222b32";
-        c.fillRect(-r, -r, r * 2, r * 2);
-        c.fillStyle = "#ffce44";
-        c.font = r * 0.45 + "px Anton";
-        c.textAlign = "center";
-        c.fillText("TAZOS", 0, r * 0.18);
+        c.drawImage(backs[family(i % 100)], -r, -r, 2 * r, 2 * r);
       }
       if ((b?.kind ?? kind) === 2) {
         const sheen = c.createLinearGradient(-r, -r, r, r);
@@ -192,6 +292,7 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
+  joints();
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
@@ -218,6 +319,20 @@ function render() {
     c.shadowColor = "black";
     c.fill();
     c.shadowBlur = 0;
+  }
+  if (!match && !shot && challenge?.target >= 0) {
+    const b = game.pieces[challenge.target],
+      q = b.translation(),
+      [x, y] = project(q);
+    c.save();
+    c.strokeStyle = "#ffd34d";
+    c.lineWidth = 3;
+    c.setLineDash([6, 6]);
+    c.lineDashOffset = -performance.now() / 60;
+    c.beginPath();
+    c.ellipse(x, y, S * types[b.kind][0] * 1.25, S * types[b.kind][0], 0, 0, 7);
+    c.stroke();
+    c.restore();
   }
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
@@ -254,22 +369,20 @@ function render() {
     );
     list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
-  if (!discs(c, list, W, H, S, X, Z, yaw, paint))
+  if (!discs(c, list, W, H, S, X, Z, yaw, paint, back))
     for (let { b, r, i } of list)
       draw(...project(b.translation()), r * S, i, b);
+  if (lastHit) chalk(project(lastHit));
+  if (drag && hand) gauge();
   if (target) guide();
 }
 function status() {
   if (match) {
-    $("output").innerText =
-      "TÚ " +
-      match.won[0].length +
-      " · LOLA " +
-      match.won[1].length +
-      "\nMESA " +
-      match.table.length;
+    $("output").innerText = "EN LA MESA\n" + match.table.length;
+    piles();
     return;
   }
+  piles();
   $("output").innerText =
     "TIROS  " +
     count +
@@ -296,20 +409,46 @@ function reset() {
     : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
+  lastShot = lastHit = null;
+  $("#read").textContent = "";
+  if (!match) {
+    challenge = { streak: challenge?.streak ?? 0 };
+    pickTarget();
+    $("p").textContent = "Reto: voltea " + names[(challenge.target + 2) % 3];
+  }
   fit();
   status();
+  coach();
   render();
 }
-function launch(x, z, p, a, tilt) {
-  if (shot) return;
-  $("#stack").hidden = true;
-  $("p").textContent = "";
-  const pt = turn({ x, z }, -yaw);
-  shot = game.shoot(kind, pt.x, pt.z, p, a + yaw, tilt, held);
+// Matches rebuild the world from the saved snapshot before every shot, so a
+// committed shot replays to the same result after a reload.
+function rebuild() {
+  game.w.free();
   held = null;
+  game = lab(
+    match.table.length,
+    match.table.map((d) => d.k),
+    feedback,
+  );
+  const zero = { x: 0, y: 0, z: 0 };
+  match.positions?.forEach(({ p, q }, i) => {
+    const b = game.pieces[i];
+    b.setTranslation(p, true);
+    b.setRotation(q, true);
+    b.setLinvel(zero, true);
+    b.setAngvel(zero, true);
+  });
+}
+let flight = 0;
+function fire(o) {
+  kind = o.kind;
+  const b = game.hold(o.kind, o.pos);
+  b.setRotation(o.rot, true);
+  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b);
   const q = shot.rotation(),
-    cs = Math.cos(yaw / 2),
-    sn = Math.sin(yaw / 2);
+    cs = Math.cos(o.yaw / 2),
+    sn = Math.sin(o.yaw / 2);
   shot.setRotation(
     {
       x: q.x * cs + q.z * sn,
@@ -319,8 +458,122 @@ function launch(x, z, p, a, tilt) {
     },
     true,
   );
-
-  elapsed = 0;
+  elapsed = flight = 0;
+}
+// One fixed step; true once the shot and every piece are at rest.
+function step() {
+  game.advance();
+  elapsed += dt;
+  flight += dt;
+  if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
+    shot.setEnabled(false);
+    elapsed = 0;
+    return false;
+  }
+  return (
+    (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) ||
+    flight > 14
+  );
+}
+const COACH = [
+  "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
+  "Donde empiezas importa: más arriba pegas plano, más abajo de canto.",
+  "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
+];
+function coach() {
+  const el = $("#coach"),
+    msg = COACH[state.coach ?? 0];
+  el.hidden = !msg || !panel.hidden || !!shot || !!drag || !!match?.turn;
+  $("#read").hidden = !!drag;
+  el.textContent = msg || "";
+}
+let lastShot = null;
+// Names what the shot did so the next one can be different on purpose.
+function readout(flipped) {
+  if (!lastShot) return;
+  const o = lastShot;
+  $("#read").textContent =
+    (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
+    (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
+    " · " +
+    (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
+    " · " +
+    (lastHit
+      ? flipped
+        ? flipped + (flipped > 1 ? " volteados" : " volteado")
+        : "sin volteo"
+      : "no tocó la torre");
+}
+let challenge = null;
+function land() {
+  game.w.removeRigidBody(shot);
+  shot = null;
+  fit();
+  status();
+  coach();
+  if (match) return settle();
+  const flipped = game.pieces.filter((b) => normal(b) < 0);
+  readout(flipped.length - (challenge?.before ?? 0));
+  $("p").textContent = warmup(flipped);
+}
+// Calentar: a named target piece and a streak.
+function pickTarget() {
+  const open = game.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : []));
+  challenge = {
+    ...challenge,
+    target: open.length ? open[Math.floor(Math.random() * open.length)] : -1,
+    before: game.pieces.length - open.length,
+  };
+}
+function warmup(flipped) {
+  const hit = flipped.includes(game.pieces[challenge.target]);
+  challenge.streak = hit ? challenge.streak + 1 : 0;
+  pickTarget();
+  const next =
+    challenge.target < 0
+      ? "Torre limpia · ↻ para otra"
+      : "Ahora voltea " + names[(challenge.target + 2) % 3];
+  return (
+    (hit ? "¡Reto cumplido! Racha " + challenge.streak : "Racha 0") +
+    " · " +
+    next
+  );
+}
+function launch(x, z, p, a, tilt) {
+  if (shot) return;
+  $("#stack").hidden = true;
+  $("p").textContent = "";
+  const pt = turn({ x, z }, -yaw),
+    angle = a + yaw,
+    params = {
+      kind,
+      x: pt.x,
+      z: pt.z,
+      p,
+      angle,
+      tilt,
+      yaw,
+      pos: held?.translation() ?? {
+        x: pt.x - Math.sin(angle) * 15,
+        y: 12,
+        z: pt.z + Math.cos(angle) * 15,
+      },
+      rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
+    };
+  lastShot = { ...params, who: match?.turn ?? 0 };
+  lastHit = null;
+  if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
+    state.coach = (state.coach ?? 0) + 1;
+    save();
+  }
+  coach();
+  if (match) {
+    match.pending = params;
+    save();
+    rebuild();
+  } else if (held) game.w.removeRigidBody(held);
+  held = null;
+  fire(params);
   count++;
   let last = performance.now(),
     acc = 0,
@@ -335,37 +588,38 @@ function launch(x, z, p, a, tilt) {
     }
     kick *= 0.58;
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
-    acc += delta;
+    acc += delta * (slow > 0 ? 0.3 : 1);
+    slow -= delta;
     last = now;
+    let done = false;
     while (acc >= dt) {
-      game.advance();
-      elapsed += dt;
       acc -= dt;
-      if (freeze > 0) break;
+      if ((done = step()) || freeze > 0) break;
     }
     const old = [X, Z, S];
     fit();
     sinceImpact += delta;
     const f = follow(delta, sinceImpact);
     [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
-    if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
-      shot.setEnabled(false);
-      elapsed = 0;
-    }
-    if (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) {
-      game.w.removeRigidBody(shot);
-      shot = null;
-      fit();
-      status();
-      if (match) settle();
-      else $("p").textContent = "Desliza para otro tiro";
-    } else requestAnimationFrame(frame);
+    if (done) land();
+    else requestAnimationFrame(frame);
     render();
   }
   requestAnimationFrame(frame);
 }
+// A shot interrupted by a reload resolves exactly as it would have.
+function replay() {
+  quiet = true;
+  rebuild();
+  fire(match.pending);
+  while (!step());
+  quiet = false;
+  land();
+  render();
+}
 Promise.all([
   ready,
+  loaded,
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
@@ -428,6 +682,7 @@ Promise.all([
     if (
       !panel.hidden ||
       match?.turn ||
+      match?.table.length === 0 ||
       shot ||
       drag ||
       !e.isPrimary ||
@@ -442,6 +697,7 @@ Promise.all([
     }
     unlock();
     drag = anchor = e;
+    coach();
     samples = [];
     flick(samples, e, H);
     velocity = 0;
@@ -530,8 +786,50 @@ function update(e) {
 function cancel() {
   orbit = null;
   drag = target = null;
+  coach();
   $("p").textContent = shot ? "" : "Gira arriba · Lanza desde abajo";
   render();
+}
+// A chalk cross where the last shot first touched the tower.
+function chalk([x, y]) {
+  c.save();
+  c.strokeStyle = "#fff8e4dd";
+  c.lineWidth = 3;
+  c.lineCap = "round";
+  c.shadowColor = "#000a";
+  c.shadowBlur = 3;
+  c.beginPath();
+  c.moveTo(x - 8, y - 6);
+  c.lineTo(x + 8, y + 6);
+  c.moveTo(x + 7, y - 7);
+  c.lineTo(x - 7, y + 6);
+  c.stroke();
+  c.restore();
+}
+// Where the thumb started sets the tilt: higher is flatter.
+function gauge() {
+  const x = Math.min(W - 30, origin() + W * 0.124 * types[kind][0] + 34),
+    top = H * 0.655,
+    bottom = H * 0.8,
+    f = (hand.tilt - 0.14) / 1.1,
+    y = top + (bottom - top) * f;
+  c.save();
+  c.strokeStyle = "#fff4d580";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(x, top);
+  c.lineTo(x, bottom);
+  c.stroke();
+  c.fillStyle = "#ffd34d";
+  c.beginPath();
+  c.arc(x, y, 6, 0, 7);
+  c.fill();
+  c.font = "bold 10px system-ui";
+  c.textAlign = "center";
+  c.fillStyle = "#fff4d5";
+  c.fillText("PLANO", x, top - 6);
+  c.fillText("CANTO", x, bottom + 14);
+  c.restore();
 }
 function guide() {
   const { x, y, power } = target;
@@ -589,12 +887,26 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu } from "./rules.js";
+import { round, take, cpu, toss } from "./rules.js";
+import { rivals, line, restack } from "./rivals.js";
+// The rival of the current match, or the one chosen for the next.
+const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
+let hush;
+function say(event) {
+  const el = $("#say");
+  el.textContent =
+    foe().name + ": " + line(match?.rival ?? state.foe ?? "lola", event);
+  el.hidden = false;
+  clearTimeout(hush);
+  hush = setTimeout(() => (el.hidden = true), 2600);
+}
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
   panel.hidden = false;
+  $("#piles").hidden = true;
+  $("#coach").hidden = true;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -614,11 +926,17 @@ function screen(title, body, actions) {
 import {
   repository,
   pack,
-  roll,
   names,
   materials,
+  families,
+  family,
+  members,
+  finish4,
+  label,
   finish,
   fresh,
+  offer,
+  stock,
 } from "./collection.js";
 let state,
   store,
@@ -640,21 +958,88 @@ function save() {
   }
 }
 const title = (d) =>
-  names[d.id] + " · " + (d.holo ? "Holográfico" : materials[d.k]);
+  names[d.id] +
+  " · " +
+  (d.play ? "De a mentís" : d.holo ? "Holográfico" : materials[d.k]);
 const urls = new Map();
-function token(d) {
+function url(d) {
   if (!urls.has(d.id))
     urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
-  return (
-    '<span class="token"><i class="face k' +
-    d.k +
-    (d.holo ? " foil" : "") +
-    '" style="background-image:url(' +
-    urls.get(d.id) +
-    ')"></i>' +
-    title(d) +
-    "</span>"
-  );
+  return urls.get(d.id);
+}
+const face = (d) =>
+  '<i class="face k' +
+  d.k +
+  (d.holo ? " foil" : "") +
+  '" style="background-image:url(' +
+  url(d) +
+  ')"></i>';
+const token = (d, note = "") =>
+  '<span class="token">' +
+  face(d) +
+  title(d) +
+  (note ? "<em>" + note + "</em>" : "") +
+  "</span>";
+// Captured tazos stack beside their new owner during the match.
+const inflight = [0, 0];
+function piles() {
+  const root = $("#piles");
+  root.hidden = !match || !panel.hidden;
+  if (root.hidden) return;
+  match.won.forEach((list, i) => {
+    const shown = list.slice(0, list.length - inflight[i]);
+    root.children[i].innerHTML =
+      "<span>" +
+      (i ? foe().name.toUpperCase() + " " : "TÚ ") +
+      shown.length +
+      "</span><div>" +
+      shown
+        .slice(-4)
+        .map((d) => face(d))
+        .join("") +
+      "</div>";
+  });
+}
+function fly(d, [x, y], size, who, delay) {
+  inflight[who]++;
+  const pile = $("#piles").children[who].getBoundingClientRect(),
+    box = $("main").getBoundingClientRect(),
+    el = document.createElement("div");
+  el.className = "fly";
+  el.innerHTML = face(d);
+  el.style.width = size + "px";
+  $("main").append(el);
+  const tx = pile.left - box.left + 4,
+    ty = pile.top - box.top + 18,
+    x0 = x - size / 2,
+    y0 = y - size / 2,
+    end = () => {
+      el.remove();
+      inflight[who] = Math.max(0, inflight[who] - 1);
+      piles();
+    };
+  if (reduce.matches) return setTimeout(end, 200 + delay);
+  setTimeout(() => {
+    sound(cue("hit", d.k === 2 ? 2 : 0), 0.35, 1.7);
+    navigator.vibrate?.(12);
+  }, delay);
+  el.animate(
+    [
+      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(90deg)` },
+      {
+        transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
+        offset: 0.4,
+      },
+      {
+        transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
+        offset: 0.55,
+      },
+      {
+        transform: `translate(${tx}px,${ty}px) scale(${44 / size}) rotateX(0deg)`,
+      },
+    ],
+    { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
+  ).onfinish = end;
 }
 function inspect(d) {
   screen(
@@ -662,9 +1047,7 @@ function inspect(d) {
     '<div id="inspect">' +
       token(d) +
       "</div><small>Gen I · " +
-      ["Críptidos", "Invasores extraterrestres", "Mitología griega"][
-        Math.floor(d.id / 4)
-      ] +
+      families[family(d.id)] +
       "</small>",
     [
       [
@@ -672,11 +1055,11 @@ function inspect(d) {
         () => {
           state.launcher = d.uid;
           save();
-          collection();
+          collection(family(d.id));
         },
         "gold",
       ],
-      ["Volver a colección", collection],
+      ["Volver al álbum", () => collection(family(d.id))],
     ],
   );
   const v = $("#inspect .face");
@@ -694,7 +1077,7 @@ function inspect(d) {
 }
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
-  match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
+  match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
@@ -715,72 +1098,265 @@ function home() {
     [
       ["De a mentís", () => prepare(false), "gold"],
       ["De a devis", () => prepare(true)],
-      ["Colección · " + state.bag.length, collection],
-      ["Abrir sobre gratis", openPack],
-      ["Práctica libre", () => board()],
+      ["Álbum · " + owned().size + "/24", () => collection()],
+      wait()
+        ? ["Sobre en " + wait(), () => {}, "later"]
+        : ["Abrir sobre gratis", openPack],
+      ["Calentar", () => board()],
     ],
   );
 }
+// Testing keeps unlimited packs only behind ?prueba.
+const testing = new URLSearchParams(location.search).has("prueba");
+function wait() {
+  const left = (state.last ?? -Infinity) + 86400000 - Date.now();
+  if (testing || left <= 0) return "";
+  const total = Math.ceil(left / 60000),
+    h = Math.floor(total / 60),
+    m = total % 60;
+  return h ? h + " h " + m + " min" : m + " min";
+}
+// A pack is committed when opened; tearing and flipping only reveal it.
 function openPack() {
-  const pieces = pack(state, Date.now(), true);
+  const have = owned(),
+    pieces = pack(state, Date.now(), testing);
+  if (!pieces.length) return home();
   save();
+  const card = (d, i) =>
+    '<button class="card" data-i="' +
+    i +
+    '"><span class="inner"><i class="face back" style="background-image:url(' +
+    backs[family(d.id)].src +
+    ')"></i>' +
+    face(d).replace('class="face', 'class="face front') +
+    "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="reveal">' +
-      pieces.map(token).join("") +
-      "</div>" +
-      "<small>Prueba · Sin espera de 24 h</small>",
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+      '<div class="reveal cards" hidden>' +
+      pieces.map((d, i) => card(d, i)).join("") +
+      "</div><small class=hint>Toca el sobre para abrirlo</small>",
     [
-      ["Ver colección", collection, "gold"],
+      ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
     ],
   );
+  const actions = [...panel.querySelectorAll(":scope > button")];
+  actions.forEach((el) => (el.hidden = true));
+  let open = 0;
+  $(".packet").onclick = () => {
+    $(".packet").classList.add("torn");
+    sound(cue("slide"), 0.5, 1.2);
+    navigator.vibrate?.(15);
+    setTimeout(
+      () => {
+        $(".packet").hidden = true;
+        $(".cards").hidden = false;
+        $(".hint").textContent = "Voltea cada tazo";
+      },
+      reduce.matches ? 0 : 420,
+    );
+  };
+  panel.querySelectorAll(".card").forEach((el) => {
+    el.onclick = () => {
+      if (el.classList.contains("open")) return;
+      const d = pieces[+el.dataset.i],
+        special = d.holo || d.k === 2;
+      el.classList.add("open");
+      if (special) el.classList.add("special");
+      el.querySelector("em").innerHTML =
+        title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
+      have.add(d.id);
+      if (special) {
+        sound(cue("hit", 2), 0.7, 0.85);
+        navigator.vibrate?.([20, 40, 30]);
+      } else sound(cue("hit", 0), 0.4, 1.3);
+      if (++open === pieces.length) {
+        $(".hint").textContent = testing
+          ? "Prueba · Sin espera de 24 h"
+          : "El próximo sobre llega en 24 h";
+        actions.forEach((b) => (b.hidden = false));
+      }
+    };
+  });
 }
-function collection() {
+const shades = new Map();
+function silhouette(id) {
+  if (!shades.has(id)) {
+    const v = document.createElement("canvas");
+    v.width = v.height = 160;
+    const c = v.getContext("2d");
+    c.filter = "blur(9px) brightness(0.38) saturate(0.7)";
+    c.globalAlpha = 0.9;
+    c.drawImage(artwork(id), 0, 0, 160, 160);
+    shades.set(id, v.toDataURL());
+  }
+  return shades.get(id);
+}
+const owned = () => new Set(state.bag.map((d) => d.id));
+// Album: one page per family, eight slots, four finishes each.
+function collection(f = 0) {
+  const have = owned(),
+    tabs = families
+      .map(
+        (name, i) =>
+          '<button class="tab' +
+          (i === f ? " on" : "") +
+          '" data-f="' +
+          i +
+          '">' +
+          name.split(" ")[0] +
+          " " +
+          members(i).filter((id) => have.has(id)).length +
+          "/8</button>",
+      )
+      .join("");
   screen(
-    "Colección",
-    '<small>Elige tu lanzador · Siempre está a salvo</small><div id="grid"></div>',
+    "Álbum",
+    '<div class="tabs">' +
+      tabs +
+      "</div><small>Lanzas con " +
+      title(launcher()) +
+      ' · Siempre está a salvo</small><div id="grid" class="album"></div>',
     [["Menú principal", home]],
   );
-  for (const d of [...state.bag].reverse()) {
-    const b = document.createElement("button");
+  panel
+    .querySelectorAll(".tab")
+    .forEach((t) => (t.onclick = () => collection(+t.dataset.f)));
+  for (const id of members(f)) {
+    const copies = state.bag.filter((d) => d.id === id),
+      b = document.createElement("button");
+    if (!copies.length) {
+      b.className = "missing";
+      b.innerHTML =
+        '<span class="token"><i class="face" style="background-image:url(' +
+        silhouette(id) +
+        ')"></i>???</span>';
+      b.disabled = true;
+    } else {
+      const best = copies.reduce((a, d) =>
+        [1, 3, 2, 0][finish4(d)] < [1, 3, 2, 0][finish4(a)] ? d : a,
+      );
+      const pips = [0, 1, 2, 3]
+        .map(
+          (n) =>
+            '<i class="pip p' +
+            n +
+            (copies.some((d) => finish4(d) === n) ? " got" : "") +
+            '"></i>',
+        )
+        .join("");
+      b.innerHTML =
+        '<span class="token">' +
+        face(best) +
+        names[id] +
+        "</span><span class=pips>" +
+        pips +
+        "</span>" +
+        (copies.length > 1
+          ? '<span class="count">×' + copies.length + "</span>"
+          : "");
+      b.onclick = () =>
+        copies.length === 1 ? inspect(copies[0]) : variants(id);
+    }
+    $("#grid").append(b);
+  }
+}
+function variants(id) {
+  screen(
+    names[id],
+    '<small>Elige uno para verlo o usarlo de lanzador</small><div id="grid"></div>',
+    [["Volver al álbum", () => collection(family(id))]],
+  );
+  for (const d of state.bag.filter((d) => d.id === id)) {
+    const b = document.createElement("button"),
+      tag = label(state.bag, d);
     b.innerHTML =
       token(d) +
       (state.launcher === d.uid
         ? "✓ Lanzador"
         : d.safe
           ? "Inicial protegido"
-          : "Elegir");
+          : tag === "repe"
+            ? "Repe"
+            : "");
     b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }
-function prepare(real) {
-  const pool = state.bag.filter((d) => d.uid !== state.launcher);
-  let mine = pool.slice(0, 3);
-  const offer = Array.from({ length: 3 }, () => roll());
+function prepare(real, again = false) {
+  const rank = (d) =>
+    d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
+  const pool = state.bag
+    .filter((d) => d.uid !== state.launcher)
+    .sort((a, b) => rank(a) - rank(b));
+  let mine = [];
+  match = null;
+  state.foe ??= "lola";
+  for (const who in rivals) stock(state, who);
+  save();
+  const owned = new Set(state.bag.map((d) => d.id));
+  function slot(d, i) {
+    if (!mine[i])
+      return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
+    const note =
+      !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
+    return token(d, note || "&nbsp;");
+  }
+  const foes = () =>
+    '<div class="foes">' +
+    Object.entries(rivals)
+      .map(
+        ([who, r]) =>
+          '<button data-who="' +
+          who +
+          '" class="' +
+          (who === state.foe ? "on" : "") +
+          '">' +
+          face(r.launcher) +
+          "<span>" +
+          r.name +
+          "</span><small>" +
+          r.tag +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
   function choose() {
-    const risky = mine.some((d) => !d.safe);
-    const theirs = offer.map((d) => (risky ? d : { id: d.id, k: 0 }));
+    const theirs = offer(state, mine, state.foe);
     screen(
-      real ? "De a devis" : "De a mentís",
-      "<small>" +
+      again ? "Revancha" : real ? "De a devis" : "De a mentís",
+      (again ? "" : foes()) +
+        "<small>" +
         (real
-          ? "Pierdes los que capture Lola salvo los iniciales."
+          ? foe().name +
+            " iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
           : "Nada cambia en tu colección.") +
         "<br>Lanzas con " +
         title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><small class="offer">Lola pone<br>' +
-        theirs.map(title).join("　") +
-        "</small>",
+        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
+        foe().name +
+        " pone</small><div>" +
+        [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
+        "</div></div>",
       [
         [
-          "Jugar con Lola",
+          "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
-            state.active = match = round(mine, theirs, real);
+            state.active = match = round(
+              mine,
+              offer(state, mine, state.foe),
+              real,
+              toss(),
+            );
+            match.rival = state.foe;
             save();
             board();
+            $("p").textContent =
+              "Volado · " +
+              (match.turn ? "empieza " + foe().name : "empiezas tú");
+            say("start");
           },
           "gold",
         ],
@@ -788,11 +1364,28 @@ function prepare(real) {
       ],
     );
     panel.querySelector(".gold").disabled = mine.length !== 3;
+    panel.querySelectorAll(".foes button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          state.foe = b.dataset.who;
+          save();
+          choose();
+        }),
+    );
     for (const d of pool) {
       const b = document.createElement("button");
       b.className = mine.includes(d) ? "selected" : "";
       b.innerHTML =
-        token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
+        token(d) +
+        (d.safe
+          ? "Protegido"
+          : !real
+            ? "Sin riesgo"
+            : {
+                repe: "Repe · en riesgo",
+                "": "En riesgo",
+                unico: "¡Único! · en riesgo",
+              }[label(state.bag, d)]);
       b.onclick = () => {
         const y = $("#grid").scrollTop;
         if (mine.includes(d)) mine = mine.filter((v) => v !== d);
@@ -807,17 +1400,15 @@ function prepare(real) {
 }
 function board() {
   panel.hidden = true;
+  inflight.fill(0);
   $("footer").hidden = !!match;
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
   reset();
   if (match) {
-    match.positions?.forEach(({ p, q }, i) => {
-      const b = game.pieces[i];
-      b.setTranslation(p, true);
-      b.setRotation(q, true);
-    });
+    if (match.pending) return replay();
+    rebuild();
     fit();
     turnReady();
     render();
@@ -829,24 +1420,38 @@ function turnReady() {
     p: b.translation(),
     q: b.rotation(),
   }));
+  match.pending = null;
   save();
 
   status();
   $("#stack").hidden =
     !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
-    ? "Lola prepara el tiro…"
+    ? foe().name + " prepara el tiro…"
     : "Tu turno · Desliza hacia arriba";
   if (match.turn)
     timer = setTimeout(() => {
       const coords = game.pieces.map((b) => turn(b.translation(), yaw));
-      launch(...cpu(coords));
+      launch(...cpu(coords, Math.random, foe()));
     }, 850);
 }
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
   match.declined = false;
+  const who = match.turn;
+  ids.forEach((i, j) => {
+    const b = game.pieces[i];
+    fly(
+      match.table[i],
+      project(b.translation()),
+      2 * S * types[b.kind][0],
+      who,
+      j * 180,
+    );
+  });
   const n = take(match, ids).length;
+  readout(n);
+  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -859,20 +1464,78 @@ function settle() {
   fit();
   status();
   if (!match.table.length) {
-    const summary = finish(state);
+    const owned = new Set(state.bag.map((d) => d.id)),
+      r = finish(state),
+      m = match;
     save();
-    const [a, b] = match.won.map((w) => w.length);
-    screen(
-      a === b ? "Empate" : a > b ? "Ganaste" : "Ganó Lola",
-      "<small>Tú " + a + "　·　Lola " + b + "<br>" + summary + "</small>",
-      [["Volver al menú", home, "gold"]],
-    );
+    setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
     return;
   }
   turnReady();
   if (n)
     $("p").textContent =
-      (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+      (match.turn ? foe().name + " repite" : "Vuelves a tirar") + " · +" + n;
+}
+// One headline with one meaning: the collection in de a devis, the count in de a mentís.
+function results(m, r, owned) {
+  const [a, b] = m.won.map((w) => w.length),
+    net = r.gained.length - r.lost.length,
+    group = (label, list, cls, note = () => "") =>
+      list.length
+        ? '<div class="haul ' +
+          cls +
+          '"><small>' +
+          label +
+          "</small><div>" +
+          list.map((d) => token(d, note(d))).join("") +
+          "</div></div>"
+        : "";
+  const body = m.real
+    ? "<small>" +
+      (net > 0 ? "+" : "") +
+      net +
+      " en tu colección</small>" +
+      group("Te llevas", r.gained, "won", (d) =>
+        owned.has(d.id) ? "" : "¡Nuevo!",
+      ) +
+      group("Se llevó " + foe().name, r.lost, "lost") +
+      group("Recuperaste", r.recovered, "") +
+      group("Regresan a salvo", r.safe, "")
+    : "<small>De a mentís · Tú " +
+      a +
+      " · " +
+      foe().name +
+      " " +
+      b +
+      "</small>" +
+      group("Volteaste", m.won[0], "won") +
+      group("Volteó " + foe().name, m.won[1], "lost");
+  const lead = m.real ? -net : b - a,
+    quote =
+      '<small class="quote">' +
+      foe().name +
+      ": “" +
+      line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
+      "”</small>";
+  screen(
+    m.real
+      ? net > 0
+        ? "Ganaste"
+        : net < 0
+          ? "Perdiste"
+          : "Tablas"
+      : a === b
+        ? "Empate"
+        : a > b
+          ? "Ganaste"
+          : "Ganó " + foe().name,
+    body + (lead ? quote : ""),
+    [
+      [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
+      ["Menú principal", home],
+    ],
+  );
+  piles();
 }
 function menu() {
   if (shot || drag) return;
@@ -898,14 +1561,17 @@ function menu() {
 }
 function propose() {
   if (!match || match.turn || shot) return;
-  if (Math.random() < 0.5) {
+  const won = match.won.map((w) => w.length);
+  if (!restack(match.rival ?? "lola", won)) {
     match.declined = true;
     save();
-    $("p").textContent = "Lola prefiere seguir así";
+    say("no");
+    $("p").textContent = foe().name + " prefiere seguir así";
     $("#stack").hidden = true;
     return;
   }
   match.positions = null;
   board();
-  $("p").textContent = "Lola aceptó · Tu turno";
+  say("yes");
+  $("p").textContent = foe().name + " aceptó · Tu turno";
 }

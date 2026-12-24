@@ -6,6 +6,7 @@ let js = (
     bundle: true,
     write: false,
     minify: true,
+    loader: { ".webp": "dataurl" },
   })
 ).outputFiles[0].text;
 let font = fs.readFileSync(

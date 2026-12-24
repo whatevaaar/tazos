@@ -130,6 +130,7 @@ export function lab(n = 5, stack = [], feedback) {
     let rubbed = false;
     resolve = () => {
       let struck = false,
+        hitAt,
         total = 0,
         budget = incoming * 0.6;
       for (const d of pieces) {
@@ -143,6 +144,7 @@ export function lab(n = 5, stack = [], feedback) {
         if (!point || force < 0.05) continue;
         total += force;
         struck = true;
+        hitAt ??= { x: point.x, y: point.y, z: point.z };
         const q = d.translation(),
           pos = b.translation(),
           dx = q.x - pos.x,
@@ -170,7 +172,7 @@ export function lab(n = 5, stack = [], feedback) {
         );
       }
       if (struck) {
-        feedback?.("hit", total, type);
+        feedback?.("hit", total, type, hitAt);
         b.applyImpulse(
           {
             x: -b.linvel().x * 0.85 * b.mass(),
