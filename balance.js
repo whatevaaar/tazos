@@ -289,6 +289,48 @@ export function tidiness(games = 30) {
   }
   return { clip: clipped / kicked, stacked: stacked / caught };
 }
+// How often the launcher ends up inside another tazo after the hit (it used
+// to sink through the pile on its way down).
+export function launcherClip(games = 30) {
+  let shots = 0,
+    bad = 0;
+  for (let i = 0; i < games; i++) {
+    const g = lab(6, Array(6).fill(0));
+    for (let n = 0; g.pieces.length && n < 8; n++) {
+      const who = ["experto", "aprendiz", "novato"][n % 3];
+      const b = g.shoot(0, ...players[who](g));
+      let el = 0,
+        fl = 0,
+        worst = 0;
+      for (;;) {
+        g.advance();
+        el += 1 / 240;
+        fl += 1 / 240;
+        const q = b.translation();
+        for (const d of g.pieces) {
+          const p = d.translation();
+          if (Math.abs(p.y - q.y) < 0.1)
+            worst = Math.max(worst, 1.75 - Math.hypot(p.x - q.x, p.z - q.z));
+        }
+        if (el > 0.42 && b.isEnabled() && still(b)) {
+          b.setEnabled(false);
+          el = 0;
+          continue;
+        }
+        if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
+          break;
+      }
+      g.w.removeRigidBody(b);
+      shots++;
+      if (worst > 0.3) bad++;
+      const ids = g.pieces.flatMap((d, j) => (normal(d) < 0 ? [j] : []));
+      for (const j of ids.reverse())
+        g.w.removeRigidBody(g.pieces.splice(j, 1)[0]);
+    }
+    g.w.free();
+  }
+  return bad / shots;
+}
 // Gates. Each names the audit finding it guards.
 export const gates = [
   [
@@ -395,6 +437,13 @@ if (
     "Chuy le pelea parejo al experto",
     share(champ) >= 0.45 && share(champ) <= 0.6,
     pct(share(champ)),
+  );
+  // Last, so its shots do not shift the seed the gates above were tuned on.
+  const sink = launcherClip();
+  check(
+    "el lanzador rebota, no se mete en la torre",
+    sink < 0.05,
+    (100 * sink).toFixed(1) + "% de tiros",
   );
   for (const who in rivals)
     console.log(

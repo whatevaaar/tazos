@@ -24,7 +24,8 @@ export function tip(lever, t, p) {
   if (worst === "angle") return t < TILT[1] ? "dale más canto" : "menos canto";
   return "más fuerza";
 }
-// Plain is for matches: what happened, never how to aim. Practice reads it all.
+// Plain is for matches: what the shot was, never the tip on how to win it.
+// Practice also gets the tip.
 export function describe({
   who,
   lever,
@@ -37,10 +38,8 @@ export function describe({
 }) {
   const parts = [];
   if (who) parts.push(who);
-  if (!plain) {
-    if (lever != null) parts.push(zone(lever));
-    parts.push(tilt(t), force(p));
-  }
+  if (lever != null) parts.push(zone(lever));
+  parts.push(tilt(t), force(p));
   let result;
   if (!touched) result = "no tocó la torre";
   else if (flipped)

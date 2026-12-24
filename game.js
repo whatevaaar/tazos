@@ -90,7 +90,7 @@ let yaw = 0,
 import { still } from "./flight.js";
 import { pour } from "./pack.js";
 let held;
-import { lab, ready, dt, types, normal } from "./physics.js";
+import { lab, ready, dt, types, normal, TILT, FORCE } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -388,7 +388,7 @@ function render() {
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
   if (drag && hand) gauge();
-  if (target) pointer();
+  if (target) guide();
 }
 function status() {
   if (match) {
@@ -673,6 +673,8 @@ Promise.all([
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = propose;
+    $("#ask .yes").onclick = () => answer?.(true);
+    $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
     for (const button of document.querySelectorAll("button")) {
       const activate = button.onclick;
@@ -705,6 +707,7 @@ Promise.all([
       render();
     };
     cv.onpointerdown = (e) => {
+      if (asking) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -847,8 +850,8 @@ function chalk([x, y]) {
   c.restore();
 }
 // Where the thumb started sets the tilt: higher is flatter.
-// Inked vertical scale: a marker for the hand, nothing marks the right answer.
-function meter(x, top, bottom, f, labels) {
+// Inked vertical scale: bands for the good stretch, a marker for the hand.
+function meter(x, top, bottom, f, bands, labels) {
   const y = (v) => top + (bottom - top) * v;
   c.save();
   c.lineCap = "round";
@@ -861,6 +864,13 @@ function meter(x, top, bottom, f, labels) {
   c.strokeStyle = "#f6ead0";
   c.lineWidth = 4;
   c.stroke();
+  for (const [from, to, color] of bands) {
+    c.strokeStyle = color;
+    c.beginPath();
+    c.moveTo(x, y(from));
+    c.lineTo(x, y(to));
+    c.stroke();
+  }
   c.fillStyle = "#ffd34d";
   c.strokeStyle = "#16130f";
   c.lineWidth = 3;
@@ -883,35 +893,81 @@ function gauge() {
     top = H * 0.655,
     bottom = H * 0.8,
     tf = (v) => (v - 0.14) / 1.1;
-  meter(Math.min(W - 24, origin() + r + 30), top, bottom, tf(hand.tilt), [
-    "PLANO",
-    "CANTO",
-  ]);
-  // Force reads bottom (soft) to top (hard). No band says which is right.
+  meter(
+    Math.min(W - 24, origin() + r + 30),
+    top,
+    bottom,
+    tf(hand.tilt),
+    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
+    ["PLANO", "CANTO"],
+  );
+  // Force reads bottom (soft) to top (hard): green bites, red gambles.
   const pf = (v) => 1 - (v - 0.24) / 0.76;
   meter(
     Math.max(24, origin() - r - 30),
     top,
     bottom,
     pf(target?.power ?? 0.24),
+    [
+      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
+      [pf(1), pf(0.75), "#e2552b"],
+    ],
     ["FUERTE", "SUAVE"],
   );
 }
-// Only where the hand points, never where the tazo lands: distance is learned.
-function pointer() {
-  const a = target.angle,
-    x0 = origin(),
-    y0 = H * 0.742 - W * 0.124 * types[kind][0] - 14,
-    l = H * 0.07;
+function guide() {
+  const { x, y, power } = target;
   c.save();
-  c.strokeStyle = "#fff8e4cc";
-  c.lineWidth = 3;
-  c.lineCap = "round";
-  c.shadowColor = "#000a";
-  c.shadowBlur = 3;
+  c.strokeStyle = "#ffdf68";
+  c.lineWidth = 2.5;
+  c.shadowColor = "#161a13";
+  c.shadowBlur = 4;
+  c.setLineDash([3, 8]);
   c.beginPath();
-  c.moveTo(x0, y0);
-  c.lineTo(x0 + Math.sin(a) * l, y0 - Math.cos(a) * l);
+  c.moveTo(origin(), H * 0.74);
+  c.lineTo(x, y);
+  c.stroke();
+  c.setLineDash([]);
+  c.beginPath();
+  const r = S * types[kind][0],
+    a = target.angle,
+    l = r * Math.cos(target.tilt);
+  const pt = turn(
+    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
+    -yaw,
+  );
+  const top = Math.max(
+    0,
+    ...game.pieces.map((d) => {
+      let q = d.translation();
+      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
+        ? q.y + 0.09
+        : 0;
+    }),
+  );
+  const edge = y - 0.6 * S * top;
+  c.ellipse(
+    x - Math.sin(a) * l,
+    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
+    r,
+    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
+    a,
+    0,
+    7,
+  );
+  c.stroke();
+  c.lineWidth = 4;
+  c.beginPath();
+  c.arc(x, edge, 4, 0, 7);
+  c.stroke();
+  c.beginPath();
+  c.arc(
+    origin(),
+    H * 0.742,
+    W * 0.124 * types[kind][0] + 9,
+    Math.PI,
+    Math.PI * (1 + power),
+  );
   c.stroke();
   c.restore();
 }
@@ -941,6 +997,8 @@ function screen(title, body, actions) {
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
+  $("#ask").hidden = true;
+  asking = false;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -1798,15 +1856,31 @@ function settle() {
     setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
     return;
   }
-  if (regroup(match)) {
+  // A dry spell only offers a new tower; the player decides.
+  if (regroup(match)) return ask(n);
+  carryOn(n);
+}
+let asking = false,
+  answer = null;
+function ask(n) {
+  asking = true;
+  const el = $("#ask");
+  el.hidden = false;
+  $("p").textContent = "";
+  answer = (yes) => {
+    answer = null;
+    el.hidden = true;
+    asking = false;
     match.dry = 0;
+    if (!yes) return carryOn(n);
     match.positions = null;
     board();
     $("p").textContent =
-      "Nadie voltea: ¡a juntarlos! · " +
+      "Torre nueva · " +
       (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
-    return;
-  }
+  };
+}
+function carryOn(n) {
   turnReady();
   if (n)
     $("p").textContent =
