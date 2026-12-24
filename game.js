@@ -1192,8 +1192,10 @@ function home() {
     ],
   );
 }
-// Testing keeps unlimited packs only behind ?prueba.
-const testing = new URLSearchParams(location.search).has("prueba");
+// Playtest: packs without the 24 h wait for everyone. Set to false at launch;
+// ?prueba keeps skipping the wait after that.
+const PLAYTEST = true;
+const testing = PLAYTEST || new URLSearchParams(location.search).has("prueba");
 function wait() {
   const left = (state.last ?? -Infinity) + 86400000 - Date.now();
   if (testing || left <= 0) return "";
@@ -1259,7 +1261,7 @@ function openPack() {
       } else sound(cue("hit", 0), 0.4, 1.3);
       if (++open === pieces.length) {
         $(".hint").textContent = testing
-          ? "Prueba · Sin espera de 24 h"
+          ? "Fase de pruebas · sin espera de 24 h"
           : "El próximo sobre llega en 24 h";
         actions.forEach((b) => (b.hidden = false));
       }
