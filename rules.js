@@ -26,10 +26,11 @@ export function scatter(x, z, p, rand = Math.random) {
   return [x + gauss(rand) * s, z + gauss(rand) * s];
 }
 const loose = { aim: 0.3, power: [0.45, 0.85], tilt: [0.4, 1] };
-// Aims at the near lip of the top piece, then misses like a person would.
+// Throws from across the circle at the near lip of the top piece,
+// then misses like a person would.
 export function cpu(table, rand = Math.random, style = loose) {
   const target = table.reduce((a, b) => (b.y > a.y ? b : a)),
-    lip = 0.86 * (target.r ?? 1),
+    lip = -0.86 * (target.r ?? 1),
     p = mix(style.power, rand()),
     [x, z] = scatter(
       target.x + gauss(rand) * style.aim,
@@ -37,5 +38,5 @@ export function cpu(table, rand = Math.random, style = loose) {
       p,
       rand,
     );
-  return [x, z, p, 0, mix(style.tilt, rand())];
+  return [x, z, p, Math.PI, mix(style.tilt, rand())];
 }

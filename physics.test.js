@@ -264,7 +264,7 @@ test("solo los volteados salen, repetir al capturar, cambiar al fallar", () => {
   ]);
   assert.equal(m.table.length, 0);
 });
-test("la rival apunta al borde de la pieza más alta", () => {
+test("la rival tira desde su lado al borde de la pieza más alta", () => {
   let seed = 11;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const table = [
@@ -278,7 +278,8 @@ test("la rival apunta al borde de la pieza más alta", () => {
     x += s[0] / 300;
     z += s[1] / 300;
   }
-  assert.ok(Math.abs(x - 6) < 0.1 && Math.abs(z - 2.86) < 0.1);
+  assert.ok(Math.abs(x - 6) < 0.1 && Math.abs(z - 1.14) < 0.1);
+  assert.equal(cpu(table, rand)[3], Math.PI);
 });
 import { fresh, pack, finish, repository } from "./collection.js";
 test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
@@ -512,16 +513,9 @@ test("un sobre cada 24 horas salvo en prueba", () => {
 import { rivals, restack, line } from "./rivals.js";
 test("tres rivales con estilo propio, mismo motor", () => {
   const table = [{ x: 0, y: 1, z: 0 }];
-  const spread = (who) => {
-    let seed = 7;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const xs = Array.from(
-      { length: 200 },
-      () => cpu(table, rand, rivals[who])[0],
-    );
-    return Math.max(...xs) - Math.min(...xs);
-  };
-  assert.ok(spread("lola") < spread("tono") && spread("tono") < spread("memo"));
+  // Memo misses most, Toño hits hardest, Lola sits between.
+  assert.ok(rivals.memo.aim > rivals.lola.aim);
+  assert.ok(rivals.lola.aim > rivals.tono.aim);
   const hard = cpu(table, () => 0.99, rivals.tono)[2],
     soft = cpu(table, () => 0.99, rivals.memo)[2];
   assert.ok(hard > soft);

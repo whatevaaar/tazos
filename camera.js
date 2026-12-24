@@ -1,3 +1,5 @@
+// Vertical centre of the board on screen, as a share of the height.
+export const CY = 0.45;
 export function turn({ x, y, z }, a) {
   return {
     x: x * Math.cos(a) + z * Math.sin(a),

@@ -53,6 +53,22 @@ export const players = {
       mix([0.14, 1.24]),
     ];
   },
+  // Read the coach: aims at the lip, tilt and force still unsure.
+  aprendiz: (g) => {
+    const t = top(g),
+      p = mix([0.4, 0.9]);
+    return [
+      ...scatter(
+        t.x + (rand() - 0.5) * 0.7,
+        t.z + 0.86 * t.r + (rand() - 0.5) * 0.7,
+        p,
+        rand,
+      ),
+      p,
+      0,
+      mix([0.3, 1.1]),
+    ];
+  },
   // Has learned the lip, half edge and controlled force.
   experto: (g) => {
     const t = top(g),
@@ -72,7 +88,7 @@ export const players = {
 };
 for (const who in rivals)
   players[who] = (g) => cpu([top(g)], rand, rivals[who]);
-const kinds = { novato: 0, experto: 0, lola: 1, tono: 2, memo: 0 };
+const kinds = { novato: 0, aprendiz: 0, experto: 0, lola: 1, tono: 2, memo: 0 };
 
 // Per-shot capture rate across real match states (towers and spreads).
 export function skill(who, games = 40) {
@@ -125,6 +141,33 @@ function one(n, z, p, t, kind = 0) {
   g.w.free();
   return r;
 }
+// Of all clean lip hits in real match states, how many really flipped.
+export function fairness(games = 30) {
+  let good = 0,
+    flipped = 0;
+  for (let i = 0; i < games; i++) {
+    let struck = [];
+    const g = lab(6, Array(6).fill(0), (e, q, lever, d) => {
+      if (e === "strike") struck.push({ q, d });
+    });
+    for (let n = 0; g.pieces.length && n < 14; n++) {
+      struck = [];
+      const b = g.shoot(0, ...players.experto(g));
+      settle(g, b);
+      g.w.removeRigidBody(b);
+      const s = struck[0];
+      if (s && s.q >= 0.5) {
+        good++;
+        if (normal(s.d) < 0) flipped++;
+      }
+      const ids = g.pieces.flatMap((d, j) => (normal(d) < 0 ? [j] : []));
+      for (const j of ids.reverse())
+        g.w.removeRigidBody(g.pieces.splice(j, 1)[0]);
+    }
+    g.w.free();
+  }
+  return flipped / good;
+}
 // Gates. Each names the audit finding it guards.
 export const gates = [
   [
@@ -169,11 +212,37 @@ if (
     if (!ok) failed++;
   };
   for (const [name, fn] of gates) check(name, fn());
+  const fair = fairness();
+  check(
+    "un golpe limpio voltea siempre, también en mesa dispersa",
+    fair >= 0.98,
+    (100 * fair).toFixed(0) + "%",
+  );
   const s = {};
   for (const who of Object.keys(players)) s[who] = skill(who);
   const pct = (v) => (100 * v).toFixed(0) + "%";
   check("el novato acierta poco", s.novato.rate <= 0.2, pct(s.novato.rate));
   check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
+  // Rivals: each beatable by the player it is meant for, none a wall.
+  const share = (d) => d.wins[0] / (d.wins[0] + d.wins[1] + d.wins[2]);
+  const memo = duel("novato", "memo"),
+    lola = duel("aprendiz", "lola"),
+    tono = duel("aprendiz", "tono"),
+    rookie = duel("novato", "lola"),
+    pro = duel("experto", "lola");
+  check(
+    "el novato le gana a Memo",
+    memo.wins[0] > memo.wins[1],
+    pct(share(memo)),
+  );
+  check("el aprendiz pelea con Lola", share(lola) >= 0.3, pct(share(lola)));
+  check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
+  check(
+    "Lola no arrasa al novato con rachas",
+    rookie.chain3[1] <= 0.3 * 40,
+    rookie.chain3[1] + "/40 partidas con racha ≥3",
+  );
+  check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
   for (const who in rivals)
     console.log(
       `  ${who}: ${pct(s[who].rate)} por tiro · ${s[who].flips.toFixed(2)} volteos`,
