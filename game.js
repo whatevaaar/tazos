@@ -1857,13 +1857,16 @@ function settle() {
     return;
   }
   // A dry spell only offers a new tower; the player decides.
-  if (regroup(match)) return ask(n);
+  // Asked once per match; after that "Proponer torre" is always there.
+  if (regroup(match) && !match.asked) return ask(n);
   carryOn(n);
 }
 let asking = false,
   answer = null;
 function ask(n) {
   asking = true;
+  match.asked = true;
+  save();
   const el = $("#ask");
   el.hidden = false;
   $("p").textContent = "";
