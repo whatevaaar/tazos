@@ -302,12 +302,13 @@ export function lab(n = 5, stack = [], feedback) {
       if (hitAt && !struck) {
         struck = true;
         feedback?.("hit", total, type, hitAt);
-        // The launcher dies on impact instead of plowing through.
+        // The launcher bounces off instead of plowing through: up and back
+        // over the pile, solid again only once it comes down clear of it.
         const k = back ?? { x: 0, z: 0 };
-        b.setLinvel({ x: -k.x * 3.5, y: 4.5, z: -k.z * 3.5 }, true);
+        b.setLinvel({ x: -k.x * 7, y: 13, z: -k.z * 7 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         b.collider(0).setCollisionGroups(AIR);
-        airborne.push({ d: b, until: age + 60 });
+        airborne.push({ d: b, from: age, until: age + 240 });
       }
       if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
         const v = b.linvel(),
