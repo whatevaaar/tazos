@@ -623,130 +623,136 @@ Promise.all([
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
-]).then(() => {
-  resize();
-  reset();
-  buttons.forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        if (shot || drag) return;
-        kind = i;
-        buttons.forEach((el) => el.setAttribute("aria-pressed", el === b));
-        render();
-      }),
-  );
-  buttons[0].click();
-  $("#mute").onclick = () => {
-    const on = toggle();
-    $("#mute").textContent = on ? "SFX" : "OFF";
-    $("#mute").setAttribute(
-      "aria-label",
-      on ? "Silenciar sonido" : "Activar sonido",
-    );
-  };
-  $("#reset").onclick = reset;
-  $("#home").onclick = menu;
-  $("#stack").onclick = propose;
-  // A touch drag can suppress the next compatibility click in Chromium.
-  for (const button of document.querySelectorAll("button")) {
-    const activate = button.onclick;
-    let lastTouch = -Infinity;
-    button.onclick = (e) => {
-      if (
-        e.detail === 0 ||
-        (e.timeStamp - lastTouch > 550 &&
-          e.pointerType !== "touch" &&
-          !e.sourceCapabilities?.firesTouchEvents)
-      )
-        activate();
-    };
-    button.onpointerup = (e) => {
-      if (
-        e.pointerType === "touch" &&
-        document.elementFromPoint(e.clientX, e.clientY) === button
-      ) {
-        e.preventDefault();
-        lastTouch = e.timeStamp;
-        activate();
-      }
-    };
-  }
-  if (location.hash !== "#practica") home();
-  window.onresize = () => {
-    cancel();
+])
+  .then(() => {
     resize();
-    fit();
-    render();
-  };
-  cv.onpointerdown = (e) => {
-    if (
-      !panel.hidden ||
-      match?.turn ||
-      match?.table.length === 0 ||
-      shot ||
-      drag ||
-      !e.isPrimary ||
-      e.button !== 0
-    )
-      return;
-    if (e.clientY < H * 0.54) {
-      orbit = { id: e.pointerId, x: e.clientX, yaw };
-      cv.setPointerCapture(e.pointerId);
-      $("p").textContent = "Gira la vista";
-      return;
+    reset();
+    buttons.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          if (shot || drag) return;
+          kind = i;
+          buttons.forEach((el) => el.setAttribute("aria-pressed", el === b));
+          render();
+        }),
+    );
+    buttons[0].click();
+    $("#mute").onclick = () => {
+      const on = toggle();
+      $("#mute").textContent = on ? "SFX" : "OFF";
+      $("#mute").setAttribute(
+        "aria-label",
+        on ? "Silenciar sonido" : "Activar sonido",
+      );
+    };
+    $("#reset").onclick = reset;
+    $("#home").onclick = menu;
+    $("#stack").onclick = propose;
+    // A touch drag can suppress the next compatibility click in Chromium.
+    for (const button of document.querySelectorAll("button")) {
+      const activate = button.onclick;
+      let lastTouch = -Infinity;
+      button.onclick = (e) => {
+        if (
+          e.detail === 0 ||
+          (e.timeStamp - lastTouch > 550 &&
+            e.pointerType !== "touch" &&
+            !e.sourceCapabilities?.firesTouchEvents)
+        )
+          activate();
+      };
+      button.onpointerup = (e) => {
+        if (
+          e.pointerType === "touch" &&
+          document.elementFromPoint(e.clientX, e.clientY) === button
+        ) {
+          e.preventDefault();
+          lastTouch = e.timeStamp;
+          activate();
+        }
+      };
     }
-    unlock();
-    drag = anchor = e;
-    coach();
-    samples = [];
-    flick(samples, e, H);
-    velocity = 0;
-    hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
-    render();
-    cv.setPointerCapture(e.pointerId);
-    $("p").textContent = "Regresa al inicio para cancelar";
-  };
-  cv.onpointermove = (e) => {
-    if (orbit?.id === e.pointerId) {
-      yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
+    if (location.hash !== "#practica") home();
+    window.onresize = () => {
+      cancel();
+      resize();
       fit();
       render();
-      return;
-    }
-    if (e.pointerId === drag?.pointerId) {
+    };
+    cv.onpointerdown = (e) => {
+      if (
+        !panel.hidden ||
+        match?.turn ||
+        match?.table.length === 0 ||
+        shot ||
+        drag ||
+        !e.isPrimary ||
+        e.button !== 0
+      )
+        return;
+      if (e.clientY < H * 0.54) {
+        orbit = { id: e.pointerId, x: e.clientX, yaw };
+        cv.setPointerCapture(e.pointerId);
+        $("p").textContent = "Gira la vista";
+        return;
+      }
+      unlock();
+      drag = anchor = e;
+      coach();
+      samples = [];
+      flick(samples, e, H);
+      velocity = 0;
+      hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
+      render();
+      cv.setPointerCapture(e.pointerId);
+      $("p").textContent = "Regresa al inicio para cancelar";
+    };
+    cv.onpointermove = (e) => {
+      if (orbit?.id === e.pointerId) {
+        yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
+        fit();
+        render();
+        return;
+      }
+      if (e.pointerId === drag?.pointerId) {
+        update(e);
+        render();
+      }
+    };
+    cv.onpointerup = (e) => {
+      if (orbit?.id === e.pointerId) {
+        cancel();
+        return;
+      }
+      if (e.pointerId !== drag?.pointerId) return;
       update(e);
-      render();
-    }
-  };
-  cv.onpointerup = (e) => {
-    if (orbit?.id === e.pointerId) {
-      cancel();
-      return;
-    }
-    if (e.pointerId !== drag?.pointerId) return;
-    update(e);
-    const t = target;
-    if (t) {
-      render();
-      drag = target = null;
-    } else cancel();
-    if (t)
-      launch(
-        X + (t.x - W / 2) / S,
-        Z + (t.y - H * 0.39) / (0.8 * S),
-        t.power,
-        t.angle,
-        t.tilt,
-      );
-  };
-  cv.onpointercancel = cv.onlostpointercapture = (e) => {
-    if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId) cancel();
-  };
-  window.onblur = cancel;
-  window.onkeydown = (e) => {
-    if (e.key === "Escape") cancel();
-  };
-});
+      const t = target;
+      if (t) {
+        render();
+        drag = target = null;
+      } else cancel();
+      if (t)
+        launch(
+          X + (t.x - W / 2) / S,
+          Z + (t.y - H * 0.39) / (0.8 * S),
+          t.power,
+          t.angle,
+          t.tilt,
+        );
+    };
+    cv.onpointercancel = cv.onlostpointercapture = (e) => {
+      if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
+        cancel();
+    };
+    window.onblur = cancel;
+    window.onkeydown = (e) => {
+      if (e.key === "Escape") cancel();
+    };
+  })
+  .catch((e) => {
+    $("p").textContent = "No se pudo cargar el juego";
+    console.error(e);
+  });
 import { flick, aim, grip, release } from "./gesture.js";
 let lastX,
   lastY,
