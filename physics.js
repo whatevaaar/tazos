@@ -10,12 +10,12 @@ export function normal(b) {
   const { x, z } = b.rotation();
   return 1 - 2 * (x * x + z * z);
 }
-export function lab(n = 5, stack = []) {
+export function lab(n = 5, stack = [], feedback) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
   w.numSolverIterations = 8;
   w.maxCcdSubsteps = 4;
-  w.createCollider(
+  const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
       .setTranslation(0, -0.5, 0)
       .setFriction(0.62),
@@ -61,6 +61,7 @@ export function lab(n = 5, stack = []) {
     );
     b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
     let incoming = speed;
+    let floorHit = false;
     resolve = () => {
       let struck = false;
       for (const d of pieces) {
@@ -85,6 +86,7 @@ export function lab(n = 5, stack = []) {
         );
       }
       if (struck) {
+        feedback?.("hit", incoming * b.mass(), type);
         b.applyImpulse(
           {
             x: -b.linvel().x * 0.85 * b.mass(),
@@ -95,6 +97,13 @@ export function lab(n = 5, stack = []) {
         );
         resolve = null;
       }
+      if (!floorHit && feedback)
+        w.contactPair(floor, b.collider(0), (m) => {
+          if (m.numSolverContacts()) {
+            floorHit = true;
+            feedback("floor", incoming * b.mass(), type);
+          }
+        });
       incoming = Math.max(incoming * 0.94, -b.linvel().y);
     };
     b.kind = type;
@@ -104,6 +113,14 @@ export function lab(n = 5, stack = []) {
   function advance() {
     w.step();
     resolve?.();
+    if (feedback)
+      for (const d of pieces)
+        w.contactPair(floor, d.collider(0), (m) => {
+          for (let i = 0; i < m.numContacts(); i++) {
+            const impulse = m.contactImpulse(i);
+            if (impulse > 3) feedback("fall", impulse, d.kind);
+          }
+        });
   }
   return { w, pieces, shoot, advance };
 }

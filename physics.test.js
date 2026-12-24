@@ -86,3 +86,12 @@ test("la mira conserva su objetivo al girar", () => {
     assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 1e-8);
   }
 });
+test("un tiro fuera de la torre no dispara sonido de captura", () => {
+  const events = [];
+  const { shoot, advance, w } = lab(5, [], (e) => events.push(e));
+  shoot(2, 0, 7);
+  for (let i = 0; i < 150; i++) advance();
+  assert.ok(events.includes("floor"));
+  assert.ok(!events.includes("hit"));
+  w.free();
+});

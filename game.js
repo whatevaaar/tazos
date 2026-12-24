@@ -1,3 +1,24 @@
+import { sound, unlock, toggle } from "./effects.js";
+let freeze = 0,
+  kick = 0,
+  nextSound = 0;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+function feedback(event, impulse, k) {
+  const strength = Math.min(1, impulse / 65);
+  if (event === "fall") {
+    if (performance.now() > nextSound) {
+      sound(2, Math.min(0.42, strength * 1.4));
+      nextSound = performance.now() + 175;
+    }
+    return;
+  }
+  sound(k === 2 ? 1 : 0, 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
+  if (!reduce.matches && event === "hit") {
+    freeze = 0.026 * strength;
+    kick = 4 * strength;
+    navigator.vibrate?.(Math.round(18 * strength));
+  }
+}
 import { turn, rotateFace } from "./camera.js";
 let yaw = 0,
   orbit = null;
@@ -208,11 +229,13 @@ function status() {
 }
 function reset() {
   yaw = 0;
+  freeze = kick = 0;
+  cv.style.transform = "";
   orbit = null;
   $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
   game?.w.free();
-  game = lab(5, [1, 0, 2, 0, 0]);
+  game = lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
   fit();
@@ -252,12 +275,20 @@ function launch(x, z, p, a, tilt) {
       requestAnimationFrame(frame);
       return;
     }
+    if (freeze > 0) {
+      freeze = Math.max(0, freeze - delta);
+      last = now;
+      return requestAnimationFrame(frame);
+    }
+    kick *= 0.58;
+    cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
     acc += delta;
     last = now;
     while (acc >= dt) {
       game.advance();
       elapsed += dt;
       acc -= dt;
+      if (freeze > 0) break;
     }
     const old = [X, Z, S];
     fit();
@@ -291,6 +322,11 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       }),
   );
   buttons[0].click();
+  $("#mute").onclick = () => {
+    const on = toggle();
+    $("#mute").textContent = on ? "SFX" : "OFF";
+    $("#mute").ariaLabel = on ? "Silenciar sonido" : "Activar sonido";
+  };
   $("#reset").onclick = reset;
   window.onresize = () => {
     cancel();
@@ -306,6 +342,7 @@ Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
       $("p").textContent = "Gira la vista";
       return;
     }
+    unlock();
     drag = anchor = previous = e;
     velocity = 0;
     hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
