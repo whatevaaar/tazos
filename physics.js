@@ -1,0 +1,104 @@
+import R from "@dimforge/rapier3d-compat";
+export const ready = R.init();
+export const types = [
+  [1, 1],
+  [1.31, 1.55],
+  [1, 2.5],
+];
+export const dt = 1 / 240;
+export function normal(b) {
+  const { x, z } = b.rotation();
+  return 1 - 2 * (x * x + z * z);
+}
+export function lab(n = 5) {
+  const w = new R.World({ x: 0, y: -70, z: 0 });
+  w.timestep = dt;
+  w.numSolverIterations = 8;
+  w.maxCcdSubsteps = 4;
+  w.createCollider(
+    R.ColliderDesc.cuboid(100, 0.5, 100)
+      .setTranslation(0, -0.5, 0)
+      .setFriction(0.62),
+  );
+  function disc(x, y, z, type = 0) {
+    const [r, m] = types[type];
+    const b = w.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(x, y, z)
+        .setCcdEnabled(true)
+        .setLinearDamping(0.85)
+        .setAngularDamping(1.7),
+    );
+    w.createCollider(
+      R.ColliderDesc.roundCylinder(0.068, r - 0.022, 0.022)
+        .setMass(m)
+        .setFriction(0.55)
+        .setRestitution(type === 2 ? 0.32 : 0.42),
+      b,
+    );
+    return b;
+  }
+  const pieces = Array.from({ length: n }, (_, i) =>
+    disc(0, 0.091 + i * 0.182, 0),
+  );
+  for (let i = 0; i < 160; i++) w.step();
+  function shoot(type, x, z, p = 0.7, angle = 0) {
+    const speed = (20 + 26 * p) / types[type][1] ** 0.28;
+    const t = 4 / speed,
+      dx = Math.sin(angle),
+      dz = -Math.cos(angle);
+    const b = disc(x - dx * 1.15, 5.05, z - dz * 1.15, type);
+    const a = 0.48 + p * 0.49;
+    b.setRotation(
+      {
+        x: -Math.cos(angle) * Math.sin(a / 2),
+        y: 0,
+        z: -dx * Math.sin(a / 2),
+        w: Math.cos(a / 2),
+      },
+      true,
+    );
+    b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
+    resolve = () => {
+      const hit = pieces
+        .slice()
+        .reverse()
+        .find((d) => {
+          let touch = false;
+          w.contactPair(d.collider(0), b.collider(0), (m) => {
+            if (m.numSolverContacts()) touch = true;
+          });
+          return touch;
+        });
+      if (!hit) return;
+      resolve = null;
+      b.setLinvel({ x: dx * 3, y: 10, z: dz * 3 }, true);
+      const impact = speed * types[type][1] ** 0.48;
+      const pos = b.translation();
+      for (const d of pieces) {
+        const q = d.translation(),
+          dx = q.x - pos.x,
+          dz = q.z - pos.z,
+          r = Math.hypot(dx, dz);
+        if (r > 1.8 || r < 0.04) continue;
+        const u =
+          impact *
+          0.43 *
+          Math.sin((Math.PI * r) / 1.8) *
+          Math.exp(-Math.abs(q.y - hit.translation().y) * 2.4);
+        d.applyImpulseAtPoint(
+          { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
+          { x: q.x + (dx * 0.78) / r, y: q.y, z: q.z + (dz * 0.78) / r },
+          true,
+        );
+      }
+    };
+    return b;
+  }
+  let resolve;
+  function advance() {
+    w.step();
+    resolve?.();
+  }
+  return { w, pieces, shoot, advance };
+}
