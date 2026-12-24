@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lab, normal, ready, quality, depth } from "./physics.js";
+import { lab, normal, ready, quality, depth, RING } from "./physics.js";
 import { scatter, wobble } from "./rules.js";
 await ready;
 function run(n, k, z, x = 0, p = 0.7) {
@@ -742,4 +742,19 @@ test("el sobre vacía sus tazos al piso y un toque los voltea", async () => {
     world.w.free();
   }
   assert.ok(flipped / hops >= 0.8, flipped + "/" + hops);
+});
+
+test("lo que sale del círculo regresa adentro, sin encimarse", async () => {
+  await ready;
+  const g = lab(3, [0, 0, 0]);
+  g.pieces[0].setTranslation({ x: 5, y: 0.1, z: 0 }, true);
+  g.pieces[1].setTranslation({ x: 0, y: 0.1, z: 0 }, true);
+  g.pieces[2].setTranslation({ x: 0, y: 0.1, z: 2.2 }, true);
+  assert.equal(g.corral(), 1);
+  const at = g.pieces.map((d) => d.translation());
+  assert.ok(Math.hypot(at[0].x, at[0].z) <= RING);
+  for (const o of [at[1], at[2]])
+    assert.ok(Math.hypot(at[0].x - o.x, at[0].z - o.z) > 1.9);
+  assert.equal(g.corral(), 0);
+  g.w.free();
 });
