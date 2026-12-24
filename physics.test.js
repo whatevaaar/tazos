@@ -256,7 +256,7 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   assert.equal(pack(s, 86399999).length, 0);
   assert.equal(pack(s, 86400000).length, 3);
   s.launcher = cards[0].uid;
-  const prize = s.rival.bag[0];
+  const prize = s.rivals.lola.bag[0];
   s.active = {
     real: true,
     won: [
@@ -270,13 +270,13 @@ test("protección por ejemplar, lanzador, pérdidas y liquidación única", () =
   assert.equal(s.bag.length, 11 - 2 + 1);
   assert.ok(s.bag.includes(cards[0]));
   assert.equal(s.bag.filter((d) => d.safe).length, 5);
-  assert.ok(!s.rival.bag.includes(prize));
-  assert.equal(s.rival.bag.filter((d) => d.from === "you").length, 2);
+  assert.ok(!s.rivals.lola.bag.includes(prize));
+  assert.equal(s.rivals.lola.bag.filter((d) => d.from === "you").length, 2);
 });
 test("la liquidación separa ganados, perdidos, recuperados y a salvo", () => {
   const s = fresh();
   const risky = { id: 3, k: 0, uid: 40 },
-    prize = s.rival.bag[2];
+    prize = s.rivals.lola.bag[2];
   s.bag.push(risky);
   s.active = {
     real: true,
@@ -324,7 +324,9 @@ test("Lola iguala material y prefiere lo que te falta", () => {
   );
   assert.equal(new Set(theirs.map((d) => d.rid)).size, 3);
   const owned = new Set(s.bag.map((d) => d.id));
-  const missing = s.rival.bag.filter((d) => d.k === 2 && !owned.has(d.id));
+  const missing = s.rivals.lola.bag.filter(
+    (d) => d.k === 2 && !owned.has(d.id),
+  );
   if (missing.length) assert.ok(!owned.has(theirs[0].id));
 });
 test("lo que pierdes vuelve en la oferta de revancha", () => {
@@ -356,7 +358,7 @@ test("guardado v1 migra a v2 sin perder colección", () => {
   };
   const s = migrate(old);
   assert.equal(s.version, 2);
-  assert.equal(s.rival.bag.length, 8);
+  assert.equal(s.rivals.lola.bag.length, 8);
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
 });
@@ -474,4 +476,40 @@ test("un sobre cada 24 horas salvo en prueba", () => {
   assert.equal(pack(s, 2000).length, 0);
   assert.equal(pack(s, 2000, true).length, 3);
   assert.equal(pack(s, 2000 + 86400000).length, 3);
+});
+
+import { rivals, restack, line } from "./rivals.js";
+test("tres rivales con estilo propio, mismo motor", () => {
+  const table = [{ x: 0, y: 1, z: 0 }];
+  const spread = (who) => {
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const xs = Array.from(
+      { length: 200 },
+      () => cpu(table, rand, rivals[who])[0],
+    );
+    return Math.max(...xs) - Math.min(...xs);
+  };
+  assert.ok(spread("lola") < spread("tono") && spread("tono") < spread("memo"));
+  const hard = cpu(table, () => 0.99, rivals.tono)[2],
+    soft = cpu(table, () => 0.99, rivals.memo)[2];
+  assert.ok(hard > soft);
+  for (const who in rivals)
+    for (const e in rivals.lola.lines) assert.ok(line(who, e));
+});
+test("reapilar depende de la personalidad, no de una moneda", () => {
+  assert.equal(restack("memo", [0, 3]), true);
+  assert.equal(restack("tono", [3, 0]), false);
+  assert.equal(restack("lola", [2, 1]), true);
+  assert.equal(restack("lola", [1, 2]), false);
+});
+test("cada rival tiene su propia colección", () => {
+  const s = fresh();
+  stock(s, "tono");
+  const mine = { id: 4, k: 2, uid: 70 };
+  s.bag.push(mine);
+  s.active = { real: true, rival: "tono", won: [[], [mine]], table: [] };
+  finish(s);
+  assert.ok(s.rivals.tono.bag.some((d) => d.from === "you"));
+  assert.ok(!s.rivals.lola.bag.some((d) => d.from === "you"));
 });

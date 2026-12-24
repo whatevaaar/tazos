@@ -404,7 +404,7 @@ function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
   $("#read").textContent =
-    (match ? (o.who ? "LOLA · " : "TÚ · ") : "") +
+    (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
     (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
     " · " +
     (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
@@ -799,6 +799,18 @@ function guide() {
   c.restore();
 }
 import { round, take, cpu, toss } from "./rules.js";
+import { rivals, line, restack } from "./rivals.js";
+// The rival of the current match, or the one chosen for the next.
+const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
+let hush;
+function say(event) {
+  const el = $("#say");
+  el.textContent =
+    foe().name + ": " + line(match?.rival ?? state.foe ?? "lola", event);
+  el.hidden = false;
+  clearTimeout(hush);
+  hush = setTimeout(() => (el.hidden = true), 2600);
+}
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
@@ -889,7 +901,7 @@ function piles() {
     const shown = list.slice(0, list.length - inflight[i]);
     root.children[i].innerHTML =
       "<span>" +
-      (i ? "LOLA " : "TÚ ") +
+      (i ? foe().name.toUpperCase() + " " : "TÚ ") +
       shown.length +
       "</span><div>" +
       shown
@@ -924,7 +936,7 @@ function fly(d, [x, y], size, who, delay) {
   }, delay);
   el.animate(
     [
-      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(180deg)` },
+      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(90deg)` },
       {
         transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
         offset: 0.4,
@@ -976,7 +988,7 @@ function inspect(d) {
 }
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
-  match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
+  match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
@@ -1190,7 +1202,9 @@ function prepare(real, again = false) {
     .filter((d) => d.uid !== state.launcher)
     .sort((a, b) => rank(a) - rank(b));
   let mine = [];
-  stock(state);
+  match = null;
+  state.foe ??= "lola";
+  for (const who in rivals) stock(state, who);
   save();
   const owned = new Set(state.bag.map((d) => d.id));
   function slot(d, i) {
@@ -1200,34 +1214,60 @@ function prepare(real, again = false) {
       !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
     return token(d, note || "&nbsp;");
   }
+  const foes = () =>
+    '<div class="foes">' +
+    Object.entries(rivals)
+      .map(
+        ([who, r]) =>
+          '<button data-who="' +
+          who +
+          '" class="' +
+          (who === state.foe ? "on" : "") +
+          '">' +
+          face(r.launcher) +
+          "<span>" +
+          r.name +
+          "</span><small>" +
+          r.tag +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
   function choose() {
-    const theirs = offer(state, mine);
+    const theirs = offer(state, mine, state.foe);
     screen(
       again ? "Revancha" : real ? "De a devis" : "De a mentís",
-      "<small>" +
+      (again ? "" : foes()) +
+        "<small>" +
         (real
-          ? "Lola iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
+          ? foe().name +
+            " iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
           : "Nada cambia en tu colección.") +
         "<br>Lanzas con " +
         title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>Lola pone</small><div>' +
+        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
+        foe().name +
+        " pone</small><div>" +
         [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
         "</div></div>",
       [
         [
-          "Jugar con Lola",
+          "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
             state.active = match = round(
               mine,
-              offer(state, mine),
+              offer(state, mine, state.foe),
               real,
               toss(),
             );
+            match.rival = state.foe;
             save();
             board();
             $("p").textContent =
-              "Volado · " + (match.turn ? "empieza Lola" : "empiezas tú");
+              "Volado · " +
+              (match.turn ? "empieza " + foe().name : "empiezas tú");
+            say("start");
           },
           "gold",
         ],
@@ -1235,6 +1275,14 @@ function prepare(real, again = false) {
       ],
     );
     panel.querySelector(".gold").disabled = mine.length !== 3;
+    panel.querySelectorAll(".foes button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          state.foe = b.dataset.who;
+          save();
+          choose();
+        }),
+    );
     for (const d of pool) {
       const b = document.createElement("button");
       b.className = mine.includes(d) ? "selected" : "";
@@ -1290,12 +1338,12 @@ function turnReady() {
   $("#stack").hidden =
     !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
-    ? "Lola prepara el tiro…"
+    ? foe().name + " prepara el tiro…"
     : "Tu turno · Desliza hacia arriba";
   if (match.turn)
     timer = setTimeout(() => {
       const coords = game.pieces.map((b) => turn(b.translation(), yaw));
-      launch(...cpu(coords));
+      launch(...cpu(coords, Math.random, foe()));
     }, 850);
 }
 function settle() {
@@ -1314,6 +1362,7 @@ function settle() {
   });
   const n = take(match, ids).length;
   readout(n);
+  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -1336,7 +1385,7 @@ function settle() {
   turnReady();
   if (n)
     $("p").textContent =
-      (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+      (match.turn ? foe().name + " repite" : "Vuelves a tirar") + " · +" + n;
 }
 // One headline with one meaning: the collection in de a devis, the count in de a mentís.
 function results(m, r, owned) {
@@ -1360,16 +1409,25 @@ function results(m, r, owned) {
       group("Te llevas", r.gained, "won", (d) =>
         owned.has(d.id) ? "" : "¡Nuevo!",
       ) +
-      group("Se llevó Lola", r.lost, "lost") +
+      group("Se llevó " + foe().name, r.lost, "lost") +
       group("Recuperaste", r.recovered, "") +
       group("Regresan a salvo", r.safe, "")
     : "<small>De a mentís · Tú " +
       a +
-      " · Lola " +
+      " · " +
+      foe().name +
+      " " +
       b +
       "</small>" +
       group("Volteaste", m.won[0], "won") +
-      group("Volteó Lola", m.won[1], "lost");
+      group("Volteó " + foe().name, m.won[1], "lost");
+  const lead = m.real ? -net : b - a,
+    quote =
+      '<small class="quote">' +
+      foe().name +
+      ": “" +
+      line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
+      "”</small>";
   screen(
     m.real
       ? net > 0
@@ -1381,8 +1439,8 @@ function results(m, r, owned) {
         ? "Empate"
         : a > b
           ? "Ganaste"
-          : "Ganó Lola",
-    body,
+          : "Ganó " + foe().name,
+    body + (lead ? quote : ""),
     [
       [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
       ["Menú principal", home],
@@ -1414,14 +1472,17 @@ function menu() {
 }
 function propose() {
   if (!match || match.turn || shot) return;
-  if (Math.random() < 0.5) {
+  const won = match.won.map((w) => w.length);
+  if (!restack(match.rival ?? "lola", won)) {
     match.declined = true;
     save();
-    $("p").textContent = "Lola prefiere seguir así";
+    say("no");
+    $("p").textContent = foe().name + " prefiere seguir así";
     $("#stack").hidden = true;
     return;
   }
   match.positions = null;
   board();
-  $("p").textContent = "Lola aceptó · Tu turno";
+  say("yes");
+  $("p").textContent = foe().name + " aceptó · Tu turno";
 }
