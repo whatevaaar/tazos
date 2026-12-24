@@ -107,7 +107,11 @@ try {
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#home").tap();
+  // First visit: the warm-up leads the menu.
+  assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
   await page.getByText("De a devis", { exact: true }).tap();
+  // A real stake never starts filled in.
+  assert.ok(await page.locator(".gold").isDisabled());
   await page.screenshot({ path: "stakes.png" });
   assert.ok(
     await page
@@ -149,8 +153,8 @@ try {
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
   await tap("De a mentís");
-  assert.ok(await page.locator(".gold").isDisabled());
-  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  // Practice comes ready: one tap to play.
+  assert.ok(await page.locator(".gold").isEnabled());
   await tap("Jugar con Lola");
   await page.reload();
   await page.waitForSelector("footer[hidden]", {
@@ -187,7 +191,6 @@ try {
   while (!(await read()).active) {
     await tap("Menú principal");
     await tap("De a mentís");
-    for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
     await tap("Jugar con Lola");
     await myTurn();
   }
@@ -213,10 +216,14 @@ try {
     null,
     { timeout: 60000 },
   );
-  if ((await read()).active) {
-    await page.locator("#home").tap();
-    await tap("Abandonar");
-  } else await tap("Menú principal");
+  if (!(await read()).active) {
+    // "Otra" goes straight back to the table with the same stake.
+    await tap("Otra");
+    await page.waitForSelector("footer[hidden]", { state: "attached" });
+    assert.ok((await read()).active);
+  }
+  await page.locator("#home").tap();
+  await tap("Abandonar");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);
