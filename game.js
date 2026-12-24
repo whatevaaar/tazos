@@ -1033,7 +1033,7 @@ function openPack() {
     "Tu sobre",
     '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
       '<div class="reveal cards" hidden>' +
-      pieces.map(card).join("") +
+      pieces.map((d, i) => card(d, i)).join("") +
       "</div><small class=hint>Toca el sobre para abrirlo</small>",
     [
       ["Ver álbum", () => collection(), "gold"],
