@@ -189,3 +189,10 @@ test("la cámara conserva el lado visible y el módulo", () => {
   }
 });
 import { rotateFace } from "./camera.js";
+import { follow } from "./camera.js";
+test("encuadre fijo al impacto y recuperación independiente de fps", () => {
+  assert.equal(follow(0.016, 0.09), 0);
+  assert.ok(
+    Math.abs(1 - follow(0.032, 1) - (1 - follow(0.016, 1)) ** 2) < 1e-8,
+  );
+});

@@ -79,3 +79,4 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, paint) {
   ctx.drawImage(renderer.domElement, 0, 0, W, H);
   return true;
 }
+geo.rotateY(Math.PI / 2);

@@ -3,7 +3,8 @@ function paint(c, i) {
   c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
 }
 import { sound, unlock, toggle } from "./effects.js";
-let freeze = 0,
+let sinceImpact = Infinity,
+  freeze = 0,
   kick = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -18,12 +19,13 @@ function feedback(event, impulse, k) {
   }
   sound(k === 2 ? 1 : 0, 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
   if (!reduce.matches && event === "hit") {
+    sinceImpact = 0;
     freeze = 0.026 * strength;
     kick = 4 * strength;
     navigator.vibrate?.(Math.round(18 * strength));
   }
 }
-import { turn, rotateFace } from "./camera.js";
+import { follow, turn, rotateFace } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
@@ -62,21 +64,20 @@ function resize() {
     g.fillStyle = Math.random() < 0.5 ? "#0002" : "#fff1";
     g.fillRect(Math.random() * W, Math.random() * H, Math.random() * 2, 1);
   }
+}
+function circle() {
+  const g = c;
+  g.save();
+  g.translate(W * 0.5 - X * S, H * 0.39 - Z * S * 0.8);
+  g.scale(S, S);
   g.strokeStyle = "#fff5dd55";
   for (let i = 0; i < 14; i++) {
     g.beginPath();
-    g.ellipse(
-      W * 0.5,
-      H * 0.388,
-      W * 0.4 + Math.random() * 4,
-      W * 0.3 + Math.random() * 3,
-      -0.06,
-      i * 0.47,
-      i * 0.47 + 0.37 + Math.random() * 0.15,
-    );
-    g.lineWidth = 1 + Math.random() * 2;
+    g.ellipse(0, 0, 3, 2.4, -0.06, i * 0.47, i * 0.47 + 0.37 + 0.05);
+    g.lineWidth = 1.8 / S;
     g.stroke();
   }
+  g.restore();
 }
 function fit() {
   X = Z = 0;
@@ -159,6 +160,7 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
+  circle();
   let list = game.pieces.map((b, i) => ({
     b,
     i: (i + 2) % 3,
@@ -234,6 +236,7 @@ function status() {
 }
 function reset() {
   yaw = 0;
+  sinceImpact = Infinity;
   freeze = kick = 0;
   cv.style.transform = "";
   orbit = null;
@@ -292,7 +295,8 @@ function launch(x, z, p, a, tilt) {
     }
     const old = [X, Z, S];
     fit();
-    const f = 1 - Math.exp(-delta * 12);
+    sinceImpact += delta;
+    const f = follow(delta, sinceImpact);
     [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
     if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
       shot.setEnabled(false);
