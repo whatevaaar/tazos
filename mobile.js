@@ -139,8 +139,9 @@ try {
   assert.equal(await page.locator(".spill .tz").count(), 3);
   for (let round = 0; round < 6; round++) {
     if ((await page.locator(".spill .tags em").count()) === 3) break;
+    // A covered tazo is tapped on its visible part; click it directly.
     for (const tz of await page.locator(".spill .tz:not(.shown)").all())
-      await tz.tap({ force: true }).catch(() => {});
+      await tz.dispatchEvent("click");
     await page.waitForTimeout(2200);
   }
   assert.equal(await page.locator(".spill .tags em").count(), 3);
