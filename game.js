@@ -350,7 +350,7 @@ function render() {
       h = drag ? hand.tilt / 2 : 0;
     // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
-      match?.turn
+      cpuTurn()
         ? {
             x: X,
             y: 12,
@@ -496,7 +496,7 @@ const COACH = [
 function coach() {
   const el = $("#coach"),
     msg = COACH[state.coach ?? 0];
-  el.hidden = !msg || !panel.hidden || !!shot || !!drag || !!match?.turn;
+  el.hidden = !msg || !panel.hidden || !!shot || !!drag || cpuTurn();
   $("#read").hidden = !!drag;
   el.textContent = msg || "";
 }
@@ -506,7 +506,7 @@ function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
   const [line, hint] = describe({
-    who: match ? (o.who ? foe().name.toUpperCase() : "TÚ") : "",
+    who: match ? named(o.who).toUpperCase() : "",
     lever: lastLever,
     t: o.tilt,
     p: o.p,
@@ -561,7 +561,7 @@ function launch(x, z, p, a, tilt) {
   $("#stack").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
-  if (!match?.turn) [x, z] = scatter(x, z, p);
+  if (!cpuTurn()) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -607,7 +607,7 @@ function launch(x, z, p, a, tilt) {
     }
     kick *= 0.58;
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
-    acc += delta * (hurry && match?.turn ? 3 : slow > 0 ? 0.3 : 1);
+    acc += delta * (hurry && cpuTurn() ? 3 : slow > 0 ? 0.3 : 1);
     slow -= delta;
     last = now;
     let done = false;
@@ -700,7 +700,7 @@ Promise.all([
     };
     cv.onpointerdown = (e) => {
       // Tapping during the rival's turn hurries it along.
-      if (panel.hidden && match?.turn && e.isPrimary) {
+      if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
         if (rivalGo) {
           clearTimeout(timer);
@@ -710,7 +710,7 @@ Promise.all([
       }
       if (
         !panel.hidden ||
-        match?.turn ||
+        cpuTurn() ||
         match?.table.length === 0 ||
         shot ||
         drag ||
@@ -962,13 +962,17 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu, toss, scatter } from "./rules.js";
+import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
 import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
 // The rival of the current match, or the one chosen for the next.
 const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
+// Reta: two people, one phone. Turn 1 is a friend, not the machine.
+const cpuTurn = () => !!match?.turn && !match.duo;
+const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
 let hush;
 function say(event) {
+  if (match?.duo) return;
   const el = $("#say");
   el.textContent =
     foe().name + ": " + line(match?.rival ?? state.foe ?? "lola", event);
@@ -987,7 +991,7 @@ function screen(title, body, actions) {
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
-  if ($("#grid")) {
+  if ($("#grid") || $(".hero-win")) {
     actionsRoot = document.createElement("div");
     actionsRoot.className = "actions";
     panel.append(actionsRoot);
@@ -1014,6 +1018,9 @@ import {
   fresh,
   offer,
   stock,
+  risk,
+  roster,
+  provenance,
 } from "./collection.js";
 let state,
   store,
@@ -1067,7 +1074,8 @@ function piles() {
     const shown = list.slice(0, list.length - inflight[i]);
     root.children[i].innerHTML =
       "<span>" +
-      (i ? foe().name.toUpperCase() + " " : "TÚ ") +
+      named(i).toUpperCase() +
+      " " +
       shown.length +
       "</span><div>" +
       shown
@@ -1118,45 +1126,161 @@ function fly(d, [x, y], size, who, delay) {
     { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
   ).onfinish = end;
 }
-function inspect(d) {
+// Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
+// its family's back; every copy says where it came from.
+const finishName = (d) => (d.holo ? "Holográfico" : materials[d.k]);
+function inspect(d, flipped = false) {
+  const id = d.id,
+    copies = state.bag
+      .filter((o) => o.id === id)
+      .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
+    shelf = roster.flat().filter((n) => owned().has(n)),
+    at = shelf.indexOf(id),
+    go = (step) => {
+      const next = shelf[(at + step + shelf.length) % shelf.length];
+      inspect(state.bag.find((o) => o.id === next));
+    };
   screen(
-    names[d.id],
-    '<div id="inspect">' +
-      token(d) +
-      "</div><small>Gen " +
-      (d.id < 24 ? "I" : "II") +
+    names[id],
+    '<div id="inspect" class="vitrina"><div class="disc' +
+      (d.k === 2 ? " metal" : "") +
+      '"><i class="front' +
+      (d.holo ? " foil" : "") +
+      '" style="background-image:url(' +
+      url(d) +
+      ')"></i><i class="back" style="background-image:url(' +
+      backs[family(id)].src +
+      ')"></i></div></div><div class="shelf"><button class="prev" aria-label="Anterior">‹</button><small>#' +
+      (id + 1) +
       " · " +
-      families[family(d.id)] +
-      "</small>",
+      families[family(id)] +
+      " · Gen " +
+      (id < 24 ? "I" : "II") +
+      "<br>Arrastra para darle la vuelta</small>" +
+      '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
+      copies
+        .map(
+          (o) =>
+            '<button data-uid="' +
+            o.uid +
+            '" class="' +
+            (o === d ? "on" : "") +
+            '"><span class="fin">' +
+            finishName(o) +
+            (o.uid === state.launcher ? " · ✓ Lanzador" : "") +
+            '</span><span class="from">' +
+            provenance(o, rivals) +
+            "</span></button>",
+        )
+        .join("") +
+      "</div>",
     [
-      [
-        "Usar como lanzador",
-        () => {
-          state.launcher = d.uid;
-          save();
-          collection(family(d.id));
-        },
-        "gold",
-      ],
-      ["Volver al álbum", () => collection(family(d.id))],
+      d.uid === state.launcher
+        ? ["Es tu lanzador", () => {}, "later"]
+        : [
+            "Lanzar con este",
+            () => {
+              state.launcher = d.uid;
+              save();
+              inspect(d, turned);
+            },
+            "gold",
+          ],
+      ["Volver al álbum", () => collection(family(id))],
     ],
   );
-  const v = $("#inspect .face");
-  v.onpointerdown = (e) => v.setPointerCapture(e.pointerId);
-  v.onpointermove = (e) => {
-    if (v.hasPointerCapture(e.pointerId))
-      v.style.transform =
-        "perspective(450px) rotateY(" +
-        (e.clientX / innerWidth - 0.5) * 110 +
-        "deg) rotateZ(" +
-        (e.clientY / innerHeight - 0.45) * 60 +
-        "deg)";
+  panel.querySelector(".prev").onclick = () => go(-1);
+  panel.querySelector(".next").onclick = () => go(1);
+  panel.querySelector(".prev").hidden = panel.querySelector(".next").hidden =
+    shelf.length < 2;
+  panel.querySelectorAll(".copies button").forEach(
+    (b) =>
+      (b.onclick = () =>
+        inspect(
+          copies.find((o) => o.uid === +b.dataset.uid),
+          turned,
+        )),
+  );
+  // Turn with the finger; let go and it settles on whichever side faces you.
+  const disc = panel.querySelector(".disc");
+  let turned = flipped,
+    angle = flipped ? 180 : 0,
+    from = null,
+    moved = 0;
+  const show = (a, tilt = 0) => {
+    disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
+    disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
   };
-  v.onlostpointercapture = () => (v.style.transform = "");
+  show(angle);
+  disc.onpointerdown = (e) => {
+    disc.setPointerCapture(e.pointerId);
+    from = { x: e.clientX, y: e.clientY, a: angle };
+    moved = 0;
+    disc.classList.add("held");
+  };
+  disc.onpointermove = (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x,
+      dy = e.clientY - from.y;
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+    angle = from.a + dx * 0.8;
+    show(angle, Math.max(-25, Math.min(25, -dy * 0.25)));
+  };
+  disc.onlostpointercapture = () => {
+    if (!from) return;
+    // A tap turns it over; a drag keeps the nearest side.
+    angle = moved < 6 ? from.a + 180 : Math.round(angle / 180) * 180;
+    turned = Math.round(angle / 180) % 2 !== 0;
+    from = null;
+    disc.classList.remove("held");
+    show(angle);
+  };
 }
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
-  match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
+  cpuTurn() ? foe().launcher : match ? launcher() : { id: kind, k: kind };
+// Two names, then six tazos from your collection on the table. Nothing in a
+// reta changes owner: it is for playing, not for winning tazos.
+function friends() {
+  const [one, two] = state.duo ?? ["Tú", "Tu cuate"];
+  screen(
+    "Reta con un amigo",
+    "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva tazos.</small>" +
+      '<label class="duo">Primero<input id="one" maxlength="12" value="' +
+      one +
+      '"></label><label class="duo">Segundo<input id="two" maxlength="12" value="' +
+      two +
+      '"></label>',
+    [
+      [
+        "¡A jugar!",
+        () => {
+          const clean = (v, d) =>
+            v
+              .replace(/<[^>]*>/g, "")
+              .replace(/[<>&"]/g, "")
+              .trim() || d;
+          reta([clean($("#one").value, "Uno"), clean($("#two").value, "Dos")]);
+        },
+        "gold",
+      ],
+      ["Menú principal", home],
+    ],
+  );
+}
+function reta(duo) {
+  state.duo = duo;
+  const pool = [...state.bag].sort(() => Math.random() - 0.5),
+    six = Array.from({ length: 6 }, (_, i) => pool[i % pool.length]).map(
+      ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) }),
+    );
+  state.active = match = round(six.slice(0, 3), six.slice(3), false, toss());
+  match.duo = duo;
+  save();
+  board();
+  $("p").textContent =
+    "Volado · empieza " + named(match.turn) + " · pásale el teléfono";
+}
 function warm() {
   state.warmed = true;
   save();
@@ -1184,6 +1308,7 @@ function home() {
       ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
       ["De a mentís", () => prepare(false), state.warmed ? "gold" : ""],
       ["De a devis", () => prepare(true)],
+      ["Reta con un amigo", () => friends()],
       ["Álbum · " + owned().size + "/" + names.length, () => collection()],
       wait()
         ? ["Sobre en " + wait(), () => {}, "later"]
@@ -1344,31 +1469,8 @@ function collection(f = 0) {
         (copies.length > 1
           ? '<span class="count">×' + copies.length + "</span>"
           : "");
-      b.onclick = () =>
-        copies.length === 1 ? inspect(copies[0]) : variants(id);
+      b.onclick = () => inspect(best);
     }
-    $("#grid").append(b);
-  }
-}
-function variants(id) {
-  screen(
-    names[id],
-    '<small>Elige uno para verlo o usarlo de lanzador</small><div id="grid"></div>',
-    [["Volver al álbum", () => collection(family(id))]],
-  );
-  for (const d of state.bag.filter((d) => d.id === id)) {
-    const b = document.createElement("button"),
-      tag = label(state.bag, d);
-    b.innerHTML =
-      token(d) +
-      (state.launcher === d.uid
-        ? "✓ Lanzador"
-        : d.safe
-          ? "Inicial protegido"
-          : tag === "repe"
-            ? "Repe"
-            : "");
-    b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }
@@ -1461,7 +1563,12 @@ function prepare(real, again = false, quick = false) {
         ["Menú principal", home],
       ],
     );
-    panel.querySelector(".gold").disabled = mine.length !== 3;
+    // De a devis means something is at stake; otherwise it is de a mentís.
+    const stakes = !real || mine.some((d) => risk(state, d));
+    panel.querySelector(".gold").disabled = mine.length !== 3 || !stakes;
+    if (mine.length === 3 && !stakes)
+      panel.querySelector(".offer small").textContent =
+        "Arriesga al menos uno: con puros protegidos es de a mentís";
     if (quick && mine.length === 3) {
       quick = false;
       return panel.querySelector(".gold").click();
@@ -1527,13 +1634,15 @@ function turnReady() {
 
   status();
   $("#stack").hidden =
-    !!match.declined || !!match.turn || match.table.length < 2;
-  $("p").textContent = match.turn
-    ? foe().name + " prepara el tiro… · toca para acelerar"
-    : "Tu turno · Desliza hacia arriba";
-  if (!match.turn) hurry = false;
+    !!match.duo || !!match.declined || !!match.turn || match.table.length < 2;
+  $("p").textContent = match.duo
+    ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
+    : match.turn
+      ? foe().name + " prepara el tiro… · toca para acelerar"
+      : "Tu turno · Desliza hacia arriba";
+  if (!cpuTurn()) hurry = false;
   coach();
-  if (match.turn) {
+  if (cpuTurn()) {
     rivalGo = () => {
       rivalGo = null;
       const coords = game.pieces.map((b) => ({
@@ -1560,6 +1669,8 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
+  // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
+  match.pending = null;
   readout(n);
   if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
@@ -1573,6 +1684,12 @@ function settle() {
   );
   fit();
   status();
+  // The last tazo nobody can flip goes home; the match ends there.
+  if (stranded(match)) {
+    match.stranded = names[match.table[0].id];
+    match.table = [];
+    for (const b of game.pieces.splice(0)) game.w.removeRigidBody(b);
+  }
   if (!match.table.length) {
     const owned = new Set(state.bag.map((d) => d.id)),
       r = finish(state),
@@ -1581,10 +1698,23 @@ function settle() {
     setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
     return;
   }
+  if (regroup(match)) {
+    match.dry = 0;
+    match.positions = null;
+    board();
+    $("p").textContent =
+      "Nadie voltea: ¡a juntarlos! · " +
+      (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
+    return;
+  }
   turnReady();
   if (n)
     $("p").textContent =
-      (match.turn ? foe().name + " repite" : "Vuelves a tirar") + " · +" + n;
+      (match.duo || match.turn
+        ? named(match.turn) + " repite"
+        : "Vuelves a tirar") +
+      " · +" +
+      n;
 }
 // One headline with one meaning: the collection in de a devis, the count in de a mentís.
 function results(m, r, owned) {
@@ -1600,6 +1730,32 @@ function results(m, r, owned) {
           list.map((d) => token(d, note(d))).join("") +
           "</div></div>"
         : "";
+  // The tazo worth looking at, as big as the vitrina: a new one first.
+  const star = m.real
+      ? (r.gained.find((d) => !owned.has(d.id)) ?? r.gained[0])
+      : a > b
+        ? m.won[0][0]
+        : m.duo && b > a
+          ? m.won[1][0]
+          : null,
+    hero = star
+      ? '<div class="hero-win"><i class="front' +
+        (star.holo ? " foil" : "") +
+        (star.k === 2 ? " metal" : "") +
+        '" style="background-image:url(' +
+        url(star) +
+        ')"></i><b>' +
+        names[star.id] +
+        "</b><small>" +
+        (m.real
+          ? (owned.has(star.id) ? "" : "¡Nuevo! · ") +
+            finishName(star) +
+            " · ahora es tuyo"
+          : m.duo
+            ? "Reta · nadie se lleva nada"
+            : "De a mentís · no cambia de dueño") +
+        "</small></div>"
+      : "";
   const body = m.real
     ? "<small>" +
       (net > 0 ? "+" : "") +
@@ -1611,15 +1767,19 @@ function results(m, r, owned) {
       group("Se llevó " + foe().name, r.lost, "lost") +
       group("Recuperaste", r.recovered, "") +
       group("Regresan a salvo", r.safe, "")
-    : "<small>De a mentís · Tú " +
+    : "<small>" +
+      (m.duo ? "Reta" : "De a mentís") +
+      " · " +
+      named(0) +
+      " " +
       a +
       " · " +
-      foe().name +
+      named(1) +
       " " +
       b +
       "</small>" +
-      group("Volteaste", m.won[0], "won") +
-      group("Volteó " + foe().name, m.won[1], "lost");
+      group(m.duo ? "Volteó " + named(0) : "Volteaste", m.won[0], "won") +
+      group("Volteó " + named(1), m.won[1], m.duo ? "won" : "lost");
   const lead = m.real ? -net : b - a,
     quote =
       '<small class="quote">' +
@@ -1627,6 +1787,11 @@ function results(m, r, owned) {
       ": “" +
       line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
       "”</small>";
+  const gone =
+    m.stranded &&
+    '<small class="quote">Nadie volteó a ' +
+      m.stranded +
+      ": regresó a su dueño</small>";
   screen(
     m.real
       ? net > 0
@@ -1637,13 +1802,15 @@ function results(m, r, owned) {
       : a === b
         ? "Empate"
         : a > b
-          ? "Ganaste"
-          : "Ganó " + foe().name,
-    body + (lead ? quote : ""),
+          ? m.duo
+            ? "Ganó " + named(0)
+            : "Ganaste"
+          : "Ganó " + named(1),
+    hero + body + (gone || "") + (lead && !m.duo ? quote : ""),
     [
       [
         m.real ? "Revancha" : "Otra",
-        () => prepare(m.real, m.real, !m.real),
+        () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
         "gold",
       ],
       ["Menú principal", home],

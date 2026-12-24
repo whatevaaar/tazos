@@ -85,9 +85,24 @@ const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
 export const fresh = (rand = Math.random) => ({
   version: 2,
-  next: 6,
+  next: 9,
   launcher: 1,
-  bag: [0, 1, 2, 4, 9].map((id, i) => ({ id, k: 0, uid: i + 1, safe: true })),
+  bag: [
+    ...[0, 1, 2, 4, 9].map((id, i) => ({
+      id,
+      k: 0,
+      uid: i + 1,
+      safe: true,
+      got: { how: "inicial" },
+    })),
+    // Three repes to wager from the start: de a devis always has a stake.
+    ...[1, 2, 4].map((id, i) => ({
+      id,
+      k: 0,
+      uid: 6 + i,
+      got: { how: "inicial" },
+    })),
+  ],
   rivals: crew(rand),
 });
 export const crew = (rand = Math.random) =>
@@ -116,7 +131,11 @@ export function rollAs(k, holo, rand = Math.random) {
 export function pack(s, now, instant = false) {
   if (!instant && s.last != null && now - s.last < DAY) return [];
   s.last = now;
-  const cards = Array.from({ length: 3 }, () => ({ ...roll(), uid: s.next++ }));
+  const cards = Array.from({ length: 3 }, () => ({
+    ...roll(),
+    uid: s.next++,
+    got: { how: "sobre", at: now },
+  }));
   s.bag.push(...cards);
   return cards;
 }
@@ -156,7 +175,7 @@ export function offer(s, stake, who = "lola") {
 }
 export const risk = (s, d) => !d.safe && d.uid !== s.launcher;
 // Settles a finished match once: real captures move between both collections.
-export function finish(s, quit = false) {
+export function finish(s, quit = false, now = Date.now()) {
   const m = s.active;
   s.active = null;
   const result = { gained: [], lost: [], recovered: [], played: [], safe: [] };
@@ -174,7 +193,16 @@ export function finish(s, quit = false) {
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
   r.bag = r.bag.filter((d) => !result.gained.some((g) => g.rid === d.rid));
   const strip = ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) });
-  result.gained = result.gained.map((d) => ({ ...strip(d), uid: s.next++ }));
+  result.gained = result.gained.map((d) => ({
+    ...strip(d),
+    uid: s.next++,
+    got: {
+      how: "reta",
+      who: m.rival ?? "lola",
+      at: now,
+      ...(d.from === "you" ? { back: true } : {}),
+    },
+  }));
   s.bag.push(...result.gained);
   r.bag.push(
     ...result.lost.map((d) => ({
@@ -184,6 +212,23 @@ export function finish(s, quit = false) {
     })),
   );
   return result;
+}
+// Where a tazo came from, in a line. Tazos from before this was recorded
+// simply belong to your collection.
+export function provenance(d, rivals) {
+  const g = d.got,
+    when = g?.at
+      ? " · " +
+        new Date(g.at).toLocaleDateString("es-MX", {
+          day: "numeric",
+          month: "short",
+        })
+      : "";
+  if (!g) return d.safe ? "De los primeros cinco" : "De tu colección";
+  if (g.how === "inicial") return "De los primeros cinco";
+  if (g.how === "sobre") return "Salió en un sobre" + when;
+  const name = rivals[g.who]?.name ?? "un rival";
+  return (g.back ? "Se lo recuperaste a " : "Se lo ganaste a ") + name + when;
 }
 export function migrate(data, rand = Math.random) {
   if (data.version === 1) {
