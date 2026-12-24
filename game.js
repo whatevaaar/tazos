@@ -425,7 +425,15 @@ Promise.all([
     render();
   };
   cv.onpointerdown = (e) => {
-    if (match?.turn || shot || drag || !e.isPrimary || e.button !== 0) return;
+    if (
+      !panel.hidden ||
+      match?.turn ||
+      shot ||
+      drag ||
+      !e.isPrimary ||
+      e.button !== 0
+    )
+      return;
     if (e.clientY < H * 0.54) {
       orbit = { id: e.pointerId, x: e.clientX, yaw };
       cv.setPointerCapture(e.pointerId);
@@ -587,13 +595,20 @@ const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
   panel.hidden = false;
+  panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
+  let actionsRoot = panel;
+  if ($("#grid")) {
+    actionsRoot = document.createElement("div");
+    actionsRoot.className = "actions";
+    panel.append(actionsRoot);
+  }
   for (const [text, fn, cls] of actions) {
     const b = document.createElement("button");
     b.textContent = text;
     b.className = cls || "";
     b.onclick = fn;
-    panel.append(b);
+    actionsRoot.append(b);
   }
 }
 import {
@@ -687,13 +702,23 @@ function home() {
     board();
     return;
   }
-  screen("TAZOS", "<small>GEN I　/　LA BANQUETA<br>" + warning + "</small>", [
-    ["De a mentís", () => prepare(false), "gold"],
-    ["De a devis", () => prepare(true)],
-    ["Colección · " + state.bag.length, collection],
-    ["Abrir sobre gratis", openPack],
-    ["Práctica libre", () => board()],
-  ]);
+  screen(
+    "TAZOS",
+    "<small>GEN I　/　LA BANQUETA " +
+      warning +
+      '</small><div class="hero">' +
+      [7, 0, 9]
+        .map((id) => token({ id, k: 0 }).match(/<i .*?<\/i>/)[0])
+        .join("") +
+      "</div>",
+    [
+      ["De a mentís", () => prepare(false), "gold"],
+      ["De a devis", () => prepare(true)],
+      ["Colección · " + state.bag.length, collection],
+      ["Abrir sobre gratis", openPack],
+      ["Práctica libre", () => board()],
+    ],
+  );
 }
 function openPack() {
   const pieces = pack(state, Date.now(), true);
@@ -732,8 +757,10 @@ function collection() {
 function prepare(real) {
   const pool = state.bag.filter((d) => d.uid !== state.launcher);
   let mine = pool.slice(0, 3);
+  const offer = Array.from({ length: 3 }, () => roll());
   function choose() {
     const risky = mine.some((d) => !d.safe);
+    const theirs = offer.map((d) => (risky ? d : { id: d.id, k: 0 }));
     screen(
       real ? "De a devis" : "De a mentís",
       "<small>" +
@@ -742,17 +769,14 @@ function prepare(real) {
           : "Nada cambia en tu colección.") +
         "<br>Lanzas con " +
         title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div>',
+        ' · Elige tres</small><div id="grid"></div><small class="offer">Lola pone<br>' +
+        theirs.map(title).join("　") +
+        "</small>",
       [
         [
           "Jugar con Lola",
           () => {
             if (mine.length !== 3) return;
-            const theirs = mine.map(() =>
-              risky
-                ? roll()
-                : { id: Math.floor(Math.random() * names.length), k: 0 },
-            );
             state.active = match = round(mine, theirs, real);
             save();
             board();
@@ -769,11 +793,11 @@ function prepare(real) {
       b.innerHTML =
         token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
       b.onclick = () => {
-        const y = panel.scrollTop;
+        const y = $("#grid").scrollTop;
         if (mine.includes(d)) mine = mine.filter((v) => v !== d);
         else if (mine.length < 3) mine.push(d);
         choose();
-        panel.scrollTop = y;
+        $("#grid").scrollTop = y;
       };
       $("#grid").append(b);
     }
@@ -807,7 +831,8 @@ function turnReady() {
   save();
 
   status();
-  $("#stack").hidden = !!match.turn || match.table.length < 2;
+  $("#stack").hidden =
+    !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
     ? "Lola prepara el tiro…"
     : "Tu turno · Desliza hacia arriba";
@@ -819,6 +844,7 @@ function turnReady() {
 }
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+  match.declined = false;
   const n = take(match, ids).length;
   game.pieces.splice(
     0,
@@ -872,6 +898,8 @@ function menu() {
 function propose() {
   if (!match || match.turn || shot) return;
   if (Math.random() < 0.5) {
+    match.declined = true;
+    save();
     $("p").textContent = "Lola prefiere seguir así";
     $("#stack").hidden = true;
     return;

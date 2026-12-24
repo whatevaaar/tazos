@@ -103,6 +103,15 @@ try {
       ),
     );
   }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator("#home").tap();
+  await page.getByText("De a devis", { exact: true }).tap();
+  await page.screenshot({ path: "stakes.png" });
+  assert.ok(
+    await page
+      .locator(".gold")
+      .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
+  );
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
