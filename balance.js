@@ -1,6 +1,6 @@
 // Balance harness: plays thousands of shots on the real physics and fails
 // when the game stops rewarding skill. `npm run balance`.
-import { lab, normal, ready, types } from "./physics.js";
+import { lab, normal, ready, types, AIR } from "./physics.js";
 import { still } from "./flight.js";
 import { cpu, scatter } from "./rules.js";
 import { rivals } from "./rivals.js";
@@ -88,7 +88,15 @@ export const players = {
 };
 for (const who in rivals)
   players[who] = (g) => cpu([top(g)], rand, rivals[who]);
-const kinds = { novato: 0, aprendiz: 0, experto: 0, lola: 1, tono: 2, memo: 0 };
+const kinds = {
+  novato: 0,
+  aprendiz: 0,
+  experto: 0,
+  lola: 1,
+  tono: 2,
+  memo: 0,
+  chuy: 0,
+};
 
 // Per-shot capture rate across real match states (towers and spreads).
 export function skill(who, games = 40) {
@@ -168,6 +176,68 @@ export function fairness(games = 30) {
   }
   return flipped / good;
 }
+// How often a flying piece visibly passes through another, and how often
+// two captured pieces land on top of each other.
+export function tidiness(games = 30) {
+  let kicked = 0,
+    clipped = 0,
+    stacked = 0,
+    caught = 0;
+  for (let i = 0; i < games; i++) {
+    const g = lab(6, Array(6).fill(0));
+    for (let n = 0; g.pieces.length && n < 14; n++) {
+      const who = ["experto", "aprendiz", "lola"][n % 3];
+      const b = g.shoot(kinds[who], ...players[who](g));
+      let el = 0,
+        fl = 0,
+        flew = false,
+        clip = false;
+      for (;;) {
+        g.advance();
+        el += 1 / 240;
+        fl += 1 / 240;
+        const P = g.pieces,
+          air = P.map((d) => d.collider(0).collisionGroups() === AIR);
+        if (air.some(Boolean)) flew = true;
+        for (let a = 0; a < P.length; a++)
+          for (let c = a + 1; c < P.length; c++) {
+            if (!air[a] && !air[c]) continue;
+            const p = P[a].translation(),
+              q = P[c].translation();
+            if (
+              Math.abs(p.y - q.y) < 0.12 &&
+              Math.hypot(p.x - q.x, p.z - q.z) <
+                (types[P[a].kind][0] + types[P[c].kind][0]) * 0.6
+            )
+              clip = true;
+          }
+        if (el > 0.42 && b.isEnabled() && still(b)) {
+          b.setEnabled(false);
+          el = 0;
+          continue;
+        }
+        if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
+          break;
+      }
+      g.w.removeRigidBody(b);
+      if (flew) kicked++;
+      if (clip) clipped++;
+      const F = g.pieces.filter((d) => normal(d) < 0);
+      caught += F.length;
+      for (let a = 0; a < F.length; a++)
+        for (let c = a + 1; c < F.length; c++) {
+          const p = F[a].translation(),
+            q = F[c].translation();
+          if (Math.hypot(p.x - q.x, p.z - q.z) < 1.6) stacked++;
+        }
+      const ids = g.pieces.flatMap((d, j) => (normal(d) < 0 ? [j] : []));
+      for (const j of ids.reverse())
+        g.w.removeRigidBody(g.pieces.splice(j, 1)[0]);
+    }
+    g.w.free();
+  }
+  return { clip: clipped / kicked, stacked: stacked / caught };
+}
 // Gates. Each names the audit finding it guards.
 export const gates = [
   [
@@ -203,7 +273,7 @@ export const gates = [
 ];
 if (
   import.meta.url.endsWith(
-    process.argv[1].replaceAll("\\", "/").split("/").pop(),
+    (process.argv[1] ?? "").replaceAll("\\", "/").split("/").pop(),
   )
 ) {
   let failed = 0;
@@ -212,6 +282,17 @@ if (
     if (!ok) failed++;
   };
   for (const [name, fn] of gates) check(name, fn());
+  const tidy = tidiness();
+  check(
+    "los tazos en el aire casi nunca se atraviesan",
+    tidy.clip < 0.05,
+    (100 * tidy.clip).toFixed(1) + "% de tiros",
+  );
+  check(
+    "los capturados casi nunca caen encimados",
+    tidy.stacked < 0.01,
+    (100 * tidy.stacked).toFixed(1) + "% de capturas",
+  );
   const fair = fairness();
   check(
     "un golpe limpio voltea siempre, también en mesa dispersa",
@@ -229,7 +310,8 @@ if (
     lola = duel("aprendiz", "lola"),
     tono = duel("aprendiz", "tono"),
     rookie = duel("novato", "lola"),
-    pro = duel("experto", "lola");
+    pro = duel("experto", "lola"),
+    champ = duel("experto", "chuy", 80);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -243,6 +325,11 @@ if (
     rookie.chain3[1] + "/40 partidas con racha ≥3",
   );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
+  check(
+    "Chuy le pelea parejo al experto",
+    share(champ) >= 0.45 && share(champ) <= 0.6,
+    pct(share(champ)),
+  );
   for (const who in rivals)
     console.log(
       `  ${who}: ${pct(s[who].rate)} por tiro · ${s[who].flips.toFixed(2)} volteos`,

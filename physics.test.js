@@ -442,8 +442,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 5);
 });
 import { names, roll } from "./collection.js";
-test("24 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 24);
+test("48 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 48);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -537,4 +537,78 @@ test("cada rival tiene su propia colección", () => {
   finish(s);
   assert.ok(s.rivals.tono.bag.some((d) => d.from === "you"));
   assert.ok(!s.rivals.lola.bag.some((d) => d.from === "you"));
+});
+
+import { zone, tip, describe } from "./read.js";
+import { factors } from "./physics.js";
+test("la lectura llama Borde justo a lo que voltea", () => {
+  for (let lever = 0; lever <= 1.5; lever += 0.01)
+    assert.equal(
+      zone(lever) === "Borde",
+      factors(lever, 0.75, 1).edge >= 0.5,
+      "palanca " + lever.toFixed(2),
+    );
+});
+test("sin volteo, la lectura dice qué cambiar", () => {
+  assert.equal(tip(0.3, 0.75, 1), "pega más al borde");
+  assert.equal(tip(1.2, 0.75, 1), "te pasaste del borde");
+  assert.equal(tip(0.85, 0.2, 1), "dale más canto");
+  assert.equal(tip(0.85, 1.2, 1), "menos canto");
+  assert.equal(tip(0.85, 0.75, 0.3), "más fuerza");
+  const mine = describe({
+    who: "TÚ",
+    lever: 0.85,
+    t: 0.2,
+    p: 0.8,
+    touched: true,
+    flipped: 0,
+  });
+  assert.match(mine, /Borde · Plano · fuerte · sin volteo: dale más canto/);
+  const hers = describe({
+    who: "LOLA",
+    lever: 0.3,
+    t: 0.75,
+    p: 0.8,
+    touched: true,
+    flipped: 0,
+  });
+  assert.doesNotMatch(hers, /:/);
+  assert.match(
+    describe({
+      lever: 1.3,
+      t: 0.75,
+      p: 0.8,
+      touched: true,
+      flipped: 1,
+      rebound: true,
+    }),
+    /Fuera · Medio canto · fuerte · 1 volteado ¡de rebote!/,
+  );
+});
+
+test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
+  const { fresh } = await import("./collection.js");
+  const s = fresh(() => 0.4);
+  delete s.rivals.chuy;
+  const lola = JSON.stringify(s.rivals.lola);
+  const m = migrate(JSON.parse(JSON.stringify(s)), () => 0.4);
+  assert.equal(m.rivals.chuy.bag.length, 8);
+  assert.equal(JSON.stringify(m.rivals.lola), lola);
+});
+
+test("Gen II: seis familias de ocho y los de Gen I no se mueven", async () => {
+  const { roster, family, members, names, families } =
+    await import("./collection.js");
+  assert.equal(names.length, 48);
+  assert.equal(families.length, 6);
+  const all = roster.flat().sort((a, b) => a - b);
+  assert.deepEqual(all, [...Array(48).keys()]);
+  for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
+  // The old formula, frozen: a saved Gen I tazo stays on its page.
+  for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
+  for (let id = 24; id < 48; id++)
+    assert.equal(family(id), 3 + ((id - 24) >> 3));
+  assert.equal(new Set(names).size, 48);
+  // Printed on the art itself; Gen I keeps the plain Medusa.
+  assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
