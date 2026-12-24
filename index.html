@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es-MX">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>Tazos · Práctica</title>
+  <style>
+    @font-face {
+      font-family: Anton;
+      src: url(data:font/woff2;base64,FONTDATA);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #101917;
+      color: #fff4d5;
+      font:
+        16px Anton,
+        sans-serif;
+      overflow: hidden;
+    }
+    main {
+      position: relative;
+      margin: auto;
+      max-width: min(610px, 72dvh);
+      height: 100dvh;
+      background: radial-gradient(
+        ellipse at 38% 38%,
+        #536562,
+        #263633 65%,
+        #121e1c
+      );
+      overflow: hidden;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 5%;
+      width: 90%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      top: max(3%, env(safe-area-inset-top));
+    }
+    b {
+      color: #ffd34d;
+      font: clamp(32px, 6vh, 56px)/1 Anton;
+      transform: skew(-10deg) rotate(-5deg);
+      text-shadow:
+        2px 3px #a63820,
+        4px 5px #141915;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: #111c1c99;
+      border: 1px solid #fff4d561;
+      border-radius: 8px;
+      min-height: 46px;
+      min-width: 46px;
+      cursor: pointer;
+    }
+    #reset {
+      font: 28px Arial;
+    }
+    footer {
+      bottom: max(3%, env(safe-area-inset-bottom));
+      gap: 7px;
+    }
+    footer button {
+      flex: 1;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      font-size: clamp(13px, 2vh, 18px);
+    }
+    [aria-pressed="true"] {
+      background: #ffd34d;
+      color: #16211e;
+      border-color: #ffde74;
+      box-shadow: 0 3px #bf6229;
+    }
+    p {
+      position: absolute;
+      bottom: 12%;
+      width: 100%;
+      text-align: center;
+      margin: 0;
+      pointer-events: none;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 4px black;
+    }
+    output {
+      text-align: right;
+      margin-left: auto;
+      margin-right: 15px;
+      font: bold 13px/1.55 system-ui;
+    }
+  </style>
+  <main>
+    <canvas></canvas>
+    <header>
+      <b>TAZOS</b><output></output
+      ><button id="reset" aria-label="Reiniciar torre">↻</button>
+    </header>
+    <p>Desliza hacia la torre y suelta</p>
+    <footer>
+      <button>Plástico</button><button>Jumbo</button><button>Metálico</button>
+    </footer>
+  </main>
+  <img hidden src="data:image/webp;base64,ARTDATA" />
+  <script>
+    SCRIPT;
+  </script>
+</html>
