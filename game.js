@@ -673,6 +673,8 @@ Promise.all([
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = propose;
+    $("#ask .yes").onclick = () => answer?.(true);
+    $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
     for (const button of document.querySelectorAll("button")) {
       const activate = button.onclick;
@@ -705,6 +707,7 @@ Promise.all([
       render();
     };
     cv.onpointerdown = (e) => {
+      if (asking) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -994,6 +997,8 @@ function screen(title, body, actions) {
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
+  $("#ask").hidden = true;
+  asking = false;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -1851,15 +1856,31 @@ function settle() {
     setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
     return;
   }
-  if (regroup(match)) {
+  // A dry spell only offers a new tower; the player decides.
+  if (regroup(match)) return ask(n);
+  carryOn(n);
+}
+let asking = false,
+  answer = null;
+function ask(n) {
+  asking = true;
+  const el = $("#ask");
+  el.hidden = false;
+  $("p").textContent = "";
+  answer = (yes) => {
+    answer = null;
+    el.hidden = true;
+    asking = false;
     match.dry = 0;
+    if (!yes) return carryOn(n);
     match.positions = null;
     board();
     $("p").textContent =
-      "Nadie voltea: ¡a juntarlos! · " +
+      "Torre nueva · " +
       (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
-    return;
-  }
+  };
+}
+function carryOn(n) {
   turnReady();
   if (n)
     $("p").textContent =

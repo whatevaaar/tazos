@@ -798,6 +798,46 @@
         text-shadow: 0 1px 3px #000;
         pointer-events: none;
       }
+      #ask {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        bottom: 31%;
+        z-index: 3;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 12px;
+        background: #fff4d5;
+        color: #17211e;
+        border: 3px solid #17211e;
+        border-radius: 12px;
+        box-shadow: 4px 4px 0 #be5925;
+        font:
+          600 16px/1.3 "Barlow Condensed",
+          sans-serif;
+        text-align: center;
+      }
+      #ask[hidden] {
+        display: none;
+      }
+      #ask span {
+        grid-column: 1 / -1;
+      }
+      #ask button {
+        margin: 0;
+        padding: 8px;
+        min-height: 0;
+        border: 3px solid #17211e;
+        border-radius: 10px;
+        background: #fff;
+        font:
+          700 16px "Barlow Condensed",
+          sans-serif;
+      }
+      #ask .gold {
+        background: #ffd34d;
+      }
       #coach {
         position: absolute;
         left: 8%;
@@ -1583,6 +1623,11 @@
     </nav>
     <small id="read"></small>
     <div id="coach" hidden></div>
+    <div id="ask" hidden>
+      <span>Nadie voltea. ¿Juntamos la torre?</span
+      ><button class="yes gold">Juntarla</button
+      ><button class="no">Así se queda</button>
+    </div>
     <div id="say" hidden></div>
     <div id="piles" hidden>
       <div class="me"></div>
