@@ -1559,8 +1559,17 @@ function openPack() {
     );
     hint.textContent = "Toca cada tazo para voltearlo";
     scene.els.forEach((el, i) => {
-      el.onclick = () => {
-        if (!shown.has(i)) scene.hop(i);
+      el.onclick = (e) => {
+        // A face-down tazo under the finger wins over a revealed one on top:
+        // tapping where they overlap flips the hidden one.
+        const under = document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .map((n) => n.closest?.(".tz"));
+        const hidden = scene.els.findIndex(
+          (x, k) => !shown.has(k) && under.includes(x),
+        );
+        if (hidden >= 0) scene.hop(hidden);
+        else if (!shown.has(i)) scene.hop(i);
         else if (!lifted) {
           lifted = true;
           lift(i, () => {
