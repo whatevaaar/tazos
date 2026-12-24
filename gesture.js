@@ -11,10 +11,13 @@ export function aim(dx, dy, ms, W, H) {
   };
 }
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// A thumb resting on the tazo throws it nearly flat; edge has to be reached
+// for, lower on the tazo, so a swipe that never thinks does not bite.
+export const REST_Y = 0.742;
 export function grip(x, y, W, H) {
   return {
     origin: clamp(x, W * 0.17, W * 0.83),
-    tilt: clamp(0.72 + (y / H - 0.735) * 6, 0.14, 1.24),
+    tilt: clamp(0.42 + (y / H - 0.735) * 6, 0.14, 1.24),
   };
 }
 export function release(t, hand, v, W, H) {
