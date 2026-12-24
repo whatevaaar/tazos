@@ -125,13 +125,19 @@ export function lab(n = 5, stack = [], feedback) {
     }
     let floorHit = false;
     resolve = () => {
-      let struck = false;
+      let struck = false,
+        total = 0,
+        budget = incoming * 0.6;
       for (const d of pieces) {
-        let point;
+        let point,
+          force = 0;
         w.contactPair(d.collider(0), b.collider(0), (m) => {
+          for (let j = 0; j < m.numContacts(); j++)
+            force += m.contactImpulse(j);
           if (m.numSolverContacts()) point = m.solverContactPoint(0);
         });
-        if (!point) continue;
+        if (!point || force < 0.05) continue;
+        total += force;
         struck = true;
         const q = d.translation(),
           pos = b.translation(),
@@ -140,7 +146,18 @@ export function lab(n = 5, stack = [], feedback) {
           r = Math.hypot(dx, dz);
         // Approximate flexion at the opposite lip only on contacting discs.
         if (r < 0.08) continue;
-        const u = incoming * 0.47 * Math.sin(Math.PI * Math.min(1, r / 1.95));
+        const lever = Math.min(
+          1,
+          Math.hypot(q.x - point.x, q.z - point.z) / types[d.kind][0],
+        );
+        const u = Math.min(
+          budget,
+          force * 1.35,
+          incoming *
+            (0.44 + 0.09 * lever) *
+            Math.sin(Math.PI * Math.min(1, r / 1.95)),
+        );
+        budget -= u;
         if (r > 0.84) transmit(d, dx / r, dz / r, u);
         d.applyImpulseAtPoint(
           { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
@@ -149,11 +166,15 @@ export function lab(n = 5, stack = [], feedback) {
         );
       }
       if (struck) {
-        feedback?.("hit", incoming * b.mass(), type);
+        feedback?.("hit", total, type);
         b.applyImpulse(
           {
             x: -b.linvel().x * 0.85 * b.mass(),
-            y: Math.max(0, incoming * 0.33 - b.linvel().y) * b.mass(),
+            y:
+              Math.max(
+                0,
+                Math.min(total / b.mass(), incoming) * 0.33 - b.linvel().y,
+              ) * b.mass(),
             z: -b.linvel().z * 0.85 * b.mass(),
           },
           true,

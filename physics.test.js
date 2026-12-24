@@ -169,3 +169,16 @@ test("velocidad consistente y pausa al soltar", () => {
     assert.equal(flick(s, { clientY: 0, timeStamp: 1200 }, 800), 0);
   }
 });
+test("la respuesta recibe el impulso del contacto", () => {
+  const forces = [];
+  for (const power of [0.24, 1]) {
+    const g = lab(5, [], (e, f) => {
+      if (e === "hit") forces.push(f);
+    });
+    g.shoot(0, 0, 0, power);
+    for (let i = 0; i < 120; i++) g.advance();
+    g.w.free();
+  }
+  assert.equal(forces.length, 2);
+  assert.ok(forces.every((v) => v > 0) && forces[0] !== forces[1]);
+});
