@@ -1,13 +1,18 @@
 import { discs } from "./discs.js";
-const art = (d) => d.id + (d.holo ? 12 : 0);
+import { fronts, backs, loaded } from "./art.js";
+const art = (d) => d.id + (d.holo ? 100 : 0);
 const images = new Map();
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
   const c = v.getContext("2d"),
-    i = key % 12;
-  if (i >= 3)
+    i = key % 100;
+  c.beginPath();
+  c.arc(192, 192, 192, 0, 7);
+  c.clip();
+  if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
+  else if (i >= 3)
     c.drawImage(
       $("#atlas"),
       (i % 3) * 320 + 4,
@@ -20,7 +25,7 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (key >= 12) {
+  if (key >= 100) {
     const g = c.createLinearGradient(0, 0, 384, 250);
     ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
       g.addColorStop(i / 4, v),
@@ -34,6 +39,10 @@ function artwork(key) {
 }
 function paint(c, i) {
   c.drawImage(artwork(i), 0, 0);
+}
+// The back shows only the family: never identity, material or rarity.
+function back(c, i, size = 384) {
+  c.drawImage(backs[family(i % 100)], 0, 0, size, size);
 }
 import { cue, sound, unlock, toggle } from "./effects.js";
 let sinceImpact = Infinity,
@@ -171,12 +180,7 @@ function draw(x, y, r, i, b) {
       if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
-        c.fillStyle = "#222b32";
-        c.fillRect(-r, -r, r * 2, r * 2);
-        c.fillStyle = "#ffce44";
-        c.font = r * 0.45 + "px Anton";
-        c.textAlign = "center";
-        c.fillText("TAZOS", 0, r * 0.18);
+        c.drawImage(backs[family(i % 100)], -r, -r, 2 * r, 2 * r);
       }
       if ((b?.kind ?? kind) === 2) {
         const sheen = c.createLinearGradient(-r, -r, r, r);
@@ -276,7 +280,7 @@ function render() {
     );
     list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
-  if (!discs(c, list, W, H, S, X, Z, yaw, paint))
+  if (!discs(c, list, W, H, S, X, Z, yaw, paint, back))
     for (let { b, r, i } of list)
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
@@ -526,6 +530,7 @@ function replay() {
 }
 Promise.all([
   ready,
+  loaded,
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
@@ -822,6 +827,11 @@ import {
   pack,
   names,
   materials,
+  families,
+  family,
+  members,
+  finish4,
+  label,
   finish,
   fresh,
   offer,
@@ -882,7 +892,10 @@ function piles() {
       (i ? "LOLA " : "TÚ ") +
       shown.length +
       "</span><div>" +
-      shown.slice(-4).map(face).join("") +
+      shown
+        .slice(-4)
+        .map((d) => face(d))
+        .join("") +
       "</div>";
   });
 }
@@ -933,9 +946,7 @@ function inspect(d) {
     '<div id="inspect">' +
       token(d) +
       "</div><small>Gen I · " +
-      ["Críptidos", "Invasores extraterrestres", "Mitología griega"][
-        Math.floor(d.id / 4)
-      ] +
+      families[family(d.id)] +
       "</small>",
     [
       [
@@ -943,11 +954,11 @@ function inspect(d) {
         () => {
           state.launcher = d.uid;
           save();
-          collection();
+          collection(family(d.id));
         },
         "gold",
       ],
-      ["Volver a colección", collection],
+      ["Volver al álbum", () => collection(family(d.id))],
     ],
   );
   const v = $("#inspect .face");
@@ -986,7 +997,7 @@ function home() {
     [
       ["De a mentís", () => prepare(false), "gold"],
       ["De a devis", () => prepare(true)],
-      ["Colección · " + state.bag.length, collection],
+      ["Álbum · " + owned().size + "/24", () => collection()],
       ["Abrir sobre gratis", openPack],
       ["Calentar", () => board()],
     ],
@@ -998,36 +1009,125 @@ function openPack() {
   screen(
     "Tu sobre",
     '<div class="reveal">' +
-      pieces.map(token).join("") +
+      pieces.map((d) => token(d)).join("") +
       "</div>" +
       "<small>Prueba · Sin espera de 24 h</small>",
     [
-      ["Ver colección", collection, "gold"],
+      ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
     ],
   );
 }
-function collection() {
+const shades = new Map();
+function silhouette(id) {
+  if (!shades.has(id)) {
+    const v = document.createElement("canvas");
+    v.width = v.height = 160;
+    const c = v.getContext("2d");
+    c.filter = "blur(9px) brightness(0.38) saturate(0.7)";
+    c.globalAlpha = 0.9;
+    c.drawImage(artwork(id), 0, 0, 160, 160);
+    shades.set(id, v.toDataURL());
+  }
+  return shades.get(id);
+}
+const owned = () => new Set(state.bag.map((d) => d.id));
+// Album: one page per family, eight slots, four finishes each.
+function collection(f = 0) {
+  const have = owned(),
+    tabs = families
+      .map(
+        (name, i) =>
+          '<button class="tab' +
+          (i === f ? " on" : "") +
+          '" data-f="' +
+          i +
+          '">' +
+          name.split(" ")[0] +
+          " " +
+          members(i).filter((id) => have.has(id)).length +
+          "/8</button>",
+      )
+      .join("");
   screen(
-    "Colección",
-    '<small>Elige tu lanzador · Siempre está a salvo</small><div id="grid"></div>',
+    "Álbum",
+    '<div class="tabs">' +
+      tabs +
+      "</div><small>Lanzas con " +
+      title(launcher()) +
+      ' · Siempre está a salvo</small><div id="grid" class="album"></div>',
     [["Menú principal", home]],
   );
-  for (const d of [...state.bag].reverse()) {
-    const b = document.createElement("button");
+  panel
+    .querySelectorAll(".tab")
+    .forEach((t) => (t.onclick = () => collection(+t.dataset.f)));
+  for (const id of members(f)) {
+    const copies = state.bag.filter((d) => d.id === id),
+      b = document.createElement("button");
+    if (!copies.length) {
+      b.className = "missing";
+      b.innerHTML =
+        '<span class="token"><i class="face" style="background-image:url(' +
+        silhouette(id) +
+        ')"></i>???</span>';
+      b.disabled = true;
+    } else {
+      const best = copies.reduce((a, d) =>
+        [1, 3, 2, 0][finish4(d)] < [1, 3, 2, 0][finish4(a)] ? d : a,
+      );
+      const pips = [0, 1, 2, 3]
+        .map(
+          (n) =>
+            '<i class="pip p' +
+            n +
+            (copies.some((d) => finish4(d) === n) ? " got" : "") +
+            '"></i>',
+        )
+        .join("");
+      b.innerHTML =
+        '<span class="token">' +
+        face(best) +
+        names[id] +
+        "</span><span class=pips>" +
+        pips +
+        "</span>" +
+        (copies.length > 1
+          ? '<span class="count">×' + copies.length + "</span>"
+          : "");
+      b.onclick = () =>
+        copies.length === 1 ? inspect(copies[0]) : variants(id);
+    }
+    $("#grid").append(b);
+  }
+}
+function variants(id) {
+  screen(
+    names[id],
+    '<small>Elige uno para verlo o usarlo de lanzador</small><div id="grid"></div>',
+    [["Volver al álbum", () => collection(family(id))]],
+  );
+  for (const d of state.bag.filter((d) => d.id === id)) {
+    const b = document.createElement("button"),
+      tag = label(state.bag, d);
     b.innerHTML =
       token(d) +
       (state.launcher === d.uid
         ? "✓ Lanzador"
         : d.safe
           ? "Inicial protegido"
-          : "Elegir");
+          : tag === "repe"
+            ? "Repe"
+            : "");
     b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }
 function prepare(real, again = false) {
-  const pool = state.bag.filter((d) => d.uid !== state.launcher);
+  const rank = (d) =>
+    d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
+  const pool = state.bag
+    .filter((d) => d.uid !== state.launcher)
+    .sort((a, b) => rank(a) - rank(b));
   let mine = [];
   stock(state);
   save();
@@ -1078,7 +1178,16 @@ function prepare(real, again = false) {
       const b = document.createElement("button");
       b.className = mine.includes(d) ? "selected" : "";
       b.innerHTML =
-        token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
+        token(d) +
+        (d.safe
+          ? "Protegido"
+          : !real
+            ? "Sin riesgo"
+            : {
+                repe: "Repe · en riesgo",
+                "": "En riesgo",
+                unico: "¡Único! · en riesgo",
+              }[label(state.bag, d)]);
       b.onclick = () => {
         const y = $("#grid").scrollTop;
         if (mine.includes(d)) mine = mine.filter((v) => v !== d);

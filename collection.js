@@ -11,7 +11,36 @@ export const names = [
   "Medusa",
   "Cíclope",
   "Cerbero",
+  "Nessie",
+  "Jersey Devil",
+  "Mokele-Mbembe",
+  "Hombre Rana",
+  "Cerebro de Marte",
+  "Insectoide",
+  "Gusano Lunar",
+  "Robot Sonda",
+  "Hidra",
+  "Quimera",
+  "Pegaso",
+  "Escila",
 ];
+export const families = [
+  "Críptidos",
+  "Invasores extraterrestres",
+  "Mitología griega",
+];
+// IDs 0–11 and 12–23 are both grouped four per family.
+export const family = (id) => (id % 12) >> 2;
+export const members = (f) =>
+  [0, 1, 2, 3].flatMap((i) => [f * 4 + i, 12 + f * 4 + i]);
+// Finishes in album order: plástico, holográfico, jumbo, metálico.
+export const finish4 = (d) => (d.holo ? 1 : d.k === 0 ? 0 : d.k + 1);
+// A repe has a twin of the same character and finish; an único is the only copy of its character.
+export function label(bag, d) {
+  const twins = bag.filter((o) => o.id === d.id);
+  if (twins.length === 1) return "unico";
+  return twins.some((o) => o !== d && finish4(o) === finish4(d)) ? "repe" : "";
+}
 export const materials = ["Plástico", "Jumbo", "Metálico"];
 const DAY = 86400000;
 const rivalBag = (rand) =>

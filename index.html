@@ -556,6 +556,71 @@
         border-top-color: #17211e;
         transform: translateX(-50%);
       }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .tabs button {
+        flex: 1;
+        margin: 0;
+        min-height: 40px;
+        font: 600 11px system-ui;
+        padding: 0 4px;
+      }
+      .tabs .on {
+        background: #ffd34d;
+        color: #142524;
+        box-shadow: 0 3px #be5925;
+      }
+      #grid.album {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      #grid.album button {
+        padding: 8px 4px 10px;
+      }
+      #grid.album .face {
+        width: min(24vw, 12vh);
+      }
+      #grid .missing {
+        opacity: 1;
+        border-style: dashed;
+        color: #fff4d570;
+      }
+      .pips {
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+      }
+      .pip {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        border: 1.5px solid #fff4d566;
+      }
+      .pip.got.p0 {
+        background: #237973;
+        border-color: #6fd5c9;
+      }
+      .pip.got.p1 {
+        background: conic-gradient(#0ff, #f7f, #ff8, #6ff, #0ff);
+        border-color: #fff;
+      }
+      .pip.got.p2 {
+        background: #ffb31a;
+        border-color: #ffe08a;
+      }
+      .pip.got.p3 {
+        background: #c7d5da;
+        border-color: #fff;
+      }
+      .count {
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        font: 800 13px system-ui;
+        color: #ffd34d;
+      }
     </style>
     <canvas></canvas>
     <header>

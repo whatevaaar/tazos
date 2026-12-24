@@ -127,11 +127,20 @@ try {
   await page.waitForTimeout(850);
   assert.equal((await read()).bag.length, 8);
   await page.screenshot({ path: "sobre.png" });
-  await tap("Ver colección");
-  await page.locator("#grid button").first().tap();
+  await tap("Ver álbum");
+  await page.screenshot({ path: "album.png" });
+  const newest = (await read()).bag.at(-1),
+    f = (newest.id % 12) >> 2,
+    slot = 2 * ((newest.id % 12) % 4) + (newest.id >= 12 ? 1 : 0);
+  await page.locator(".tab").nth(f).tap();
+  assert.equal(await page.locator("#grid button").count(), 8);
+  await page.locator("#grid button").nth(slot).tap();
+  if (await page.getByText("Elige uno para verlo", { exact: false }).count())
+    await page.locator("#grid button").last().tap();
   await page.screenshot({ path: "inspeccion.png" });
   await tap("Usar como lanzador");
-  assert.equal((await read()).launcher, 8);
+  const chosen = await read();
+  assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
   await tap("De a mentís");
   assert.ok(await page.locator(".gold").isDisabled());
@@ -188,7 +197,7 @@ try {
   if ((await read()).active) {
     await page.locator("#home").tap();
     await tap("Abandonar");
-  } else await tap("Volver al menú");
+  } else await tap("Menú principal");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);

@@ -408,8 +408,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 5);
 });
 import { names, roll } from "./collection.js";
-test("12 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 12);
+test("24 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 24);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -444,4 +444,26 @@ test("partida completa con Rapier y dos turnos, sin apilar ni duplicar", () => {
   finish(s);
   assert.ok(s.bag.length >= 5);
   g.w.free();
+});
+
+import { family, members, label, finish4 } from "./collection.js";
+test("Gen I: tres familias de ocho, IDs antiguos intactos", () => {
+  assert.deepEqual(
+    [0, 4, 8, 12, 16, 20, 23].map(family),
+    [0, 1, 2, 0, 1, 2, 2],
+  );
+  assert.equal(new Set([0, 1, 2].flatMap(members)).size, 24);
+  assert.equal(names[0], "Yeti");
+  assert.equal(names[11], "Cerbero");
+});
+test("repes, únicos y cuatro acabados", () => {
+  const a = { id: 3, k: 0 },
+    b = { id: 3, k: 0 },
+    c = { id: 3, k: 2 },
+    d = { id: 5, k: 1 };
+  const bag = [a, b, c, d];
+  assert.equal(label(bag, a), "repe");
+  assert.equal(label(bag, c), "");
+  assert.equal(label(bag, d), "unico");
+  assert.deepEqual([a, { holo: true, k: 0 }, d, c].map(finish4), [0, 1, 2, 3]);
 });
