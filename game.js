@@ -1,13 +1,18 @@
 import { discs } from "./discs.js";
-const art = (d) => d.id + (d.holo ? 12 : 0);
+import { fronts, backs, loaded } from "./art.js";
+const art = (d) => d.id + (d.holo ? 100 : 0);
 const images = new Map();
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
   const c = v.getContext("2d"),
-    i = key % 12;
-  if (i >= 3)
+    i = key % 100;
+  c.beginPath();
+  c.arc(192, 192, 192, 0, 7);
+  c.clip();
+  if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
+  else if (i >= 3)
     c.drawImage(
       $("#atlas"),
       (i % 3) * 320 + 4,
@@ -20,7 +25,7 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (key >= 12) {
+  if (key >= 100) {
     const g = c.createLinearGradient(0, 0, 384, 250);
     ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
       g.addColorStop(i / 4, v),
@@ -34,6 +39,10 @@ function artwork(key) {
 }
 function paint(c, i) {
   c.drawImage(artwork(i), 0, 0);
+}
+// The back shows only the family: never identity, material or rarity.
+function back(c, i, size = 384) {
+  c.drawImage(backs[family(i % 100)], 0, 0, size, size);
 }
 import { cue, sound, unlock, toggle } from "./effects.js";
 let sinceImpact = Infinity,
@@ -97,28 +106,116 @@ function resize() {
   cv.width = W * d;
   cv.height = H * d;
   c.scale(d, d);
-  texture = document.createElement("canvas");
-  texture.width = W;
-  texture.height = H;
-  let g = texture.getContext("2d");
-  for (let i = 0; i < W * H * 0.45; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "#0002" : "#fff1";
-    g.fillRect(Math.random() * W, Math.random() * H, Math.random() * 2, 1);
-  }
+  texture = concrete(W, H);
 }
-function circle() {
-  const g = c;
-  g.save();
-  g.translate(W * 0.5 - X * S, H * 0.39 - Z * S * 0.8);
-  g.scale(S, S);
-  g.strokeStyle = "#fff5dd55";
+// Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
+function concrete(W, H) {
+  const t = document.createElement("canvas");
+  t.width = W;
+  t.height = H;
+  const g = t.getContext("2d"),
+    base = g.createRadialGradient(
+      W * 0.45,
+      H * 0.4,
+      0,
+      W * 0.45,
+      H * 0.4,
+      H * 0.75,
+    );
+  base.addColorStop(0, "#77736a");
+  base.addColorStop(0.6, "#5c5952");
+  base.addColorStop(1, "#33312d");
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H * 0.5; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "#0000001c" : "#ffffff12";
+    g.fillRect(
+      Math.random() * W,
+      Math.random() * H,
+      1 + Math.random() * 1.5,
+      1,
+    );
+  }
   for (let i = 0; i < 14; i++) {
+    const r = 3 + Math.random() * 7;
+    g.fillStyle = Math.random() < 0.7 ? "#1d1b1826" : "#e8e2d020";
     g.beginPath();
-    g.ellipse(0, 0, 3, 2.4, -0.06, i * 0.47, i * 0.47 + 0.37 + 0.05);
-    g.lineWidth = 1.8 / S;
+    g.ellipse(Math.random() * W, Math.random() * H, r, r * 0.8, 0, 0, 7);
+    g.fill();
+  }
+  g.strokeStyle = "#1a181530";
+  g.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    let x = Math.random() * W,
+      y = Math.random() * H;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 18; j++)
+      g.lineTo(
+        (x += (Math.random() - 0.4) * 14),
+        (y += (Math.random() - 0.5) * 10),
+      );
     g.stroke();
   }
-  g.restore();
+  return t;
+}
+// Slab joints live in the world, so they turn and slide with the view.
+function joints() {
+  c.save();
+  for (const [color, dy] of [
+    ["#00000045", 0],
+    ["#ffffff16", 1.5],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let k = -4; k <= 4; k++) {
+      const v = k * 13 + 6.5;
+      for (const [p, q] of [
+        [
+          { x: v, y: 0, z: -60 },
+          { x: v, y: 0, z: 60 },
+        ],
+        [
+          { x: -60, y: 0, z: v },
+          { x: 60, y: 0, z: v },
+        ],
+      ]) {
+        const [x1, y1] = project(p),
+          [x2, y2] = project(q);
+        c.moveTo(x1, y1 + dy);
+        c.lineTo(x2, y2 + dy);
+      }
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+// Hand-drawn chalk: two slightly different passes that never quite close.
+const wobble = Array.from({ length: 2 }, () =>
+  [0, 1, 2, 3].map(() => Math.random() * 7),
+);
+function circle() {
+  c.save();
+  c.lineCap = "round";
+  wobble.forEach(([p, q, gap, start], pass) => {
+    c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
+    c.lineWidth = pass ? 1.6 : 3;
+    c.beginPath();
+    for (let i = 0; i <= 118; i++) {
+      const a = start + (i / 120) * Math.PI * 2,
+        r =
+          3.1 +
+          0.07 * Math.sin(a * 3 + p) +
+          0.035 * Math.sin(a * 8 + q) +
+          pass * 0.07,
+        [x, y] = project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
+      const skip = Math.sin(a * 5 + gap) > 0.93;
+      c[i && !skip ? "lineTo" : "moveTo"](x, y);
+    }
+    c.stroke();
+  });
+  c.restore();
 }
 function fit() {
   X = Z = 0;
@@ -171,12 +268,7 @@ function draw(x, y, r, i, b) {
       if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
-        c.fillStyle = "#222b32";
-        c.fillRect(-r, -r, r * 2, r * 2);
-        c.fillStyle = "#ffce44";
-        c.font = r * 0.45 + "px Anton";
-        c.textAlign = "center";
-        c.fillText("TAZOS", 0, r * 0.18);
+        c.drawImage(backs[family(i % 100)], -r, -r, 2 * r, 2 * r);
       }
       if ((b?.kind ?? kind) === 2) {
         const sheen = c.createLinearGradient(-r, -r, r, r);
@@ -200,6 +292,7 @@ function draw(x, y, r, i, b) {
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
+  joints();
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
@@ -276,7 +369,7 @@ function render() {
     );
     list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
-  if (!discs(c, list, W, H, S, X, Z, yaw, paint))
+  if (!discs(c, list, W, H, S, X, Z, yaw, paint, back))
     for (let { b, r, i } of list)
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
@@ -400,7 +493,7 @@ function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
   $("#read").textContent =
-    (match ? (o.who ? "LOLA · " : "TÚ · ") : "") +
+    (match ? (o.who ? foe().name.toUpperCase() + " · " : "TÚ · ") : "") +
     (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
     " · " +
     (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
@@ -526,6 +619,7 @@ function replay() {
 }
 Promise.all([
   ready,
+  loaded,
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
@@ -794,6 +888,18 @@ function guide() {
   c.restore();
 }
 import { round, take, cpu, toss } from "./rules.js";
+import { rivals, line, restack } from "./rivals.js";
+// The rival of the current match, or the one chosen for the next.
+const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
+let hush;
+function say(event) {
+  const el = $("#say");
+  el.textContent =
+    foe().name + ": " + line(match?.rival ?? state.foe ?? "lola", event);
+  el.hidden = false;
+  clearTimeout(hush);
+  hush = setTimeout(() => (el.hidden = true), 2600);
+}
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
@@ -822,6 +928,11 @@ import {
   pack,
   names,
   materials,
+  families,
+  family,
+  members,
+  finish4,
+  label,
   finish,
   fresh,
   offer,
@@ -879,10 +990,13 @@ function piles() {
     const shown = list.slice(0, list.length - inflight[i]);
     root.children[i].innerHTML =
       "<span>" +
-      (i ? "LOLA " : "TÚ ") +
+      (i ? foe().name.toUpperCase() + " " : "TÚ ") +
       shown.length +
       "</span><div>" +
-      shown.slice(-4).map(face).join("") +
+      shown
+        .slice(-4)
+        .map((d) => face(d))
+        .join("") +
       "</div>";
   });
 }
@@ -911,7 +1025,7 @@ function fly(d, [x, y], size, who, delay) {
   }, delay);
   el.animate(
     [
-      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(180deg)` },
+      { transform: `translate(${x0}px,${y0}px) scale(1) rotateX(90deg)` },
       {
         transform: `translate(${x0}px,${y0 - size * 0.9}px) scale(1.55) rotateX(0deg)`,
         offset: 0.4,
@@ -933,9 +1047,7 @@ function inspect(d) {
     '<div id="inspect">' +
       token(d) +
       "</div><small>Gen I · " +
-      ["Críptidos", "Invasores extraterrestres", "Mitología griega"][
-        Math.floor(d.id / 4)
-      ] +
+      families[family(d.id)] +
       "</small>",
     [
       [
@@ -943,11 +1055,11 @@ function inspect(d) {
         () => {
           state.launcher = d.uid;
           save();
-          collection();
+          collection(family(d.id));
         },
         "gold",
       ],
-      ["Volver a colección", collection],
+      ["Volver al álbum", () => collection(family(d.id))],
     ],
   );
   const v = $("#inspect .face");
@@ -965,7 +1077,7 @@ function inspect(d) {
 }
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
-  match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
+  match?.turn ? foe().launcher : match ? launcher() : { id: kind, k: kind };
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
@@ -986,50 +1098,202 @@ function home() {
     [
       ["De a mentís", () => prepare(false), "gold"],
       ["De a devis", () => prepare(true)],
-      ["Colección · " + state.bag.length, collection],
-      ["Abrir sobre gratis", openPack],
+      ["Álbum · " + owned().size + "/24", () => collection()],
+      wait()
+        ? ["Sobre en " + wait(), () => {}, "later"]
+        : ["Abrir sobre gratis", openPack],
       ["Calentar", () => board()],
     ],
   );
 }
+// Testing keeps unlimited packs only behind ?prueba.
+const testing = new URLSearchParams(location.search).has("prueba");
+function wait() {
+  const left = (state.last ?? -Infinity) + 86400000 - Date.now();
+  if (testing || left <= 0) return "";
+  const total = Math.ceil(left / 60000),
+    h = Math.floor(total / 60),
+    m = total % 60;
+  return h ? h + " h " + m + " min" : m + " min";
+}
+// A pack is committed when opened; tearing and flipping only reveal it.
 function openPack() {
-  const pieces = pack(state, Date.now(), true);
+  const have = owned(),
+    pieces = pack(state, Date.now(), testing);
+  if (!pieces.length) return home();
   save();
+  const card = (d, i) =>
+    '<button class="card" data-i="' +
+    i +
+    '"><span class="inner"><i class="face back" style="background-image:url(' +
+    backs[family(d.id)].src +
+    ')"></i>' +
+    face(d).replace('class="face', 'class="face front') +
+    "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="reveal">' +
-      pieces.map(token).join("") +
-      "</div>" +
-      "<small>Prueba · Sin espera de 24 h</small>",
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+      '<div class="reveal cards" hidden>' +
+      pieces.map((d, i) => card(d, i)).join("") +
+      "</div><small class=hint>Toca el sobre para abrirlo</small>",
     [
-      ["Ver colección", collection, "gold"],
+      ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
     ],
   );
+  const actions = [...panel.querySelectorAll(":scope > button")];
+  actions.forEach((el) => (el.hidden = true));
+  let open = 0;
+  $(".packet").onclick = () => {
+    $(".packet").classList.add("torn");
+    sound(cue("slide"), 0.5, 1.2);
+    navigator.vibrate?.(15);
+    setTimeout(
+      () => {
+        $(".packet").hidden = true;
+        $(".cards").hidden = false;
+        $(".hint").textContent = "Voltea cada tazo";
+      },
+      reduce.matches ? 0 : 420,
+    );
+  };
+  panel.querySelectorAll(".card").forEach((el) => {
+    el.onclick = () => {
+      if (el.classList.contains("open")) return;
+      const d = pieces[+el.dataset.i],
+        special = d.holo || d.k === 2;
+      el.classList.add("open");
+      if (special) el.classList.add("special");
+      el.querySelector("em").innerHTML =
+        title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
+      have.add(d.id);
+      if (special) {
+        sound(cue("hit", 2), 0.7, 0.85);
+        navigator.vibrate?.([20, 40, 30]);
+      } else sound(cue("hit", 0), 0.4, 1.3);
+      if (++open === pieces.length) {
+        $(".hint").textContent = testing
+          ? "Prueba · Sin espera de 24 h"
+          : "El próximo sobre llega en 24 h";
+        actions.forEach((b) => (b.hidden = false));
+      }
+    };
+  });
 }
-function collection() {
+const shades = new Map();
+function silhouette(id) {
+  if (!shades.has(id)) {
+    const v = document.createElement("canvas");
+    v.width = v.height = 160;
+    const c = v.getContext("2d");
+    c.filter = "blur(9px) brightness(0.38) saturate(0.7)";
+    c.globalAlpha = 0.9;
+    c.drawImage(artwork(id), 0, 0, 160, 160);
+    shades.set(id, v.toDataURL());
+  }
+  return shades.get(id);
+}
+const owned = () => new Set(state.bag.map((d) => d.id));
+// Album: one page per family, eight slots, four finishes each.
+function collection(f = 0) {
+  const have = owned(),
+    tabs = families
+      .map(
+        (name, i) =>
+          '<button class="tab' +
+          (i === f ? " on" : "") +
+          '" data-f="' +
+          i +
+          '">' +
+          name.split(" ")[0] +
+          " " +
+          members(i).filter((id) => have.has(id)).length +
+          "/8</button>",
+      )
+      .join("");
   screen(
-    "Colección",
-    '<small>Elige tu lanzador · Siempre está a salvo</small><div id="grid"></div>',
+    "Álbum",
+    '<div class="tabs">' +
+      tabs +
+      "</div><small>Lanzas con " +
+      title(launcher()) +
+      ' · Siempre está a salvo</small><div id="grid" class="album"></div>',
     [["Menú principal", home]],
   );
-  for (const d of [...state.bag].reverse()) {
-    const b = document.createElement("button");
+  panel
+    .querySelectorAll(".tab")
+    .forEach((t) => (t.onclick = () => collection(+t.dataset.f)));
+  for (const id of members(f)) {
+    const copies = state.bag.filter((d) => d.id === id),
+      b = document.createElement("button");
+    if (!copies.length) {
+      b.className = "missing";
+      b.innerHTML =
+        '<span class="token"><i class="face" style="background-image:url(' +
+        silhouette(id) +
+        ')"></i>???</span>';
+      b.disabled = true;
+    } else {
+      const best = copies.reduce((a, d) =>
+        [1, 3, 2, 0][finish4(d)] < [1, 3, 2, 0][finish4(a)] ? d : a,
+      );
+      const pips = [0, 1, 2, 3]
+        .map(
+          (n) =>
+            '<i class="pip p' +
+            n +
+            (copies.some((d) => finish4(d) === n) ? " got" : "") +
+            '"></i>',
+        )
+        .join("");
+      b.innerHTML =
+        '<span class="token">' +
+        face(best) +
+        names[id] +
+        "</span><span class=pips>" +
+        pips +
+        "</span>" +
+        (copies.length > 1
+          ? '<span class="count">×' + copies.length + "</span>"
+          : "");
+      b.onclick = () =>
+        copies.length === 1 ? inspect(copies[0]) : variants(id);
+    }
+    $("#grid").append(b);
+  }
+}
+function variants(id) {
+  screen(
+    names[id],
+    '<small>Elige uno para verlo o usarlo de lanzador</small><div id="grid"></div>',
+    [["Volver al álbum", () => collection(family(id))]],
+  );
+  for (const d of state.bag.filter((d) => d.id === id)) {
+    const b = document.createElement("button"),
+      tag = label(state.bag, d);
     b.innerHTML =
       token(d) +
       (state.launcher === d.uid
         ? "✓ Lanzador"
         : d.safe
           ? "Inicial protegido"
-          : "Elegir");
+          : tag === "repe"
+            ? "Repe"
+            : "");
     b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }
 function prepare(real, again = false) {
-  const pool = state.bag.filter((d) => d.uid !== state.launcher);
+  const rank = (d) =>
+    d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
+  const pool = state.bag
+    .filter((d) => d.uid !== state.launcher)
+    .sort((a, b) => rank(a) - rank(b));
   let mine = [];
-  stock(state);
+  match = null;
+  state.foe ??= "lola";
+  for (const who in rivals) stock(state, who);
   save();
   const owned = new Set(state.bag.map((d) => d.id));
   function slot(d, i) {
@@ -1039,34 +1303,60 @@ function prepare(real, again = false) {
       !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
     return token(d, note || "&nbsp;");
   }
+  const foes = () =>
+    '<div class="foes">' +
+    Object.entries(rivals)
+      .map(
+        ([who, r]) =>
+          '<button data-who="' +
+          who +
+          '" class="' +
+          (who === state.foe ? "on" : "") +
+          '">' +
+          face(r.launcher) +
+          "<span>" +
+          r.name +
+          "</span><small>" +
+          r.tag +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
   function choose() {
-    const theirs = offer(state, mine);
+    const theirs = offer(state, mine, state.foe);
     screen(
       again ? "Revancha" : real ? "De a devis" : "De a mentís",
-      "<small>" +
+      (again ? "" : foes()) +
+        "<small>" +
         (real
-          ? "Lola iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
+          ? foe().name +
+            " iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
           : "Nada cambia en tu colección.") +
         "<br>Lanzas con " +
         title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>Lola pone</small><div>' +
+        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
+        foe().name +
+        " pone</small><div>" +
         [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
         "</div></div>",
       [
         [
-          "Jugar con Lola",
+          "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
             state.active = match = round(
               mine,
-              offer(state, mine),
+              offer(state, mine, state.foe),
               real,
               toss(),
             );
+            match.rival = state.foe;
             save();
             board();
             $("p").textContent =
-              "Volado · " + (match.turn ? "empieza Lola" : "empiezas tú");
+              "Volado · " +
+              (match.turn ? "empieza " + foe().name : "empiezas tú");
+            say("start");
           },
           "gold",
         ],
@@ -1074,11 +1364,28 @@ function prepare(real, again = false) {
       ],
     );
     panel.querySelector(".gold").disabled = mine.length !== 3;
+    panel.querySelectorAll(".foes button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          state.foe = b.dataset.who;
+          save();
+          choose();
+        }),
+    );
     for (const d of pool) {
       const b = document.createElement("button");
       b.className = mine.includes(d) ? "selected" : "";
       b.innerHTML =
-        token(d) + (d.safe ? "Protegido" : real ? "En riesgo" : "Sin riesgo");
+        token(d) +
+        (d.safe
+          ? "Protegido"
+          : !real
+            ? "Sin riesgo"
+            : {
+                repe: "Repe · en riesgo",
+                "": "En riesgo",
+                unico: "¡Único! · en riesgo",
+              }[label(state.bag, d)]);
       b.onclick = () => {
         const y = $("#grid").scrollTop;
         if (mine.includes(d)) mine = mine.filter((v) => v !== d);
@@ -1120,12 +1427,12 @@ function turnReady() {
   $("#stack").hidden =
     !!match.declined || !!match.turn || match.table.length < 2;
   $("p").textContent = match.turn
-    ? "Lola prepara el tiro…"
+    ? foe().name + " prepara el tiro…"
     : "Tu turno · Desliza hacia arriba";
   if (match.turn)
     timer = setTimeout(() => {
       const coords = game.pieces.map((b) => turn(b.translation(), yaw));
-      launch(...cpu(coords));
+      launch(...cpu(coords, Math.random, foe()));
     }, 850);
 }
 function settle() {
@@ -1144,6 +1451,7 @@ function settle() {
   });
   const n = take(match, ids).length;
   readout(n);
+  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -1166,7 +1474,7 @@ function settle() {
   turnReady();
   if (n)
     $("p").textContent =
-      (match.turn ? "Lola repite" : "Vuelves a tirar") + " · +" + n;
+      (match.turn ? foe().name + " repite" : "Vuelves a tirar") + " · +" + n;
 }
 // One headline with one meaning: the collection in de a devis, the count in de a mentís.
 function results(m, r, owned) {
@@ -1190,16 +1498,25 @@ function results(m, r, owned) {
       group("Te llevas", r.gained, "won", (d) =>
         owned.has(d.id) ? "" : "¡Nuevo!",
       ) +
-      group("Se llevó Lola", r.lost, "lost") +
+      group("Se llevó " + foe().name, r.lost, "lost") +
       group("Recuperaste", r.recovered, "") +
       group("Regresan a salvo", r.safe, "")
     : "<small>De a mentís · Tú " +
       a +
-      " · Lola " +
+      " · " +
+      foe().name +
+      " " +
       b +
       "</small>" +
       group("Volteaste", m.won[0], "won") +
-      group("Volteó Lola", m.won[1], "lost");
+      group("Volteó " + foe().name, m.won[1], "lost");
+  const lead = m.real ? -net : b - a,
+    quote =
+      '<small class="quote">' +
+      foe().name +
+      ": “" +
+      line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
+      "”</small>";
   screen(
     m.real
       ? net > 0
@@ -1211,8 +1528,8 @@ function results(m, r, owned) {
         ? "Empate"
         : a > b
           ? "Ganaste"
-          : "Ganó Lola",
-    body,
+          : "Ganó " + foe().name,
+    body + (lead ? quote : ""),
     [
       [m.real ? "Revancha" : "Otra", () => prepare(m.real, m.real), "gold"],
       ["Menú principal", home],
@@ -1244,14 +1561,17 @@ function menu() {
 }
 function propose() {
   if (!match || match.turn || shot) return;
-  if (Math.random() < 0.5) {
+  const won = match.won.map((w) => w.length);
+  if (!restack(match.rival ?? "lola", won)) {
     match.declined = true;
     save();
-    $("p").textContent = "Lola prefiere seguir así";
+    say("no");
+    $("p").textContent = foe().name + " prefiere seguir así";
     $("#stack").hidden = true;
     return;
   }
   match.positions = null;
   board();
-  $("p").textContent = "Lola aceptó · Tu turno";
+  say("yes");
+  $("p").textContent = foe().name + " aceptó · Tu turno";
 }

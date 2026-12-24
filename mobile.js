@@ -13,7 +13,9 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(new URL("Tazos.html", import.meta.url).href + "#practica");
+  await page.goto(
+    new URL("Tazos.html", import.meta.url).href + "?prueba#practica",
+  );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
   const touch = (type, x, y) =>
@@ -124,14 +126,27 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
   await tap("Menú principal");
   await tap("Abrir sobre gratis");
-  await page.waitForTimeout(850);
   assert.equal((await read()).bag.length, 8);
+  assert.ok(await page.getByText("Ver álbum").isHidden());
+  await page.locator(".packet").tap();
+  await page.waitForTimeout(500);
+  for (const card of await page.locator(".card").all()) await card.tap();
+  await page.waitForTimeout(700);
   await page.screenshot({ path: "sobre.png" });
-  await tap("Ver colección");
-  await page.locator("#grid button").first().tap();
+  await tap("Ver álbum");
+  await page.screenshot({ path: "album.png" });
+  const newest = (await read()).bag.at(-1),
+    f = (newest.id % 12) >> 2,
+    slot = 2 * ((newest.id % 12) % 4) + (newest.id >= 12 ? 1 : 0);
+  await page.locator(".tab").nth(f).tap();
+  assert.equal(await page.locator("#grid button").count(), 8);
+  await page.locator("#grid button").nth(slot).tap();
+  if (await page.getByText("Elige uno para verlo", { exact: false }).count())
+    await page.locator("#grid button").last().tap();
   await page.screenshot({ path: "inspeccion.png" });
   await tap("Usar como lanzador");
-  assert.equal((await read()).launcher, 8);
+  const chosen = await read();
+  assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
   await tap("De a mentís");
   assert.ok(await page.locator(".gold").isDisabled());
@@ -158,11 +173,24 @@ try {
   );
   await page.screenshot({ path: "partida.png" });
   // A reload in mid-flight resolves the committed shot instead of undoing it.
-  await page.waitForFunction(
-    () => /Tu turno|Vuelves/.test(document.querySelector("p").innerText),
-    null,
-    { timeout: 35000 },
-  );
+  const myTurn = () =>
+    page.waitForFunction(
+      () =>
+        !document.querySelector("section").hidden ||
+        /Tu turno|Vuelves|empiezas tú/.test(
+          document.querySelector("p").innerText,
+        ),
+      null,
+      { timeout: 60000 },
+    );
+  await myTurn();
+  while (!(await read()).active) {
+    await tap("Menú principal");
+    await tap("De a mentís");
+    for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+    await tap("Jugar con Lola");
+    await myTurn();
+  }
   const before = JSON.stringify((await read()).active.positions);
   await touch("touchStart", 160, 416);
   await touch("touchMove", 160, 302);
@@ -188,7 +216,7 @@ try {
   if ((await read()).active) {
     await page.locator("#home").tap();
     await tap("Abandonar");
-  } else await tap("Volver al menú");
+  } else await tap("Menú principal");
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 8);
   assert.deepEqual(errors, []);
