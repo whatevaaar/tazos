@@ -79,7 +79,7 @@ function feedback(event, impulse, k, at) {
     navigator.vibrate?.(Math.round(18 * strength));
   }
 }
-import { follow, turn, rotateFace } from "./camera.js";
+import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
@@ -143,13 +143,13 @@ function concrete(W, H) {
     g.fill();
   }
   // Long inked hairline cracks.
-  g.strokeStyle = "#1d1a16";
+  g.strokeStyle = "#1d1a1699";
   g.lineCap = g.lineJoin = "round";
   for (let i = 0; i < 3; i++) {
     let x = Math.random() * W,
       y = Math.random() * H,
       dir = Math.random() * Math.PI * 2;
-    g.lineWidth = 1.8;
+    g.lineWidth = 1.3;
     g.beginPath();
     g.moveTo(x, y);
     for (let j = 0; j < 22; j++) {
@@ -220,7 +220,7 @@ function circle() {
 }
 function fit() {
   X = Z = 0;
-  S = W * 0.137;
+  S = Math.min(W * 0.16, H * 0.075);
   if (!game.pieces.length) return;
   const pts = game.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
@@ -230,12 +230,12 @@ function fit() {
   S = Math.min(
     S,
     (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
-    (H * 0.46) / (Math.max(...zs) - Math.min(...zs) + 2.9),
+    (H * 0.44) / (Math.max(...zs) - Math.min(...zs) + 2.9),
   );
 }
 function project(point) {
   const q = turn(point, yaw);
-  return [W / 2 + (q.x - X) * S, H * 0.39 + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
+  return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 function draw(x, y, r, i, b) {
   const {
@@ -346,11 +346,15 @@ function render() {
     // The rival holds its tazo on the far side, across the circle.
     const pos = turn(
       match?.turn
-        ? { x: X, y: 12, z: Z + (7.2 - ((0.39 - 0.15) * H) / S) / 0.8 }
+        ? {
+            x: X,
+            y: 12,
+            z: Z + (7.2 - ((CY - 0.17) * H) / S) / 0.8,
+          }
         : {
             x: X + (origin() - W / 2) / S,
             y: 12,
-            z: Z + (((0.742 - 0.39) * H) / S + 7.2) / 0.8,
+            z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
           },
       -yaw,
     );
@@ -758,7 +762,7 @@ Promise.all([
       if (t)
         launch(
           X + (t.x - W / 2) / S,
-          Z + (t.y - H * 0.39) / (0.8 * S),
+          Z + (t.y - H * CY) / (0.8 * S),
           t.power,
           t.angle,
           t.tilt,
@@ -879,7 +883,7 @@ function guide() {
     a = target.angle,
     l = r * Math.cos(target.tilt);
   const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * 0.39) / (0.8 * S) },
+    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
     -yaw,
   );
   const top = Math.max(
