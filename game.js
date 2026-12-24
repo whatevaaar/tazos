@@ -41,9 +41,15 @@ let sinceImpact = Infinity,
   kick = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-let quiet = false;
-function feedback(event, impulse, k) {
+let quiet = false,
+  lastHit = null,
+  slow = 0;
+function feedback(event, impulse, k, at) {
   if (quiet) return;
+  if (event === "hit") {
+    lastHit = at;
+    if (!reduce.matches) slow = 0.22;
+  }
   const strength = Math.min(1, impulse / 65);
   if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
@@ -221,6 +227,20 @@ function render() {
     c.fill();
     c.shadowBlur = 0;
   }
+  if (!match && !shot && challenge?.target >= 0) {
+    const b = game.pieces[challenge.target],
+      q = b.translation(),
+      [x, y] = project(q);
+    c.save();
+    c.strokeStyle = "#ffd34d";
+    c.lineWidth = 3;
+    c.setLineDash([6, 6]);
+    c.lineDashOffset = -performance.now() / 60;
+    c.beginPath();
+    c.ellipse(x, y, S * types[b.kind][0] * 1.25, S * types[b.kind][0], 0, 0, 7);
+    c.stroke();
+    c.restore();
+  }
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
     return 0.8 * q.y + 0.6 * q.z;
@@ -259,6 +279,8 @@ function render() {
   if (!discs(c, list, W, H, S, X, Z, yaw, paint))
     for (let { b, r, i } of list)
       draw(...project(b.translation()), r * S, i, b);
+  if (lastHit) chalk(project(lastHit));
+  if (drag && hand) gauge();
   if (target) guide();
 }
 function status() {
@@ -294,8 +316,16 @@ function reset() {
     : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
+  lastShot = lastHit = null;
+  $("#read").textContent = "";
+  if (!match) {
+    challenge = { streak: challenge?.streak ?? 0 };
+    pickTarget();
+    $("p").textContent = "Reto: voltea " + names[(challenge.target + 2) % 3];
+  }
   fit();
   status();
+  coach();
   render();
 }
 // Matches rebuild the world from the saved snapshot before every shot, so a
@@ -352,13 +382,69 @@ function step() {
     flight > 14
   );
 }
+const COACH = [
+  "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
+  "Donde empiezas importa: más arriba pegas plano, más abajo de canto.",
+  "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
+];
+function coach() {
+  const el = $("#coach"),
+    msg = COACH[state.coach ?? 0];
+  el.hidden = !msg || !panel.hidden || !!shot || !!drag || !!match?.turn;
+  $("#read").hidden = !!drag;
+  el.textContent = msg || "";
+}
+let lastShot = null;
+// Names what the shot did so the next one can be different on purpose.
+function readout(flipped) {
+  if (!lastShot) return;
+  const o = lastShot;
+  $("#read").textContent =
+    (match ? (o.who ? "LOLA · " : "TÚ · ") : "") +
+    (o.tilt < 0.45 ? "Plano" : o.tilt < 0.85 ? "Medio canto" : "De canto") +
+    " · " +
+    (o.p < 0.45 ? "suave" : o.p < 0.75 ? "medio" : "fuerte") +
+    " · " +
+    (lastHit
+      ? flipped
+        ? flipped + (flipped > 1 ? " volteados" : " volteado")
+        : "sin volteo"
+      : "no tocó la torre");
+}
+let challenge = null;
 function land() {
   game.w.removeRigidBody(shot);
   shot = null;
   fit();
   status();
-  if (match) settle();
-  else $("p").textContent = "Desliza para otro tiro";
+  coach();
+  if (match) return settle();
+  const flipped = game.pieces.filter((b) => normal(b) < 0);
+  readout(flipped.length - (challenge?.before ?? 0));
+  $("p").textContent = warmup(flipped);
+}
+// Calentar: a named target piece and a streak.
+function pickTarget() {
+  const open = game.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : []));
+  challenge = {
+    ...challenge,
+    target: open.length ? open[Math.floor(Math.random() * open.length)] : -1,
+    before: game.pieces.length - open.length,
+  };
+}
+function warmup(flipped) {
+  const hit = flipped.includes(game.pieces[challenge.target]);
+  challenge.streak = hit ? challenge.streak + 1 : 0;
+  pickTarget();
+  const next =
+    challenge.target < 0
+      ? "Torre limpia · ↻ para otra"
+      : "Ahora voltea " + names[(challenge.target + 2) % 3];
+  return (
+    (hit ? "¡Reto cumplido! Racha " + challenge.streak : "Racha 0") +
+    " · " +
+    next
+  );
 }
 function launch(x, z, p, a, tilt) {
   if (shot) return;
@@ -381,6 +467,13 @@ function launch(x, z, p, a, tilt) {
       },
       rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
     };
+  lastShot = { ...params, who: match?.turn ?? 0 };
+  lastHit = null;
+  if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
+    state.coach = (state.coach ?? 0) + 1;
+    save();
+  }
+  coach();
   if (match) {
     match.pending = params;
     save();
@@ -402,7 +495,8 @@ function launch(x, z, p, a, tilt) {
     }
     kick *= 0.58;
     cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
-    acc += delta;
+    acc += delta * (slow > 0 ? 0.3 : 1);
+    slow -= delta;
     last = now;
     let done = false;
     while (acc >= dt) {
@@ -509,6 +603,7 @@ Promise.all([
     }
     unlock();
     drag = anchor = e;
+    coach();
     samples = [];
     flick(samples, e, H);
     velocity = 0;
@@ -597,8 +692,50 @@ function update(e) {
 function cancel() {
   orbit = null;
   drag = target = null;
+  coach();
   $("p").textContent = shot ? "" : "Gira arriba · Lanza desde abajo";
   render();
+}
+// A chalk cross where the last shot first touched the tower.
+function chalk([x, y]) {
+  c.save();
+  c.strokeStyle = "#fff8e4dd";
+  c.lineWidth = 3;
+  c.lineCap = "round";
+  c.shadowColor = "#000a";
+  c.shadowBlur = 3;
+  c.beginPath();
+  c.moveTo(x - 8, y - 6);
+  c.lineTo(x + 8, y + 6);
+  c.moveTo(x + 7, y - 7);
+  c.lineTo(x - 7, y + 6);
+  c.stroke();
+  c.restore();
+}
+// Where the thumb started sets the tilt: higher is flatter.
+function gauge() {
+  const x = Math.min(W - 30, origin() + W * 0.124 * types[kind][0] + 34),
+    top = H * 0.655,
+    bottom = H * 0.8,
+    f = (hand.tilt - 0.14) / 1.1,
+    y = top + (bottom - top) * f;
+  c.save();
+  c.strokeStyle = "#fff4d580";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(x, top);
+  c.lineTo(x, bottom);
+  c.stroke();
+  c.fillStyle = "#ffd34d";
+  c.beginPath();
+  c.arc(x, y, 6, 0, 7);
+  c.fill();
+  c.font = "bold 10px system-ui";
+  c.textAlign = "center";
+  c.fillStyle = "#fff4d5";
+  c.fillText("PLANO", x, top - 6);
+  c.fillText("CANTO", x, bottom + 14);
+  c.restore();
 }
 function guide() {
   const { x, y, power } = target;
@@ -663,6 +800,7 @@ function screen(title, body, actions) {
   clearTimeout(timer);
   panel.hidden = false;
   $("#piles").hidden = true;
+  $("#coach").hidden = true;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -850,7 +988,7 @@ function home() {
       ["De a devis", () => prepare(true)],
       ["Colección · " + state.bag.length, collection],
       ["Abrir sobre gratis", openPack],
-      ["Práctica libre", () => board()],
+      ["Calentar", () => board()],
     ],
   );
 }
@@ -1005,6 +1143,7 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
+  readout(n);
   game.pieces.splice(
     0,
     game.pieces.length,

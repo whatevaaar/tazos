@@ -521,6 +521,41 @@
           animation-delay: 0.36s;
         }
       }
+      #read {
+        position: absolute;
+        bottom: 17%;
+        width: 100%;
+        text-align: center;
+        font: 600 12px system-ui;
+        letter-spacing: 0.4px;
+        color: #ffe9a8;
+        text-shadow: 0 1px 3px #000;
+        pointer-events: none;
+      }
+      #coach {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        bottom: 31%;
+        padding: 10px 14px;
+        background: #fff4d5;
+        color: #17211e;
+        border: 3px solid #17211e;
+        border-radius: 12px;
+        box-shadow: 4px 4px 0 #be5925;
+        font: 600 14px/1.35 system-ui;
+        text-align: center;
+        pointer-events: none;
+      }
+      #coach:after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -12px;
+        border: 9px solid transparent;
+        border-top-color: #17211e;
+        transform: translateX(-50%);
+      }
     </style>
     <canvas></canvas>
     <header>
@@ -541,6 +576,8 @@
       <button id="home">Menú</button
       ><button hidden id="stack">Proponer torre</button>
     </nav>
+    <small id="read"></small>
+    <div id="coach" hidden></div>
     <div id="piles" hidden>
       <div class="me"></div>
       <div class="lola"></div>
