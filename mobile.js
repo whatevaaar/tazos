@@ -153,7 +153,8 @@ try {
     }
     if ((await page.locator(".spill .tags em").count()) === 3) break;
     const down = page.locator(".spill .tz:not(.shown)");
-    if (await down.count()) await down.first().tap({ force: true });
+    // A covered tazo is tapped on its visible part; click it directly.
+    if (await down.count()) await down.first().dispatchEvent("click");
     await page.waitForTimeout(1800);
   }
   assert.equal(lifted, 3);
