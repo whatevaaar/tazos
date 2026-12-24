@@ -196,3 +196,17 @@ test("encuadre fijo al impacto y recuperación independiente de fps", () => {
     Math.abs(1 - follow(0.032, 1) - (1 - follow(0.016, 1)) ** 2) < 1e-8,
   );
 });
+import { cue } from "./effects.js";
+test("metal, plástico, piso, arrastre y rodada tienen muestras propias", () => {
+  assert.equal(
+    new Set([
+      cue("hit", 2),
+      cue("hit", 0),
+      cue("floor", 2),
+      cue("floor", 1),
+      cue("roll"),
+      cue("slide"),
+    ]).size,
+    6,
+  );
+});

@@ -124,6 +124,7 @@ export function lab(n = 5, stack = [], feedback) {
       };
     }
     let floorHit = false;
+    let rubbed = false;
     resolve = () => {
       let struck = false,
         total = 0,
@@ -179,7 +180,21 @@ export function lab(n = 5, stack = [], feedback) {
           },
           true,
         );
-        resolve = () => transfer?.();
+        resolve = () => {
+          transfer?.();
+          if (!rubbed && age > 120 && b.translation().y < 1.1) {
+            const v = b.linvel(),
+              speed = Math.hypot(v.x, v.z);
+            if (speed > 2) {
+              feedback?.(
+                Math.abs(normal(b)) < 0.6 ? "roll" : "slide",
+                Math.min(14, speed),
+                type,
+              );
+              rubbed = true;
+            }
+          }
+        };
       }
       if (!floorHit && feedback)
         w.contactPair(floor, b.collider(0), (m) => {

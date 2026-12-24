@@ -2,7 +2,7 @@ import { discs } from "./discs.js";
 function paint(c, i) {
   c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
 }
-import { sound, unlock, toggle } from "./effects.js";
+import { cue, sound, unlock, toggle } from "./effects.js";
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
@@ -10,14 +10,14 @@ let sinceImpact = Infinity,
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 function feedback(event, impulse, k) {
   const strength = Math.min(1, impulse / 65);
-  if (event === "fall") {
+  if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
-      sound(2, Math.min(0.42, strength * 1.4));
+      sound(cue(event, k), Math.min(0.42, strength * 1.4));
       nextSound = performance.now() + 175;
     }
     return;
   }
-  sound(k === 2 ? 1 : 0, 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
+  sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     freeze = 0.026 * strength;
