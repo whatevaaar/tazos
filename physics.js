@@ -60,6 +60,14 @@ export function lab(n = 5, stack = [], feedback) {
       true,
     );
     b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
+    current = b;
+    age = 0;
+    resting.clear();
+    for (const d of pieces) {
+      d.setLinearDamping(0.85);
+      d.setAngularDamping(types[d.kind][3]);
+      d.collider(0).setRestitution(types[d.kind][4]);
+    }
     let incoming = speed;
     let transfer;
     function transmit(d, dx, dz, u) {
@@ -136,10 +144,52 @@ export function lab(n = 5, stack = [], feedback) {
     b.kind = type;
     return b;
   }
-  let resolve;
+  let resolve,
+    current,
+    age = 0;
+  const resting = new Map();
   function advance() {
     w.step();
     resolve?.();
+    // Low-speed rolling resistance on rough concrete, only while grounded.
+    if (current && ++age > 230) {
+      for (const d of [...pieces, current]) {
+        if (!d.isValid() || !d.isEnabled() || d.isSleeping()) continue;
+        const { x, y, z } = d.linvel();
+        if (Math.hypot(x, y, z) > 3) {
+          resting.delete(d);
+          continue;
+        }
+        let grounded = false;
+        w.contactPairsWith(d.collider(0), (other) => {
+          w.contactPair(d.collider(0), other, (m) => {
+            if (m.numSolverContacts()) grounded = true;
+          });
+        });
+        if (!grounded) {
+          resting.delete(d);
+          continue;
+        }
+        const pos = d.translation(),
+          prev = resting.get(d);
+        if (
+          !prev ||
+          Math.hypot(pos.x - prev.x, pos.y - prev.y, pos.z - prev.z) > 0.04 ||
+          Math.hypot(...Object.values(d.angvel())) > 1.2
+        ) {
+          resting.set(d, { ...pos, start: age });
+        } else if (age - prev.start > 46) {
+          d.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          d.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          continue;
+        }
+        if (grounded) {
+          d.setLinearDamping(12);
+          d.setAngularDamping(18);
+          d.collider(0).setRestitution(0);
+        }
+      }
+    }
     if (feedback)
       for (const d of pieces)
         w.contactPair(floor, d.collider(0), (m) => {

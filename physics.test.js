@@ -114,3 +114,35 @@ test("feedback de impacto único", () => {
   assert.equal(hits, 1);
   w.free();
 });
+import { still } from "./flight.js";
+test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
+  for (let k = 0; k < 3; k++) {
+    const { shoot, pieces, w, advance } = lab(5, [1, 0, 2, 0, 0]);
+    for (let i = 0; i < 12; i++) {
+      const q = pieces[i % 5].translation();
+      const b = shoot(
+        k,
+        q.x + 0.47,
+        q.z + 0.3,
+        0.4 + (i % 4) * 0.16,
+        i * 0.4,
+        0.25 + i * 0.07,
+      );
+      let disabled = 0;
+      for (let j = 0; j < 1920; j++) {
+        advance();
+        if (j > 100 && !disabled && still(b)) {
+          b.setEnabled(false);
+          disabled = j;
+        }
+        if (disabled && j - disabled > 39 && pieces.every(still)) {
+          break;
+        }
+        assert.ok(j < 1919, "No alcanzó reposo");
+        assert.ok(pieces.every((d) => d.translation().y > 0));
+      }
+      w.removeRigidBody(b);
+    }
+    w.free();
+  }
+});
