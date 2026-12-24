@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test physics.test.js && node build.js && node mobile.js",
     "build": "node build.js",
+    "icons": "node icons.js",
     "balance": "node balance.js"
   },
   "keywords": [],

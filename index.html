@@ -4,6 +4,18 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><title>Tazos · Gen I</title>
+  <meta name="theme-color" content="#0d1818" />
+  <meta
+    name="description"
+    content="Tazos callejeros: lanza, voltea y colecciona."
+  />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Tazos" />
   <style>
     section {
       background: radial-gradient(at 40% 15%, #32504b, #0d1818 80%);
@@ -1637,6 +1649,13 @@
   </main>
   <img hidden src="data:image/webp;base64,ARTDATA" />
   <img id="atlas" hidden src="data:image/webp;base64,ATLASDATA" />
+  <script>
+    if (
+      "serviceWorker" in navigator &&
+      (location.protocol === "https:" || location.hostname === "localhost")
+    )
+      addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+  </script>
   <script>
     /*SCRIPT*/
   </script>
