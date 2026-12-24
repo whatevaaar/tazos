@@ -94,15 +94,18 @@ try {
     await page.screenshot({ path: width + ".png" });
     assert.ok(
       await page.evaluate(() =>
-        [...document.querySelectorAll("button:not([hidden])")].every((b) => {
-          const r = b.getBoundingClientRect();
-          return (
-            r.left >= 0 &&
-            r.right <= innerWidth &&
-            r.bottom <= innerHeight &&
-            r.height >= 44
-          );
-        }),
+        [...document.querySelectorAll("button:not([hidden])")]
+          // Buttons inside a hidden box are not on screen.
+          .filter((b) => b.getClientRects().length)
+          .every((b) => {
+            const r = b.getBoundingClientRect();
+            return (
+              r.left >= 0 &&
+              r.right <= innerWidth &&
+              r.bottom <= innerHeight &&
+              r.height >= 44
+            );
+          }),
       ),
     );
   }
