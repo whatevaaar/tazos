@@ -998,25 +998,86 @@ function home() {
       ["De a mentís", () => prepare(false), "gold"],
       ["De a devis", () => prepare(true)],
       ["Álbum · " + owned().size + "/24", () => collection()],
-      ["Abrir sobre gratis", openPack],
+      wait()
+        ? ["Sobre en " + wait(), () => {}, "later"]
+        : ["Abrir sobre gratis", openPack],
       ["Calentar", () => board()],
     ],
   );
 }
+// Testing keeps unlimited packs only behind ?prueba.
+const testing = new URLSearchParams(location.search).has("prueba");
+function wait() {
+  const left = (state.last ?? -Infinity) + 86400000 - Date.now();
+  if (testing || left <= 0) return "";
+  const total = Math.ceil(left / 60000),
+    h = Math.floor(total / 60),
+    m = total % 60;
+  return h ? h + " h " + m + " min" : m + " min";
+}
+// A pack is committed when opened; tearing and flipping only reveal it.
 function openPack() {
-  const pieces = pack(state, Date.now(), true);
+  const have = owned(),
+    pieces = pack(state, Date.now(), testing);
+  if (!pieces.length) return home();
   save();
+  const card = (d, i) =>
+    '<button class="card" data-i="' +
+    i +
+    '"><span class="inner"><i class="face back" style="background-image:url(' +
+    backs[family(d.id)].src +
+    ')"></i>' +
+    face(d).replace('class="face', 'class="face front') +
+    "</span><em></em></button>";
   screen(
     "Tu sobre",
-    '<div class="reveal">' +
-      pieces.map((d) => token(d)).join("") +
-      "</div>" +
-      "<small>Prueba · Sin espera de 24 h</small>",
+    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>GEN I · 3 piezas</small></div></div>' +
+      '<div class="reveal cards" hidden>' +
+      pieces.map(card).join("") +
+      "</div><small class=hint>Toca el sobre para abrirlo</small>",
     [
       ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
     ],
   );
+  const actions = [...panel.querySelectorAll(":scope > button")];
+  actions.forEach((el) => (el.hidden = true));
+  let open = 0;
+  $(".packet").onclick = () => {
+    $(".packet").classList.add("torn");
+    sound(cue("slide"), 0.5, 1.2);
+    navigator.vibrate?.(15);
+    setTimeout(
+      () => {
+        $(".packet").hidden = true;
+        $(".cards").hidden = false;
+        $(".hint").textContent = "Voltea cada tazo";
+      },
+      reduce.matches ? 0 : 420,
+    );
+  };
+  panel.querySelectorAll(".card").forEach((el) => {
+    el.onclick = () => {
+      if (el.classList.contains("open")) return;
+      const d = pieces[+el.dataset.i],
+        special = d.holo || d.k === 2;
+      el.classList.add("open");
+      if (special) el.classList.add("special");
+      el.querySelector("em").innerHTML =
+        title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
+      have.add(d.id);
+      if (special) {
+        sound(cue("hit", 2), 0.7, 0.85);
+        navigator.vibrate?.([20, 40, 30]);
+      } else sound(cue("hit", 0), 0.4, 1.3);
+      if (++open === pieces.length) {
+        $(".hint").textContent = testing
+          ? "Prueba · Sin espera de 24 h"
+          : "El próximo sobre llega en 24 h";
+        actions.forEach((b) => (b.hidden = false));
+      }
+    };
+  });
 }
 const shades = new Map();
 function silhouette(id) {

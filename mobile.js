@@ -13,7 +13,9 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(new URL("Tazos.html", import.meta.url).href + "#practica");
+  await page.goto(
+    new URL("Tazos.html", import.meta.url).href + "?prueba#practica",
+  );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
   const touch = (type, x, y) =>
@@ -124,8 +126,12 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
   await tap("Menú principal");
   await tap("Abrir sobre gratis");
-  await page.waitForTimeout(850);
   assert.equal((await read()).bag.length, 8);
+  assert.ok(await page.getByText("Ver álbum").isHidden());
+  await page.locator(".packet").tap();
+  await page.waitForTimeout(500);
+  for (const card of await page.locator(".card").all()) await card.tap();
+  await page.waitForTimeout(700);
   await page.screenshot({ path: "sobre.png" });
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });
@@ -167,11 +173,24 @@ try {
   );
   await page.screenshot({ path: "partida.png" });
   // A reload in mid-flight resolves the committed shot instead of undoing it.
-  await page.waitForFunction(
-    () => /Tu turno|Vuelves/.test(document.querySelector("p").innerText),
-    null,
-    { timeout: 35000 },
-  );
+  const myTurn = () =>
+    page.waitForFunction(
+      () =>
+        !document.querySelector("section").hidden ||
+        /Tu turno|Vuelves|empiezas tú/.test(
+          document.querySelector("p").innerText,
+        ),
+      null,
+      { timeout: 60000 },
+    );
+  await myTurn();
+  while (!(await read()).active) {
+    await tap("Menú principal");
+    await tap("De a mentís");
+    for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+    await tap("Jugar con Lola");
+    await myTurn();
+  }
   const before = JSON.stringify((await read()).active.positions);
   await touch("touchStart", 160, 416);
   await touch("touchMove", 160, 302);

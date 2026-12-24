@@ -467,3 +467,11 @@ test("repes, únicos y cuatro acabados", () => {
   assert.equal(label(bag, d), "unico");
   assert.deepEqual([a, { holo: true, k: 0 }, d, c].map(finish4), [0, 1, 2, 3]);
 });
+
+test("un sobre cada 24 horas salvo en prueba", () => {
+  const s = fresh();
+  assert.equal(pack(s, 1000).length, 3);
+  assert.equal(pack(s, 2000).length, 0);
+  assert.equal(pack(s, 2000, true).length, 3);
+  assert.equal(pack(s, 2000 + 86400000).length, 3);
+});
