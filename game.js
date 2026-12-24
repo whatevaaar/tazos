@@ -1,6 +1,39 @@
 import { discs } from "./discs.js";
+const art = (d) => d.id + (d.holo ? 12 : 0);
+const images = new Map();
+function artwork(key) {
+  if (images.has(key)) return images.get(key);
+  const v = document.createElement("canvas");
+  v.width = v.height = 384;
+  const c = v.getContext("2d"),
+    i = key % 12;
+  if (i >= 3)
+    c.drawImage(
+      $("#atlas"),
+      (i % 3) * 320 + 4,
+      Math.floor((i - 3) / 3) * 320 + 4,
+      312,
+      312,
+      0,
+      0,
+      384,
+      384,
+    );
+  else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
+  if (key >= 12) {
+    const g = c.createLinearGradient(0, 0, 384, 250);
+    ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
+      g.addColorStop(i / 4, v),
+    );
+    c.globalCompositeOperation = "screen";
+    c.fillStyle = g;
+    c.fillRect(0, 0, 384, 384);
+  }
+  images.set(key, v);
+  return v;
+}
 function paint(c, i) {
-  c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
+  c.drawImage(artwork(i), 0, 0);
 }
 import { cue, sound, unlock, toggle } from "./effects.js";
 let sinceImpact = Infinity,
@@ -127,8 +160,7 @@ function draw(x, y, r, i, b) {
     c.fill();
     if (!n) {
       c.clip();
-      if (A * D - B * C > 0)
-        c.drawImage(img, i * 400 + 5, 5, 390, 390, -r, -r, 2 * r, 2 * r);
+      if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
         c.fillStyle = "#222b32";
@@ -163,11 +195,11 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: match?.table[i].id ?? (i + 2) % 3,
+    i: match ? art(match.table[i]) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled())
-    list.push({ b: shot, i: shooter().id, r: types[kind][0] });
+    list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -220,7 +252,7 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[kind][0], i: shooter().id });
+    list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
   if (!discs(c, list, W, H, S, X, Z, yaw, paint))
     for (let { b, r, i } of list)
@@ -332,7 +364,12 @@ function launch(x, z, p, a, tilt) {
   }
   requestAnimationFrame(frame);
 }
-Promise.all([ready, img.decode(), document.fonts.ready]).then(() => {
+Promise.all([
+  ready,
+  img.decode(),
+  $("#atlas").decode(),
+  document.fonts.ready,
+]).then(() => {
   resize();
   reset();
   buttons.forEach(
@@ -589,7 +626,57 @@ function save() {
 }
 const title = (d) =>
   names[d.id] + " · " + (d.holo ? "Holográfico" : materials[d.k]);
-const token = (d) => '<span class="token">' + title(d) + "</span>";
+const urls = new Map();
+function token(d) {
+  if (!urls.has(d.id))
+    urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
+  return (
+    '<span class="token"><i class="face k' +
+    d.k +
+    (d.holo ? " foil" : "") +
+    '" style="background-image:url(' +
+    urls.get(d.id) +
+    ')"></i>' +
+    title(d) +
+    "</span>"
+  );
+}
+function inspect(d) {
+  screen(
+    names[d.id],
+    '<div id="inspect">' +
+      token(d) +
+      "</div><small>Gen I · " +
+      ["Críptidos", "Invasores extraterrestres", "Mitología griega"][
+        Math.floor(d.id / 4)
+      ] +
+      "</small>",
+    [
+      [
+        "Usar como lanzador",
+        () => {
+          state.launcher = d.uid;
+          save();
+          collection();
+        },
+        "gold",
+      ],
+      ["Volver a colección", collection],
+    ],
+  );
+  const v = $("#inspect .face");
+  v.onpointerdown = (e) => v.setPointerCapture(e.pointerId);
+  v.onpointermove = (e) => {
+    if (v.hasPointerCapture(e.pointerId))
+      v.style.transform =
+        "perspective(450px) rotateY(" +
+        (e.clientX / innerWidth - 0.5) * 110 +
+        "deg) rotateZ(" +
+        (e.clientY / innerHeight - 0.45) * 60 +
+        "deg)";
+  };
+  v.onlostpointercapture = () => (v.style.transform = "");
+}
 const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
@@ -613,7 +700,10 @@ function openPack() {
   save();
   screen(
     "Tu sobre",
-    pieces.map(token).join("") + "<small>Prueba · Sin espera de 24 h</small>",
+    '<div class="reveal">' +
+      pieces.map(token).join("") +
+      "</div>" +
+      "<small>Prueba · Sin espera de 24 h</small>",
     [
       ["Ver colección", collection, "gold"],
       ["Menú principal", home],
@@ -635,11 +725,7 @@ function collection() {
         : d.safe
           ? "Inicial protegido"
           : "Elegir");
-    b.onclick = () => {
-      state.launcher = d.uid;
-      save();
-      collection();
-    };
+    b.onclick = () => inspect(d);
     $("#grid").append(b);
   }
 }

@@ -1,10 +1,23 @@
-export const names = ["Yeti", "Chupacabra", "Hombre Polilla"];
+export const names = [
+  "Yeti",
+  "Chupacabra",
+  "Hombre Polilla",
+  "Pie Grande",
+  "El Gris",
+  "Marciano",
+  "Reptiliano",
+  "Parásito",
+  "Minotauro",
+  "Medusa",
+  "Cíclope",
+  "Cerbero",
+];
 export const materials = ["Plástico", "Jumbo", "Metálico"];
 export const fresh = () => ({
   version: 1,
   next: 6,
   launcher: 1,
-  bag: [0, 1, 2, 1, 2].map((id, i) => ({ id, k: 0, uid: i + 1, safe: true })),
+  bag: [0, 1, 2, 4, 9].map((id, i) => ({ id, k: 0, uid: i + 1, safe: true })),
 });
 export function roll(rand = Math.random) {
   const id = Math.floor(rand() * names.length),

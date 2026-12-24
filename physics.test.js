@@ -279,3 +279,14 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   finish(s, true);
   assert.equal(s.bag.length, 5);
 });
+import { names, roll } from "./collection.js";
+test("12 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 12);
+  const sample = (a, v) => {
+    let rolls = [a, 0.8, v];
+    return roll(() => rolls.shift());
+  };
+  assert.equal(sample(0, 0.009).holo, false);
+  assert.equal(sample(0, 0.007).holo, true);
+  assert.equal(sample(0.5, 0.009).holo, true);
+});

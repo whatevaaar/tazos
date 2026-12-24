@@ -18,5 +18,6 @@ fs.writeFileSync(
     .readFileSync("index.html", "utf8")
     .replace("FONTDATA", font)
     .replace("ARTDATA", fs.readFileSync("art.txt", "utf8"))
+    .replace("ATLASDATA", fs.readFileSync("atlas.txt", "utf8"))
     .replace("SCRIPT", () => js),
 );
