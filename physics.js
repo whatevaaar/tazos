@@ -59,39 +59,42 @@ export function lab(n = 5) {
       true,
     );
     b.setLinvel({ x: (dx * 2) / t, y: -speed + 35 * t, z: (dz * 2) / t }, true);
+    let incoming = speed;
     resolve = () => {
-      const hit = pieces
-        .slice()
-        .reverse()
-        .find((d) => {
-          let touch = false;
-          w.contactPair(d.collider(0), b.collider(0), (m) => {
-            if (m.numSolverContacts()) touch = true;
-          });
-          return touch;
-        });
-      if (!hit) return;
-      resolve = null;
-      b.setLinvel({ x: dx * 3, y: 10, z: dz * 3 }, true);
-      const impact = speed * types[type][1] ** 0.48;
-      const pos = b.translation();
+      let struck = false;
       for (const d of pieces) {
+        let point;
+        w.contactPair(d.collider(0), b.collider(0), (m) => {
+          if (m.numSolverContacts()) point = m.solverContactPoint(0);
+        });
+        if (!point) continue;
+        struck = true;
         const q = d.translation(),
+          pos = b.translation(),
           dx = q.x - pos.x,
           dz = q.z - pos.z,
           r = Math.hypot(dx, dz);
-        if (r > 1.8 || r < 0.04) continue;
-        const u =
-          impact *
-          0.43 *
-          Math.sin((Math.PI * r) / 1.8) *
-          Math.exp(-Math.abs(q.y - hit.translation().y) * 2.4);
+        // Approximate flexion at the opposite lip only on contacting discs.
+        if (r < 0.08) continue;
+        const u = incoming * 0.47 * Math.sin(Math.PI * Math.min(1, r / 1.95));
         d.applyImpulseAtPoint(
           { x: (dx * u * 0.72) / r, y: u, z: (dz * u * 0.72) / r },
-          { x: q.x + (dx * 0.78) / r, y: q.y, z: q.z + (dz * 0.78) / r },
+          { x: q.x + (dx * 0.87) / r, y: q.y, z: q.z + (dz * 0.87) / r },
           true,
         );
       }
+      if (struck) {
+        b.applyImpulse(
+          {
+            x: -b.linvel().x * 0.85 * b.mass(),
+            y: Math.max(0, incoming * 0.33 - b.linvel().y) * b.mass(),
+            z: -b.linvel().z * 0.85 * b.mass(),
+          },
+          true,
+        );
+        resolve = null;
+      }
+      incoming = Math.max(incoming * 0.94, -b.linvel().y);
     };
     return b;
   }

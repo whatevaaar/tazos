@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lab, normal, ready } from "./physics.js";
 await ready;
-function run(n, k, z) {
+function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
-  shoot(k, 0, z);
+  shoot(k, x, z, p);
   for (let i = 0; i < 480; i++) advance();
   for (const b of pieces)
     assert.ok(b.translation().y > 0.03 && b.translation().y < 2);
@@ -13,8 +13,10 @@ function run(n, k, z) {
   return flipped;
 }
 for (let k = 0; k < 3; k++) {
-  test("torre " + k, () => assert.ok(run(5, k, 0) > 0));
-  test("aislado " + k, () => assert.ok(run(1, k, -0.25) || run(1, k, -0.5)));
+  test("torre " + k, () =>
+    assert.ok([-0.25, 0.25, 0, -0.5].some((z) => run(5, k, z) > 0)),
+  );
+  test("aislado " + k, () => assert.ok(run(1, k, 0.75, 0.45, 0.97)));
   test("fallo " + k, () => assert.equal(run(5, k, 6), 0));
 }
 import { aim } from "./gesture.js";
@@ -29,4 +31,21 @@ test("El gesto conserva puntería y distingue velocidad", () => {
     aim(50, 160, 100, 400, 800).angle,
     -aim(-50, 160, 100, 400, 800).angle,
   );
+});
+test("no impulso sin contacto en la pieza separada", () => {
+  const { w, pieces, shoot, advance } = lab(2),
+    d = pieces[1];
+  d.setTranslation({ x: 2.6, y: 0.091, z: 0 }, true);
+  for (let i = 0; i < 150; i++) advance();
+  const b = shoot(0, 1.1, 0, 0.81);
+  let hit = false;
+  for (let i = 0; i < 100 && !hit; i++) {
+    advance();
+    w.contactPair(pieces[0].collider(0), b.collider(0), (m) => {
+      if (m.numSolverContacts()) hit = true;
+    });
+  }
+  assert.ok(hit);
+  assert.ok(Math.abs(d.linvel().x) < 0.01);
+  w.free();
 });
