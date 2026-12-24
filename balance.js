@@ -166,6 +166,8 @@ export function duel(a, b, games = 40, regroup = DRY) {
         k;
       do {
         k = fire(g, kinds[who], players[who](g)).flips;
+        // As in the game: whatever left the chalk circle comes back inside.
+        g.corral();
         run += k;
         res.shots++;
         dry = k ? 0 : dry + 1;
@@ -399,7 +401,8 @@ if (
   check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
   // Rivals: each beatable by the player it is meant for, none a wall.
   const share = (d) => d.wins[0] / (d.wins[0] + d.wins[1] + d.wins[2]);
-  const memo = duel("novato", "memo"),
+  // 80 games: with 40 the share swings ±8% between samples.
+  const memo = duel("novato", "memo", 80),
     lola = duel("aprendiz", "lola"),
     tono = duel("aprendiz", "tono"),
     rookie = duel("novato", "lola"),
@@ -427,10 +430,10 @@ if (
   // The bottom pairing is where matches used to stall for half a minute.
   check(
     "las partidas no se atoran",
-    memo.dead / 40 <= 5 && memo.shots / 40 <= 26,
-    (memo.dead / 40).toFixed(1) +
+    memo.dead / 80 <= 5 && memo.shots / 80 <= 26,
+    (memo.dead / 80).toFixed(1) +
       " secos seguidos como máximo · " +
-      (memo.shots / 40).toFixed(1) +
+      (memo.shots / 80).toFixed(1) +
       " tiros por partida",
   );
   check(

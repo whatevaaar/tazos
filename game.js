@@ -90,7 +90,7 @@ let yaw = 0,
 import { still } from "./flight.js";
 import { pour } from "./pack.js";
 let held;
-import { lab, ready, dt, types, normal, TILT, FORCE } from "./physics.js";
+import { lab, ready, dt, types, normal, TILT, FORCE, RING } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -212,7 +212,7 @@ function circle() {
     for (let i = 0; i <= 118; i++) {
       const a = start + (i / 120) * Math.PI * 2,
         r =
-          3.1 +
+          RING +
           0.07 * Math.sin(a * 3 + p) +
           0.035 * Math.sin(a * 8 + q) +
           pass * 0.07,
@@ -308,6 +308,10 @@ function render() {
   }));
   if (shot?.isEnabled())
     list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
+  // The lifted rival tazo stays in view until its throw comes on screen.
+  if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
+    list.push(ghost);
+  else ghost = null;
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
@@ -350,7 +354,7 @@ function render() {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
     // The rival holds its tazo on the far side, across the circle.
-    const pos = turn(
+    let pos = turn(
       cpuTurn()
         ? {
             x: X,
@@ -364,6 +368,8 @@ function render() {
           },
       -yaw,
     );
+    // Winding up: the rival's tazo rises and pulls back to where it throws.
+    if (windup) pos = windup(performance.now());
     if (!held || held.kind !== kind) {
       if (held) game.w.removeRigidBody(held);
       held = game.hold(kind, pos);
@@ -558,8 +564,12 @@ function warmup(flipped) {
     next
   );
 }
+let windup = null,
+  wound = false,
+  ghost = null;
+const WIND = 320;
 function launch(x, z, p, a, tilt) {
-  if (shot) return;
+  if (shot || windup) return;
   $("#stack").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
@@ -585,6 +595,47 @@ function launch(x, z, p, a, tilt) {
       },
       rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
     };
+  // The rival's tazo does not vanish: it is seen lifting to its throw first.
+  if (
+    rival &&
+    held &&
+    !wound &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    const from = held.translation(),
+      to = params.pos,
+      t0 = performance.now(),
+      m = match;
+    windup = (now) => {
+      const k = Math.min(1, (now - t0) / WIND),
+        e = k * k * (3 - 2 * k);
+      // A short lift in place, pulled a touch toward the circle.
+      return {
+        x: from.x + (to.x - from.x) * -0.03 * e,
+        y: from.y + 0.7 * e,
+        z: from.z + (to.z - from.z) * -0.03 * e,
+      };
+    };
+    const tick = (now) => {
+      render();
+      if (now - t0 < WIND) return requestAnimationFrame(tick);
+      const end = windup(t0 + WIND),
+        turnTo = held.rotation(),
+        k = held.kind;
+      windup = null;
+      if (match !== m || shot) return;
+      ghost = {
+        b: { translation: () => end, rotation: () => turnTo, kind: k },
+        r: types[k][0],
+        i: art(shooter()),
+      };
+      wound = true;
+      launch(x, z, p, a, tilt);
+      wound = false;
+    };
+    requestAnimationFrame(tick);
+    return;
+  }
   lastShot = { ...params, who: match?.turn ?? 0 };
   lastHit = lastLever = lastStruck = null;
   if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
@@ -1508,8 +1559,17 @@ function openPack() {
     );
     hint.textContent = "Toca cada tazo para voltearlo";
     scene.els.forEach((el, i) => {
-      el.onclick = () => {
-        if (!shown.has(i)) scene.hop(i);
+      el.onclick = (e) => {
+        // A face-down tazo under the finger wins over a revealed one on top:
+        // tapping where they overlap flips the hidden one.
+        const under = document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .map((n) => n.closest?.(".tz"));
+        const hidden = scene.els.findIndex(
+          (x, k) => !shown.has(k) && under.includes(x),
+        );
+        if (hidden >= 0) scene.hop(hidden);
+        else if (!shown.has(i)) scene.hop(i);
         else if (!lifted) {
           lifted = true;
           lift(i, () => {
@@ -1812,39 +1872,6 @@ function turnReady() {
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
 }
-// The chalk circle is the table: whatever leaves it comes back inside, to the
-// nearest free spot on its way to the middle.
-const RING = 3.1;
-function corral() {
-  let moved = 0;
-  for (const b of game.pieces) {
-    const q = b.translation(),
-      r = types[b.kind][0],
-      d = Math.hypot(q.x, q.z);
-    if (d + r * 0.5 <= RING) continue;
-    const ux = q.x / d,
-      uz = q.z / d;
-    for (let t = RING - r; t > 0; t -= 0.15) {
-      const x = ux * t,
-        z = uz * t,
-        free = game.pieces.every((o) => {
-          if (o === b) return true;
-          const p = o.translation();
-          return Math.hypot(p.x - x, p.z - z) > r + types[o.kind][0] - 0.05;
-        });
-      if (free || t <= 0.2) {
-        // Captures already left the table, so what is left lies face up.
-        b.setTranslation({ x, y: 0.1, z }, true);
-        b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        moved++;
-        break;
-      }
-    }
-  }
-  return moved;
-}
 function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
   match.declined = false;
@@ -1873,7 +1900,7 @@ function settle() {
       return false;
     }),
   );
-  const back = corral();
+  const back = game.corral();
   fit();
   status();
   // The last tazo nobody can flip goes home; the match ends there.
