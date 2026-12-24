@@ -88,8 +88,9 @@ import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
+import { pour } from "./pack.js";
 let held;
-import { lab, ready, dt, types, normal, TILT, FORCE } from "./physics.js";
+import { lab, ready, dt, types, normal } from "./physics.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -387,7 +388,7 @@ function render() {
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
   if (drag && hand) gauge();
-  if (target) guide();
+  if (target) pointer();
 }
 function status() {
   if (match) {
@@ -490,7 +491,7 @@ function step() {
 }
 const COACH = [
   "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Pega en el borde del tazo, nunca en el centro. Deja las dos marcas en verde: canto a la derecha, fuerza a la izquierda.",
+  "Donde empieza tu dedo inclina el tazo; qué tan rápido deslizas le da fuerza. La cruz de gis marca dónde pegó.",
   "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
 ];
 function coach() {
@@ -514,6 +515,7 @@ function readout(flipped) {
     flipped,
     // Something turned, but not the piece the shot actually read.
     rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
+    plain: !!match,
   }).split(": ");
   // The shot on one line, what to change on its own line below.
   const el = $("#read"),
@@ -561,7 +563,8 @@ function launch(x, z, p, a, tilt) {
   $("#stack").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
-  if (!cpuTurn()) [x, z] = scatter(x, z, p);
+  const rival = cpuTurn();
+  if (!rival) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -572,12 +575,15 @@ function launch(x, z, p, a, tilt) {
       angle,
       tilt,
       yaw,
-      pos: held?.translation() ?? {
+      // The rival's tazo is drawn high on the far side, but physically that
+      // spot hangs over the near side: it throws from across the circle, as
+      // the balance harness models it, or it drops backwards and whiffs.
+      pos: (!rival && held?.translation()) || {
         x: pt.x - Math.sin(angle) * 15,
         y: 12,
         z: pt.z + Math.cos(angle) * 15,
       },
-      rot: held?.rotation() ?? { x: 0, y: 0, z: 0, w: 1 },
+      rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
     };
   lastShot = { ...params, who: match?.turn ?? 0 };
   lastHit = lastLever = lastStruck = null;
@@ -841,8 +847,8 @@ function chalk([x, y]) {
   c.restore();
 }
 // Where the thumb started sets the tilt: higher is flatter.
-// Inked vertical scale: bands for the good stretch, a marker for the hand.
-function meter(x, top, bottom, f, bands, labels) {
+// Inked vertical scale: a marker for the hand, nothing marks the right answer.
+function meter(x, top, bottom, f, labels) {
   const y = (v) => top + (bottom - top) * v;
   c.save();
   c.lineCap = "round";
@@ -855,13 +861,6 @@ function meter(x, top, bottom, f, bands, labels) {
   c.strokeStyle = "#f6ead0";
   c.lineWidth = 4;
   c.stroke();
-  for (const [from, to, color] of bands) {
-    c.strokeStyle = color;
-    c.beginPath();
-    c.moveTo(x, y(from));
-    c.lineTo(x, y(to));
-    c.stroke();
-  }
   c.fillStyle = "#ffd34d";
   c.strokeStyle = "#16130f";
   c.lineWidth = 3;
@@ -884,81 +883,35 @@ function gauge() {
     top = H * 0.655,
     bottom = H * 0.8,
     tf = (v) => (v - 0.14) / 1.1;
-  meter(
-    Math.min(W - 24, origin() + r + 30),
-    top,
-    bottom,
-    tf(hand.tilt),
-    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
-    ["PLANO", "CANTO"],
-  );
-  // Force reads bottom (soft) to top (hard): green bites, red gambles.
+  meter(Math.min(W - 24, origin() + r + 30), top, bottom, tf(hand.tilt), [
+    "PLANO",
+    "CANTO",
+  ]);
+  // Force reads bottom (soft) to top (hard). No band says which is right.
   const pf = (v) => 1 - (v - 0.24) / 0.76;
   meter(
     Math.max(24, origin() - r - 30),
     top,
     bottom,
     pf(target?.power ?? 0.24),
-    [
-      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
-      [pf(1), pf(0.75), "#e2552b"],
-    ],
     ["FUERTE", "SUAVE"],
   );
 }
-function guide() {
-  const { x, y, power } = target;
+// Only where the hand points, never where the tazo lands: distance is learned.
+function pointer() {
+  const a = target.angle,
+    x0 = origin(),
+    y0 = H * 0.742 - W * 0.124 * types[kind][0] - 14,
+    l = H * 0.07;
   c.save();
-  c.strokeStyle = "#ffdf68";
-  c.lineWidth = 2.5;
-  c.shadowColor = "#161a13";
-  c.shadowBlur = 4;
-  c.setLineDash([3, 8]);
+  c.strokeStyle = "#fff8e4cc";
+  c.lineWidth = 3;
+  c.lineCap = "round";
+  c.shadowColor = "#000a";
+  c.shadowBlur = 3;
   c.beginPath();
-  c.moveTo(origin(), H * 0.74);
-  c.lineTo(x, y);
-  c.stroke();
-  c.setLineDash([]);
-  c.beginPath();
-  const r = S * types[kind][0],
-    a = target.angle,
-    l = r * Math.cos(target.tilt);
-  const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
-    -yaw,
-  );
-  const top = Math.max(
-    0,
-    ...game.pieces.map((d) => {
-      let q = d.translation();
-      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
-        ? q.y + 0.09
-        : 0;
-    }),
-  );
-  const edge = y - 0.6 * S * top;
-  c.ellipse(
-    x - Math.sin(a) * l,
-    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
-    r,
-    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
-    a,
-    0,
-    7,
-  );
-  c.stroke();
-  c.lineWidth = 4;
-  c.beginPath();
-  c.arc(x, edge, 4, 0, 7);
-  c.stroke();
-  c.beginPath();
-  c.arc(
-    origin(),
-    H * 0.742,
-    W * 0.124 * types[kind][0] + 9,
-    Math.PI,
-    Math.PI * (1 + power),
-  );
+  c.moveTo(x0, y0);
+  c.lineTo(x0 + Math.sin(a) * l, y0 - Math.cos(a) * l);
   c.stroke();
   c.restore();
 }
@@ -1329,26 +1282,23 @@ function wait() {
     m = total % 60;
   return h ? h + " h " + m + " min" : m + " min";
 }
+let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
 function openPack() {
   const have = owned(),
     pieces = pack(state, Date.now(), testing);
   if (!pieces.length) return home();
   save();
-  const card = (d, i) =>
-    '<button class="card" data-i="' +
-    i +
-    '"><span class="inner"><i class="face back" style="background-image:url(' +
-    backs[family(d.id)].src +
-    ')"></i>' +
-    face(d).replace('class="face', 'class="face front') +
-    "</span><em></em></button>";
+  const logos = [0, 2, 4]
+    .map((f) => '<i style="background-image:url(' + backs[f].src + ')"></i>')
+    .join("");
   screen(
     "Tu sobre",
-    '<div class="packet"><div class="strip"></div><div class="body"><b>TAZOS</b><small>3 piezas</small></div></div>' +
-      '<div class="reveal cards" hidden>' +
-      pieces.map((d, i) => card(d, i)).join("") +
-      "</div><small class=hint>Toca el sobre para abrirlo</small>",
+    '<div class="spill"><div class="plane"></div>' +
+      '<div class="packet"><div class="strip"><span class="rip"></span></div><div class="body"><span class="logos">' +
+      logos +
+      "</span><b>TAZOS</b><small>3 piezas · Gen I · II</small></div></div>" +
+      '<div class="tags"></div></div><small class=hint>Desliza el dedo sobre la tira para romperlo</small>',
     [
       ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
@@ -1356,42 +1306,192 @@ function openPack() {
   );
   const actions = [...panel.querySelectorAll(":scope > button")];
   actions.forEach((el) => (el.hidden = true));
-  let open = 0;
-  $(".packet").onclick = () => {
-    $(".packet").classList.add("torn");
+  const packet = $(".packet"),
+    hint = $(".hint");
+  // The same concrete as the table.
+  floor ??= "url(" + texture.toDataURL("image/jpeg", 0.8) + ")";
+  $(".plane").style.setProperty("--floor", floor);
+  let opened = 0,
+    scene,
+    x0 = null;
+  const shown = new Set(),
+    queue = [],
+    fresh = pieces.map((d) => !have.has(d.id) && !!have.add(d.id));
+  let lifted = false;
+  // Each tazo that turns face up rises to full size before it rests.
+  function reveal(i) {
+    if (shown.has(i)) return;
+    shown.add(i);
+    queue.push(i);
+    next();
+  }
+  function next() {
+    if (lifted || !queue.length) return;
+    lifted = true;
+    const i = queue.shift();
+    lift(i, () => {
+      lifted = false;
+      label(i);
+      next();
+    });
+  }
+  function lift(i, done) {
+    const d = pieces[i],
+      special = d.holo || d.k === 2,
+      el = scene.els[i],
+      from = el.getBoundingClientRect(),
+      o = document.createElement("div");
+    o.className = "lift" + (special ? " special" : "");
+    o.innerHTML =
+      '<div class="disc' +
+      (d.k === 2 ? " metal" : "") +
+      '"><i class="front' +
+      (d.holo ? " foil" : "") +
+      '" style="background-image:url(' +
+      url(d) +
+      ')"></i></div><h2>' +
+      names[d.id] +
+      '</h2><span class="sub">' +
+      finishName(d) +
+      " · " +
+      families[family(d.id)] +
+      "</span>" +
+      (fresh[i] ? "<strong>¡Nuevo!</strong>" : "<small>Repe</small>") +
+      "<em>Toca para seguir</em>";
+    panel.append(o);
+    el.style.visibility = "hidden";
+    if (special) {
+      sound(cue("hit", 2), 0.7, 0.85);
+      navigator.vibrate?.([20, 40, 30]);
+    } else sound(cue("hit", 0), 0.4, 1.3);
+    const disc = o.querySelector(".disc"),
+      to = disc.getBoundingClientRect(),
+      start =
+        "translate(" +
+        (from.left + from.width / 2 - to.left - to.width / 2) +
+        "px," +
+        (from.top + from.height / 2 - to.top - to.height / 2) +
+        "px) scale(" +
+        from.width / to.width +
+        ")",
+      time = reduce.matches ? 0 : 650;
+    disc.animate(
+      [
+        { transform: start + " rotateY(0)" },
+        {
+          transform: "translate(0,0) scale(1.06) rotateY(330deg)",
+          offset: 0.75,
+        },
+        { transform: "translate(0,0) scale(1) rotateY(360deg)" },
+      ],
+      { duration: time, easing: "cubic-bezier(.3,.7,.4,1)" },
+    );
+    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time * 0.4 });
+    let leaving = false;
+    o.onclick = () => {
+      if (leaving) return;
+      leaving = true;
+      const back = disc.animate([{ transform: "none" }, { transform: start }], {
+        duration: time * 0.6,
+        easing: "ease-in",
+        fill: "forwards",
+      });
+      o.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: time * 0.6,
+        fill: "forwards",
+      });
+      const end = () => {
+        o.remove();
+        el.style.visibility = "";
+        done();
+      };
+      if (time) back.onfinish = end;
+      else end();
+    };
+  }
+  function label(i) {
+    const d = pieces[i],
+      special = d.holo || d.k === 2,
+      el = scene.els[i],
+      box = el.getBoundingClientRect(),
+      root = $(".spill").getBoundingClientRect(),
+      tag = document.createElement("em");
+    tag.innerHTML = title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
+    tag.style.left = box.left + box.width / 2 - root.left + "px";
+    tag.style.top =
+      Math.min(box.bottom - root.top + 4, root.height - 40) + "px";
+    $(".tags").append(tag);
+    el.classList.add("shown");
+    if (special) el.classList.add("special");
+    if (++opened === pieces.length) {
+      hint.textContent = testing
+        ? "Fase de pruebas · sin espera de 24 h"
+        : "El próximo sobre llega en 24 h";
+      actions.forEach((b) => (b.hidden = false));
+    }
+  }
+  function pourOut() {
+    scene = pour(
+      $(".plane"),
+      pieces.map((d) => ({
+        kind: d.k,
+        r: types[d.k][0],
+        front: url(d),
+        back: backs[family(d.id)].src,
+        metal: d.k === 2,
+        holo: d.holo,
+      })),
+      {
+        instant: reduce.matches,
+        onImpact: (i, v) => sound(cue("hit", 0), Math.min(0.5, v / 40), 1.4),
+        // Whatever lands face up is revealed by the fall itself.
+        onFace: reveal,
+      },
+    );
+    hint.textContent = "Toca cada tazo para voltearlo";
+    scene.els.forEach((el, i) => {
+      el.onclick = () => {
+        if (!shown.has(i)) scene.hop(i);
+        else if (!lifted) {
+          lifted = true;
+          lift(i, () => {
+            lifted = false;
+            next();
+          });
+        }
+      };
+    });
+  }
+  function tear() {
+    if (packet.classList.contains("torn")) return;
+    packet.classList.add("torn");
     sound(cue("slide"), 0.5, 1.2);
     navigator.vibrate?.(15);
-    setTimeout(
-      () => {
-        $(".packet").hidden = true;
-        $(".cards").hidden = false;
-        $(".hint").textContent = "Voltea cada tazo";
-      },
-      reduce.matches ? 0 : 420,
-    );
+    hint.textContent = "";
+    const wait = reduce.matches ? 0 : 380;
+    setTimeout(() => packet.classList.add("pour"), wait);
+    setTimeout(pourOut, wait * 1.6);
+    setTimeout(() => (packet.hidden = true), wait * 2.6);
+  }
+  // Drag along the strip to rip it; a plain tap tears it too.
+  packet.onpointerdown = (e) => {
+    x0 = e.clientX;
+    packet.setPointerCapture(e.pointerId);
   };
-  panel.querySelectorAll(".card").forEach((el) => {
-    el.onclick = () => {
-      if (el.classList.contains("open")) return;
-      const d = pieces[+el.dataset.i],
-        special = d.holo || d.k === 2;
-      el.classList.add("open");
-      if (special) el.classList.add("special");
-      el.querySelector("em").innerHTML =
-        title(d) + (have.has(d.id) ? "" : "<strong>¡Nuevo!</strong>");
-      have.add(d.id);
-      if (special) {
-        sound(cue("hit", 2), 0.7, 0.85);
-        navigator.vibrate?.([20, 40, 30]);
-      } else sound(cue("hit", 0), 0.4, 1.3);
-      if (++open === pieces.length) {
-        $(".hint").textContent = testing
-          ? "Fase de pruebas · sin espera de 24 h"
-          : "El próximo sobre llega en 24 h";
-        actions.forEach((b) => (b.hidden = false));
-      }
-    };
-  });
+  packet.onpointermove = (e) => {
+    if (x0 == null) return;
+    const rip = Math.min(1, Math.abs(e.clientX - x0) / packet.offsetWidth);
+    packet.style.setProperty("--rip", rip);
+    if (rip > 0.55) {
+      x0 = null;
+      tear();
+    }
+  };
+  packet.onpointerup = packet.onpointercancel = (e) => {
+    if (x0 != null && Math.abs(e.clientX - x0) < 8) tear();
+    else packet.style.setProperty("--rip", 0);
+    x0 = null;
+  };
 }
 const shades = new Map();
 function silhouette(id) {

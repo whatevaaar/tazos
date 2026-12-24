@@ -603,6 +603,38 @@ test("sin volteo, la lectura dice qué cambiar", () => {
   );
 });
 
+test("en partida la lectura dice qué pasó, nunca cómo apuntar", () => {
+  for (const lever of [0.3, 0.85, 1.1, 1.3])
+    for (const t of [0.2, 0.75, 1.1])
+      for (const p of [0.3, 0.7, 0.9]) {
+        const said = describe({
+          who: "TÚ",
+          lever,
+          t,
+          p,
+          touched: true,
+          flipped: 0,
+          plain: true,
+        });
+        assert.equal(said, "TÚ · sin volteo");
+      }
+  assert.equal(
+    describe({
+      who: "LOLA",
+      t: 1,
+      p: 1,
+      touched: true,
+      flipped: 2,
+      plain: true,
+    }),
+    "LOLA · 2 volteados",
+  );
+  assert.equal(
+    describe({ who: "TÚ", t: 1, p: 1, touched: false, plain: true }),
+    "TÚ · no tocó la torre",
+  );
+});
+
 test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   const { fresh } = await import("./collection.js");
   const s = fresh(() => 0.4);
@@ -684,4 +716,31 @@ test("si nadie voltea, se juntan; el último solo regresa a su dueño", async ()
   assert.ok(!stranded(m) && !regroup(m));
   take(m, []);
   assert.ok(stranded(m));
+});
+
+test("el sobre vacía sus tazos al piso y un toque los voltea", async () => {
+  const { tumble, normal, ready } = await import("./physics.js");
+  await ready;
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let flipped = 0,
+    hops = 0;
+  for (let g = 0; g < 12; g++) {
+    const world = tumble([0, 1, 2], 2.9, 2.9, rand);
+    for (let i = 0; i < 240 * 5; i++) world.step();
+    for (const b of world.pieces) {
+      const q = b.translation();
+      assert.ok(Math.abs(q.x) < 3 && Math.abs(q.z) < 3 && q.y < 1, "dentro");
+    }
+    for (const b of world.pieces) {
+      if (Math.abs(normal(b)) < 0.8) continue;
+      const before = Math.sign(normal(b));
+      world.hop(b);
+      for (let i = 0; i < 240 * 3; i++) world.step();
+      hops++;
+      if (Math.sign(normal(b)) !== before) flipped++;
+    }
+    world.w.free();
+  }
+  assert.ok(flipped / hops >= 0.8, flipped + "/" + hops);
 });
