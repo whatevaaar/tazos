@@ -696,6 +696,7 @@ const launcher = () => state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   match?.turn ? { id: 1, k: 0 } : match ? launcher() : { id: kind, k: kind };
 function home() {
+  if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = true;
   match = state.active;
   if (match) {

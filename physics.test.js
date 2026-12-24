@@ -290,3 +290,30 @@ test("12 diseños únicos, el Yeti holográfico es excepcional", () => {
   assert.equal(sample(0, 0.007).holo, true);
   assert.equal(sample(0.5, 0.009).holo, true);
 });
+test("partida completa con Rapier y dos turnos, sin apilar ni duplicar", () => {
+  const s = fresh(),
+    m = (s.active = round(s.bag.slice(1, 4), [{}, {}, {}], true));
+  const g = lab(6);
+  let seed = 72;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 80 && g.pieces.length; i++) {
+    const coords = g.pieces.map((d) => d.translation());
+    const shot = g.shoot(0, ...(i ? cpu(coords, random) : [6, 0, 0.5]));
+    let j = 0;
+    for (; j < 1920; j++) {
+      g.advance();
+      if (j > 240 && still(shot) && g.pieces.every(still)) break;
+    }
+    assert.ok(j < 1920, "bloqueo " + i);
+    g.w.removeRigidBody(shot);
+    const ids = g.pieces.flatMap((d, k) => (normal(d) < 0 ? [k] : []));
+    take(m, ids);
+    for (const id of ids.reverse())
+      g.w.removeRigidBody(g.pieces.splice(id, 1)[0]);
+  }
+  assert.equal(m.table.length, 0);
+  assert.equal(m.won.flat().length, 6);
+  finish(s);
+  assert.ok(s.bag.length >= 5);
+  g.w.free();
+});
