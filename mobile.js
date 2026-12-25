@@ -373,7 +373,7 @@ try {
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
   await page.screenshot({ path: "abandono.png" });
-  // Canal 99: borrowed tazos, one revancha, then the signal cuts.
+  // Canal 99: borrowed tazos, one revancha per show, then the signal cuts.
   await tap("Menú principal");
   await tap("Jugar");
   await tap("Canal 99");

@@ -2814,9 +2814,9 @@ function tvGuide() {
       "<small>" +
       (!t
         ? "Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres."
-        : t.rematch
-          ? "Si pierdes un programa, tienes una revancha."
-          : "Ya usaste tu revancha: otra derrota y se corta la señal.") +
+        : tv.retry(t)
+          ? "Cada programa tiene su revancha: si pierdes, repites con la misma pila y abres tú."
+          : "Ya usaste la revancha de este programa: otra derrota y se corta la señal.") +
       "</small>",
     [
       [
@@ -2902,7 +2902,7 @@ function aired(m, outcome, quit = false) {
       quit ? "Te rendiste" : "Perdiste",
       score +
         quote +
-        "<small>Te queda una revancha en esta programación: la misma pila, y esta vez abres tú.</small>",
+        "<small>Este programa tiene revancha: la misma pila, y esta vez abres tú.</small>",
       [
         ["Revancha", bumper, "gold"],
         ["Salir · tu programación se guarda", home, "small"],
@@ -2915,7 +2915,7 @@ function aired(m, outcome, quit = false) {
     lenti(null, "off") +
       score +
       quote +
-      "<small>Dos derrotas: esta programación terminó sin premio.</small>",
+      "<small>Dos derrotas en el mismo programa: esta programación terminó sin premio.</small>",
     [
       ["Sintonizar otra vez", tvGuide, "gold"],
       ["Menú principal", home],
@@ -3127,8 +3127,8 @@ function pause() {
       "gold",
     ],
     [
-      state.canal.tour.rematch
-        ? "Rendirse · gastas tu revancha"
+      tv.retry(state.canal.tour)
+        ? "Rendirse · gastas la revancha"
         : "Rendirse · se corta la señal",
       () => {
         const m = match;

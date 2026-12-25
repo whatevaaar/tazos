@@ -1119,7 +1119,7 @@ test("Canal 99: Tito solo comenta lo que pasó", () => {
   }
 });
 
-test("Canal 99: una revancha por programación; la segunda derrota corta la señal", async () => {
+test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta la señal", async () => {
   const s = await freshState();
   assert.equal(tv.lose(s), "off", "sin programación no hay revancha");
   const t = tv.tune(s, 3);
@@ -1146,7 +1146,11 @@ test("Canal 99: una revancha por programación; la segunda derrota corta la señ
     next.some((m) => m.turn === 1),
     "el siguiente programa sí sortea",
   );
+  // Each show has its own revancha: a loss in the next one still gets one.
   t.at = 0;
+  assert.ok(!tv.retry(t), "Pancho ya gastó la suya");
+  assert.equal(tv.lose({ canal: { tour: { ...t, at: 1 } } }), "rematch");
+  // A second loss in the same show cuts the signal.
   assert.equal(tv.lose(s), "off");
   assert.equal(s.canal.tour, null);
   // A new schedule, a new revancha; winning moves on to Tito.

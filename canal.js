@@ -35,6 +35,11 @@ export const GROUPS = [
   ["mandibula", "rocco", "profesor", "gallo"],
 ];
 export const TOUR = ["pancho", "tito"];
+// Styles are tuned on the real physics (`npm run balance`, «Canal 99»): a
+// player who aims at the lip but is unsure of force and tilt wins about half
+// of each episode, a bit more in the morning block, a bit less against Tito.
+// Before, every host but Pancho out-threw Lola and the run was nearly
+// unwinnable.
 
 export const shows = {
   pancho: {
@@ -46,7 +51,7 @@ export const shows = {
     rule: "Pancho siempre tira con todo. Piensa dónde van a quedar los sueltos.",
     discs: 9,
     // Full power, wild aim: the scatter comes from the throw, not from luck.
-    style: { aim: 0.55, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
+    style: { aim: 0.65, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
     lines: {
       start: ["¡Yo me encargo!", "¡Ningún cartero me detiene!"],
       throw: ["¡Ahí va el cañonazo!", "¡Con todo!", "¡Orejas arriba!"],
@@ -67,7 +72,7 @@ export const shows = {
     quote: "¡Era mi turno, animal!",
     rule: "Dos torres. Mugre y Pelusa se turnan y cada uno va por los de su torre: déjale al que sigue el tiro incómodo.",
     discs: 8,
-    style: { aim: 0.4, power: [0.55, 0.8], tilt: [0.45, 1] },
+    style: { aim: 0.8, power: [0.55, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Era mi turno, animal!", "Pelusa, no estornudes."],
       throw: ["¡Me toca a mí!", "¡Quítate, cucaracha!"],
@@ -86,7 +91,7 @@ export const shows = {
     quote: "¡Por el poder de faltar a matemáticas!",
     rule: "Cada dos rondas cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
-    style: { aim: 0.35, power: [0.5, 0.8], tilt: [0.45, 1] },
+    style: { aim: 0.8, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Por el poder de faltar a matemáticas!", "¡Transformación!"],
       throw: ["¡Rayo de recreo!", "¡Polvo de gis lunar!"],
@@ -107,7 +112,7 @@ export const shows = {
     rule: "Tres tazos traen escudo. El primer golpe directo lo rompe y ese tazo no cuenta en ese tiro.",
     discs: 7,
     shields: 3,
-    style: { aim: 0.35, power: [0.7, 0.9], tilt: [0.4, 0.9] },
+    style: { aim: 0.72, power: [0.7, 0.9], tilt: [0.4, 0.9] },
     lines: {
       start: ["¡A morder el pavimento!", "¡Escudos arriba, marineros!"],
       throw: ["¡Mordida de acero!", "¡Al ataque!"],
@@ -127,7 +132,7 @@ export const shows = {
     rule: "Hay dos paredes. Si tu lanzador rebota en una antes de tocar un tazo, lo que voltees vale doble.",
     discs: 7,
     walls: true,
-    style: { aim: 0.4, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    style: { aim: 0.65, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
       start: ["¿Un tiro normal? Qué oso, carnal.", "¡A rodar!"],
       throw: ["¡Kickflip!", "¡Desde la pared, carnal!"],
@@ -147,7 +152,7 @@ export const shows = {
     rule: "Cada ronda marca un tazo. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto.",
     discs: 7,
     copies: 3,
-    style: { aim: 0.3, power: [0.55, 0.75], tilt: [0.5, 0.95] },
+    style: { aim: 0.62, power: [0.55, 0.75], tilt: [0.5, 0.95] },
     lines: {
       start: ["¡Estadísticamente insignificante!", "Casimiro, ¡calcula!"],
       throw: ["Ángulo de 37 grados…", "¡Según mis cálculos!"],
@@ -166,7 +171,7 @@ export const shows = {
     quote: "¡Todavía me queda el 97 % de mi poder!",
     rule: "En vez de tirar puedes cargar (gasta un tiro). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando.",
     discs: 7,
-    style: { aim: 0.35, power: [0.6, 0.85], tilt: [0.45, 0.95] },
+    style: { aim: 0.7, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
       start: ["¡Todavía me queda el 97 % de mi poder!", "¡Kikirikí-ZETA!"],
       throw: ["¡Ultra picotazo!", "¡Plumas de fuego!"],
@@ -186,7 +191,7 @@ export const shows = {
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
     rule: "Tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
     discs: 7,
-    style: { aim: 0.3, power: [0.6, 0.74], tilt: [0.55, 0.9] },
+    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],
@@ -243,7 +248,6 @@ export function tune(s, seed) {
     seed: seed | 0,
     eps: [...eps, "tito"],
     at: 0,
-    rematch: true,
   };
   return c.tour;
 }
@@ -627,12 +631,14 @@ export function advance(s) {
   t.at++;
   return t.at < t.eps.length ? showing(t) : null;
 }
-// A loss spends the one revancha of the schedule; a second one ends it.
+// Every show has its own revancha: five in a row with one spare for the
+// whole schedule ended almost every run. Has the show on now still got it?
+export const retry = (t) => !!t && t.again !== t.at;
+// A loss spends the show's revancha; a second loss in the same show ends it.
 export function lose(s) {
   const c = canalOf(s),
     t = c.tour;
-  if (t?.rematch) {
-    t.rematch = false;
+  if (retry(t)) {
     // The show the revancha is for: there, you open.
     t.again = t.at;
     return "rematch";
