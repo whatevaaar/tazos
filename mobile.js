@@ -113,6 +113,7 @@ try {
   await page.locator("#home").tap();
   // First visit: the warm-up leads the menu.
   assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
+  await page.getByText("Jugar", { exact: true }).tap();
   await page.getByText("De a devis", { exact: true }).tap();
   // A real stake never starts filled in.
   assert.ok(await page.locator(".gold").isDisabled());
@@ -240,6 +241,7 @@ try {
   const chosen = await read();
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
+  await tap("Jugar");
   await tap("De a mentís");
   // Practice comes ready: one tap to play.
   assert.ok(await page.locator(".gold").isEnabled());
@@ -285,6 +287,7 @@ try {
   await myTurn();
   while (!(await read()).active) {
     await tap("Menú principal");
+    await tap("Jugar");
     await tap("De a mentís");
     await page.getByText(/^Jugar con /).tap();
     await myTurn();
@@ -316,6 +319,7 @@ try {
   assert.equal((await read()).active, null);
   assert.equal((await read()).bag.length, 11);
   // Reta: two names, a table from your collection, nobody wins tazos.
+  await tap("Jugar");
   await tap("Reta con un amigo");
   await page.locator("#two").fill("Beto");
   await tap("¡A jugar!");
@@ -328,6 +332,7 @@ try {
   await tap("Abandonar");
   assert.equal((await read()).bag.length, 11);
   // De a devis: the stake is sealed by holding, and quitting says what it cost.
+  await tap("Jugar");
   await tap("De a devis");
   for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
   await page.getByText(/^Jugar con /).tap();

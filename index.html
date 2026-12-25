@@ -801,6 +801,67 @@
         pointer-events: none;
         min-height: 60px;
       }
+      /* Menu: one big play, album and pack as objects. */
+      section > button.play {
+        min-height: clamp(58px, 9vh, 76px);
+        font-size: clamp(22px, 3.6vh, 30px);
+      }
+      .tiles {
+        display: flex;
+        gap: 8px;
+        margin: 5px auto;
+      }
+      .tiles button {
+        flex: 1;
+        margin: 0;
+        min-height: clamp(52px, 8vh, 68px);
+        white-space: normal;
+        line-height: 1.15;
+      }
+      .tiles .ready {
+        animation: glow 1.6s ease-in-out infinite alternate;
+      }
+      @keyframes glow {
+        to {
+          box-shadow:
+            0 4px #0c1816,
+            0 0 18px #ffd34daa;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .tiles .ready {
+          animation: none;
+          box-shadow:
+            0 4px #0c1816,
+            0 0 14px #ffd34d88;
+        }
+      }
+      section > button.small {
+        min-height: 44px;
+        font-size: 14px;
+        background: none;
+        color: #fff4d5;
+        border: 2px solid #fff4d544;
+        box-shadow: none;
+      }
+      section > button[data-note]::after {
+        content: attr(data-note);
+        display: block;
+        font:
+          600 13px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0;
+        opacity: 0.75;
+      }
+      section > button[data-note] {
+        min-height: 66px;
+      }
+      .caption {
+        margin-top: -2vh !important;
+      }
+      output .on {
+        color: #ffd34d;
+      }
       #piles .me {
         left: 5%;
         bottom: max(2.5%, env(safe-area-inset-bottom));
@@ -1305,16 +1366,17 @@
           rotate: 1turn;
         }
       }
+      /* Left of the rival's pile, so it never covers it. */
       #say {
         position: absolute;
-        right: 5%;
-        top: 29%;
-        max-width: 62%;
+        left: 5%;
+        top: 21%;
+        max-width: 55%;
         padding: 7px 11px;
         background: #fff4d5;
         color: #17211e;
         border: 2px solid #17211e;
-        border-radius: 12px 12px 2px 12px;
+        border-radius: 12px 2px 12px 12px;
         box-shadow: 3px 3px 0 #be5925;
         font:
           600 13px/1.3 "Barlow Condensed",
