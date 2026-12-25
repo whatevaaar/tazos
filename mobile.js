@@ -2,6 +2,18 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members } from "./collection.js";
+import { episode } from "./canal.js";
+// Profesor Desastre on its last shot, three copies on the table, 0–0.
+const tied = () => {
+  const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
+  m.turn = 0;
+  m.canal.shots = 11;
+  m.canal.turns = 1;
+  m.canal.copies = 3;
+  m.table = m.table.map((d) => ({ ...d, mark: false }));
+  for (const d of m.table.slice(0, 3)) m.table.push({ ...d, copy: true });
+  return m;
+};
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -384,13 +396,55 @@ try {
   await tap("Revancha");
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  // The revancha is the same episode: same pile, same volado.
+  // The revancha is the same pile, and you open it.
   assert.deepEqual((await read()).active.table, ep.table);
+  assert.equal((await read()).active.turn, 0);
+  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.getByText("Se cortó la señal").waitFor();
   assert.equal((await read()).canal.tour, null);
   assert.equal((await read()).bag.length, owned);
+  // Profesor Desastre: a tie with copies on the table becomes a smaller pile
+  // for the tiebreak; the pieces still on screen must not lose their faces.
+  await page.evaluate((m) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = {
+      id: 99,
+      seed: 5,
+      eps: ["profesor", "tito"],
+      at: 0,
+      rematch: true,
+    };
+    s.active = m;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, tied());
+  await page.reload();
+  await page.waitForFunction(
+    () => /Tu turno/.test(document.querySelector("p").textContent),
+    null,
+    { timeout: 15000 },
+  );
+  // A throw far to the side: a miss, and 0–0 after the twelfth shot.
+  const { width: vw, height: vh } = page.viewportSize();
+  await touch("touchStart", vw / 2, vh * 0.74);
+  await touch("touchMove", vw * 0.72, vh * 0.62);
+  await touch("touchMove", vw * 0.9, vh * 0.5);
+  await touch("touchEnd");
+  await page.waitForFunction(
+    () => JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.duel,
+    null,
+    { timeout: 30000 },
+  );
+  await page.waitForFunction(
+    () => /Desempate/.test(document.querySelector("p").textContent),
+    null,
+    { timeout: 10000 },
+  );
+  assert.equal((await read()).active.table.length, 7);
+  await page.locator("#home").tap();
+  await page.getByText(/^Rendirse/).tap();
+  await page.waitForTimeout(400);
   // A prize decided but never opened waits in its bag, even after a reload.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
