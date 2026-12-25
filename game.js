@@ -120,6 +120,22 @@ function feedback(event, impulse, k, at) {
   // The launcher's first contact, even while replaying a shot after a reload.
   if (event === "strike" && match?.canal)
     tv.struck(match, game.pieces.indexOf(at));
+  if (event === "hit" && match?.canal) {
+    tv.touch(match);
+    const blast = tv.blast(match);
+    if (blast) {
+      match.canal.armed = 0;
+      for (const b of game.pieces) {
+        const p = b.translation(),
+          dx = p.x - at.x,
+          dz = p.z - at.z,
+          d = Math.hypot(dx, dz);
+        if (d > blast.r) continue;
+        const f = (blast.s * (1 - d / blast.r)) / Math.max(d, 0.3);
+        b.applyImpulse({ x: dx * f, y: blast.s * 0.5, z: dz * f }, true);
+      }
+    }
+  }
   if (quiet) return;
   if (event === "strike") {
     lastLever = k;
@@ -233,7 +249,17 @@ let yaw = 0,
 import { still } from "./flight.js";
 import { pour, spot } from "./pack.js";
 let held;
-import { lab, ready, dt, types, normal, TILT, FORCE, RING } from "./physics.js";
+import {
+  lab,
+  ready,
+  dt,
+  types,
+  normal,
+  TILT,
+  FORCE,
+  RING,
+  WALL,
+} from "./physics.js";
 import {
   offer as installable,
   prompt as installPrompt,
@@ -352,6 +378,18 @@ const wobble = Array.from({ length: 2 }, () =>
 );
 function circle() {
   c.save();
+  if (match?.canal && tv.shows[match.canal.ep].walls) {
+    c.strokeStyle = "#ffd34dcc";
+    c.lineWidth = 6;
+    for (const z of [-WALL, WALL]) {
+      const [ax, ay] = project({ x: -3.4, y: 0, z }),
+        [bx, by] = project({ x: 3.4, y: 0, z });
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(bx, by);
+      c.stroke();
+    }
+  }
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -550,7 +588,13 @@ function status() {
     const c = match.canal,
       t = c?.tito,
       score = (i) =>
-        c?.duel ? (c.duel.got[i] ?? "–") : t ? t.pts[i] : match.won[i].length,
+        c?.duel
+          ? (c.duel.got[i] ?? "–")
+          : t
+            ? t.pts[i]
+            : c
+              ? tv.score(match, i)
+              : match.won[i].length,
       side = (i) =>
         '<span class="' +
         (match.turn === i ? "on" : "") +
@@ -581,7 +625,17 @@ function status() {
               Math.min(c.shots + 1, tv.SHOTS) +
               "/" +
               tv.SHOTS +
-              (c.copies != null ? " · COPIAS " + c.copies + "/3" : ""));
+              (c.copies != null ? " · COPIAS " + c.copies + "/3" : "") +
+              (tv.girl(match) >= 0
+                ? "<br>" +
+                  tv.girls[tv.girl(match)].name.toUpperCase() +
+                  ": " +
+                  tv.girls[tv.girl(match)].note.toUpperCase()
+                : "") +
+              (c.charge
+                ? "<br>CARGA ⚡ " + c.charge[0] + " · " + c.charge[1]
+                : "") +
+              (c.bonus ? " · REBOTE ×2" : ""));
     piles();
     return;
   }
@@ -603,14 +657,7 @@ function reset() {
   drag = target = null;
   held = null;
   game?.w.free();
-  game = match
-    ? lab(
-        match.table.length,
-        match.table.map((d) => d.k),
-        feedback,
-        match.positions ? undefined : tv.spots(match),
-      )
-    : lab(5, [1, 0, 2, 0, 0], feedback);
+  game = match ? arena() : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
   lastShot = lastHit = null;
@@ -625,17 +672,24 @@ function reset() {
   coach();
   render();
 }
+// A match's world: Canal 99 adds Rocco's walls and Lola's lighter gravity.
+function arena() {
+  const g = lab(
+    match.table.length,
+    match.table.map((d) => d.k),
+    feedback,
+    match.positions ? undefined : tv.spots(match),
+    !!tv.shows[match.canal?.ep]?.walls,
+  );
+  if (match.canal) g.w.gravity = { x: 0, y: -70 * tv.gravity(match), z: 0 };
+  return g;
+}
 // Matches rebuild the world from the saved snapshot before every shot, so a
 // committed shot replays to the same result after a reload.
 function rebuild() {
   game.w.free();
   held = null;
-  game = lab(
-    match.table.length,
-    match.table.map((d) => d.k),
-    feedback,
-    match.positions ? undefined : tv.spots(match),
-  );
+  game = arena();
   const zero = { x: 0, y: 0, z: 0 };
   match.positions?.forEach(({ p, q }, i) => {
     const b = game.pieces[i];
@@ -668,6 +722,18 @@ function fire(o) {
 // One fixed step; true once the shot and every piece are at rest.
 function step() {
   game.advance();
+  if (match?.canal) {
+    for (const side of game.sides)
+      game.w.contactPair(side, shot.collider(0), (f) =>
+        f.numSolverContacts() ? tv.bank(match) : 0,
+      );
+    for (const b of game.pieces) {
+      const v = b.linvel(),
+        p = b.translation(),
+        f = Math.hypot(v.x, v.z) > 0.5 && tv.pull(match, p.x, p.z);
+      if (f) b.applyImpulse(f, true);
+    }
+  }
   elapsed += dt;
   flight += dt;
   if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
@@ -938,6 +1004,7 @@ function launch(x, z, p, a, tilt) {
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
   coach();
   if (match) {
+    if (match.canal) tv.arm(match);
     match.pending = params;
     save();
     rebuild();
@@ -1028,7 +1095,7 @@ Promise.all([
     if (state.quiet) sfx(false);
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
-    $("#stack").onclick = propose;
+    $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -2380,16 +2447,23 @@ function turnReady() {
     q: b.rotation(),
   }));
   match.pending = null;
+  if (match.canal) tv.keep(match);
   save();
 
   status();
   // Canal 99 never restacks: its piles come and go with the show's rules.
+  // On Ultra Gallo Z the same button charges instead of restacking.
+  const power = !!match.canal && !match.turn && tv.canCharge(match);
+  $("#stack").textContent = power
+    ? "Cargar ⚡ " + match.canal.charge[0] + "/2"
+    : "Proponer torre";
   $("#stack").hidden =
-    !!match.duo ||
-    !!match.canal ||
-    !!match.declined ||
-    !!match.turn ||
-    match.table.length < 2;
+    !power &&
+    (!!match.duo ||
+      !!match.canal ||
+      !!match.declined ||
+      !!match.turn ||
+      match.table.length < 2);
   $("p").textContent = match.duo
     ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
     : match.turn
@@ -2405,6 +2479,7 @@ function turnReady() {
         r: types[b.kind][0],
       }));
       if (!match.canal) return launch(...cpu(coords, Math.random, foe()));
+      if (tv.wantsCharge(match, game.pieces.length)) return powerUp();
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
       const plan = tv.hostThrow(match, coords, yaw);
@@ -2523,6 +2598,8 @@ function onAir(who, n, flown) {
     wait = 300 + 180 * flown + 900;
   status();
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
+  if (next === "go" && m.turn !== who && tv.canRewind(m, who))
+    return who ? vicky(m, 1) : offerVicky(m);
   if (next === "go") {
     turnReady();
     if (n && m.turn === who)
@@ -2578,6 +2655,48 @@ function copy(m, n, who) {
       ? "¡El duplicador hizo una copia!"
       : "El duplicador falló: no hay espacio") +
     (n && m.turn === who ? " · +" + n : "");
+}
+// Ultra Gallo Z: give up this shot to store power.
+function powerUp() {
+  if (!match?.canal || shot || airing || !tv.canCharge(match)) return;
+  const who = match.turn;
+  tv.charge(match);
+  save();
+  if (who) say("charge");
+  turnReady();
+  $("p").textContent =
+    (who ? foe().name + " cargó" : "Cargaste") +
+    " ⚡ " +
+    match.canal.charge[who] +
+    "/2 · " +
+    $("p").textContent;
+}
+// Vicky: the shot is undone, table and all, and thrown again.
+function vicky(m, who) {
+  tv.rewind(m, who);
+  save();
+  board();
+  if (who) say("vicky");
+  $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
+}
+function offerVicky(m) {
+  asking = true;
+  const el = $("#ask"),
+    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
+    before = [text, yes, no].map((e) => e.textContent);
+  text.textContent = "Vicky: ¿repites tu tiro? Se borra lo que pasó";
+  yes.textContent = "Repetir";
+  no.textContent = "Así se queda";
+  el.hidden = false;
+  answer = (again) => {
+    answer = null;
+    el.hidden = true;
+    asking = false;
+    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
+    if (again) return vicky(m, 0);
+    // Declining does not spend her: she may offer again this window.
+    turnReady();
+  };
 }
 function onAirNote(m) {
   const c = m.canal,

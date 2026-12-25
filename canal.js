@@ -62,6 +62,26 @@ export const shows = {
       lose: ["Esto pasa por compartir marcador."],
     },
   },
+  chicas: {
+    id: 50,
+    hour: "08:00",
+    name: "Chicas del Apocalipsis",
+    host: "Lola",
+    quote: "¡Por el poder de faltar a matemáticas!",
+    rule: "Cada dos rondas cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    discs: 7,
+    style: { aim: 0.35, power: [0.5, 0.8], tilt: [0.45, 1] },
+    lines: {
+      start: ["¡Por el poder de faltar a matemáticas!", "¡Transformación!"],
+      throw: ["¡Rayo de recreo!", "¡Polvo de gis lunar!"],
+      capture: ["¡Victoria escolar!", "¡Eso fue de diez!"],
+      miss: ["¡Ay, se me corrió el delineador!", "¡Fue la profe!"],
+      yours: ["¡Qué tramposa!", "¡Eso no se vale en el recreo!"],
+      win: ["¡El apocalipsis puede esperar!"],
+      lose: ["Mañana hay examen… y revancha."],
+      vicky: ["¡Vicky, otra vez!", "¡Eso no pasó!"],
+    },
+  },
   mandibula: {
     id: 51,
     hour: "08:30",
@@ -82,6 +102,26 @@ export const shows = {
       lose: ["¡Me retiro a la base submarina!"],
     },
   },
+  rocco: {
+    id: 52,
+    hour: "09:00",
+    name: "Rocco de Barrio Bestial",
+    host: "Rocco",
+    quote: "¿Un tiro normal? Qué oso, carnal.",
+    rule: "Hay dos paredes. Si tu lanzador rebota en una antes de tocar un tazo, lo que voltees vale doble.",
+    discs: 7,
+    walls: true,
+    style: { aim: 0.4, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    lines: {
+      start: ["¿Un tiro normal? Qué oso, carnal.", "¡A rodar!"],
+      throw: ["¡Kickflip!", "¡Desde la pared, carnal!"],
+      capture: ["¡Rifado!", "¡Eso es estilo!"],
+      miss: ["Se me fue la tabla.", "Le faltó flow."],
+      yours: ["Nada mal, morro.", "¡Ese tiro tiene barrio!"],
+      win: ["¡El barrio manda!"],
+      lose: ["Me la rifo mañana."],
+    },
+  },
   profesor: {
     id: 53,
     hour: "09:30",
@@ -100,6 +140,26 @@ export const shows = {
       yours: ["¡Una anomalía!", "Eso no estaba en el modelo."],
       win: ["¡La ciencia triunfa!"],
       lose: ["Repetiremos el experimento."],
+    },
+  },
+  gallo: {
+    id: 54,
+    hour: "10:00",
+    name: "Ultra Gallo Z",
+    host: "Gallo",
+    quote: "¡Todavía me queda el 97 % de mi poder!",
+    rule: "En vez de tirar puedes cargar (gasta un tiro). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando.",
+    discs: 7,
+    style: { aim: 0.35, power: [0.6, 0.85], tilt: [0.45, 0.95] },
+    lines: {
+      start: ["¡Todavía me queda el 97 % de mi poder!", "¡Kikirikí-ZETA!"],
+      throw: ["¡Ultra picotazo!", "¡Plumas de fuego!"],
+      capture: ["¡Mi hermano estaría orgulloso!", "¡Poder máximo!"],
+      miss: ["Era solo el 3 % de mi poder.", "¡Entrenaré más!"],
+      yours: ["¡Tienes poder oculto!", "¡Un rival digno!"],
+      win: ["¡Hermano, voy por ti!"],
+      lose: ["¡Volveré más fuerte, al 100 %!"],
+      charge: ["¡Cargando poder!", "¡Aaaaah!"],
     },
   },
   tito: {
@@ -206,6 +266,11 @@ export function episode(t) {
       sides: [],
       ...(ep === "mugre" ? { mp: 0 } : {}),
       ...(ep === "profesor" ? { turns: 0, copies: 0 } : {}),
+      ...(ep === "chicas"
+        ? { turns: 0, used: [-1, -1], undo: [null, null] }
+        : {}),
+      ...(ep === "rocco" ? { bonus: [0, 0] } : {}),
+      ...(ep === "gallo" ? { charge: [0, 0], armed: 0 } : {}),
       ...(ep === "tito"
         ? { tito: { manga: 0, shots: [0, 0], pts: [0, 0], mangas: [0, 0] } }
         : {}),
@@ -278,9 +343,17 @@ export function resolve(m, who, n) {
   c.shots++;
   // Mugre and Pelusa swap after each of their throws, repeats included.
   if (c.mp != null && who === 1) c.mp = 1 - c.mp;
-  if (c.turns != null && m.turn !== who) round(m);
+  if (c.turns != null && m.turn !== who) {
+    c.turns++;
+    if (c.ep === "profesor") round(m);
+  }
+  // Rocco: a bank shot doubles what it flipped.
+  if (c.bonus && c.bank) c.bonus[who] += n;
+  if (c.ep === "rocco") c.bank = c.touched = false;
+  if (c.ep === "gallo") c.armed = 0;
   if (m.table.length && c.shots < SHOTS) return "go";
-  const [a, b] = m.won.map((w) => w.length);
+  const a = score(m, 0),
+    b = score(m, 1);
   return a === b ? tie(m) : decide(m, a > b ? 0 : 1);
 }
 // Profesor Desastre: a round closes every second change of turn. A marked
@@ -288,7 +361,7 @@ export function resolve(m, who, n) {
 // new original is marked.
 function round(m) {
   const c = m.canal;
-  if (++c.turns % 2) return;
+  if (c.turns % 2) return;
   const marked = m.table.findIndex((d) => d.mark);
   if (marked >= 0) {
     if (c.copies < shows.profesor.copies) {
@@ -344,6 +417,87 @@ export function spare(m, ids) {
   m.table[b].shield = false;
   return { ids: ids.filter((i) => i !== b), back: ids.includes(b) ? b : null };
 }
+// Points: flips, plus Rocco's doubles.
+export const score = (m, i) => m.won[i].length + (m.canal.bonus?.[i] ?? 0);
+
+// Chicas del Apocalipsis: who rules now, swapping every two full rounds.
+export const girls = [
+  { name: "Lola", note: "gravedad al 75 %" },
+  { name: "Vicky", note: "cada lado puede repetir un tiro" },
+  { name: "Nina", note: "los tazos se jalan al centro" },
+];
+export const girl = (m) =>
+  m.canal.ep === "chicas" ? Math.floor(m.canal.turns / 4) % 3 : -1;
+export const gravity = (m) => (girl(m) === 0 ? 0.75 : 1);
+// Nina's pull on a moving piece at (x, z): toward the centre, gentle.
+export const pull = (m, x, z) =>
+  girl(m) === 2 ? { x: -x * 0.012, y: 0, z: -z * 0.012 } : null;
+const windowOf = (m) => Math.floor(m.canal.turns / 4);
+// Vicky: the table just before a side's shot, to bring back once per window.
+export function keep(m) {
+  const c = m.canal;
+  if (girl(m) !== 1) return;
+  const { undo, ...rest } = c;
+  undo[m.turn] = JSON.parse(JSON.stringify({ ...m, canal: rest }));
+}
+export const canRewind = (m, who) =>
+  girl(m) === 1 &&
+  m.canal.used[who] !== windowOf(m) &&
+  m.canal.undo[who]?.canal.turns != null &&
+  Math.floor(m.canal.undo[who].canal.turns / 4) === windowOf(m);
+// Undo a side's last shot entirely: table, score, turn and shot count.
+export function rewind(m, who) {
+  const c = m.canal,
+    win = windowOf(m),
+    used = [...c.used],
+    snap = c.undo[who];
+  for (const k of Object.keys(m)) delete m[k];
+  Object.assign(m, snap);
+  used[who] = win;
+  m.canal.used = used;
+  m.canal.undo = [null, null];
+}
+
+// Rocco: the launcher touched a wall; it counts only before any tazo.
+export function bank(m) {
+  if (!m.canal.touched) m.canal.bank = true;
+}
+export function touch(m) {
+  if (m.canal.ep === "rocco") m.canal.touched = true;
+}
+
+// Ultra Gallo Z: give up a shot to store power, two levels at most, never on
+// the last action.
+export const canCharge = (m) =>
+  m.canal.ep === "gallo" &&
+  !m.canal.duel &&
+  m.canal.charge[m.turn] < 2 &&
+  m.canal.shots < SHOTS - 1;
+export function charge(m) {
+  const c = m.canal;
+  c.charge[m.turn]++;
+  c.shots++;
+  m.turn = 1 - m.turn;
+}
+// The next shot takes all of it, hit or miss.
+export function arm(m) {
+  const c = m.canal;
+  if (c.ep !== "gallo") return;
+  c.armed = c.duel ? 0 : c.charge[m.turn];
+  c.charge[m.turn] = 0;
+}
+// The blast at the first contact: reach and push by level.
+export const blast = (m) =>
+  m.canal.armed
+    ? [null, { r: 1.7, s: 5 }, { r: 2.6, s: 7 }][m.canal.armed]
+    : null;
+// The rival charges now and then while the pile still stands tall.
+export const wantsCharge = (m, tall) =>
+  canCharge(m) &&
+  m.canal.charge[1] === 0 &&
+  tall >= 4 &&
+  draw(m.canal.box) < 0.35;
+
 // One shot a side on identical piles until someone flips more.
 function tie(m) {
   m.canal.duel = { got: [null, null] };
@@ -385,7 +539,9 @@ export function host(m) {
   const show = shows[m.canal.ep],
     zapping = m.canal.tito?.manga === 1 && !m.canal.duel;
   return {
-    name: show.hosts?.[m.canal.mp] ?? show.host,
+    name:
+      show.hosts?.[m.canal.mp] ??
+      (m.canal.ep === "chicas" ? girls[girl(m)].name : show.host),
     launcher: { id: show.id, k: 0 },
     ...(zapping ? shows.pancho.style : show.style),
   };
