@@ -866,6 +866,32 @@ test("Canal 99: sus tazos nunca salen en sobres ni en la bolsa de un rival", asy
   assert.ok(fresh().bag.every((d) => !exclusive(d.id)));
 });
 
+test("Canal 99: el lenticular cambia de toma con la inclinación real del tazo", () => {
+  const about = (axis, deg) => {
+    const h = (deg * Math.PI) / 360;
+    return { x: 0, y: 0, z: 0, [axis]: Math.sin(h), w: Math.cos(h) };
+  };
+  // Flat, however it is turned: take A.
+  assert.equal(tv.lens({ x: 0, y: 0, z: 0, w: 1 }), 0);
+  assert.equal(tv.lens(about("y", 70)), 0);
+  assert.equal(tv.lens(about("x", 3)), 0);
+  // A little tilt starts the stripes; on its edge it is all take B.
+  const some = tv.lens(about("z", 10));
+  assert.ok(some > 0 && some < tv.LENS, "a medio cambio: " + some);
+  for (const axis of ["x", "z"]) {
+    assert.equal(tv.lens(about(axis, 30)), tv.LENS);
+    assert.equal(tv.lens(about(axis, -30)), tv.LENS);
+    assert.equal(tv.lens(about(axis, 90)), tv.LENS);
+  }
+  // It only grows with the tilt.
+  let last = 0;
+  for (let deg = 0; deg <= 40; deg += 2) {
+    const k = tv.lens(about("x", deg));
+    assert.ok(k >= last);
+    last = k;
+  }
+});
+
 test("Canal 99: la programación fija pila y volado", () => {
   const a = onAir("pancho", 99),
     b = onAir("pancho", 99);
