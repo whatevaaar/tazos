@@ -1,13 +1,17 @@
 import { discs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded } from "./art.js";
-const art = (d) => d.id + (d.holo ? 100 : 0);
+// Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower).
+const mark = (d) =>
+  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : 0;
+const art = (d) => d.id + (d.holo ? 100 : 0) + 1000 * mark(d);
 const images = new Map();
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
   const c = v.getContext("2d"),
-    i = key % 100;
+    i = key % 100,
+    badge = Math.floor(key / 1000);
   c.beginPath();
   c.arc(192, 192, 192, 0, 7);
   c.clip();
@@ -25,7 +29,8 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (key >= 100) {
+  if (badge) stamp(c, badge);
+  if (key % 1000 >= 100) {
     const g = c.createLinearGradient(0, 0, 384, 250);
     ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
       g.addColorStop(i / 4, v),
@@ -36,6 +41,60 @@ function artwork(key) {
   }
   images.set(key, v);
   return v;
+}
+// Canal 99 marks, readable from above at a glance.
+function stamp(c, badge) {
+  c.save();
+  if (badge === 1) {
+    // Chrome shield: a steel wash and a heavy rim.
+    const g = c.createLinearGradient(0, 0, 384, 384);
+    ["#ffffffaa", "#7d8b9766", "#f5f8fbaa", "#5f6b7666"].forEach((v, i) =>
+      g.addColorStop(i / 3, v),
+    );
+    c.fillStyle = g;
+    c.fillRect(0, 0, 384, 384);
+    c.lineWidth = 34;
+    c.strokeStyle = "#cfd8e0";
+    c.beginPath();
+    c.arc(192, 192, 175, 0, 7);
+    c.stroke();
+  } else {
+    const color = ["#e2552b", "#6bd34d", "#ff7ad9"][badge - 2];
+    c.lineWidth = 26;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(192, 192, 178, 0, 7);
+    c.stroke();
+    c.fillStyle = color;
+    c.strokeStyle = "#16130f";
+    c.lineWidth = 8;
+    c.beginPath();
+    if (badge === 2) {
+      // The professor's target: a crosshair.
+      c.arc(192, 192, 46, 0, 7);
+      c.moveTo(192, 110);
+      c.lineTo(192, 274);
+      c.moveTo(110, 192);
+      c.lineTo(274, 192);
+      c.lineWidth = 14;
+      c.strokeStyle = color;
+      c.stroke();
+    } else if (badge === 3) {
+      // Mugre: a triangle on top.
+      c.moveTo(192, 8);
+      c.lineTo(232, 70);
+      c.lineTo(152, 70);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else {
+      // Pelusa: a dot on top.
+      c.arc(192, 44, 34, 0, 7);
+      c.fill();
+      c.stroke();
+    }
+  }
+  c.restore();
 }
 function paint(c, i) {
   c.drawImage(artwork(i), 0, 0);
@@ -58,6 +117,9 @@ let quiet = false,
   lastStruck = null,
   slow = 0;
 function feedback(event, impulse, k, at) {
+  // The launcher's first contact, even while replaying a shot after a reload.
+  if (event === "strike" && match?.canal)
+    tv.struck(match, game.pieces.indexOf(at));
   if (quiet) return;
   if (event === "strike") {
     lastLever = k;
@@ -515,7 +577,11 @@ function status() {
               t.mangas[0] +
               "–" +
               t.mangas[1]
-            : "TIRO " + Math.min(c.shots + 1, tv.SHOTS) + "/" + tv.SHOTS);
+            : "TIRO " +
+              Math.min(c.shots + 1, tv.SHOTS) +
+              "/" +
+              tv.SHOTS +
+              (c.copies != null ? " · COPIAS " + c.copies + "/3" : ""));
     piles();
     return;
   }
@@ -542,6 +608,7 @@ function reset() {
         match.table.length,
         match.table.map((d) => d.k),
         feedback,
+        match.positions ? undefined : tv.spots(match),
       )
     : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
@@ -567,6 +634,7 @@ function rebuild() {
     match.table.length,
     match.table.map((d) => d.k),
     feedback,
+    match.positions ? undefined : tv.spots(match),
   );
   const zero = { x: 0, y: 0, z: 0 };
   match.positions?.forEach(({ p, q }, i) => {
@@ -2346,15 +2414,25 @@ function turnReady() {
         r: types[b.kind][0],
       }));
       if (!match.canal) return launch(...cpu(coords, Math.random, foe()));
-      // The host announces the throw: Pancho's cannon is the tell.
+      // The host announces the throw: Pancho's cannon is the tell. The
+      // throw is picked first: Mugre or Pelusa is named by who throws.
+      const plan = tv.hostThrow(match, coords, yaw);
       say("throw");
-      launch(...tv.hostThrow(match, coords, yaw));
+      launch(...plan);
     };
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
 }
 function settle() {
-  const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+  let ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+  // Capitán Mandíbula: a shield broken on this shot keeps its tazo from
+  // scoring; flipped or not, it lies face up where it settled.
+  if (match.canal) {
+    const kept = tv.spare(match, ids);
+    ids = kept.ids;
+    if (kept.back != null)
+      game.pieces[kept.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+  }
   match.declined = false;
   const who = match.turn;
   celebrate(ids.map((i) => project(game.pieces[i].translation())));
@@ -2453,6 +2531,7 @@ function onAir(who, n, flown) {
     next = tv.resolve(m, who, n),
     wait = 300 + 180 * flown + 900;
   status();
+  if (next === "go" && m.canal.spawn) return copy(m, n, who);
   if (next === "go") {
     turnReady();
     if (n && m.turn === who)
@@ -2485,6 +2564,29 @@ function onAir(who, n, flown) {
     board();
     $("p").textContent = onAirNote(m);
   }, wait);
+}
+// Profesor Desastre: the copy appears in free room inside the circle, or the
+// attempt is cancelled. Either way the table is saved and rebuilt.
+function copy(m, n, who) {
+  const at = game.pieces.map((b) => b.translation()),
+    p = tv.room(m, at, types[m.canal.spawn.k][0], RING);
+  m.positions = game.pieces.map((b) => ({
+    p: b.translation(),
+    q: b.rotation(),
+  }));
+  if (p)
+    m.positions.push({
+      p: { x: p.x, y: 0.091, z: p.z },
+      q: { x: 0, y: 0, z: 0, w: 1 },
+    });
+  tv.placed(m, !!p);
+  save();
+  board();
+  $("p").textContent =
+    (p
+      ? "¡El duplicador hizo una copia!"
+      : "El duplicador falló: no hay espacio") +
+    (n && m.turn === who ? " · +" + n : "");
 }
 function onAirNote(m) {
   const c = m.canal,

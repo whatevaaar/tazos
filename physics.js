@@ -37,7 +37,8 @@ export function quality(lever, tilt, power) {
 }
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
-export function lab(n = 5, stack = [], feedback) {
+// spots: optional { x, z, level } per piece; one tower at the centre by default.
+export function lab(n = 5, stack = [], feedback, spots) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
   w.numSolverIterations = 8;
@@ -69,7 +70,12 @@ export function lab(n = 5, stack = [], feedback) {
     return b;
   }
   const pieces = Array.from({ length: n }, (_, i) =>
-    disc(0, 0.091 + i * 0.182, 0, stack[i]),
+    disc(
+      spots?.[i].x ?? 0,
+      0.091 + (spots?.[i].level ?? i) * 0.182,
+      spots?.[i].z ?? 0,
+      stack[i],
+    ),
   );
   for (let i = 0; i < 160; i++) w.step();
   function hold(type, pos) {
