@@ -1,0 +1,401 @@
+# HANDOFF — TAZOS
+
+> **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
+
+## 1. Proyecto
+
+- Repositorio: https://github.com/whatevaaar/tazos
+- Producción: https://tazos-sooty.vercel.app/
+- Último PR integrado: https://github.com/whatevaaar/tazos/pull/80 (fase 60, lenticular en la mesa)
+- En revisión: https://github.com/whatevaaar/tazos/pull/81 (fase 61: rebalanceo de Canal 99, revancha por programa y arte de escenarios, marcas y conmemorativo; el arte todavía no está conectado al juego)
+- Branch principal: main
+- Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
+- Actualizado: 2026-12-25.
+
+## 2. Visión de producto
+
+Juego web de tazos inspirado en cómo se jugaba en las calles y los recreos de México durante los noventa y dosmiles.
+
+Mobile-first vertical. Single-player inicialmente.
+
+Queremos pocas mecánicas, extremadamente pulidas. El juego debe sostenerse sobre cuatro pilares:
+
+1. **Habilidad.** Fácil de aprender, difícil de dominar. Que después de cien partidas seas genuinamente mejor lanzando.
+2. **Físicas satisfactorias.** Sentir el peso, la inercia, el canto, la fricción y especialmente el impacto.
+3. **Coleccionismo.** Desear conseguir todos los personajes y sus variantes.
+4. **Riesgo.** Sentir nervios al apostar un tazo querido y satisfacción al ganar uno ajeno.
+
+La fantasía es recordar lo que significaba llevar tus mejores tazos a la escuela.
+
+## 3. Reglas y decisiones de diseño
+
+### Partida
+
+- Se juega con una torre de tazos.
+- Actualmente cada jugador aporta tres.
+- Los tazos que volteas son tuyos.
+- Si volteas alguno, vuelves a tirar.
+- Si fallas, cambia el turno.
+- Los tazos permanecen donde terminaron físicamente.
+- Solo se vuelve a apilar por acuerdo mutuo.
+- El lanzador siempre está protegido y queda separado de la apuesta.
+
+### Modos
+
+**De a mentís**
+Partidas sin consecuencias sobre el inventario.
+
+**De a devis**
+Los tazos ganados y perdidos afectan permanentemente la colección.
+Los primeros cinco ejemplares genéricos están protegidos para evitar que el jugador se quede sin poder jugar.
+
+### Materiales
+
+- Plástico regular.
+- Plástico holográfico.
+- Jumbo.
+- Metálico.
+
+Todos pueden utilizarse como lanzadores. El holográfico es una variante visual del plástico.
+
+### Control
+
+Un solo gesto táctil que permite controlar origen, inclinación, dirección y fuerza.
+
+La zona superior permite girar la cámara. La inferior permite preparar y ejecutar el lanzamiento.
+
+Buscamos un skill ceiling alto sin llenar la pantalla de sliders, botones y controles artificiales.
+
+## 4. Identidad visual y colección
+
+La dirección artística de los personajes ya está aprobada. Preservarla.
+
+Ilustraciones retro, colores intensos, contornos gruesos, personalidad noventera, tipografía integrada en cada tazo. Deben sentirse como objetos físicos coleccionables.
+
+### Generación I
+
+**Críptidos**
+- Yeti
+- Chupacabra
+- Hombre Polilla
+- Pie Grande
+
+**Invasores extraterrestres**
+- El Gris
+- Marciano
+- Reptiliano
+- Parásito
+
+**Mitología griega**
+- Minotauro
+- Medusa
+- Cíclope
+- Cerbero
+
+Las rarezas existen internamente. Preferimos que se descubran orgánicamente, sin etiquetas explícitas de rareza.
+
+El Yeti holográfico debe ser excepcionalmente raro.
+
+Hay sobres gratuitos de tres tazos cada 24 horas. El cooldown está desactivado deliberadamente durante las pruebas.
+
+Por ahora no queremos niveles, experiencia, monedas ni progresión artificial.
+
+### 4.1 Arte generado y cómo pedir imágenes nuevas
+
+Las imágenes nuevas se generan con ChatGPT y se integran aquí. **La fuente de verdad estética es [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md)**: tabla de poses A/B por programa, construcción del frente, reglas de la segunda toma lenticular y checklist de entrega. Consérvala y actualízala cuando se apruebe un estilo nuevo; no la reemplaces. [`assets/canal99/INTEGRACION-ASSETS.md`](assets/canal99/INTEGRACION-ASSETS.md) dice qué archivo va con qué programa y qué revisar al integrarlo.
+
+Reglas que valen para cualquier pedido:
+
+- Siempre adjuntar un tazo existente como referencia de estilo: caricatura retro de finales de los 90, contornos negros gruesos, colores saturados, sombreado plano con semitono.
+- **Tazos y lenticulares:** PNG RGBA de 412 × 412, círculo centrado y exterior transparente. La toma B se pide en el mismo chat, adjuntando la A: mismo círculo, aro, título y centro; solo cambian la pose y el entorno. Nunca hornear franjas ni las dos poses juntas, porque el juego alterna las tomas. En el juego se convierten a WebP de 320 px (`fronts/` = A, `flips/` = B, mismo nombre).
+- **Pisos o escenarios:** PNG de 1024 × 1024, vista cenital estricta, repetible sin costuras, centro tranquilo y de bajo contraste (ahí van los tazos), detalle hacia los bordes, nada con volumen, sin personajes, texto ni logos. Son solo imagen: nunca geometría ni colisiones.
+- **Marcas o logos:** PNG RGBA de 512 × 512, fondo transparente y la tipografía integrada al dibujo.
+- **Repo:** `.gitignore` ignora `*.png`, pero `assets/**` tiene excepción, así que el arte nuevo se sube normal.
+
+Inventario de Canal 99 (rama de la fase 61):
+
+| Carpeta | Contenido | Estado |
+|---|---|---|
+| `assets/canal99/fronts`, `flips`, `backs` | Lenticulares A/B de los ocho exclusivos y reverso compartido (WebP) | En el juego |
+| `assets/canal99/escenarios/` | Pisos de pancho, mugre, chicas, mandibula, rocco, profesor y tito | Por conectar. **Falta Gallo:** el PNG llegó truncado, hay que regenerarlo |
+| `assets/canal99/marcas/` | Cereales Dinamita, Chicles Pegatodo, Refresco Relámpago, Lentes Rayos X y Videoclub Rebobín | Por conectar con los comerciales |
+| `assets/canal99/conmemorativo/` | `canal-99-A.png` (foto del elenco, también logo del canal) y `canal-99-B.png` (estalla la señal) | Por conectar: premio al completar los ocho |
+
+Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. Cada programa de Canal 99 tiene su propio escenario.
+
+## 5. Arquitectura técnica
+
+- JavaScript ES Modules.
+- Three.js para renderizado 3D.
+- Canvas 2D como fallback.
+- Rapier 3D para simulación física.
+- Web Audio para efectos.
+- localStorage para persistencia versionada.
+- esbuild para generar un HTML autocontenido.
+- PWA: manifest, íconos y service worker con caché offline.
+- Playwright para pruebas móviles.
+- GitHub Actions y Vercel.
+
+### Archivos principales
+
+| Archivo | Responsabilidad |
+|---|---|
+| game.js | Orquestación, interacción, renderizado y pantallas |
+| physics.js | Simulación física, colisiones e impulsos |
+| gesture.js | Interpretación del gesto táctil |
+| camera.js | Rotación y seguimiento |
+| discs.js | Renderizado Three.js |
+| flight.js | Detección de reposo |
+| rules.js | Turnos, capturas y comportamiento de la CPU |
+| collection.js | Inventario, sobres, rarezas y persistencia |
+| canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
+| effects.js | Sonido |
+| clips.json | Muestras de audio |
+| art.txt / atlas.txt | Ilustraciones embebidas |
+| index.html | Estructura y estilos |
+| build.js | Compilación de `Tazos.html` y del sitio `dist/` |
+| manifest.webmanifest | Manifest de la PWA |
+| sw.js | Service worker: precache y juego offline |
+| icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
+| physics.test.js | Regresiones de lógica y físicas |
+| mobile.js | Pruebas de interacción móvil |
+
+### Desarrollo local
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+npm run build
+```
+
+`npm run build` genera `Tazos.html` (lo usan las pruebas) y `dist/`, el sitio que publica Vercel: `index.html` (el mismo HTML), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
+
+### Consideraciones técnicas
+
+- La simulación utiliza un timestep de 1/240.
+- Existen impulsos adicionales calibrados sobre los contactos de Rapier para favorecer el volteo.
+- La física todavía requiere evaluación crítica.
+- El comportamiento de Lola es básico y utiliza el mismo motor físico.
+- Existe guardado local de partidas e inventario.
+- No existe backend ni sincronización cloud.
+- PWA: `fullscreen`, vertical, `#0d1818`. El service worker solo se registra en https o localhost; con `file://` las pruebas no lo cargan.
+- La caché del service worker se llama `tazos-<hash>`, con el hash del HTML compilado que pone `build.js`. Cada deploy que cambia el HTML instala una caché nueva y borra la vieja. Quien ya instaló la app ve la versión nueva en la segunda apertura después del deploy.
+- La primera visita descarga ~8 MB, porque arte y fuentes van dentro del HTML. Después carga al instante desde la caché.
+- `vercel.json` sirve `sw.js` con `Cache-Control: no-cache`. No quitarlo: sin eso las actualizaciones se atrasan.
+- `.gitignore` ignora `*.png` (capturas de las pruebas) con excepción de `icons/*.png` y `assets/**/*.png` (arte).
+- SonarCloud exige 80% de cobertura en código nuevo y solo mide `physics.test.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js` e `icons.js`) va en `sonar.coverage.exclusions`.
+- game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
+
+## 6. Trabajo realizado
+
+Las fases 1.1–1.14 se dedicaron principalmente al lanzamiento, las colisiones, el peso y la presentación física.
+
+En la última iteración se implementaron:
+
+- Continuidad entre el tazo sostenido y el proyectil físico.
+- Control de inclinación y origen.
+- Filtrado de velocidad del gesto.
+- Guía de contacto.
+- Transferencia de impulso.
+- Renderizado tridimensional.
+- Cámara estabilizada.
+- Efectos diferenciados por contacto.
+- Pruebas de estabilidad con torres de diferentes tamaños.
+
+Posteriormente se ejecutaron las fases 2–6:
+
+- Partidas completas contra Lola.
+- De a mentís y de a devis.
+- Colección persistente.
+- Sobres.
+- Protección del inventario inicial.
+- Selección del lanzador.
+- Doce ilustraciones de Gen I.
+- Inspección de tazos.
+- Pantallas de selección, resultados y menú.
+- Regresiones móviles.
+
+La última entrega reunió 12 commits mediante PRs apilados y un único merge a main.
+
+La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
+
+Hay 89 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright y el harness de balance (`npm run balance`).
+
+### Canal 99 · TeleTazos (fases 54–61)
+
+Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`. Es la campaña: una programación de sábado de 1999 en la que cada programa es una partida con una regla propia, y ganarla completa da un tazo lenticular exclusivo.
+
+- Programas (los ocho están implementados): Súper Pancho (tira con todo), Mugre y Pelusa (dos torres, se turnan), Chicas del Apocalipsis (cambian de poder cada dos rondas: gravedad, repetir tiro, imán), Capitán Mandíbula (tres tazos con escudo), Rocco (dos paredes; rebotar antes de pegar vale doble), Profesor Desastre (el tazo marcado que sobrevive se copia), Ultra Gallo Z (cargar un tiro a cambio de otro) y El Show de Tito (jefe final por mangas).
+- Programación: dos programas sorteados de cada bloque, en orden de hora, y Tito al cierre (5 episodios). La primera programación de la cuenta siempre abre con Pancho.
+- Entrada: Jugar → Canal 99. Guía de TV, cortinilla con la regla y partida con tazos prestados (`play: true`): el inventario nunca cambia.
+- Pancho: torre de 9, doce tiros entre los dos, gana quien voltea más. Tira a máxima potencia con ángulo errático. En la física real nunca volteó más de 3 de una torre nueva (promedio 0.56, parecido a Lola).
+- Tito: tres mangas de tres tiros por lado, alternados sin repetir; se juegan siempre las tres. Repetición (copia tu último gesto reflejado desde el otro lado), Zapping (tira como Pancho) y Fin de transmisión. Comenta solo lo que pasó («¡Otra vez por la izquierda!»).
+- Empates: un tiro por lado sobre pilas idénticas hasta que alguien voltee más.
+- Rachas (fase 58): voltear da otro tiro, pero máximo tres seguidos (`RUN`); al tercero el turno pasa aunque voltees. Con los doce tiros compartidos, una racha del rival se comía tus turnos: en playtest Gallo ganó 7–0 con un solo tiro tuyo. Cargar también corta la racha.
+- Una revancha por programa (fase 61; antes era una para toda la programación y casi nadie terminaba) con la misma pila; en la revancha abres tú (fase 59: con el mismo volado y el azar sembrado del rival, la revancha repetía la misma partida tiro por tiro). Se marca con `tour.again`; los programas siguientes vuelven a sortear. La segunda derrota en el mismo programa corta la señal. Rendirse cuenta como derrota.
+- Premio: los ocho exclusivos son IDs 48–55, familia 6 «Canal 99». Nunca salen en sobres, bolsas de rivales ni inventario inicial (`PACKED = 48`). Las tres primeras victorias prefieren diseños no descubiertos (`canal.found`). Se decide y se guarda en una sola escritura; si la apertura se interrumpe, la bolsa vuelve con la misma pieza.
+- Lenticular: tomas A/B en `assets/canal99` (WebP de 320 px, ~600 KB). Álbum y vitrina muestran la toma B al inclinar. En la mesa (fase 60) la toma sale de la inclinación real del cuerpo (`tv.lens`): plano es A; desde ~5° entra B en 16 franjas verticales y a ~20° es B completa. Aplica a piezas, lanzador en la mano, en vuelo y al reverso (barras → estática). Va codificado en la clave de arte (+10000 × paso), así que sirve igual en Three.js y en el respaldo Canvas.
+- Estado: `state.canal = { tours, wins, found, tour, prize }`; la partida en curso vive en `state.active.canal` con semilla y cursor del azar.
+- Balance (fase 61): todos los anfitriones menos Pancho tiraban mejor que Lola, y con una sola revancha la programación completa casi nunca se ganaba. Se abrió la puntería de cada uno con curva (mañana más suave, Tito al cierre). `npm run balance` juega cada anfitrión contra el «aprendiz» en partidas de 9 tazos y 12 tiros; debe ganarle al menos 33% a cada uno y 45% en promedio. Hoy está en 40–57% (Tito pasó de 6% a 42%). Solo simula el estilo de tiro, no la regla de cada programa.
+
+Pendiente, en orden sugerido:
+
+1. Conectar los escenarios por programa (`escenarios/`) al piso de la mesa, y regenerar el de Gallo.
+2. Comerciales entre programas con las cinco marcas (`marcas/`): dos opciones tras cada victoria antes de Tito, un uso, se pueden saltar (ver el diseño).
+3. Despedida al completar los ocho, con el conmemorativo A/B (`conmemorativo/`).
+4. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
+5. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito.
+
+## 7. Primer playtesting (histórico, previo a la auditoría)
+
+Se jugaron cinco partidas completas en Chromium móvil emulado, con resoluciones entre 320 × 568 y 430 × 932, utilizando la misma versión publicada en producción.
+
+| Modo | Tazos vulnerables | Resultado | Balance de colección |
+|---|---|---|---|
+| Mentís | 0 | 3–3 | 0 |
+| Mentís | 0 | 3–3 | 0 |
+| Devis | 0 | 6–0 | +3 |
+| Devis | 3 | 2–4 | −1 |
+| Devis | 1 | 3–3 | +2 |
+
+También se ejecutaron 126 simulaciones controladas variando fuerza, posición de impacto y tamaño de torre.
+
+Son pruebas automatizadas con gestos programados. Falta validación subjetiva en dispositivos físicos.
+
+### Hallazgos críticos
+
+**A. El riesgo está mal incentivado.**
+
+Se puede entrar de a devis con tres tazos protegidos y ganar tres tazos sin exponer ninguno.
+
+Actualmente Lola limita su oferta a plásticos normales cuando todos tus ejemplares están protegidos, pero sigue siendo una estrategia demasiado atractiva.
+
+Hay que preservar la protección inicial y diseñar incentivos para asumir riesgos genuinos.
+
+**B. Existe habilidad mecánica, pero falta comunicarla.**
+
+La simulación responde de manera diferente al punto de contacto y a la fuerza.
+
+Sin embargo, el jugador tiene pocas herramientas para comprender por qué un tiro funcionó y otro aparentemente similar falló.
+
+Existe una diferencia entre tener profundidad física y conseguir que el jugador perciba que está aprendiendo.
+
+**C. La colección todavía funciona principalmente como inventario.**
+
+Las ilustraciones son probablemente el activo más fuerte del proyecto.
+
+Actualmente falta desarrollar el deseo de completar familias, descubrir variantes, apreciar duplicados y reconocer piezas especiales.
+
+La colección presenta una cuadrícula de ejemplares con poca jerarquía emocional.
+
+**D. Ganar y perder tienen poca presencia visual.**
+
+La pantalla de resultados muestra texto, marcador y cantidades.
+
+No exhibe suficientemente los tazos concretos que acabas de conseguir o perder. Desaprovecha el momento emocional más importante del juego.
+
+**E. La rival carece de personalidad.**
+
+Lola es funcional, pero todavía se siente como un algoritmo. No hay suficiente identidad, rivalidad, preferencias de apuesta ni estilos de lanzamiento reconocibles.
+
+**F. La interfaz es funcional pero genérica.**
+
+La portada tiene una dirección visual prometedora. El resto de las pantallas depende demasiado de botones rectangulares, cuadrículas y texto.
+
+La selección de apuestas puede saturarse en móviles pequeños. La oferta rival es textual. Los resultados desperdician gran parte de la pantalla.
+
+El suelo y el círculo de gis necesitan una identidad más convincente de banqueta o patio escolar mexicano. (Vale para las retas de barrio; Canal 99 usa escenarios propios, ver §4.1.)
+
+**G. La apertura de sobres tiene potencial desaprovechado.**
+
+Actualmente se revelan tres piezas rápidamente. Falta anticipación, materialidad y un tratamiento especial para descubrimientos memorables.
+
+El acceso ilimitado está habilitado para testing y distorsiona la evaluación del valor de las piezas.
+
+## 8. Prioridades recomendadas (histórico)
+
+Quiero que hagas tu propia evaluación y cuestiones estas prioridades.
+
+### P0 — Diversión y aprendizaje
+
+- Evaluar si lanzar sigue siendo divertido después de varias partidas.
+- Mejorar la comprensión del impacto.
+- Revisar la consistencia entre intención, trayectoria y resultado.
+- Identificar estrategias dominantes.
+- Evaluar la duración de los turnos y los tiempos muertos.
+
+### P1 — Riesgo y recompensa
+
+- Equilibrar apuestas protegidas.
+- Mostrar físicamente la oferta rival.
+- Hacer que importe qué tazo estás intentando ganar.
+- Dar presencia emocional a las capturas y pérdidas.
+- Diseñar una revancha atractiva.
+
+### P2 — Coleccionismo
+
+- Convertir el inventario en un verdadero álbum coleccionable.
+- Organizar las familias y generaciones.
+- Comunicar piezas faltantes sin revelar todas las sorpresas.
+- Mejorar holográficos y acabados metálicos.
+- Dar significado a los duplicados.
+- Rediseñar la apertura de sobres.
+
+### P3 — Identidad y experiencia móvil
+
+- Reforzar la estética mexicana noventera.
+- Reducir la apariencia de interfaz web convencional.
+- Mejorar jerarquías, proporciones y legibilidad.
+- Dar personalidad a los rivales y al espacio físico.
+
+### P4 — Rejugabilidad
+
+- Rivales con identidades y estilos propios.
+- Diferentes comportamientos de apuesta.
+- Decisiones interesantes sobre lanzadores.
+- Motivaciones orgánicas para volver a jugar.
+
+## 9. Metodología de desarrollo
+
+Cuando se autorice una implementación:
+
+- Trabajar por fases.
+- Crear una rama y PR por fase.
+- Apilar los PRs para realizar un único merge a main.
+- Agregar pruebas de regresión para cada funcionalidad.
+- Hacer playtesting y revisión visual móvil después de cada fase.
+- Verificar que cada cambio realmente consiga su objetivo.
+- Fusionar únicamente con CI verde.
+- Verificar el despliegue de producción.
+- Evitar consumir builds innecesarios de Vercel.
+- Mantener las decisiones artísticas aprobadas.
+- Actualizar este HANDOFF en cada fase: estado, decisiones y pendientes.
+
+## 10. Brief de la primera auditoría (histórico)
+
+Juega varias partidas en producción, tanto de a mentís como de a devis. Abre sobres, cambia de lanzador, arriesga ejemplares, pierde tazos, inspecciona la colección y prueba distintos ángulos y fuerzas.
+
+Después revisa el código.
+
+Quiero una auditoría brutalmente honesta como diseñador de videojuegos, especialista en game feel, UX móvil y sistemas de coleccionismo.
+
+Responde principalmente estas preguntas:
+
+1. ¿Es genuinamente divertido?
+2. ¿Qué me haría jugar una partida más?
+3. ¿Se siente que mejoro al lanzar?
+4. ¿Qué tan satisfactorio es el impacto?
+5. ¿Me importa perder un tazo?
+6. ¿Me emociona conseguir uno nuevo?
+7. ¿Quiero completar la colección?
+8. ¿Tiene personalidad propia?
+9. ¿Qué deberíamos eliminar, conservar, profundizar o replantear?
+10. ¿Cuál sería tu plan de implementación priorizado?
+
+No te limites a validar las críticas anteriores. Busca problemas que todavía no hemos detectado.
+
+Evita caer en un ciclo interminable de refinamiento de físicas mientras descuidamos las demás dimensiones del juego.
+
+Primero entrega tu diagnóstico y propuesta. Espera mi aprobación antes de implementar.
+
