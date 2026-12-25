@@ -1,5 +1,5 @@
 import { discs } from "./discs.js";
-import { fronts, backs, flips, statik, loaded } from "./art.js";
+import { fronts, backs, flips, statik, loaded, floors } from "./art.js";
 // Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower),
 // +10000 × how far a lenticular's take B has slid in (tv.lens, from its body).
 const mark = (d) =>
@@ -527,10 +527,51 @@ function shake(now) {
         "px)"
       : "";
 }
+// Canal 99 floors: one tile is TILE world units, its centre on the pile, and
+// it turns and slides with the view like the slab joints do.
+const TILE = 10,
+  patterns = {};
+function stage(ep) {
+  const img = floors[ep];
+  if (!img?.complete || !img.naturalWidth) return false;
+  const p = (patterns[ep] ??= c.createPattern(img, "repeat")),
+    cos = Math.cos(yaw) * S,
+    sin = Math.sin(yaw) * S;
+  p.setTransform(
+    new DOMMatrix([
+      cos,
+      -0.8 * sin,
+      sin,
+      0.8 * cos,
+      W / 2 - S * X,
+      H * CY - 0.8 * S * Z,
+    ])
+      .translate(-TILE / 2, -TILE / 2)
+      .scale(TILE / img.naturalWidth),
+  );
+  c.fillStyle = p;
+  c.fillRect(0, 0, W, H);
+  // Toned down and darker at the edges, so the tazos stay the loudest thing.
+  const v = c.createRadialGradient(
+    W / 2,
+    H * CY,
+    0,
+    W / 2,
+    H * CY,
+    Math.hypot(W, H) * 0.6,
+  );
+  v.addColorStop(0, "#0d181833");
+  v.addColorStop(1, "#0d1818b0");
+  c.fillStyle = v;
+  c.fillRect(0, 0, W, H);
+  return true;
+}
 function render() {
   c.clearRect(0, 0, W, H);
-  c.drawImage(texture, 0, 0);
-  joints();
+  if (!(match?.canal && stage(match.canal.ep))) {
+    c.drawImage(texture, 0, 0);
+    joints();
+  }
   circle();
   let list = game.pieces.map((b, i) => ({
     b,

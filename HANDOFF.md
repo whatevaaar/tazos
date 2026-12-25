@@ -117,7 +117,8 @@ Inventario de Canal 99 (rama de la fase 61):
 | Carpeta | Contenido | Estado |
 |---|---|---|
 | `assets/canal99/fronts`, `flips`, `backs` | Lenticulares A/B de los ocho exclusivos y reverso compartido (WebP) | En el juego |
-| `assets/canal99/escenarios/` | Pisos de pancho, mugre, chicas, mandibula, rocco, profesor y tito | Por conectar. **Falta Gallo:** el PNG llegó truncado, hay que regenerarlo |
+| `assets/canal99/escenarios/` | Originales PNG de 1024 px de los pisos de pancho, mugre, chicas, mandibula, rocco, profesor y tito | Conservar como fuente. **Falta Gallo:** el PNG llegó truncado, hay que regenerarlo; mientras, Gallo juega en la banqueta |
+| `assets/canal99/floors/` | Los mismos pisos en WebP de 768 px (~100 KB c/u), importados en `art.js` como `floors` | En el juego (fase 61): `stage()` en `game.js` los dibuja como mosaico en el mundo, de 10 unidades con el centro en la pila, girando con la cámara y oscurecidos hacia los bordes |
 | `assets/canal99/marcas/` | Cereales Dinamita, Chicles Pegatodo, Refresco Relámpago, Lentes Rayos X y Videoclub Rebobín | Por conectar con los comerciales |
 | `assets/canal99/conmemorativo/` | `canal-99-A.png` (foto del elenco, también logo del canal) y `canal-99-B.png` (estalla la señal) | Por conectar: premio al completar los ocho |
 
@@ -241,7 +242,7 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 
 Pendiente, en orden sugerido:
 
-1. Conectar los escenarios por programa (`escenarios/`) al piso de la mesa, y regenerar el de Gallo.
+1. Regenerar el piso de Ultra Gallo Z (PNG 1024, guardar en `escenarios/gallo.png`, convertir a `floors/gallo.webp` de 768 px y agregarlo en `art.js`).
 2. Comerciales entre programas con las cinco marcas (`marcas/`): dos opciones tras cada victoria antes de Tito, un uso, se pueden saltar (ver el diseño).
 3. Despedida al completar los ocho, con el conmemorativo A/B (`conmemorativo/`).
 4. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.

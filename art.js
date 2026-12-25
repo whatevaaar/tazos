@@ -60,6 +60,13 @@ import c9bultraGalloZ from "./assets/canal99/flips/ultra-gallo-z.webp";
 import c9btito from "./assets/canal99/flips/tito.webp";
 import c9reverso from "./assets/canal99/backs/reverso.webp";
 import c9estatica from "./assets/canal99/backs/estatica.webp";
+import f9pancho from "./assets/canal99/floors/pancho.webp";
+import f9mugre from "./assets/canal99/floors/mugre.webp";
+import f9chicas from "./assets/canal99/floors/chicas.webp";
+import f9mandibula from "./assets/canal99/floors/mandibula.webp";
+import f9rocco from "./assets/canal99/floors/rocco.webp";
+import f9profesor from "./assets/canal99/floors/profesor.webp";
+import f9tito from "./assets/canal99/floors/tito.webp";
 const load = (src) => {
   const i = new Image();
   i.src = src;
@@ -134,4 +141,17 @@ export const flips = [
 export const statik = load(c9estatica);
 export const loaded = Promise.all(
   [...fronts, ...backs, ...flips, statik].map((i) => i.decode()),
+);
+// Canal 99: each show plays on its own floor, a seamless tile drawn in the
+// world (see game.js). Shows without one keep the banqueta.
+export const floors = Object.fromEntries(
+  Object.entries({
+    pancho: f9pancho,
+    mugre: f9mugre,
+    chicas: f9chicas,
+    mandibula: f9mandibula,
+    rocco: f9rocco,
+    profesor: f9profesor,
+    tito: f9tito,
+  }).map(([ep, src]) => [ep, load(src)]),
 );
