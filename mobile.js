@@ -361,6 +361,51 @@ try {
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
   await page.screenshot({ path: "abandono.png" });
+  // Canal 99: borrowed tazos, one revancha, then the signal cuts.
+  await tap("Menú principal");
+  await tap("Jugar");
+  await tap("Canal 99");
+  await tap("Sintonizar");
+  assert.equal(await page.locator("section h1").innerText(), "Súper Pancho");
+  await tap("¡A jugar!");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  const ep = (await read()).active;
+  assert.equal(ep.canal.ep, "pancho");
+  assert.equal(ep.table.length, 9);
+  assert.ok(ep.table.every((d) => d.play));
+  assert.match(
+    await page.locator("output").innerText(),
+    /PANCHO 0\s+TIRO 1\/12/,
+  );
+  const owned = (await read()).bag.length;
+  await page.locator("#home").tap();
+  await page.getByText(/^Rendirse/).tap();
+  await page.getByText("Te rendiste").waitFor();
+  await tap("Revancha");
+  await tap("¡A jugar!");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  // The revancha is the same episode: same pile, same volado.
+  assert.deepEqual((await read()).active.table, ep.table);
+  await page.locator("#home").tap();
+  await page.getByText(/^Rendirse/).tap();
+  await page.getByText("Se cortó la señal").waitFor();
+  assert.equal((await read()).canal.tour, null);
+  assert.equal((await read()).bag.length, owned);
+  // A prize decided but never opened waits in its bag, even after a reload.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.bag.push({ id: 55, k: 0, uid: s.next, got: { how: "canal", at: 0 } });
+    s.canal.prize = { tour: 9, uid: s.next++, opened: false };
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await page.getByText("¡Tu premio!").waitFor();
+  await tap("Saltar");
+  assert.equal(await page.locator("section h1").innerText(), "Tito");
+  assert.equal((await read()).canal.prize.opened, true);
+  await tap("Ver en el álbum");
+  assert.equal(await page.locator(".vitrina .lent").count(), 1);
+  assert.match(await page.locator(".copies").innerText(), /Lenticular/);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

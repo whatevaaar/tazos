@@ -48,7 +48,20 @@ export const names = [
   "Rokurokubi",
   "Karakasa",
   "Yuki-onna",
+  // Canal 99: IDs 48–55, won only by watching the whole channel. Never in a
+  // pack, a rival's bag or a starting collection.
+  "Súper Pancho",
+  "Mugre y Pelusa",
+  "Chicas del Apocalipsis",
+  "Capitán Mandíbula",
+  "Rocco",
+  "Profesor Desastre",
+  "Ultra Gallo Z",
+  "Tito",
 ];
+// Only these come out of packs and rival top-ups.
+export const PACKED = 48;
+export const exclusive = (id) => id >= PACKED;
 export const families = [
   "Críptidos",
   "Invasores extraterrestres",
@@ -56,6 +69,7 @@ export const families = [
   "Horrores Cósmicos",
   "Abisales",
   "Yōkai",
+  "Canal 99",
 ];
 // Who belongs where, in album order. A fixed table, never a formula, so a
 // new generation never moves a saved tazo to another page. Append only.
@@ -66,6 +80,7 @@ export const roster = [
   [24, 25, 26, 27, 28, 29, 30, 31],
   [32, 33, 34, 35, 36, 37, 38, 39],
   [40, 41, 42, 43, 44, 45, 46, 47],
+  [48, 49, 50, 51, 52, 53, 54, 55],
 ];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
 const where = new Map(home);
@@ -113,18 +128,18 @@ export const crew = (rand = Math.random) =>
     ]),
   );
 export function roll(rand = Math.random) {
-  const id = Math.floor(rand() * names.length),
+  const id = Math.floor(rand() * PACKED),
     r = rand(),
     k = r < 0.1 ? 2 : r < 0.3 ? 1 : 0;
   return { id, k, holo: k === 0 && rand() < (id === 0 ? 0.008 : 0.11) };
 }
 // A forced category for rival top-ups. The holographic Yeti keeps its odds.
 export function rollAs(k, holo, rand = Math.random) {
-  let id = Math.floor(rand() * names.length);
+  let id = Math.floor(rand() * PACKED);
   // A holographic Yeti survives only 7% of the time; otherwise reroll.
   for (let tries = 0; holo && id === 0 && tries < 64; tries++) {
     if (rand() < 0.07) break;
-    id = Math.floor(rand() * names.length);
+    id = Math.floor(rand() * PACKED);
   }
   return { id, k, holo: !!holo };
 }
@@ -227,6 +242,7 @@ export function provenance(d, rivals) {
   if (!g) return d.safe ? "De los primeros cinco" : "De tu colección";
   if (g.how === "inicial") return "De los primeros cinco";
   if (g.how === "sobre") return "Salió en un sobre" + when;
+  if (g.how === "canal") return "Premio de Canal 99" + when;
   const name = rivals[g.who]?.name ?? "un rival";
   return (g.back ? "Se lo recuperaste a " : "Se lo ganaste a ") + name + when;
 }

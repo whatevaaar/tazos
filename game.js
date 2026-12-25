@@ -1,5 +1,5 @@
 import { discs } from "./discs.js";
-import { fronts, backs, loaded } from "./art.js";
+import { fronts, backs, flips, statik, loaded } from "./art.js";
 const art = (d) => d.id + (d.holo ? 100 : 0);
 const images = new Map();
 function artwork(key) {
@@ -485,16 +485,37 @@ function render() {
 function status() {
   if (match) {
     // One scoreboard: both counts, whose turn it is, and what is left.
-    const side = (i) =>
-      '<span class="' +
-      (match.turn === i ? "on" : "") +
-      '">' +
-      named(i).toUpperCase() +
-      " " +
-      match.won[i].length +
-      "</span>";
+    const c = match.canal,
+      t = c?.tito,
+      score = (i) =>
+        c?.duel ? (c.duel.got[i] ?? "–") : t ? t.pts[i] : match.won[i].length,
+      side = (i) =>
+        '<span class="' +
+        (match.turn === i ? "on" : "") +
+        '">' +
+        named(i).toUpperCase() +
+        " " +
+        score(i) +
+        "</span>";
+    // Canal 99 counts what decides the episode: shots left, the manga, or
+    // the tiebreak.
     $("output").innerHTML =
-      side(0) + " · " + side(1) + "<br>EN LA MESA " + match.table.length;
+      side(0) +
+      " · " +
+      side(1) +
+      "<br>" +
+      (!c
+        ? "EN LA MESA " + match.table.length
+        : c.duel
+          ? "DESEMPATE · UN TIRO CADA QUIEN"
+          : t
+            ? "MANGA " +
+              (t.manga + 1) +
+              "/3 · " +
+              t.mangas[0] +
+              "–" +
+              t.mangas[1]
+            : "TIRO " + Math.min(c.shots + 1, tv.SHOTS) + "/" + tv.SHOTS);
     piles();
     return;
   }
@@ -765,6 +786,18 @@ function launch(x, z, p, a, tilt) {
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
+  // Canal 99: the throw you meant, for Tito to copy and comment on.
+  if (match?.canal && !rival)
+    tv.remember(
+      match,
+      x,
+      z,
+      p,
+      a,
+      tilt,
+      yaw,
+      hand ? Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12))) : 0,
+    );
   if (!rival) [x, z] = scatter(x, z, p);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
@@ -962,7 +995,7 @@ Promise.all([
       render();
     };
     cv.onpointerdown = (e) => {
-      if (asking) return;
+      if (asking || airing) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -1230,8 +1263,11 @@ function guide() {
 import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
 import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
-// The rival of the current match, or the one chosen for the next.
-const foe = () => rivals[match?.rival ?? state.foe ?? "lola"];
+import * as tv from "./canal.js";
+// The rival of the current match, or the one chosen for the next. On Canal 99
+// it is the show's host.
+const foe = () =>
+  match?.canal ? tv.host(match) : rivals[match?.rival ?? state.foe ?? "lola"];
 // Reta: two people, one phone. Turn 1 is a friend, not the machine.
 const cpuTurn = () => !!match?.turn && !match.duo;
 const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
@@ -1242,12 +1278,14 @@ function say(event) {
   el.textContent =
     foe().name +
     ": " +
-    line(
-      match?.rival ?? state.foe ?? "lola",
-      event,
-      Math.random,
-      !!match?.real,
-    );
+    (match?.canal
+      ? tv.say(match, event)
+      : line(
+          match?.rival ?? state.foe ?? "lola",
+          event,
+          Math.random,
+          !!match?.real,
+        ));
   el.hidden = false;
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
@@ -1296,6 +1334,8 @@ import {
   risk,
   roster,
   provenance,
+  PACKED,
+  exclusive,
 } from "./collection.js";
 let state,
   store,
@@ -1317,9 +1357,7 @@ function save() {
   }
 }
 const title = (d) =>
-  names[d.id] +
-  " · " +
-  (d.play ? "De a mentís" : d.holo ? "Holográfico" : materials[d.k]);
+  names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const urls = new Map();
 function url(d) {
   if (!urls.has(d.id))
@@ -1401,7 +1439,10 @@ function fly(d, [x, y], size, who, delay) {
 }
 // Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
 // its family's back; every copy says where it came from.
-const finishName = (d) => (d.holo ? "Holográfico" : materials[d.k]);
+function finishName(d) {
+  if (exclusive(d.id)) return "Lenticular";
+  return d.holo ? "Holográfico" : materials[d.k];
+}
 function inspect(d, flipped = false) {
   const id = d.id,
     copies = state.bag
@@ -1421,14 +1462,18 @@ function inspect(d, flipped = false) {
       (d.holo ? " foil" : "") +
       '" style="background-image:url(' +
       url(d) +
-      ')"></i><i class="back" style="background-image:url(' +
+      ')">' +
+      // Lenticular: take B shows through as the tazo tilts.
+      (exclusive(id)
+        ? '<i class="lent" style="background-image:url(' + flip(id) + ')"></i>'
+        : "") +
+      '</i><i class="back" style="background-image:url(' +
       backs[family(id)].src +
       ')"></i></div></div><div class="shelf"><button class="prev" aria-label="Anterior">‹</button><small>#' +
       (id + 1) +
       " · " +
       families[family(id)] +
-      " · Gen " +
-      (id < 24 ? "I" : "II") +
+      (exclusive(id) ? "" : " · Gen " + (id < 24 ? "I" : "II")) +
       "<br>Arrastra para darle la vuelta</small>" +
       '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
       copies
@@ -1483,6 +1528,8 @@ function inspect(d, flipped = false) {
   const show = (a, tilt = 0) => {
     disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
     disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
+    const t = Math.sin((a * Math.PI) / 180) * 3 - tilt / 30;
+    disc.style.setProperty("--t", Math.max(0, Math.min(1, t)));
   };
   show(angle);
   disc.onpointerdown = (e) => {
@@ -1568,6 +1615,8 @@ function home() {
     board();
     return;
   }
+  // A Canal 99 prize decided but never opened waits for you here.
+  if (state.canal?.prize && !state.canal.prize.opened) return prize();
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
@@ -1655,7 +1704,9 @@ function settings() {
 }
 // One big "Jugar"; the ways to play, each with what it means.
 function modes() {
+  const t = state.canal?.tour;
   screen("A jugar", "", [
+    ["Canal 99", canal, "tv"],
     ["De a mentís", () => prepare(false), "gold"],
     ["De a devis", () => prepare(true)],
     ["Reta con un amigo", () => friends()],
@@ -1663,6 +1714,9 @@ function modes() {
     ["Volver", home, "small"],
   ]);
   const notes = [
+    t
+      ? "Sigues en: " + tv.showing(t).hour + " " + tv.showing(t).name
+      : "Un canal que ayer no existía · su premio no sale en sobres",
     "Práctica: nadie se queda con nada",
     "Lo que volteas es tuyo. Lo que te voltean, no",
     "Dos en un mismo teléfono",
@@ -2014,13 +2068,17 @@ function collection(f = 0) {
       b.innerHTML =
         '<span class="token"><i class="face" style="background-image:url(' +
         silhouette(id) +
-        ')"></i>???</span>';
+        ')"></i>' +
+        // Where to find it is part of wanting it.
+        (exclusive(id) ? "Solo en Canal 99" : "???") +
+        "</span>";
       b.disabled = true;
     } else {
       const best = copies.reduce((a, d) =>
         [1, 3, 2, 0][finish4(d)] < [1, 3, 2, 0][finish4(a)] ? d : a,
       );
-      const pips = [0, 1, 2, 3]
+      // Canal 99 tazos come in one finish only: no pips to fill.
+      const pips = (exclusive(id) ? [] : [0, 1, 2, 3])
         .map(
           (n) =>
             '<i class="pip p' +
@@ -2266,8 +2324,13 @@ function turnReady() {
   save();
 
   status();
+  // Canal 99 never restacks: its piles come and go with the show's rules.
   $("#stack").hidden =
-    !!match.duo || !!match.declined || !!match.turn || match.table.length < 2;
+    !!match.duo ||
+    !!match.canal ||
+    !!match.declined ||
+    !!match.turn ||
+    match.table.length < 2;
   $("p").textContent = match.duo
     ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
     : match.turn
@@ -2282,7 +2345,10 @@ function turnReady() {
         ...turn(b.translation(), yaw),
         r: types[b.kind][0],
       }));
-      launch(...cpu(coords, Math.random, foe()));
+      if (!match.canal) return launch(...cpu(coords, Math.random, foe()));
+      // The host announces the throw: Pancho's cannon is the tell.
+      say("throw");
+      launch(...tv.hostThrow(match, coords, yaw));
     };
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
@@ -2318,6 +2384,7 @@ function settle() {
   );
   const back = game.corral();
   fit();
+  if (match.canal) return onAir(who, n, ids.length);
   status();
   // The last tazo nobody can flip goes home; the match ends there.
   if (stranded(match)) {
@@ -2374,6 +2441,288 @@ function carryOn(n) {
         : "Vuelves a tirar") +
       " · +" +
       n;
+}
+// ——— Canal 99 ———
+// Its own timer: opening the pause screen must not cancel a pile change.
+let airTimer,
+  airing = false;
+// After each shot: the same table, a fresh identical pile, or the end. The
+// outcome is saved before anything is shown, so a reload never loses a win.
+function onAir(who, n, flown) {
+  const m = match,
+    next = tv.resolve(m, who, n),
+    wait = 300 + 180 * flown + 900;
+  status();
+  if (next === "go") {
+    turnReady();
+    if (n && m.turn === who)
+      $("p").textContent =
+        (who ? named(who) + " repite" : "Vuelves a tirar") + " · +" + n;
+    return;
+  }
+  airing = true;
+  if (next === "end") {
+    state.active = null;
+    const outcome =
+      m.canal.winner !== 0
+        ? tv.lose(state)
+        : tv.advance(state)
+          ? "next"
+          : (tv.award(state, Date.now()), "prize");
+    save();
+    airTimer = setTimeout(() => {
+      airing = false;
+      aired(m, outcome);
+    }, wait);
+    return;
+  }
+  m.table = tv.refill(m);
+  m.positions = null;
+  save();
+  airTimer = setTimeout(() => {
+    airing = false;
+    if (match !== m) return;
+    board();
+    $("p").textContent = onAirNote(m);
+  }, wait);
+}
+function onAirNote(m) {
+  const c = m.canal,
+    t = c.tito;
+  if (c.duel) return "Desempate · un tiro cada quien · tú primero";
+  if (!t) return "Pila nueva";
+  // The scoreboard already says which manga: the line says what changes.
+  const g = tv.mangas[t.manga];
+  return g.name + ": " + g.note + (m.turn ? " · abre Tito" : "");
+}
+// Two takes of one tazo; tilting (or the animation) slides one into the other.
+const flip = (id) => flips[id - PACKED].src;
+function lenti(id, cls = "") {
+  const [a, b] =
+    id == null ? [backs[6].src, statik.src] : [url({ id }), flip(id)];
+  return (
+    '<div class="lenti ' +
+    cls +
+    '" role="img" aria-label="' +
+    (id == null ? "Canal 99" : names[id]) +
+    ' · toca para cambiar de toma"><i style="background-image:url(' +
+    a +
+    ')"></i><i class="b" style="background-image:url(' +
+    b +
+    ')"></i></div>'
+  );
+}
+// Without motion the takes change by tapping.
+const lentis = () =>
+  panel
+    .querySelectorAll(".lenti")
+    .forEach((l) => (l.onclick = () => l.classList.toggle("flip")));
+function schedule(t) {
+  const eps = t?.eps ?? tv.TOUR,
+    at = t ? t.at : -1;
+  return (
+    '<ol class="guia">' +
+    eps
+      .map((ep, i) => {
+        const s = tv.shows[ep];
+        return (
+          '<li class="' +
+          (i < at ? "done" : i === at ? "now" : "") +
+          '"><b>' +
+          s.hour +
+          "</b><span>" +
+          s.name +
+          "</span><em>" +
+          (i < at ? "✓" : i === at ? "▶" : "") +
+          "</em></li>"
+        );
+      })
+      .join("") +
+    "</ol>"
+  );
+}
+function canal() {
+  const c = tv.canalOf(state);
+  // A prize decided but never opened is still waiting in its bag.
+  if (c.prize && !c.prize.opened) return prize();
+  tvGuide();
+}
+function tvGuide() {
+  const t = tv.canalOf(state).tour;
+  screen(
+    "Canal 99",
+    '<small class="sabado">TeleTazos ★ Sábado 1999</small>' +
+      lenti(null, "spin") +
+      schedule(t) +
+      "<small>" +
+      (!t
+        ? "Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres."
+        : t.rematch
+          ? "Si pierdes un programa, tienes una revancha."
+          : "Ya usaste tu revancha: otra derrota y se corta la señal.") +
+      "</small>",
+    [
+      [
+        t ? "Seguir viendo" : "Sintonizar",
+        () => {
+          if (!tv.canalOf(state).tour) {
+            tv.tune(state, Math.floor(Math.random() * 2 ** 31));
+            save();
+          }
+          bumper();
+        },
+        "gold",
+      ],
+      ["Volver", modes, "small"],
+    ],
+  );
+  lentis();
+}
+// The cortinilla: who, their line and the one rule. One tap and you throw.
+function bumper() {
+  const show = tv.showing(state.canal.tour);
+  screen(
+    show.name,
+    '<small class="sabado">' +
+      show.hour +
+      " · Canal 99</small>" +
+      lenti(show.id, "spin") +
+      '<small class="quote">' +
+      show.host +
+      ": “" +
+      show.quote +
+      "”</small>" +
+      '<div class="regla"><b>La regla</b><small>' +
+      show.rule +
+      "</small></div>",
+    [["¡A jugar!", onAirStart, "gold"]],
+  );
+  lentis();
+}
+function onAirStart() {
+  state.active = match = tv.episode(state.canal.tour);
+  save();
+  board();
+  $("p").textContent = match.canal.tito
+    ? onAirNote(match)
+    : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+  say("start");
+}
+// The end of a show, already settled in the save.
+function aired(m, outcome, quit = false) {
+  const c = m.canal,
+    show = tv.shows[c.ep],
+    won = outcome === "next" || outcome === "prize",
+    [a, b] = c.tito ? c.tito.mangas : m.won.map((w) => w.length),
+    score =
+      "<small>" +
+      (c.tito ? "Mangas · " : "") +
+      "Tú " +
+      a +
+      " · " +
+      show.host +
+      " " +
+      b +
+      "</small>",
+    quote =
+      '<small class="quote">' +
+      show.host +
+      ": “" +
+      tv.say(m, won ? "lose" : "win") +
+      "”</small>";
+  if (outcome === "prize") return prize();
+  if (outcome === "next") {
+    screen("¡Ganaste!", score + quote + schedule(state.canal.tour), [
+      ["Siguiente programa", bumper, "gold"],
+      ["Salir · tu programación se guarda", home, "small"],
+    ]);
+    return;
+  }
+  if (outcome === "rematch") {
+    screen(
+      quit ? "Te rendiste" : "Perdiste",
+      score +
+        quote +
+        "<small>Te queda una revancha en esta programación: la misma pila y el mismo volado.</small>",
+      [
+        ["Revancha", bumper, "gold"],
+        ["Salir · tu programación se guarda", home, "small"],
+      ],
+    );
+    return;
+  }
+  screen(
+    "Se cortó la señal",
+    lenti(null, "off") +
+      score +
+      quote +
+      "<small>Dos derrotas: esta programación terminó sin premio.</small>",
+    [
+      ["Sintonizar otra vez", tvGuide, "gold"],
+      ["Menú principal", home],
+    ],
+  );
+}
+// The prize bag: the tazo was decided when Tito lost; opening only shows it.
+function prize() {
+  const c = tv.canalOf(state),
+    d = state.bag.find((o) => o.uid === c.prize?.uid);
+  if (!d) {
+    c.prize = null;
+    save();
+    return home();
+  }
+  screen(
+    "¡Tu premio!",
+    '<small class="quote">Tito: “¡Recoge tu premio en las bolsas participantes!”</small>' +
+      '<div class="bolsa"><div class="strip"><span class="rip"></span></div>' +
+      "<div class=body><b>CANAL 99</b><small>TeleTazos · 1 pieza lenticular</small></div></div>" +
+      "<small class=hint>Desliza el dedo sobre la tira para abrirla</small>",
+    [["Saltar", () => unwrap(d), "small"]],
+  );
+  const strip = $(".bolsa .strip"),
+    rip = $(".bolsa .rip");
+  let from = null;
+  strip.onpointerdown = (e) => {
+    strip.setPointerCapture(e.pointerId);
+    from = e.clientX;
+  };
+  strip.onpointermove = (e) => {
+    if (from == null) return;
+    const k = Math.min(1, Math.abs(e.clientX - from) / strip.clientWidth);
+    rip.style.width = k * 100 + "%";
+    if (k < 0.6) return;
+    from = null;
+    $(".bolsa").classList.add("open");
+    sound(2, 0.5, 1.3);
+    setTimeout(() => unwrap(d), 450);
+  };
+  strip.onlostpointercapture = () => {
+    if (from != null) rip.style.width = "0";
+    from = null;
+  };
+  // Keyboard: Enter on the strip opens it.
+  strip.tabIndex = 0;
+  strip.onkeydown = (e) => e.key === "Enter" && unwrap(d);
+}
+function unwrap(d) {
+  const c = tv.canalOf(state);
+  c.prize.opened = true;
+  save();
+  const first = state.bag.filter((o) => o.id === d.id).length === 1;
+  screen(
+    names[d.id],
+    lenti(d.id, "spin big") +
+      "<small>" +
+      (first ? "¡Nuevo en tu álbum! · " : "") +
+      "Lenticular · solo sale en Canal 99</small>",
+    [
+      ["Ver en el álbum", () => inspect(d), "gold"],
+      ["Sintonizar otra programación", tvGuide],
+      ["Menú principal", home, "small"],
+    ],
+  );
+  lentis();
 }
 // One headline with one meaning: the collection in de a devis, the count in de a mentís.
 function results(m, r, owned) {
@@ -2479,8 +2828,10 @@ function results(m, r, owned) {
   piles();
 }
 function menu() {
-  if (shot || drag) return;
+  // Mid pile change the outcome is already saved: nothing to pause.
+  if (shot || drag || airing) return;
   if (!match) return home();
+  if (match.canal) return pause();
   screen("Pausa", "<small>Tres tazos por lado. Si volteas, repites.</small>", [
     [
       "Continuar",
@@ -2501,6 +2852,31 @@ function menu() {
         if (!m.real) return home();
         m.quit = true;
         results(m, r, owned);
+      },
+    ],
+  ]);
+}
+// Canal 99: leaving a show is losing it; the schedule itself is kept.
+function pause() {
+  screen("Pausa", "<small>" + tv.showing(state.canal.tour).rule + "</small>", [
+    [
+      "Continuar",
+      () => {
+        panel.hidden = true;
+        turnReady();
+      },
+      "gold",
+    ],
+    [
+      state.canal.tour.rematch
+        ? "Rendirse · gastas tu revancha"
+        : "Rendirse · se corta la señal",
+      () => {
+        const m = match;
+        state.active = match = null;
+        const outcome = tv.lose(state);
+        save();
+        aired(m, outcome, true);
       },
     ],
   ]);

@@ -41,6 +41,25 @@ import g2yukiOnna from "./assets/gen2/fronts/yuki-onna.webp";
 import b2horroresCosmicos from "./assets/gen2/backs/horrores-cosmicos.webp";
 import b2abisales from "./assets/gen2/backs/abisales.webp";
 import b2yokai from "./assets/gen2/backs/yokai.webp";
+// Canal 99: lenticular prizes. Take A is the front; take B shows when tilted.
+import c9superPancho from "./assets/canal99/fronts/super-pancho.webp";
+import c9mugreYPelusa from "./assets/canal99/fronts/mugre-y-pelusa.webp";
+import c9chicasDelApocalipsis from "./assets/canal99/fronts/chicas-del-apocalipsis.webp";
+import c9capitanMandibula from "./assets/canal99/fronts/capitan-mandibula.webp";
+import c9rocco from "./assets/canal99/fronts/rocco.webp";
+import c9profesorDesastre from "./assets/canal99/fronts/profesor-desastre.webp";
+import c9ultraGalloZ from "./assets/canal99/fronts/ultra-gallo-z.webp";
+import c9tito from "./assets/canal99/fronts/tito.webp";
+import c9bsuperPancho from "./assets/canal99/flips/super-pancho.webp";
+import c9bmugreYPelusa from "./assets/canal99/flips/mugre-y-pelusa.webp";
+import c9bchicasDelApocalipsis from "./assets/canal99/flips/chicas-del-apocalipsis.webp";
+import c9bcapitanMandibula from "./assets/canal99/flips/capitan-mandibula.webp";
+import c9brocco from "./assets/canal99/flips/rocco.webp";
+import c9bprofesorDesastre from "./assets/canal99/flips/profesor-desastre.webp";
+import c9bultraGalloZ from "./assets/canal99/flips/ultra-gallo-z.webp";
+import c9btito from "./assets/canal99/flips/tito.webp";
+import c9reverso from "./assets/canal99/backs/reverso.webp";
+import c9estatica from "./assets/canal99/backs/estatica.webp";
 const load = (src) => {
   const i = new Image();
   i.src = src;
@@ -83,6 +102,14 @@ export const fronts = [
   g2rokurokubi,
   g2karakasa,
   g2yukiOnna,
+  c9superPancho,
+  c9mugreYPelusa,
+  c9chicasDelApocalipsis,
+  c9capitanMandibula,
+  c9rocco,
+  c9profesorDesastre,
+  c9ultraGalloZ,
+  c9tito,
 ].map(load);
 export const backs = [
   criptidos,
@@ -91,5 +118,20 @@ export const backs = [
   b2horroresCosmicos,
   b2abisales,
   b2yokai,
+  c9reverso,
 ].map(load);
-export const loaded = Promise.all([...fronts, ...backs].map((i) => i.decode()));
+// Take B of each Canal 99 tazo, in ID order (48 onward), and the static back.
+export const flips = [
+  c9bsuperPancho,
+  c9bmugreYPelusa,
+  c9bchicasDelApocalipsis,
+  c9bcapitanMandibula,
+  c9brocco,
+  c9bprofesorDesastre,
+  c9bultraGalloZ,
+  c9btito,
+].map(load);
+export const statik = load(c9estatica);
+export const loaded = Promise.all(
+  [...fronts, ...backs, ...flips, statik].map((i) => i.decode()),
+);
