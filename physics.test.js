@@ -1,3 +1,4 @@
+import { updateLens, finish as visualFinish } from "./finishes.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lab, normal, ready, quality, depth, RING } from "./physics.js";
@@ -879,11 +880,11 @@ test("Canal 99: el lenticular cambia de toma con la inclinación real del tazo",
   assert.equal(tv.lens(about("x", 3)), 0);
   // A little tilt starts the stripes; on its edge it is all take B.
   const some = tv.lens(about("z", 10));
-  assert.ok(some > 0 && some < tv.LENS, "a medio cambio: " + some);
+  assert.ok(some > 0 && some < 1, "a medio cambio: " + some);
   for (const axis of ["x", "z"]) {
-    assert.equal(tv.lens(about(axis, 30)), tv.LENS);
-    assert.equal(tv.lens(about(axis, -30)), tv.LENS);
-    assert.equal(tv.lens(about(axis, 90)), tv.LENS);
+    assert.equal(tv.lens(about(axis, 30)), 1);
+    assert.equal(tv.lens(about(axis, -30)), 1);
+    assert.equal(tv.lens(about(axis, 90)), 1);
   }
   // It only grows with the tilt.
   let last = 0;
@@ -1673,4 +1674,37 @@ test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async 
   // Later prizes come only from the eight.
   for (let i = 0; i < 20; i++)
     assert.ok(tv.SERIES.includes(tv.pick(s.canal, () => i / 20)));
+});
+
+test("Acabados: las marcas no cambian el material", () => {
+  assert.equal(visualFinish(3012, 0), 0);
+  assert.equal(visualFinish(3112, 0), 3);
+  assert.equal(visualFinish(12, 2), 2);
+  assert.equal(visualFinish(12, 1), 1);
+});
+
+test("Lenticulares: transición continua, independiente por cuerpo y por FPS", () => {
+  const rotation = (deg) => ({
+    x: Math.sin((deg * Math.PI) / 360),
+    y: 0,
+    z: 0,
+    w: Math.cos((deg * Math.PI) / 360),
+  });
+  assert.ok(tv.lens(rotation(10.01)) > tv.lens(rotation(10)));
+  for (const fps of [30, 60, 120]) {
+    let angle = 0;
+    const a = { i: 48, b: { rotation: () => rotation(angle) } };
+    const b = { i: 48, b: { rotation: () => rotation(0) } };
+    updateLens([a, b], 0);
+    angle = 30;
+    for (let n = 1; n <= fps / 10; n++) updateLens([a, b], (1000 * n) / fps);
+    assert.ok(Math.abs(a.slide - (1 - Math.exp(-2.5))) < 1e-6);
+    assert.equal(b.slide, 0);
+    angle = 0;
+    assert.equal(updateLens([a, b], 120), true);
+    assert.ok(a.slide > 0 && a.slide < 0.9);
+    for (let t = 150; t < 500; t += 25) updateLens([a, b], t);
+    assert.equal(updateLens([a, b], 500), false);
+    assert.equal(a.slide, 0);
+  }
 });

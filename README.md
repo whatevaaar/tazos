@@ -26,3 +26,7 @@ Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclina
 ## Arquitectura
 
 Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild para un HTML autocontenido. `game.js` orquesta; `physics.js`, `gesture.js`, `camera.js`, `discs.js`, `rules.js`, `collection.js`, `rivals.js`, `art.js` y `effects.js` hacen una cosa cada uno.
+
+## Comparador de acabados
+
+Después de compilar, abre `Tazos.html#acabados` en un navegador con WebGL 2. Ajusta ángulo, giro, diámetro y diseño. Las cuatro muestras superiores aíslan el acabado. Las dos inferiores muestran la misma pieza lenticular con inclinaciones distintas. El porcentaje indica cuánto se ve de la segunda ilustración.
