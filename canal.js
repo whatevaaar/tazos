@@ -5,8 +5,10 @@ import { PACKED, roster } from "./collection.js";
 import { cpu } from "./rules.js";
 import { turn } from "./camera.js";
 
-// The eight prizes, IDs 48–55, one per show.
-export const SERIES = roster[6];
+// The eight prizes, IDs 48–55, one per show. The family page also holds
+// MEMENTO, the farewell piece, which is never drawn as a prize.
+export const SERIES = roster[6].slice(0, 8);
+export const MEMENTO = 56;
 // Every episode but Tito's ends here, counting both sides.
 export const SHOTS = 12;
 // A flip earns another shot, but never more than RUN in a row: under the
@@ -60,6 +62,7 @@ export const shows = {
       yours: ["¡Un villano con suerte!", "¡No me hagas enojar!"],
       win: ["¡La ciudad está a salvo otra vez!"],
       lose: ["¡Volveré! …después de mi siesta."],
+      bye: "¡Ciudad Pancho te saluda! ¡Orejas arriba!",
     },
   },
   mugre: {
@@ -81,6 +84,7 @@ export const shows = {
       yours: ["¡Oye, ese era de mi torre!", "¡Nos estás despeinando!"],
       win: ["¡Ganamos! Ahora sí, a bañarse… no."],
       lose: ["Esto pasa por compartir marcador."],
+      bye: "—¡No limpies nada! —Por favor, sí limpia.",
     },
   },
   chicas: {
@@ -100,6 +104,7 @@ export const shows = {
       yours: ["¡Qué tramposa!", "¡Eso no se vale en el recreo!"],
       win: ["¡El apocalipsis puede esperar!"],
       lose: ["Mañana hay examen… y revancha."],
+      bye: "¡Las tres te decimos: hasta el próximo apocalipsis!",
       vicky: ["¡Vicky, otra vez!", "¡Eso no pasó!"],
     },
   },
@@ -121,6 +126,7 @@ export const shows = {
       yours: ["¡Mi blindaje!", "¡Imposible, era cromo!"],
       win: ["¡El mar es mío!"],
       lose: ["¡Me retiro a la base submarina!"],
+      bye: "¡Blindaje fuera! Fue un honor, cadete.",
     },
   },
   rocco: {
@@ -141,6 +147,7 @@ export const shows = {
       yours: ["Nada mal, morro.", "¡Ese tiro tiene barrio!"],
       win: ["¡El barrio manda!"],
       lose: ["Me la rifo mañana."],
+      bye: "Nos vemos en la banqueta, compa.",
     },
   },
   profesor: {
@@ -161,6 +168,7 @@ export const shows = {
       yours: ["¡Una anomalía!", "Eso no estaba en el modelo."],
       win: ["¡La ciencia triunfa!"],
       lose: ["Repetiremos el experimento."],
+      bye: "Conclusión: eres un desastre… ¡magnífico!",
     },
   },
   gallo: {
@@ -180,6 +188,7 @@ export const shows = {
       yours: ["¡Tienes poder oculto!", "¡Un rival digno!"],
       win: ["¡Hermano, voy por ti!"],
       lose: ["¡Volveré más fuerte, al 100 %!"],
+      bye: "¡Poder máximo para ti, rival!",
       charge: ["¡Cargando poder!", "¡Aaaaah!"],
     },
   },
@@ -200,6 +209,7 @@ export const shows = {
       yours: ["¡Qué bien tiras!", "¡Repítelo para la cámara!"],
       win: ["¡Gracias por sintonizar!"],
       lose: ["¡Qué bien tiras! ¡Hasta el próximo sábado!"],
+      bye: "Y así termina nuestra programación…",
     },
   },
 };
@@ -752,6 +762,25 @@ export function lose(s) {
   c.tour = null;
   return "off";
 }
+// The farewell: discovering all eight gives the Elenco de Canal 99 once,
+// for good (safe: never at stake). Called after every prize and when the
+// channel opens, so a save that already had the eight gets it too.
+// Returns the record when the farewell still has to be shown.
+export function memento(s, now) {
+  const c = canalOf(s);
+  if (!c.memento && SERIES.every((id) => c.found.includes(id))) {
+    const d = {
+      id: MEMENTO,
+      k: 0,
+      safe: true,
+      uid: s.next++,
+      got: { how: "despedida", at: now },
+    };
+    s.bag.push(d);
+    c.memento = { uid: d.uid, shown: false };
+  }
+  return c.memento && !c.memento.shown ? c.memento : null;
+}
 // Which design comes out of the bag: any of the eight, even shows you did not
 // see. The first three wins prefer designs you have never had.
 export function pick(c, r = Math.random) {
@@ -770,6 +799,7 @@ export function award(s, now, r = Math.random) {
   s.bag.push(d);
   if (!c.found.includes(id)) c.found.push(id);
   c.wins++;
+  memento(s, now);
   c.prize = { tour: t.id, uid: d.uid, opened: false };
   c.tour = null;
   return c.prize;

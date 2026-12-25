@@ -2107,6 +2107,88 @@
         line-height: 1.25;
         text-align: center;
       }
+      /* Fin de transmisión: the cast's goodbyes, one line each. */
+      .byes {
+        list-style: none;
+        margin: 1.2vh auto;
+        padding: 0;
+        max-width: 92%;
+        text-align: left;
+        font:
+          600 14px/1.3 "Barlow Condensed",
+          sans-serif;
+        color: #eadfc4;
+      }
+      .byes li {
+        padding: 0.45vh 0;
+        border-bottom: 1px dashed #eadfc433;
+      }
+      .byes .who {
+        color: #67eeff;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-right: 4px;
+      }
+      /* The tube shutting down: the picture folds to a line, the line to a
+         white dot, the dot fades. */
+      .tube {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #000;
+        animation: tube-dark 1.7s ease-in forwards;
+      }
+      .tube::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 100vw;
+        height: 100vh;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 40px 12px #bff;
+        transform: translate(-50%, -50%);
+        animation: tube-off 1.7s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+      }
+      @keyframes tube-dark {
+        from {
+          background: #0000;
+        }
+        8% {
+          background: #000;
+        }
+      }
+      @keyframes tube-off {
+        0% {
+          width: 100vw;
+          height: 100vh;
+          border-radius: 0;
+          opacity: 0.9;
+        }
+        30% {
+          width: 100vw;
+          height: 3px;
+          border-radius: 0;
+          opacity: 1;
+        }
+        55% {
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+        }
+        80% {
+          width: 10px;
+          height: 10px;
+          opacity: 1;
+        }
+        100% {
+          width: 0;
+          height: 0;
+          opacity: 0;
+        }
+      }
       #ad.on {
         opacity: 1;
         background: #ffd34d;

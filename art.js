@@ -58,6 +58,8 @@ import c9brocco from "./assets/canal99/flips/rocco.webp";
 import c9bprofesorDesastre from "./assets/canal99/flips/profesor-desastre.webp";
 import c9bultraGalloZ from "./assets/canal99/flips/ultra-gallo-z.webp";
 import c9btito from "./assets/canal99/flips/tito.webp";
+import c9canal99 from "./assets/canal99/fronts/canal-99.webp";
+import c9bcanal99 from "./assets/canal99/flips/canal-99.webp";
 import c9reverso from "./assets/canal99/backs/reverso.webp";
 import c9estatica from "./assets/canal99/backs/estatica.webp";
 import f9pancho from "./assets/canal99/floors/pancho.webp";
@@ -123,6 +125,7 @@ export const fronts = [
   c9profesorDesastre,
   c9ultraGalloZ,
   c9tito,
+  c9canal99,
 ].map(load);
 export const backs = [
   criptidos,
@@ -143,6 +146,7 @@ export const flips = [
   c9bprofesorDesastre,
   c9bultraGalloZ,
   c9btito,
+  c9bcanal99,
 ].map(load);
 export const statik = load(c9estatica);
 export const loaded = Promise.all(

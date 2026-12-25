@@ -435,6 +435,27 @@ try {
   assert.equal((await read()).canal.tour.ad, null);
   assert.ok(await page.locator("#ad").isDisabled());
   await page.screenshot({ path: "comercial.png" });
+  // The farewell: all eight discovered, the channel says goodbye once and
+  // the Elenco joins the album, safe for good.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.found = [48, 49, 50, 51, 52, 53, 54, 55];
+    s.canal.tour = null;
+    s.active = null;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await tap("Jugar");
+  await tap("Canal 99");
+  await page.getByText("Fin de transmisión").waitFor();
+  await tap("Apagar la tele");
+  await page.getByText("Elenco de Canal 99").waitFor({ timeout: 5000 });
+  const elenco = (await read()).bag.filter((d) => d.id === 56);
+  assert.equal(elenco.length, 1);
+  assert.ok(elenco[0].safe);
+  await page.screenshot({ path: "despedida.png" });
+  await tap("Sintonizar otra programación");
+  assert.equal(await page.locator("section h1").innerText(), "Canal 99");
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {

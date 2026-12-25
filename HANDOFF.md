@@ -120,7 +120,7 @@ Inventario de Canal 99 (rama de la fase 61):
 | `assets/canal99/escenarios/` | Originales PNG de 1024 px de los ocho pisos (pancho, mugre, chicas, mandibula, rocco, profesor, gallo, tito) | Conservar como fuente |
 | `assets/canal99/floors/` | Los mismos pisos en WebP de 768 px (~100–190 KB c/u), importados en `art.js` como `floors` | En el juego (fase 61): `stage()` en `game.js` los dibuja como mosaico en el mundo, de 10 unidades con el centro en la pila, girando con la cámara y oscurecidos hacia los bordes. Si una imagen falta o no cargó, sale la banqueta |
 | `assets/canal99/marcas/` → `ads/` | Las cinco marcas: PNG de 512 px como fuente y WebP de 256 px en `ads/`, importadas en `art.js` como `brands` | En el juego (fase 61): corte comercial |
-| `assets/canal99/conmemorativo/` | `canal-99-A.png` (foto del elenco, también logo del canal) y `canal-99-B.png` (estalla la señal) | Por conectar: premio al completar los ocho |
+| `assets/canal99/conmemorativo/` | `canal-99-A.png` (foto del elenco, también logo del canal) y `canal-99-B.png` (estalla la señal), PNG de 412 px como fuente | En el juego (fase 61) como ID 56 «Elenco de Canal 99»: WebP de 320 px en `fronts/canal-99.webp` y `flips/canal-99.webp` |
 
 Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. Cada programa de Canal 99 tiene su propio escenario.
 
@@ -221,7 +221,7 @@ La última entrega reunió 12 commits mediante PRs apilados y un único merge a 
 
 La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
 
-Hay 91 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright y el harness de balance (`npm run balance`).
+Hay 92 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright y el harness de balance (`npm run balance`).
 
 ### Canal 99 · TeleTazos (fases 54–61)
 
@@ -236,6 +236,7 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 - Rachas (fase 58): voltear da otro tiro, pero máximo tres seguidos (`RUN`); al tercero el turno pasa aunque voltees. Con los doce tiros compartidos, una racha del rival se comía tus turnos: en playtest Gallo ganó 7–0 con un solo tiro tuyo. Cargar también corta la racha.
 - Una revancha por programa (fase 61; antes era una para toda la programación y casi nadie terminaba) con la misma pila; en la revancha abres tú (fase 59: con el mismo volado y el azar sembrado del rival, la revancha repetía la misma partida tiro por tiro). Se marca con `tour.again`; los programas siguientes vuelven a sortear. La segunda derrota en el mismo programa corta la señal. Rendirse cuenta como derrota.
 - Premio: los ocho exclusivos son IDs 48–55, familia 6 «Canal 99». Nunca salen en sobres, bolsas de rivales ni inventario inicial (`PACKED = 48`). Las tres primeras victorias prefieren diseños no descubiertos (`canal.found`). Se decide y se guarda en una sola escritura; si la apertura se interrumpe, la bolsa vuelve con la misma pieza.
+- Despedida (fase 61): al descubrir los ocho (`canal.found`), `tv.memento` entrega una sola vez el ID 56 «Elenco de Canal 99», noveno lugar de la familia 6, con `safe: true` (nunca se arriesga) y procedencia «Despedida de Canal 99». `SERIES` son solo los ocho primeros, así que el 56 nunca sale como premio. Se revisa después de cada premio y al abrir Canal 99, para que una partida guardada que ya tenía los ocho también lo reciba. Pantalla «Fin de transmisión» con la despedida de cada anfitrión (`lines.bye`), botón «Apagar la tele» con el apagado de tubo (línea, punto blanco, negro) y la revelación del lenticular. `canal.memento = { uid, shown }` evita repetirla.
 - Lenticular: tomas A/B en `assets/canal99` (WebP de 320 px, ~600 KB). Álbum y vitrina muestran la toma B al inclinar. En la mesa (fase 60) la toma sale de la inclinación real del cuerpo (`tv.lens`): plano es A; desde ~5° entra B en 16 franjas verticales y a ~20° es B completa. Aplica a piezas, lanzador en la mano, en vuelo y al reverso (barras → estática). Va codificado en la clave de arte (+10000 × paso), así que sirve igual en Three.js y en el respaldo Canvas.
 - Estado: `state.canal = { tours, wins, found, tour, prize }`; la partida en curso vive en `state.active.canal` con semilla y cursor del azar.
 - Balance (fase 61): todos los anfitriones menos Pancho tiraban mejor que Lola, y con una sola revancha la programación completa casi nunca se ganaba. Se abrió la puntería de cada uno con curva (mañana más suave, Tito al cierre). `npm run balance` juega cada anfitrión contra el «aprendiz» en partidas de 9 tazos y 12 tiros; debe ganarle al menos 33% a cada uno y 45% en promedio. Hoy está en 40–57% (Tito pasó de 6% a 42%). Solo simula el estilo de tiro, no la regla de cada programa.
@@ -249,9 +250,8 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 
 Pendiente, en orden sugerido:
 
-1. Despedida al completar los ocho, con el conmemorativo A/B (`conmemorativo/`), y la variante conmemorativa permanente.
-2. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
-3. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
+1. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
+2. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

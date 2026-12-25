@@ -2254,7 +2254,9 @@ function collection(f = 0) {
           name.split(" ")[0] +
           " " +
           members(i).filter((id) => have.has(id)).length +
-          "/8</button>",
+          "/" +
+          members(i).length +
+          "</button>",
       )
       .join("");
   screen(
@@ -2279,7 +2281,11 @@ function collection(f = 0) {
         silhouette(id) +
         ')"></i>' +
         // Where to find it is part of wanting it.
-        (exclusive(id) ? "Solo en Canal 99" : "???") +
+        (id === tv.MEMENTO
+          ? "Descubre los ocho"
+          : exclusive(id)
+            ? "Solo en Canal 99"
+            : "???") +
         "</span>";
       b.disabled = true;
     } else {
@@ -2970,6 +2976,11 @@ function canal() {
   tvGuide();
 }
 function tvGuide() {
+  // A save that already had all eight still gets its farewell.
+  if (tv.memento(state, Date.now())) {
+    save();
+    return farewell();
+  }
   const t = tv.canalOf(state).tour;
   screen(
     "Canal 99",
@@ -3140,6 +3151,58 @@ function unwrap(d) {
       "<small>" +
       (first ? "¡Nuevo en tu álbum! · " : "") +
       "Lenticular · solo sale en Canal 99</small>",
+    tv.canalOf(state).memento?.shown === false
+      ? [["Seguir", farewell, "gold"]]
+      : [
+          ["Ver en el álbum", () => inspect(d), "gold"],
+          ["Sintonizar otra programación", tvGuide],
+          ["Menú principal", home, "small"],
+        ],
+  );
+  lentis();
+}
+// The farewell, once you have discovered all eight: the whole cast says
+// goodbye, the tube shuts down to a white dot, and the Elenco is yours.
+function farewell() {
+  const byes = tv.SERIES.map((id) => {
+    const show = Object.values(tv.shows).find((s) => s.id === id),
+      // Teams say goodbye as a team.
+      who = { 49: "Mugre y Pelusa", 50: "Las Chicas" }[id] ?? show.host;
+    return (
+      '<li><span class="who">' + who + "</span> “" + show.lines.bye + "”</li>"
+    );
+  }).join("");
+  screen(
+    "Fin de transmisión",
+    '<small class="sabado">Canal 99 · Sábado 1999 · último corte</small>' +
+      '<ul class="byes">' +
+      byes +
+      "</ul><small>Tito: “Gracias por ver toda la programación. Ahora sí… ¡a dormir!”</small>",
+    [["Apagar la tele", tubeOff, "gold"]],
+  );
+}
+function tubeOff() {
+  const done = () => {
+    tube.remove();
+    keepsake();
+  };
+  const tube = document.createElement("div");
+  tube.className = "tube";
+  document.body.append(tube);
+  sound(4, 0.3, 0.6);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  setTimeout(done, 1700);
+}
+function keepsake() {
+  const c = tv.canalOf(state),
+    d = state.bag.find((o) => o.uid === c.memento?.uid);
+  if (c.memento) c.memento.shown = true;
+  save();
+  if (!d) return home();
+  screen(
+    names[d.id],
+    lenti(d.id, "spin big") +
+      "<small>¡Nuevo en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga</small>",
     [
       ["Ver en el álbum", () => inspect(d), "gold"],
       ["Sintonizar otra programación", tvGuide],

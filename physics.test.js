@@ -442,8 +442,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "./collection.js";
-test("56 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 56);
+test("57 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 57);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -658,20 +658,22 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   assert.equal(JSON.stringify(m.rivals.lola), lola);
 });
 
-test("Gen II y Canal 99: siete familias de ocho y los de Gen I no se mueven", async () => {
+test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
   const { roster, family, members, names, families } =
     await import("./collection.js");
-  assert.equal(names.length, 56);
+  assert.equal(names.length, 57);
   assert.equal(families.length, 7);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(56).keys()]);
-  for (let f = 0; f < 7; f++) assert.equal(members(f).length, 8);
-  for (let id = 48; id < 56; id++) assert.equal(family(id), 6);
+  assert.deepEqual(all, [...Array(57).keys()]);
+  for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
+  // Canal 99: the eight prizes and the farewell piece.
+  assert.equal(members(6).length, 9);
+  for (let id = 48; id < 57; id++) assert.equal(family(id), 6);
   // The old formula, frozen: a saved Gen I tazo stays on its page.
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 56);
+  assert.equal(new Set(names).size, 57);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
@@ -1638,4 +1640,37 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   gallo.canal.charge[0] = 1;
   t.ad = "dinamita";
   assert.ok(!tv.canAd(gallo, t));
+});
+
+test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async () => {
+  const s = await freshState();
+  assert.equal(tv.SERIES.length, 8);
+  assert.ok(!tv.SERIES.includes(tv.MEMENTO), "nunca sale como premio");
+  // Seven found: nothing yet.
+  s.canal = {
+    tours: 7,
+    wins: 7,
+    found: tv.SERIES.slice(0, 7),
+    tour: null,
+    prize: null,
+  };
+  assert.equal(tv.memento(s, 1), null);
+  assert.ok(!s.bag.some((d) => d.id === tv.MEMENTO));
+  // The eighth, through a real win: the prize and the Elenco together.
+  s.canal.tour = { id: 8, seed: 1, eps: ["tito"], at: 1 };
+  const last = tv.SERIES[7];
+  tv.award(s, 2, () => 0.99);
+  assert.ok(s.canal.found.includes(last));
+  const elenco = s.bag.filter((d) => d.id === tv.MEMENTO);
+  assert.equal(elenco.length, 1);
+  assert.equal(elenco[0].safe, true);
+  assert.equal(elenco[0].got.how, "despedida");
+  assert.deepEqual(tv.memento(s, 3), { uid: elenco[0].uid, shown: false });
+  // Shown once; asking again never adds another.
+  s.canal.memento.shown = true;
+  assert.equal(tv.memento(s, 4), null);
+  assert.equal(s.bag.filter((d) => d.id === tv.MEMENTO).length, 1);
+  // Later prizes come only from the eight.
+  for (let i = 0; i < 20; i++)
+    assert.ok(tv.SERIES.includes(tv.pick(s.canal, () => i / 20)));
 });
