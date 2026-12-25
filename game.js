@@ -79,10 +79,91 @@ function feedback(event, impulse, k, at) {
   sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
-    freeze = 0.026 * strength;
-    kick = 4 * strength;
+    // The hit has to read on screen too: iPhone has no vibration.
+    freeze = 0.035 + 0.03 * strength;
+    kick = 3 + 8 * strength;
+    dust(at, strength);
     navigator.vibrate?.(Math.round(18 * strength));
   }
+}
+// Chalk dust where the shot lands: screen-space particles, gone in half a second.
+let puffs = [];
+function dust(at, strength) {
+  const now = performance.now(),
+    n = Math.round(8 + 12 * strength);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
+    puffs.push({
+      at,
+      t: now,
+      a,
+      v: 0.6 + Math.random() * (0.8 + 1.6 * strength),
+      r: 2.5 + Math.random() * 3.5,
+    });
+  }
+}
+// "+1" and a ring over every tazo you flip, a rising clink for each.
+let pops = [];
+function celebrate(points) {
+  if (!points.length) return;
+  const now = performance.now();
+  points.forEach(([x, y], j) => {
+    pops.push({ x, y, t: now + j * 180 });
+    setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * j), j * 180);
+  });
+  animate(now + 180 * points.length + 900);
+}
+let until = 0;
+function animate(t) {
+  const running = until > performance.now();
+  until = Math.max(until, t);
+  if (running) return;
+  const tick = () => {
+    render();
+    if (performance.now() < until && !shot) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function effects() {
+  const now = performance.now();
+  puffs = puffs.filter((p) => now - p.t < 520);
+  for (const p of puffs) {
+    const k = (now - p.t) / 520,
+      [x, y] = project(p.at),
+      d = S * p.v * (1 - (1 - k) ** 3);
+    c.globalAlpha = 0.75 * (1 - k);
+    c.fillStyle = "#fff8e4";
+    c.beginPath();
+    c.arc(
+      x + Math.cos(p.a) * d,
+      y + Math.sin(p.a) * d * 0.7,
+      p.r * (1 + k),
+      0,
+      7,
+    );
+    c.fill();
+  }
+  pops = pops.filter((p) => now - p.t < 900);
+  for (const p of pops) {
+    const k = (now - p.t) / 900;
+    if (k < 0) continue;
+    c.globalAlpha = 1 - k;
+    c.strokeStyle = "#ffd34d";
+    c.lineWidth = 4 * (1 - k);
+    c.beginPath();
+    c.ellipse(p.x, p.y, S * (0.9 + 1.4 * k), S * (0.7 + 1.1 * k), 0, 0, 7);
+    c.stroke();
+    c.globalAlpha = Math.min(1, (1 - k) * 2.5);
+    c.font = Math.round(S * 0.62) + "px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 5;
+    c.strokeStyle = "#17211e";
+    const y = p.y - S * (0.8 + 2.6 * Math.min(1, k * 1.6));
+    c.strokeText("+1", p.x, y);
+    c.fillStyle = "#ffd34d";
+    c.fillText("+1", p.x, y);
+  }
+  c.globalAlpha = 1;
 }
 import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
@@ -301,6 +382,17 @@ function draw(x, y, r, i, b) {
   }
   c.restore();
 }
+// Both axes, alternating, so it reads as a jolt and not a slide.
+function shake(now) {
+  cv.style.transform =
+    kick > 0.2
+      ? "translate(" +
+        (Math.sin(now / 17) * kick * 0.6).toFixed(1) +
+        "px," +
+        (Math.cos(now / 23) * kick).toFixed(1) +
+        "px)"
+      : "";
+}
 function render() {
   c.clearRect(0, 0, W, H);
   c.drawImage(texture, 0, 0);
@@ -385,6 +477,7 @@ function render() {
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
   target_();
+  effects();
   if (drag && hand) gauge();
   if (target) guide();
 }
@@ -542,7 +635,8 @@ function readout(flipped) {
   em.textContent = hint ?? "";
   el.replaceChildren(line, ...(hint ? [em] : []));
 }
-let challenge = null;
+let challenge = null,
+  down = new Set();
 function land() {
   game.w.removeRigidBody(shot);
   shot = null;
@@ -551,6 +645,9 @@ function land() {
   coach();
   if (match) return settle();
   const flipped = game.pieces.filter((b) => normal(b) < 0);
+  celebrate(
+    flipped.filter((b) => !down.has(b)).map((b) => project(b.translation())),
+  );
   readout(flipped.length - (challenge?.before ?? 0));
   $("p").textContent = warmup(flipped);
 }
@@ -726,6 +823,7 @@ function launch(x, z, p, a, tilt) {
     turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
   };
   lastHit = lastLever = lastStruck = null;
+  down = new Set(game.pieces.filter((b) => normal(b) < 0));
   coach();
   if (match) {
     match.pending = params;
@@ -741,13 +839,14 @@ function launch(x, z, p, a, tilt) {
   function frame(now) {
     if (local !== shot) return;
     const delta = Math.min(0.05, (now - last) / 1000);
+    shake(now);
     if (freeze > 0) {
       freeze = Math.max(0, freeze - delta);
       last = now;
+      render();
       return requestAnimationFrame(frame);
     }
-    kick *= 0.58;
-    cv.style.transform = kick > 0.1 ? "translateY(" + kick + "px)" : "";
+    kick *= 0.84;
     acc += delta * (hurry && cpuTurn() ? 3 : slow > 0 ? 0.3 : 1);
     slow -= delta;
     last = now;
@@ -761,8 +860,11 @@ function launch(x, z, p, a, tilt) {
     sinceImpact += delta;
     const f = follow(delta, sinceImpact);
     [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
-    if (done) land();
-    else requestAnimationFrame(frame);
+    if (done) {
+      kick = 0;
+      shake(now);
+      land();
+    } else requestAnimationFrame(frame);
     render();
   }
   requestAnimationFrame(frame);
@@ -2040,6 +2142,7 @@ function settle() {
   const ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
   match.declined = false;
   const who = match.turn;
+  celebrate(ids.map((i) => project(game.pieces[i].translation())));
   ids.forEach((i, j) => {
     const b = game.pieces[i];
     fly(
