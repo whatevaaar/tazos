@@ -668,7 +668,7 @@ function status() {
           : t
             ? t.pts[i]
             : c
-              ? tv.score(match, i)
+              ? tv.tally(match).score[i]
               : match.won[i].length,
       side = (i) =>
         '<span class="' +
@@ -689,28 +689,31 @@ function status() {
         ? "EN LA MESA " + match.table.length
         : c.duel
           ? "DESEMPATE · UN TIRO CADA QUIEN"
-          : t
-            ? "MANGA " +
-              (t.manga + 1) +
-              "/3 · " +
-              t.mangas[0] +
-              "–" +
-              t.mangas[1]
-            : "TIRO " +
-              Math.min(c.shots + 1, tv.SHOTS) +
-              "/" +
-              tv.SHOTS +
-              (c.copies != null ? " · COPIAS " + c.copies + "/3" : "") +
-              (tv.girl(match) >= 0
-                ? "<br>" +
-                  tv.girls[tv.girl(match)].name.toUpperCase() +
-                  ": " +
-                  tv.girls[tv.girl(match)].note.toUpperCase()
-                : "") +
-              (c.charge
-                ? "<br>CARGA ⚡ " + c.charge[0] + " · " + c.charge[1]
-                : "") +
-              (c.bonus ? " · REBOTE ×2" : ""));
+          : c.tied
+            ? "DESEMPATE " + tv.tally(match).tb.join("–")
+            : t
+              ? "MANGA " +
+                (t.manga + 1) +
+                "/3 · " +
+                t.mangas[0] +
+                "–" +
+                t.mangas[1]
+              : "TIRO " +
+                tv.turnOf(match).n +
+                "/" +
+                tv.SIDE +
+                (tv.turnOf(match).free ? " · EXTRA" : "") +
+                (c.copies != null ? " · COPIAS " + c.copies + "/3" : "") +
+                (tv.girl(match) >= 0
+                  ? "<br>" +
+                    tv.girls[tv.girl(match)].name.toUpperCase() +
+                    ": " +
+                    tv.girls[tv.girl(match)].note.toUpperCase()
+                  : "") +
+                (c.charge
+                  ? "<br>CARGA ⚡ " + c.charge[0] + " · " + c.charge[1]
+                  : "") +
+                (c.bonus ? " · REBOTE ×2" : ""));
     piles();
     return;
   }
@@ -2751,6 +2754,8 @@ function onAir(who, n, flown) {
           ? "next"
           : (tv.award(state, Date.now()), "prize");
     save();
+    // Settled before its last shot: say so while the pieces come to rest.
+    if (m.canal.early != null) $("p").textContent = closing(m).line;
     airTimer = setTimeout(() => {
       airing = false;
       aired(m, outcome);
@@ -2763,6 +2768,8 @@ function onAir(who, n, flown) {
   m.table = tv.refill(m);
   m.positions = null;
   save();
+  // Tito: a manga nobody could turn around closes before its last shot.
+  if (m.canal.early != null) $("p").textContent = closing(m).line;
   airTimer = setTimeout(() => {
     airing = false;
     if (match !== m) return;
@@ -3045,22 +3052,78 @@ function onAirStart() {
       : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
   say("start");
 }
+// A match settled before its last shot: who it went to, in words.
+function closing(m) {
+  const c = m.canal,
+    mine = c.early === 0,
+    host = tv.shows[c.ep].host;
+  if (c.tito) {
+    const [a, b] = c.tito.mangas;
+    return c.winner == null
+      ? {
+          title: "",
+          line: mine
+            ? "¡Manga para ti! A Tito ya no le alcanzan"
+            : "Manga para Tito: ya no te alcanzan",
+        }
+      : {
+          title: mine ? "¡Ya es tuyo!" : "¡Ya no te alcanzan!",
+          line:
+            (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
+            "Mangas " +
+            a +
+            "–" +
+            b,
+        };
+  }
+  return mine
+    ? {
+        title: "¡Ya es tuyo!",
+        line: "¡Ya es tuyo! A " + host + " ya no le alcanzan los tazos",
+      }
+    : {
+        title: "¡Ya no te alcanzan!",
+        line: "¡Ya no te alcanzan! " + host + " ya ganó",
+      };
+}
 // The end of a show, already settled in the save.
 function aired(m, outcome, quit = false) {
   const c = m.canal,
     show = tv.shows[c.ep],
     won = outcome === "next" || outcome === "prize",
-    [a, b] = c.tito ? c.tito.mangas : m.won.map((w) => w.length),
+    // The score as it stood; a tiebreak is told apart, never added in.
+    {
+      score: [a, b],
+      tb,
+      mangas,
+    } = tv.tally(m),
+    early = !quit && c.early != null && c.winner != null,
+    said =
+      (mangas ? "Mangas · " : "") + "Tú " + a + " · " + show.host + " " + b,
     score =
-      "<small>" +
-      (c.tito ? "Mangas · " : "") +
-      "Tú " +
+      '<div class="marcador" role="img" aria-label="' +
+      said +
+      (tb ? " · desempate " + tb[0] + "–" + tb[1] : "") +
+      '"><span>Tú<b>' +
       a +
-      " · " +
+      "</b></span><i>–</i><span>" +
       show.host +
-      " " +
+      "<b>" +
       b +
-      "</small>",
+      "</b></span>" +
+      (mangas
+        ? "<em>Mangas</em>"
+        : tb
+          ? "<em>Desempate " + tb[0] + "–" + tb[1] + "</em>"
+          : "") +
+      "</div>" +
+      (early && !mangas
+        ? "<small>" +
+          (won
+            ? "A " + show.host + " ya no le alcanzaban los tazos de la mesa."
+            : "Ya no te alcanzaban los tazos de la mesa.") +
+          "</small>"
+        : ""),
     quote =
       '<small class="quote">' +
       show.host +
@@ -3069,15 +3132,19 @@ function aired(m, outcome, quit = false) {
       "”</small>";
   if (outcome === "prize") return prize();
   if (outcome === "next") {
-    screen("¡Ganaste!", score + quote + schedule(state.canal.tour), [
-      ["Siguiente programa", nextUp, "gold"],
-      ["Salir · tu programación se guarda", home, "small"],
-    ]);
+    screen(
+      early ? closing(m).title : "¡Ganaste!",
+      score + quote + schedule(state.canal.tour),
+      [
+        ["Siguiente programa", nextUp, "gold"],
+        ["Salir · tu programación se guarda", home, "small"],
+      ],
+    );
     return;
   }
   if (outcome === "rematch") {
     screen(
-      quit ? "Te rendiste" : "Perdiste",
+      quit ? "Te rendiste" : early ? closing(m).title : "Perdiste",
       score +
         quote +
         "<small>Este programa tiene revancha: la misma pila, y esta vez abres tú.</small>",

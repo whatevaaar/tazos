@@ -5,7 +5,7 @@ import { still } from "./flight.js";
 import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
 import { grip, REST_Y } from "./gesture.js";
-import { shows, SHOTS, RUN } from "./canal.js";
+import { shows, SIDE, RUN } from "./canal.js";
 
 await ready;
 let seed = 20261223;
@@ -158,35 +158,51 @@ for (const ep in shows) {
   };
   kinds["tv:" + ep] = 0;
 }
-// A Canal 99 episode in its plain form: a pile of nine, twelve shots between
-// the two, a flip earns another shot up to RUN, an empty table is refilled.
-// Ties count half. Returns how often `a` wins.
+// A Canal 99 episode in its plain form: a pile of nine, SIDE turns a side,
+// alternated; a flip earns a free shot, up to RUN in a row; an empty table
+// ends it, as in the game. Ties count half. Returns how often `a` wins, how
+// often whoever opened won (the volado's weight), and how often the match
+// was settled before its last shot (the game closes it there).
 export function onAir(a, b, games = 40) {
-  let wins = 0;
+  let wins = 0,
+    opener = 0,
+    early = 0;
   for (let i = 0; i < games; i++) {
-    let g = lab(9, Array(9).fill(0));
-    const won = [0, 0];
-    let turn = i % 2,
-      run = 0;
-    for (let n = 0; n < SHOTS; n++) {
-      const who = turn ? b : a,
-        k = fire(g, kinds[who], players[who](g)).flips;
-      g.corral();
-      won[turn] += k;
-      if (!g.pieces.length) {
-        g.w.free();
-        g = lab(9, Array(9).fill(0));
+    const g = lab(9, Array(9).fill(0)),
+      won = [0, 0],
+      turns = [0, 0],
+      first = i % 2;
+    let turn = first,
+      settled = false;
+    while (g.pieces.length && turns[turn] < SIDE) {
+      turns[turn]++;
+      const who = turn ? b : a;
+      for (let run = 0; run < RUN && g.pieces.length; run++) {
+        const k = fire(g, kinds[who], players[who](g)).flips;
+        g.corral();
+        won[turn] += k;
+        if (!k) break;
       }
-      run = k ? run + 1 : 0;
-      if (!k || run >= RUN) {
-        turn = 1 - turn;
-        run = 0;
-      }
+      turn = 1 - turn;
+      if (turns[turn] >= SIDE) turn = 1 - turn;
+      // Unreachable: the trailing side could not even tie with every tazo
+      // left, or has no turn left.
+      const reach = (s) => (turns[s] < SIDE ? g.pieces.length : 0);
+      if (
+        !settled &&
+        g.pieces.length &&
+        turns[turn] < SIDE &&
+        (won[0] + reach(0) < won[1] || won[1] + reach(1) < won[0])
+      )
+        settled = true;
     }
     g.w.free();
-    wins += won[0] > won[1] ? 1 : won[0] === won[1] ? 0.5 : 0;
+    early += settled ? 1 : 0;
+    const share = won[0] > won[1] ? 1 : won[0] === won[1] ? 0.5 : 0;
+    wins += share;
+    opener += first ? 1 - share : share;
   }
-  return wins / games;
+  return { rate: wins / games, opener: opener / games, early: early / games };
 }
 // Full matches: turn passes on a miss, as in the game.
 // regroup: after that many dry shots in a row the leftovers go back into a
@@ -498,15 +514,28 @@ if (
   );
   // Canal 99: five episodes in a row, one revancha each. Every host was a
   // wall for the aprendiz (Tito won 94%); now each one is a fight.
+  // Fase 62: six turns a side, a streak's shots free. Whoever opens must
+  // not take the match with the volado.
   const tv = Object.keys(shows).map((ep) => [
       ep,
       onAir("aprendiz", "tv:" + ep, 60),
     ]),
-    avg = tv.reduce((a, [, v]) => a + v, 0) / tv.length;
+    mean = (f) => tv.reduce((a, [, v]) => a + f(v), 0) / tv.length,
+    avg = mean((v) => v.rate);
   check(
     "Canal 99: el aprendiz le pelea a cada programa",
-    tv.every(([, v]) => v >= 0.33) && avg >= 0.45,
-    tv.map(([ep, v]) => ep + " " + pct(v)).join(" · "),
+    tv.every(([, v]) => v.rate >= 0.33) && avg >= 0.45,
+    tv.map(([ep, v]) => ep + " " + pct(v.rate)).join(" · ") +
+      " · promedio " +
+      pct(avg),
+  );
+  check(
+    "Canal 99: el volado no decide el programa",
+    mean((v) => v.opener) <= 0.6,
+    "quien abre gana " +
+      pct(mean((v) => v.opener)) +
+      " · se cierra antes del último tiro en " +
+      pct(mean((v) => v.early)),
   );
   for (const who in rivals)
     console.log(

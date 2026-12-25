@@ -914,18 +914,36 @@ test("Canal 99: la programación fija pila y volado", () => {
   assert.ok(first.every((v) => v >= 0 && v < 1));
 });
 
-test("Canal 99: doce tiros entre los dos y gana quien volteó más", () => {
+test("Canal 99: seis tiros por lado, alternados, y gana quien volteó más", () => {
   const m = onAir("pancho");
   m.turn = 0;
-  // You flip one and repeat; a miss passes the turn.
-  assert.equal(shoot(m, 1), "go");
+  const thrown = [0, 0];
+  const go = (n) => {
+    thrown[m.turn]++;
+    return shoot(m, n);
+  };
+  // You flip one and repeat: the repeat is free, your turn is still one.
+  assert.equal(go(1), "go");
   assert.equal(m.turn, 0);
-  assert.equal(shoot(m, 0), "go");
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: true });
+  assert.deepEqual(m.canal.shots, [1, 0]);
+  // A miss passes the turn; the free shot spent nothing.
+  assert.equal(go(0), "go");
   assert.equal(m.turn, 1);
-  for (let i = 2; i < tv.SHOTS - 1; i++) assert.equal(shoot(m, 0), "go");
-  assert.equal(m.canal.shots, tv.SHOTS - 1);
-  assert.equal(shoot(m, 0), "end");
+  assert.deepEqual(m.canal.shots, [1, 0]);
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: false });
+  // Misses from here on: strictly one turn each, six a side.
+  let next = "go";
+  while (next === "go") {
+    const who = m.turn;
+    next = go(0);
+    if (next === "go") assert.equal(m.turn, 1 - who, "alternados");
+  }
+  assert.equal(next, "end");
+  assert.deepEqual(m.canal.shots, [tv.SIDE, tv.SIDE]);
+  assert.deepEqual(thrown, [tv.SIDE + 1, tv.SIDE]);
   assert.equal(m.canal.winner, 0);
+  assert.equal(m.canal.early, null, "se jugó completo");
   // Clearing the table ends it before the limit.
   const n = onAir("pancho");
   n.turn = 1;
@@ -933,7 +951,7 @@ test("Canal 99: doce tiros entre los dos y gana quien volteó más", () => {
   assert.equal(n.canal.winner, 1);
 });
 
-test("Canal 99: una racha llega a tres tiros y el turno pasa aunque voltees", () => {
+test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los del rival", () => {
   const m = onAir("mandibula");
   m.turn = 1;
   // Three flips in a row: the third passes the turn anyway.
@@ -944,32 +962,127 @@ test("Canal 99: una racha llega a tres tiros y el turno pasa aunque voltees", ()
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 0);
   assert.ok(m.canal.capped);
+  // The streak cost the rival one turn, and you still have all six.
+  assert.deepEqual(m.canal.shots, [0, 1]);
+  assert.equal(tv.left(m, 0), tv.SIDE);
   // Your own streak starts at one.
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 0);
   assert.ok(!m.canal.capped);
   // A miss ends a streak; the next one counts from scratch.
   assert.equal(shoot(m, 0), "go");
+  assert.deepEqual(m.canal.shots, [1, 1]);
+  m.won = [[], []];
+  m.table = onAir("mandibula").table;
   assert.equal(shoot(m, 1), "go");
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 1);
+  // A flip on your very last turn still earns its free shots.
+  const last = onAir("pancho");
+  last.turn = 0;
+  last.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  assert.equal(shoot(last, 1), "go");
+  assert.equal(last.turn, 0);
+  assert.equal(tv.left(last, 0), 0);
+  assert.equal(shoot(last, 1), "go");
+  assert.equal(shoot(last, 1), "go", "la racha topa: el rival tira su último");
+  assert.equal(last.turn, 1);
+  assert.deepEqual(last.canal.shots, [tv.SIDE, tv.SIDE - 1]);
   // Charging (Ultra Gallo Z) also hands the turn over and ends the streak.
   const g = onAir("gallo");
   g.turn = 0;
   shoot(g, 1);
-  shoot(g, 1);
-  g.turn = 1;
+  shoot(g, 0);
   tv.charge(g);
   assert.equal(g.turn, 0);
   assert.equal(shoot(g, 1), "go");
   assert.equal(g.turn, 0);
+  assert.ok(!g.canal.capped, "la racha empezó de nuevo");
+});
+
+test("Canal 99: una partida guardada con los doce tiros compartidos sigue", () => {
+  const m = onAir("pancho");
+  m.first = 1;
+  m.canal.shots = 7;
+  delete m.canal.free;
+  // Seven shared shots, the rival opened: four of its turns, three of yours.
+  assert.deepEqual(tv.spent(m), [3, 4]);
+  m.turn = 0;
+  assert.equal(shoot(m, 0), "go");
+  assert.deepEqual(m.canal.shots, [4, 4]);
+});
+
+test("Canal 99: el partido se cierra en cuanto ya no alcanza", () => {
+  const ahead = (ep, mine, table) => {
+    const m = onAir(ep);
+    m.won = [Array(mine).fill({ id: 1 }), []];
+    m.table = m.table.slice(0, table);
+    m.turn = 1;
+    return m;
+  };
+  // 5–0 with three on the table: even flipping them all, Pancho is short.
+  let m = ahead("pancho", 5, 3);
+  assert.equal(shoot(m, 0), "end");
+  assert.equal(m.canal.winner, 0);
+  assert.equal(m.canal.early, 0);
+  assert.ok(tv.left(m, 0) > 0, "te quedaban tiros");
+  // 3–0 with three: a tie is still possible, so it goes on.
+  m = ahead("pancho", 3, 3);
+  assert.equal(shoot(m, 0), "go");
+  assert.equal(tv.settled(m), null);
+  // Rocco: every flip might be a double.
+  m = ahead("rocco", 5, 3);
+  assert.equal(tv.reach(m, 1), 6);
+  assert.equal(shoot(m, 0), "go");
+  // Profesor: the copies still to come count.
+  m = ahead("profesor", 5, 3);
+  assert.equal(tv.reach(m, 1), 6);
+  assert.equal(shoot(m, 0), "go");
+  m = ahead("profesor", 5, 3);
+  m.canal.copies = 3;
+  assert.equal(shoot(m, 0), "end");
+  // Mandíbula: shielded tazos still count as flippable.
+  m = ahead("mandibula", 9, 7);
+  assert.ok(m.table.some((d) => d.shield));
+  assert.equal(tv.reach(m, 1), 7);
+  // Vicky can take a shot back, flips and all: nothing closes under her.
+  m = ahead("chicas", 6, 2);
+  m.canal.turns = 4;
+  assert.equal(tv.girl(m), 1);
+  assert.equal(tv.settled(m), null);
+  m.canal.turns = 0;
+  assert.equal(tv.settled(m), 0);
+  // Out of turns: one tazo behind is already too many.
+  m = onAir("pancho");
+  m.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  m.won = [[{ id: 1 }], []];
+  m.turn = 1;
+  assert.equal(shoot(m, 0), "end");
+  assert.equal(m.canal.winner, 0);
+  assert.equal(tv.left(m, 0), 1);
+  // And the other way: ¡ya no te alcanzan!
+  m = onAir("pancho");
+  m.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  m.won = [[], [{ id: 1 }, { id: 2 }]];
+  m.turn = 0;
+  assert.equal(shoot(m, 0), "end");
+  assert.equal(m.canal.winner, 1);
+  assert.equal(m.canal.early, 1);
+  // On a free shot you can still throw, even with no turns left.
+  m = onAir("pancho");
+  m.canal.shots = [tv.SIDE, tv.SIDE - 1];
+  m.canal.free = true;
+  m.turn = 0;
+  assert.equal(tv.reach(m, 0), m.table.length);
+  // A tiebreak is never cut short.
+  m.canal.duel = { got: [3, null] };
+  assert.equal(tv.settled(m), null);
 });
 
 test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas", () => {
   const m = onAir("pancho");
   m.turn = 0;
-  for (let i = 0; i < tv.SHOTS; i++) shoot(m, 0);
-  assert.ok(m.canal.duel);
+  while (!m.canal.duel) shoot(m, 0);
   assert.equal(m.turn, 0);
   const pile = JSON.stringify(m.table);
   // A pair that ties again: another pair, you first, same pile.
@@ -985,20 +1098,27 @@ test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas",
   assert.equal(shoot(m, 2), "end");
   assert.equal(m.canal.winner, 1);
   assert.equal(m.canal.duel, null);
+  // The results tell the tiebreak apart: 0–0, then 1–3 in the tiebreak.
+  assert.deepEqual(tv.tally(m), { score: [0, 0], tb: [1, 3], mangas: false });
+  // Without one, the score is the match's, Rocco's doubles in.
+  const r = onAir("rocco", 6);
+  r.turn = 0;
+  tv.bank(r);
+  take(r, [0, 1]);
+  tv.resolve(r, 0, 2);
+  assert.deepEqual(tv.tally(r), { score: [4, 0], tb: null, mangas: false });
 });
 
-test("Canal 99: Tito juega tres mangas de tres tiros, sin repetir, siempre las tres", () => {
+test("Canal 99: Tito juega al mejor de tres mangas de tres tiros, sin repetir", () => {
   const m = onAir("tito");
+  // Strictly one and one; returns how the manga ended.
   const manga = (mine, his) => {
-    for (let i = 0; i < 3; i++) {
-      const first = m.turn,
-        a = first ? his[i] : mine[i],
-        b = first ? mine[i] : his[i];
-      assert.equal(shoot(m, a), "go");
-      assert.equal(m.turn, 1 - first);
-      const next = shoot(m, b);
-      if (i < 2) assert.equal(next, "go");
-      else return next;
+    const next = [0, 0];
+    for (;;) {
+      const who = m.turn,
+        r = shoot(m, (who ? his : mine)[next[who]++]);
+      if (r !== "go") return r;
+      assert.equal(m.turn, 1 - who);
     }
   };
   // Manga 1: you win 2–1, even though Tito flips and would repeat elsewhere.
@@ -1006,15 +1126,31 @@ test("Canal 99: Tito juega tres mangas de tres tiros, sin repetir, siempre las t
   assert.deepEqual(m.canal.tito.mangas, [1, 0]);
   assert.equal(m.canal.tito.manga, 1);
   assert.equal(m.turn, 0);
-  // Manga 2 to Tito.
+  // Manga 2 to Tito: 1–1, so the third is played. Your last shot never
+  // comes: one behind with none left, the manga is already his.
   m.table = tv.refill(m);
   assert.equal(manga([0, 0, 0], [0, 1, 0]), "refill");
+  assert.equal(m.canal.early, 1);
   assert.deepEqual(m.canal.tito.mangas, [1, 1]);
   // Level going into the last one: a volado decides who opens.
   assert.ok([0, 1].includes(m.turn));
-  // The last manga: whoever is behind opens. Already 2–0 still plays it.
+  // 2–0 ends it: there is no third manga.
+  const w = onAir("tito");
+  w.canal.tito = { manga: 1, shots: [2, 2], pts: [1, 0], mangas: [1, 0] };
+  w.turn = 0;
+  assert.equal(shoot(w, 0), "go");
+  assert.equal(shoot(w, 0), "end");
+  assert.equal(w.canal.winner, 0);
+  assert.deepEqual(w.canal.tito.mangas, [2, 0]);
+  const l = onAir("tito");
+  l.canal.tito = { manga: 1, shots: [2, 2], pts: [0, 1], mangas: [0, 1] };
+  l.turn = 0;
+  shoot(l, 0);
+  assert.equal(shoot(l, 0), "end");
+  assert.equal(l.canal.winner, 1);
+  // The third manga decides at 1–1.
   const n = onAir("tito");
-  n.canal.tito = { manga: 2, shots: [0, 0], pts: [0, 0], mangas: [0, 2] };
+  n.canal.tito = { manga: 2, shots: [0, 0], pts: [0, 0], mangas: [1, 1] };
   n.turn = 0;
   const end = (() => {
     for (let i = 0; i < 6; i++) {
@@ -1023,11 +1159,36 @@ test("Canal 99: Tito juega tres mangas de tres tiros, sin repetir, siempre las t
     }
   })();
   assert.equal(end, "end");
-  assert.equal(n.canal.winner, 1);
-  assert.deepEqual(n.canal.tito.mangas, [1, 2]);
+  assert.equal(n.canal.winner, 0);
+  assert.deepEqual(n.canal.tito.mangas, [2, 1]);
   // An emptied pile is replaced mid-manga.
   const e = onAir("tito");
   assert.equal(shoot(e, e.table.length), "refill");
+});
+
+test("Canal 99: una manga de Tito se cierra cuando ya no alcanza", () => {
+  // Tito opened this manga and used his three; you lead 2–0 with one left.
+  const m = onAir("tito");
+  m.canal.tito = { manga: 1, shots: [2, 2], pts: [2, 0], mangas: [1, 0] };
+  m.turn = 1;
+  assert.equal(shoot(m, 0), "end");
+  assert.equal(m.canal.early, 0);
+  assert.deepEqual(m.canal.tito.mangas, [2, 0]);
+  assert.equal(m.canal.winner, 0);
+  // With a shot left, a refilled pile could still turn it around.
+  const n = onAir("tito");
+  n.canal.tito = { manga: 0, shots: [1, 2], pts: [3, 0], mangas: [0, 0] };
+  n.turn = 0;
+  assert.equal(shoot(n, 0), "go");
+  assert.equal(tv.reach(n, 1), tv.shows.tito.discs);
+  // A manga closed early goes on to the next one.
+  const o = onAir("tito");
+  o.canal.tito = { manga: 0, shots: [2, 2], pts: [0, 3], mangas: [0, 0] };
+  o.turn = 0;
+  assert.equal(shoot(o, 0), "refill");
+  assert.equal(o.canal.early, 1);
+  assert.deepEqual(o.canal.tito.mangas, [0, 1]);
+  assert.equal(o.canal.tito.manga, 1);
 });
 
 test("Canal 99: detrás de manga, abre el que va abajo", () => {
@@ -1504,7 +1665,11 @@ test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () =>
   m.turn = 0;
   assert.ok(tv.canCharge(m));
   tv.charge(m);
-  assert.deepEqual([m.canal.charge, m.canal.shots, m.turn], [[1, 0], 1, 1]);
+  // Charging on a turn's shot spends that turn.
+  assert.deepEqual(
+    [m.canal.charge, m.canal.shots, m.turn],
+    [[1, 0], [1, 0], 1],
+  );
   m.turn = 0;
   tv.charge(m);
   m.turn = 0;
@@ -1518,10 +1683,24 @@ test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () =>
   tv.resolve(m, 0, 0);
   assert.equal(m.canal.armed, 0);
   assert.equal(tv.blast(m), null);
-  // Never on the last action, nor in a tiebreak.
-  m.canal.shots = tv.SHOTS - 1;
+  // Never when no turn would be left to let it go, nor in a tiebreak.
+  m.turn = 0;
+  m.canal.free = false;
+  m.canal.shots = [tv.SIDE - 1, 0];
   assert.ok(!tv.canCharge(m));
-  m.canal.shots = 0;
+  // On a free shot earned by a flip, charging spends only that shot.
+  m.canal.free = true;
+  assert.ok(tv.canCharge(m));
+  tv.charge(m);
+  assert.deepEqual(m.canal.shots, [tv.SIDE - 1, 0]);
+  assert.equal(m.canal.free, false);
+  assert.equal(m.turn, 1);
+  m.canal.charge = [0, 0];
+  m.canal.free = true;
+  m.canal.shots = [tv.SIDE, 0];
+  m.turn = 0;
+  assert.ok(!tv.canCharge(m), "sin turnos después de este tiro libre");
+  m.canal.shots = [0, 0];
   m.canal.duel = { got: [null, null] };
   assert.ok(!tv.canCharge(m));
   m.canal.duel = null;
@@ -1608,6 +1787,8 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   m.turn = 1;
   tv.resolve(m, 0, 0);
   assert.equal(m.turn, 1, "el segundo fallo sí pasa el turno");
+  // The shot it gave back was free: one turn spent for both throws.
+  assert.deepEqual(m.canal.shots, [1, 0]);
   // Pegatodo: the rival's first flip stays; yours are untouched.
   m = on("pegatodo");
   assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
@@ -1618,12 +1799,12 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   tv.tape(m);
   const before = JSON.stringify(m.table);
   m.table.pop();
-  m.canal.shots = 3;
+  m.canal.shots = [3, 2];
   assert.ok(!tv.canRewindAd(m, 0, 1), "si volteas no rebobina");
   assert.ok(tv.canRewindAd(m, 0, 0));
   tv.rewindAd(m);
   assert.equal(JSON.stringify(m.table), before);
-  assert.equal(m.canal.shots, 0);
+  assert.deepEqual(m.canal.shots, [0, 0]);
   assert.equal(m.canal.ad, null);
   // Off the air in a tiebreak and in Tito's last manga.
   m = tv.episode(t);

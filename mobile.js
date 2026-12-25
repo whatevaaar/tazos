@@ -2,16 +2,25 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members } from "./collection.js";
-import { episode } from "./canal.js";
+import { episode, SIDE } from "./canal.js";
 // Profesor Desastre on its last shot, three copies on the table, 0–0.
 const tied = () => {
   const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
   m.turn = 0;
-  m.canal.shots = 11;
+  m.canal.shots = [SIDE - 1, SIDE];
   m.canal.turns = 1;
   m.canal.copies = 3;
   m.table = m.table.map((d) => ({ ...d, mark: false }));
   for (const d of m.table.slice(0, 3)) m.table.push({ ...d, copy: true });
+  return m;
+};
+// Pancho, your turn, 4–0 with three tazos left: he can no longer catch up.
+const settled = () => {
+  const m = episode({ id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 });
+  m.turn = 0;
+  m.canal.shots = [2, 2];
+  m.won = [m.table.slice(3, 7), []];
+  m.table = m.table.slice(0, 3);
   return m;
 };
 const browser = await chromium.launch({
@@ -390,7 +399,7 @@ try {
   assert.ok(ep.table.every((d) => d.play));
   assert.match(
     await page.locator("output").innerText(),
-    /PANCHO 0\s+TIRO 1\/12/,
+    /PANCHO 0\s+TIRO 1\/6/,
   );
   const owned = (await read()).bag.length;
   await page.locator("#home").tap();
@@ -479,7 +488,7 @@ try {
     null,
     { timeout: 15000 },
   );
-  // A throw far to the side: a miss, and 0–0 after the twelfth shot.
+  // A throw far to the side: a miss, and 0–0 after your sixth turn.
   const { width: vw, height: vh } = page.viewportSize();
   await touch("touchStart", vw / 2, vh * 0.74);
   await touch("touchMove", vw * 0.72, vh * 0.62);
@@ -499,6 +508,36 @@ try {
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.waitForTimeout(400);
+  // Settled early: the next shot, even a miss, closes the show with its
+  // score instead of playing out turns that change nothing.
+  await page.evaluate((m) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = { id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 };
+    s.active = m;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, settled());
+  await page.reload();
+  await page.waitForFunction(
+    () => /Tu turno/.test(document.querySelector("p").textContent),
+    null,
+    { timeout: 15000 },
+  );
+  await touch("touchStart", vw / 2, vh * 0.74);
+  await touch("touchMove", vw * 0.72, vh * 0.62);
+  await touch("touchMove", vw * 0.9, vh * 0.5);
+  await touch("touchEnd");
+  await page.getByText("¡Ya es tuyo!").first().waitFor({ timeout: 30000 });
+  await page.waitForFunction(
+    () => document.querySelector("section h1")?.innerText === "¡Ya es tuyo!",
+    null,
+    { timeout: 10000 },
+  );
+  assert.equal(
+    await page.locator(".marcador").getAttribute("aria-label"),
+    "Tú 4 · Pancho 0",
+  );
+  assert.equal((await read()).canal.tour.at, 1);
+  await page.screenshot({ path: "cierre.png" });
   // A prize decided but never opened waits in its bag, even after a reload.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));

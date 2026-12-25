@@ -9,11 +9,36 @@ import { turn } from "./camera.js";
 // MEMENTO, the farewell piece, which is never drawn as a prize.
 export const SERIES = roster[6].slice(0, 8);
 export const MEMENTO = 56;
-// Every episode but Tito's ends here, counting both sides.
-export const SHOTS = 12;
-// A flip earns another shot, but never more than RUN in a row: under the
-// shared limit, one streak must not eat the other side's turns.
+// Every episode but Tito's: SIDE turns a side, alternated. A turn is one
+// shot; a flip earns another one free, without spending a turn of yours or
+// eating one of the rival's, but never more than RUN shots in a row. Before
+// (fase 62) twelve shots were shared, and whoever won the volado could take
+// half the match with one streak before the other side threw.
+export const SIDE = 6;
 export const RUN = 3;
+// Turns spent by each side. Saves from before fase 62 kept one shared count.
+export function spent(m) {
+  const c = m.canal;
+  if (!Array.isArray(c.shots)) {
+    const n = c.shots ?? 0,
+      a = m.first ?? 0;
+    c.shots = [0, 0];
+    c.shots[a] = Math.min(SIDE, Math.ceil(n / 2));
+    c.shots[1 - a] = Math.min(SIDE, Math.floor(n / 2));
+  }
+  return c.shots;
+}
+// Turns a side still has, not counting a free shot it is on.
+export const left = (m, i) => SIDE - spent(m)[i];
+// Which turn of SIDE the side to throw is on, and whether this shot is a
+// free one earned by a flip.
+export function turnOf(m) {
+  const free = !!m.canal.free;
+  return {
+    n: Math.min(SIDE, spent(m)[m.turn] + (free ? 0 : 1)),
+    free,
+  };
+}
 // Lenticular on the table: how far take B has slid over take A, in LENS
 // steps, from the tazo's real tilt. Flat shows take A; from FLAT on, take B
 // comes in stripe by stripe and is whole at SHARP, about twenty degrees of
@@ -27,7 +52,7 @@ export function lens({ x, y, z, w }) {
     k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
   return Math.round(Math.max(0, Math.min(1, k)) * LENS);
 }
-// Tito: three mangas of three shots a side.
+// Tito: best of three mangas, three shots a side each.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
 // Two shows from each block, by the clock, then Tito. Shows not built yet are
@@ -198,7 +223,7 @@ export const shows = {
     name: "El Show de Tito",
     host: "Tito",
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
-    rule: "Tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
+    rule: "Al mejor de tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
     discs: 7,
     style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
@@ -293,7 +318,7 @@ export function episode(t) {
       tour: t.id,
       seed,
       box,
-      shots: 0,
+      shots: [0, 0],
       duel: null,
       sides: [],
       ...(ep === "mugre" ? { mp: 0 } : {}),
@@ -346,8 +371,13 @@ export function spots(m) {
 // "refill" (a fresh identical pile) or "end" (canal.winner is set).
 export function resolve(m, who, n) {
   const c = m.canal;
+  // The side this shot hands the match (or Tito's manga) to before its
+  // last shot, if it does.
+  c.early = null;
   if (c.duel) {
     c.duel.got[who] = n;
+    // The tiebreak is shown apart from the score it broke.
+    if (!c.tito) (c.tb ??= [0, 0])[who] += n;
     m.turn = 1 - who;
     const [a, b] = c.duel.got;
     if (a == null || b == null) return "refill";
@@ -366,22 +396,30 @@ export function resolve(m, who, n) {
     t.pts[who] += n;
     // No automatic repeats on Tito's show: strictly one and one.
     m.turn = 1 - who;
-    if (t.shots[0] < PER_MANGA || t.shots[1] < PER_MANGA)
+    if (t.shots[0] < PER_MANGA || t.shots[1] < PER_MANGA) {
+      // A manga nobody can turn around any more closes right there.
+      const lead = settled(m);
+      if (lead != null) return ((c.early = lead), decide(m, lead));
       return m.table.length ? "go" : "refill";
+    }
     return t.pts[0] === t.pts[1]
       ? tie(m)
       : decide(m, t.pts[0] > t.pts[1] ? 0 : 1);
   }
-  c.shots++;
-  // Refresco Relámpago: your first miss while it is on keeps the turn.
+  const shots = spent(m);
+  // Only the first shot of a turn spends it: the ones a flip earns are free.
+  if (!c.free) shots[who]++;
+  // Refresco Relámpago: your first miss while it is on keeps the turn, and
+  // the shot it gives back is free too.
   if (who === 0 && !n && boost(m) === "refresco") {
     m.turn = 0;
     c.ad = null;
   }
-  c.run = c.runner === who ? (c.run ?? 0) + 1 : 1;
+  c.run = c.free && c.runner === who ? (c.run ?? 0) + 1 : 1;
   c.runner = who;
   c.capped = m.turn === who && c.run >= RUN;
   if (c.capped) m.turn = 1 - who;
+  c.free = m.turn === who;
   // Mugre and Pelusa swap after each of their throws, repeats included.
   if (c.mp != null && who === 1) c.mp = 1 - c.mp;
   if (c.turns != null && m.turn !== who) {
@@ -392,10 +430,56 @@ export function resolve(m, who, n) {
   if (c.bonus && c.bank) c.bonus[who] += n;
   if (c.ep === "rocco") c.bank = c.touched = false;
   if (c.ep === "gallo") c.armed = 0;
-  if (m.table.length && c.shots < SHOTS) return "go";
+  if (m.table.length && pass(m)) {
+    const lead = settled(m);
+    if (lead == null) return "go";
+    c.early = lead;
+    return decide(m, lead);
+  }
   const a = score(m, 0),
     b = score(m, 1);
   return a === b ? tie(m) : decide(m, a > b ? 0 : 1);
+}
+// Who throws next once a turn may have ended: the side on a free shot, or
+// whose turn it is while it has turns left, or the other side if only it
+// has. False when both are out.
+function pass(m) {
+  if (m.canal.free) return true;
+  if (left(m, m.turn) > 0) return true;
+  if (left(m, 1 - m.turn) > 0) return ((m.turn = 1 - m.turn), true);
+  return false;
+}
+// Can side i still throw at all in this match (or Tito's manga)?
+function throws(m, i) {
+  const c = m.canal;
+  if (c.tito) return PER_MANGA - c.tito.shots[i];
+  return (m.turn === i && c.free ? 1 : 0) + left(m, i);
+}
+// The most side i can still add, counted generously so that a doubt never
+// closes a match: every tazo on the table, shields and Pegatodo's glued
+// ones included; every Profesor copy still to come; doubled on Rocco's show
+// as if every flip were a bank shot. Tito's piles refill, so each of his
+// shots may flip a whole pile. Commercials never add tazos: Rebobín and
+// Relámpago only give a shot back, and they need a shot of yours to fire,
+// which throws() already counts. Pegatodo only takes away.
+export function reach(m, i) {
+  const c = m.canal,
+    shots = throws(m, i);
+  if (shots <= 0) return 0;
+  if (c.tito) return shots * Math.max(m.table.length, shows.tito.discs);
+  const copies =
+    c.copies != null ? Math.max(0, shows.profesor.copies - c.copies) : 0;
+  return (m.table.length + copies) * (c.bonus ? 2 : 1);
+}
+const points = (m, i) => (m.canal.tito ? m.canal.tito.pts[i] : score(m, i));
+// The side that has already won: the other one cannot even tie any more.
+// null while it is still open. Vicky can take a shot back, flips and all,
+// so while she rules nothing is settled early.
+export function settled(m) {
+  if (m.canal.duel || girl(m) === 1) return null;
+  for (const lead of [0, 1])
+    if (points(m, 1 - lead) + reach(m, 1 - lead) < points(m, lead)) return lead;
+  return null;
 }
 // Profesor Desastre: a round closes every second change of turn. A marked
 // tazo still on the table asks for a copy (the game finds the room), and a
@@ -460,6 +544,17 @@ export function spare(m, ids) {
 }
 // Points: flips, plus Rocco's doubles.
 export const score = (m, i) => m.won[i].length + (m.canal.bonus?.[i] ?? 0);
+// The result as the screen tells it: the match score (Rocco's doubles in),
+// and the tiebreak apart, or the mangas on Tito's show.
+export function tally(m) {
+  const c = m.canal;
+  if (c.tito) return { score: [...c.tito.mangas], tb: null, mangas: true };
+  return {
+    score: c.tied ? [...c.tied] : [score(m, 0), score(m, 1)],
+    tb: c.tied ? [...(c.tb ?? [0, 0])] : null,
+    mangas: false,
+  };
+}
 
 // Chicas del Apocalipsis: who rules now, swapping every two full rounds.
 export const girls = [
@@ -507,20 +602,23 @@ export function touch(m) {
   if (m.canal.ep === "rocco") m.canal.touched = true;
 }
 
-// Ultra Gallo Z: give up a shot to store power, two levels at most, never on
-// the last action.
+// Ultra Gallo Z: give up the shot you are on to store power, two levels at
+// most. A turn's shot spends that turn; a free shot earned by a flip spends
+// only itself. Never when no turn of yours would be left to let it go.
 export const canCharge = (m) =>
   m.canal.ep === "gallo" &&
   !m.canal.duel &&
   m.canal.charge[m.turn] < 2 &&
-  m.canal.shots < SHOTS - 1;
+  left(m, m.turn) - (m.canal.free ? 0 : 1) >= 1;
 export function charge(m) {
   const c = m.canal;
   c.charge[m.turn]++;
-  c.shots++;
+  if (!c.free) spent(m)[m.turn]++;
   // Charging hands the turn over: it ends any streak.
   c.runner = null;
+  c.free = false;
   m.turn = 1 - m.turn;
+  pass(m);
 }
 // The next shot takes all of it, hit or miss.
 export function arm(m) {
@@ -543,7 +641,11 @@ export const wantsCharge = (m, tall) =>
 
 // One shot a side on identical piles until someone flips more.
 function tie(m) {
-  m.canal.duel = { got: [null, null] };
+  const c = m.canal;
+  // The score the tiebreak broke, kept apart: the results show "3–3, and
+  // 3–0 in the tiebreak", never "6–3".
+  if (!c.tito) c.tied ??= [score(m, 0), score(m, 1)];
+  c.duel = { got: [null, null] };
   m.turn = 0;
   return "refill";
 }
@@ -555,15 +657,16 @@ function decide(m, w) {
   }
   const t = c.tito;
   t.mangas[w]++;
-  // All three mangas are always played.
-  if (t.manga === MANGAS - 1) {
+  // Best of three: 2–0 ends it, and the third manga is played only at 1–1.
+  if (t.mangas[w] > MANGAS / 2 || t.manga === MANGAS - 1) {
     c.winner = t.mangas[0] > t.mangas[1] ? 0 : 1;
     return "end";
   }
   t.manga++;
   t.shots = [0, 0];
   t.pts = [0, 0];
-  // The last manga opens with whoever is behind; a volado if level.
+  // The second manga opens with you. The last one is only reached at 1–1,
+  // so a volado opens it (whoever is behind would, in a saved older match).
   m.turn =
     t.manga < MANGAS - 1
       ? 0
