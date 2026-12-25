@@ -2040,6 +2040,241 @@
         background: var(--sun);
         box-shadow: 0 0 0 2px var(--deep);
       }
+      /* Canal 99: a TV channel from 1999 inside the game's print look. */
+      @property --t {
+        syntax: "<number>";
+        inherits: true;
+        initial-value: 0;
+      }
+      section > button.tv {
+        background:
+          repeating-linear-gradient(#0000 0 3px, #67eeff12 3px 4px), #07091d;
+        color: #67eeff;
+        border-color: var(--ink);
+        box-shadow:
+          4px 4px 0 #129fff,
+          4px 4px 0 3px var(--ink);
+      }
+      section > button.tv::after {
+        color: #c3e9f0;
+      }
+      .sabado {
+        color: #67eeff !important;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      .lenti {
+        position: relative;
+        width: min(44vw, 24vh);
+        aspect-ratio: 1;
+        margin: 1.5vh auto;
+        border-radius: 50%;
+        overflow: hidden;
+        cursor: pointer;
+        box-shadow:
+          0 0 0 3px var(--ink),
+          0 0 22px #129fffaa,
+          6px 8px 0 var(--ink);
+      }
+      .lenti.big {
+        width: min(66vw, 34vh);
+      }
+      .lenti i,
+      .vitrina .lent {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+      }
+      /* Take B shows through vertical strips that widen with --t. */
+      .lenti .b,
+      .vitrina .lent {
+        -webkit-mask: repeating-linear-gradient(
+          90deg,
+          #000 0 calc(var(--t) * 6px),
+          #0000 calc(var(--t) * 6px) 6px
+        );
+        mask: repeating-linear-gradient(
+          90deg,
+          #000 0 calc(var(--t) * 6px),
+          #0000 calc(var(--t) * 6px) 6px
+        );
+      }
+      .lenti::after,
+      .vitrina .lent::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          105deg,
+          #0000 30%,
+          #afffff40 45%,
+          #ffffff70 50%,
+          #abbbff30 55%,
+          #0000 70%
+        );
+        background-size: 300% 100%;
+        background-position: calc(100% - var(--t) * 100%) 0;
+        mix-blend-mode: screen;
+      }
+      .lenti.spin {
+        animation: tele 2.8s ease-in-out infinite alternate;
+      }
+      .lenti.flip {
+        --t: 1;
+      }
+      .lenti.off {
+        --t: 1;
+        filter: grayscale(0.7) brightness(0.8);
+        animation: flicker 0.18s steps(2) infinite;
+      }
+      @keyframes tele {
+        0%,
+        30% {
+          --t: 0;
+        }
+        70%,
+        100% {
+          --t: 1;
+        }
+      }
+      @keyframes flicker {
+        to {
+          filter: grayscale(0.7) brightness(1.1);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lenti.spin,
+        .lenti.off {
+          animation: none;
+        }
+      }
+      .guia {
+        list-style: none;
+        margin: 1vh auto 1.5vh;
+        padding: 0;
+        max-width: 340px;
+        text-align: left;
+        border: 3px solid var(--ink);
+        border-radius: 10px;
+        background: #07091d;
+        box-shadow: 4px 4px 0 var(--ink);
+        overflow: hidden;
+      }
+      .guia li {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 9px 12px;
+        color: #c3e9f0;
+        font:
+          700 17px "Barlow Condensed",
+          sans-serif;
+      }
+      .guia li + li {
+        border-top: 1px dashed #67eeff44;
+      }
+      .guia b {
+        color: #67eeff;
+        -webkit-text-stroke: 0;
+        text-shadow: none;
+        font: inherit;
+      }
+      .guia span {
+        flex: 1;
+      }
+      .guia .now {
+        background: #129fff33;
+        color: #fff;
+      }
+      .guia .done {
+        opacity: 0.6;
+      }
+      .guia em {
+        font-style: normal;
+        color: var(--sun);
+      }
+      .regla {
+        margin: 1vh auto 2vh;
+        padding: 10px 14px;
+        max-width: 340px;
+        border: 3px solid var(--ink);
+        border-radius: 10px;
+        background: var(--paper);
+        box-shadow: 4px 4px 0 var(--chili);
+      }
+      .regla b {
+        display: block;
+        color: var(--chili);
+        -webkit-text-stroke: 0;
+        text-shadow: none;
+        font:
+          18px Anton,
+          sans-serif;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .regla small {
+        color: var(--ink) !important;
+        margin: 4px 0 0 !important;
+        font-size: 15px;
+      }
+      /* The prize bag: silver foil, torn along its strip. */
+      .bolsa {
+        position: relative;
+        width: min(62vw, 250px);
+        margin: 3vh auto 2vh;
+        border: 3px solid var(--ink);
+        border-radius: 12px 12px 18px 18px;
+        background:
+          linear-gradient(
+            115deg,
+            #eef3f8,
+            #9aa8b6 30%,
+            #f6f9fc 48%,
+            #8996a4 70%,
+            #e3e9ef
+          ),
+          #c9d2dc;
+        box-shadow: 6px 8px 0 var(--ink);
+        overflow: hidden;
+        transition: transform 0.45s;
+      }
+      .bolsa .strip {
+        position: relative;
+        height: 54px;
+        border-bottom: 3px dashed #0c141366;
+        background: repeating-linear-gradient(
+          90deg,
+          #ffffff55 0 8px,
+          #0000 8px 16px
+        );
+        touch-action: none;
+        cursor: ew-resize;
+      }
+      .bolsa .rip {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        background: #07091d;
+      }
+      .bolsa .body {
+        padding: 5vh 10px 6vh;
+      }
+      .bolsa .body b {
+        display: block;
+        color: #67eeff;
+        font:
+          clamp(34px, 6vh, 48px) / 1 Anton,
+          sans-serif;
+      }
+      .bolsa .body small {
+        color: var(--ink) !important;
+      }
+      .bolsa.open {
+        transform: translateY(40vh) rotate(8deg);
+      }
     </style>
     <canvas></canvas>
     <header>
