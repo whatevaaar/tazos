@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TeleTazos</title>
+<style>body{background:#07091d;color:#67eeff;text-align:center;font: bold 14px monospace;margin:3vh auto;max-width:520px}h1{font:italic 1000 30px Arial;letter-spacing:-1px;margin:8px}canvas{display:block;margin:auto;width:min(90vw,45vh,460px);touch-action:none;cursor:grab}button{background:#191d42;color:white;border:1px solid #465642;padding:12px 6px;border-radius:9px;font:inherit}button.active{color:#101608;background:#56deff}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:16px 8px}p{color:#c3cabb;font-weight:400}</style>
+TELETAZOS ★ SÁBADO 1999<h1>CANAL 99</h1>
+<canvas id="disc" width="512" height="512"></canvas>
+<div id="label"></div><p>Desliza sobre el tazo para inclinarlo</p>
+<section><button>Toma 1</button> <button>Toma 2</button> <button>Reverso</button> <button>Auto</button></section><nav></nav>
+<script>
+const imgs=["assets/00-reverso-a.png","assets/00-reverso-b.png","assets/01-pancho-a.png","assets/01-pancho-b.png","assets/02-mugre-pelusa-a.png","assets/02-mugre-pelusa-b.png","assets/03-chicas-a.png","assets/03-chicas-b.png","assets/04-mandibula-a.png","assets/04-mandibula-b.png","assets/05-rocco-a.png","assets/05-rocco-b.png","assets/06-profesor-a.png","assets/06-profesor-b.png","assets/07-gallo-a.png","assets/07-gallo-b.png","assets/08-tito-a.png","assets/08-tito-b.png"].map(s=>{let a=new Image;a.src=s;return a}),ctx=disc.getContext('2d'),names=["Súper Pancho","Mugre y Pelusa","Chicas del Apocalipsis","Capitán Mandíbula","Rocco","Profesor Desastre","Ultra Gallo Z","Tito"]
+let n=1,mode=3,t=0
+function paint(x,b=false){
+let c=ctx,k=b?0:n,u=0,v=0
+c.fillStyle='#07091d';c.fillRect(0,0,512,512);c.save();c.translate(256,256);c.scale(1-.125*x*x,1);c.beginPath();c.arc(0,0,221,0,7);c.shadowColor='#129fff';c.shadowBlur=18+10*x;c.fillStyle='#23eaff';c.fill();c.shadowBlur=0;c.clip()
+c.drawImage(imgs[k*2],u,v,412,412,-222,-222,444,444)
+for(let j=0;j<444;j+=4){
+let f=Math.min(1,Math.max(0,.5+x*2.8-(j-222)/245))
+if(f)c.drawImage(imgs[k*2+1],u+j*412/444,v,4*f*412/444,412,j-222,-222,4*f,444)}
+for(let j=-222;j<222;j+=4){c.fillStyle='#ffffff14';c.fillRect(j,-222,1,444)}
+let a=x*310,g=c.createLinearGradient(a-95,-30,a+95,30);['#afffff00','#afffff22','#ffffff66','#abbbff19','#ffffff00'].forEach((z,i)=>g.addColorStop(i/4,z));c.fillStyle=g;c.fillRect(-222,-222,444,444);c.restore()}
+function select(m){mode=m;document.querySelectorAll('button').forEach((e,i)=>e.classList.toggle('active',i===m||i===n+3));label.textContent='TV–0'+n+' / '+names[n-1].toUpperCase()}
+names.forEach((s,i)=>{let e=document.createElement('button');e.textContent=s;e.onclick=()=>{back=false;document.querySelectorAll("section button")[2].textContent="Reverso";n=i+1;select(3)};document.querySelector('nav').append(e)})
+document.querySelectorAll('section button').forEach((e,i)=>e.onclick=()=>{if(i===2){back=!back;e.textContent=back?"Frente":"Reverso";select(3)}else select(i)})
+function drag(e){select(-1);t=Math.max(-1,Math.min(1,(e.clientX-disc.getBoundingClientRect().left)/disc.clientWidth*2-1))}
+disc.onpointerdown=e=>{disc.setPointerCapture(e.pointerId);drag(e)};disc.onpointermove=e=>{if(e.buttons)drag(e)}
+let back=false;select(3);Promise.all(imgs.map(a=>a.decode())).then(()=>requestAnimationFrame(function loop(ms){paint(mode===3?-Math.cos(ms/735):mode<0?t:mode===2?0:(mode-.5)*1.1,back);requestAnimationFrame(loop)}))
+</script>
