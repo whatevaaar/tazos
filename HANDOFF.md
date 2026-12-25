@@ -7,7 +7,7 @@
 - Repositorio: https://github.com/whatevaaar/tazos
 - Producción: https://tazos-sooty.vercel.app/
 - Último PR integrado: https://github.com/whatevaaar/tazos/pull/81 (fase 61: rebalanceo de Canal 99, revancha por programa, comerciales, despedida y marco de tele)
-- En revisión: fase 62 (`fase-62-fin-justo`): seis tiros por lado, cierre anticipado, Tito al mejor de tres y desempate aparte en los resultados. Es la primera de cinco fases apiladas (62–66) que salen de los playtests del 25-dic-2026.
+- En revisión: https://github.com/whatevaaar/tazos/pull/82 (fase 62, `fase-62-fin-justo`): seis tiros por lado, cierre anticipado, Tito al mejor de tres y desempate aparte en los resultados. Es la primera de cinco fases apiladas (62–66) que salen de los playtests del 25-dic-2026.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - Actualizado: 2026-12-25.
