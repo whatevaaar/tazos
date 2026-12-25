@@ -169,7 +169,7 @@ import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
 import { still } from "./flight.js";
-import { pour } from "./pack.js";
+import { pour, spot } from "./pack.js";
 let held;
 import { lab, ready, dt, types, normal, TILT, FORCE, RING } from "./physics.js";
 import {
@@ -1899,34 +1899,25 @@ function openPack() {
   }
   // Under its tazo, but never over another label nor past the screen edge.
   function place(tag, box, root) {
-    const w = tag.offsetWidth,
-      h = tag.offsetHeight,
-      x = Math.min(
-        Math.max(box.left + box.width / 2 - root.left, w / 2 + 4),
-        root.width - w / 2 - 4,
+    const others = [...$(".tags").children]
+        .filter((t) => t !== tag)
+        .map((o) => ({
+          x: parseFloat(o.style.left),
+          y: parseFloat(o.style.top),
+          w: o.offsetWidth,
+          h: o.offsetHeight,
+        })),
+      { x, y } = spot(
+        {
+          x: box.left + box.width / 2 - root.left,
+          y: box.bottom - root.top + 4,
+        },
+        { w: tag.offsetWidth, h: tag.offsetHeight },
+        others,
+        { w: root.width, h: root.height },
       );
-    let y = Math.min(box.bottom - root.top + 4, root.height - h - 4);
-    const others = [...$(".tags").children].filter((t) => t !== tag);
-    for (let moved = true, n = 0; moved && n < 6; n++) {
-      moved = false;
-      for (const o of others) {
-        const ox = parseFloat(o.style.left),
-          oy = parseFloat(o.style.top);
-        if (
-          Math.abs(ox - x) < (o.offsetWidth + w) / 2 + 4 &&
-          Math.abs(oy - y) < (o.offsetHeight + h) / 2 + 4
-        ) {
-          // Below if there is room, otherwise above.
-          y =
-            oy + o.offsetHeight + 4 + h <= root.height
-              ? oy + o.offsetHeight + 4
-              : oy - h - 4;
-          moved = true;
-        }
-      }
-    }
     tag.style.left = x + "px";
-    tag.style.top = Math.max(0, y) + "px";
+    tag.style.top = y + "px";
   }
   function label(i) {
     const d = pieces[i],
