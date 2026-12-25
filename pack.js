@@ -166,3 +166,48 @@ export function pour(plane, list, { onImpact, onFace, instant, rand }) {
     stop,
   };
 }
+// Where a label goes: as close as it can to under its tazo, inside the box,
+// never over another label. Candidates are the wanted spot and every slot
+// beside, above or below a placed label; the nearest free one wins. With no
+// free slot at all, the one that covers the least. x is the centre, y the top.
+export function spot(want, size, others, box, gap = 4) {
+  const { w, h } = size,
+    clampX = (x) => Math.min(Math.max(x, w / 2 + gap), box.w - w / 2 - gap),
+    clampY = (y) => Math.min(Math.max(y, 0), box.h - h - gap),
+    xs = [
+      want.x,
+      ...others.flatMap((o) => [
+        o.x - (o.w + w) / 2 - gap,
+        o.x + (o.w + w) / 2 + gap,
+      ]),
+    ],
+    ys = [want.y, ...others.flatMap((o) => [o.y + o.h + gap, o.y - h - gap])],
+    cover = (x, y) =>
+      others.reduce(
+        (sum, o) =>
+          sum +
+          Math.max(
+            0,
+            Math.min(x + w / 2, o.x + o.w / 2) -
+              Math.max(x - w / 2, o.x - o.w / 2) +
+              gap,
+          ) *
+            Math.max(0, Math.min(y + h, o.y + o.h) - Math.max(y, o.y) + gap),
+        0,
+      );
+  let best = null;
+  for (const cx of xs)
+    for (const cy of ys) {
+      const x = clampX(cx),
+        y = clampY(cy),
+        // Rounded: a hair of float error is not an overlap.
+        score = [Math.round(cover(x, y)), Math.hypot(x - want.x, y - want.y)];
+      if (
+        !best ||
+        score[0] < best.score[0] ||
+        (score[0] === best.score[0] && score[1] < best.score[1])
+      )
+        best = { x, y, score };
+    }
+  return { x: best.x, y: best.y };
+}

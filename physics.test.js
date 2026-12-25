@@ -1288,3 +1288,57 @@ test("Canal 99: el duplicador copia al marcado que sobrevive la ronda, hasta tre
     for (let z = -3; z <= 3; z += 1.5) crowd.push({ x, z });
   assert.equal(tv.room(m, crowd, 1, 3.1), null);
 });
+import { spot } from "./pack.js";
+const clash = (a, b, gap = 4) =>
+  Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap - 1e-6 &&
+  a.y < b.y + b.h + gap - 1e-6 &&
+  b.y < a.y + a.h + gap - 1e-6;
+test("sobre: la etiqueta busca lugar libre de lado si arriba y abajo no caben", () => {
+  // The case CI caught: below the second label there is no room and above it
+  // sits the first. The old placement bounced between both and gave up.
+  const a = { x: 75, y: 10, w: 141, h: 43 },
+    b = { x: 68, y: 57, w: 126, h: 43 },
+    size = { w: 98, h: 43 },
+    c = {
+      ...spot({ x: 160, y: 20 }, size, [a, b], { w: 320, h: 120 }),
+      ...size,
+    };
+  assert.ok(!clash(c, a) && !clash(c, b), JSON.stringify(c));
+  assert.ok(c.x + c.w / 2 <= 320 && c.y + c.h <= 120);
+  // Room right where it was wanted: it stays there.
+  assert.deepEqual(spot({ x: 150, y: 30 }, size, [], { w: 320, h: 200 }), {
+    x: 150,
+    y: 30,
+  });
+  // No room anywhere: still on screen, covering as little as it can.
+  const tight = spot(
+    { x: 50, y: 0 },
+    { w: 90, h: 40 },
+    [{ x: 50, y: 0, w: 90, h: 40 }],
+    { w: 100, h: 44 },
+  );
+  assert.ok(tight.x - 45 >= 0 && tight.x + 45 <= 100 && tight.y >= 0);
+});
+test("sobre: tres etiquetas al azar nunca se enciman ni se salen", () => {
+  let seed = 7;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 3000; n++) {
+    const box = { w: 280 + r() * 150, h: 230 + r() * 200 },
+      placed = [];
+    for (let i = 0; i < 3; i++) {
+      const size = { w: 70 + r() * 90, h: r() < 0.5 ? 22 : 43 },
+        want = { x: r() * box.w, y: r() * box.h };
+      const p = { ...spot(want, size, placed, box), ...size };
+      assert.ok(
+        p.x - p.w / 2 >= 0 &&
+          p.x + p.w / 2 <= box.w &&
+          p.y >= 0 &&
+          p.y + p.h <= box.h,
+        JSON.stringify({ n, p, box }),
+      );
+      for (const o of placed)
+        assert.ok(!clash(p, o), JSON.stringify({ n, p, o, box }));
+      placed.push(p);
+    }
+  }
+});
