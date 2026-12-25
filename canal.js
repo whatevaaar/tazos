@@ -9,6 +9,9 @@ import { turn } from "./camera.js";
 export const SERIES = roster[6];
 // Every episode but Tito's ends here, counting both sides.
 export const SHOTS = 12;
+// A flip earns another shot, but never more than RUN in a row: under the
+// shared limit, one streak must not eat the other side's turns.
+export const RUN = 3;
 // Tito: three mangas of three shots a side.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
@@ -341,6 +344,10 @@ export function resolve(m, who, n) {
       : decide(m, t.pts[0] > t.pts[1] ? 0 : 1);
   }
   c.shots++;
+  c.run = c.runner === who ? (c.run ?? 0) + 1 : 1;
+  c.runner = who;
+  c.capped = m.turn === who && c.run >= RUN;
+  if (c.capped) m.turn = 1 - who;
   // Mugre and Pelusa swap after each of their throws, repeats included.
   if (c.mp != null && who === 1) c.mp = 1 - c.mp;
   if (c.turns != null && m.turn !== who) {
@@ -477,6 +484,8 @@ export function charge(m) {
   const c = m.canal;
   c.charge[m.turn]++;
   c.shots++;
+  // Charging hands the turn over: it ends any streak.
+  c.runner = null;
   m.turn = 1 - m.turn;
 }
 // The next shot takes all of it, hit or miss.

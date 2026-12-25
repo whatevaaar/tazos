@@ -905,6 +905,38 @@ test("Canal 99: doce tiros entre los dos y gana quien volteó más", () => {
   assert.equal(n.canal.winner, 1);
 });
 
+test("Canal 99: una racha llega a tres tiros y el turno pasa aunque voltees", () => {
+  const m = onAir("mandibula");
+  m.turn = 1;
+  // Three flips in a row: the third passes the turn anyway.
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(m.turn, 1);
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(m.turn, 1);
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(m.turn, 0);
+  assert.ok(m.canal.capped);
+  // Your own streak starts at one.
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(m.turn, 0);
+  assert.ok(!m.canal.capped);
+  // A miss ends a streak; the next one counts from scratch.
+  assert.equal(shoot(m, 0), "go");
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(shoot(m, 1), "go");
+  assert.equal(m.turn, 1);
+  // Charging (Ultra Gallo Z) also hands the turn over and ends the streak.
+  const g = onAir("gallo");
+  g.turn = 0;
+  shoot(g, 1);
+  shoot(g, 1);
+  g.turn = 1;
+  tv.charge(g);
+  assert.equal(g.turn, 0);
+  assert.equal(shoot(g, 1), "go");
+  assert.equal(g.turn, 0);
+});
+
 test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas", () => {
   const m = onAir("pancho");
   m.turn = 0;

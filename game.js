@@ -500,7 +500,7 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: match ? art(match.table[i]) : (i + 2) % 3,
+    i: match ? art((shown ?? match.table)[i]) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled())
@@ -647,7 +647,10 @@ function status() {
     game.pieces.filter((b) => normal(b) < 0).length +
     " / 5";
 }
+// What the pieces on screen show while a Canal 99 pile is being replaced.
+let shown = null;
 function reset() {
+  shown = null;
   yaw = 0;
   sinceImpact = Infinity;
   freeze = kick = 0;
@@ -2605,6 +2608,14 @@ function onAir(who, n, flown) {
     if (n && m.turn === who)
       $("p").textContent =
         (who ? named(who) + " repite" : "Vuelves a tirar") + " · +" + n;
+    else if (n && m.canal.capped)
+      $("p").textContent =
+        "+" +
+        n +
+        " · ¡Racha de " +
+        tv.RUN +
+        "! · " +
+        (who ? "te toca" : "le toca a " + named(1));
     return;
   }
   airing = true;
@@ -2623,6 +2634,9 @@ function onAir(who, n, flown) {
     }, wait);
     return;
   }
+  // The pieces still on screen keep their faces until the new pile is built:
+  // the fresh pile can be smaller (Profesor's copies) or simply different.
+  shown = m.table;
   m.table = tv.refill(m);
   m.positions = null;
   save();
