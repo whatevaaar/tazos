@@ -202,9 +202,11 @@
     section {
       position: absolute;
       inset: 0;
+      /* A modal panel: nothing from the table (flying captures) draws over it. */
+      z-index: 5;
       background: radial-gradient(at 40% 15%, #32504be6, #0d1818fc 80%);
       text-align: center;
-      overflow: auto;
+      overflow: hidden auto;
       padding: 6% 6% max(6%, env(safe-area-inset-bottom));
       touch-action: pan-y;
     }
@@ -443,13 +445,16 @@
       /* Results: the rematch stays under the thumb however long the haul. */
       section:has(.hero-win) .actions {
         position: sticky;
-        bottom: 0;
-        padding: 10px 0 4px;
+        /* Covers the section's bottom padding too: nothing peeks below the bar. */
+        bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+        margin-bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+        padding: 10px 0 calc(4px + max(14px, env(safe-area-inset-bottom)));
         background: linear-gradient(#0000, var(--deep) 30%);
       }
       .actions button {
         flex: 1;
         font-size: 15px;
+        white-space: nowrap;
       }
       .offer {
         border-top: 1px solid #efe0b744;
@@ -992,7 +997,7 @@
         position: absolute;
         left: 8%;
         right: 8%;
-        bottom: 31%;
+        bottom: 36%;
         padding: 10px 14px;
         background: #fff4d5;
         color: #17211e;
@@ -1104,6 +1109,12 @@
         border-radius: 99px;
         color: #ffd34d;
         box-shadow: none;
+      }
+      /* Small to look at, 44 px to hit. */
+      section > button.install::after {
+        content: "";
+        position: absolute;
+        inset: -11px -10px;
       }
       .steps {
         text-align: left;
@@ -1336,6 +1347,18 @@
       .foes .face {
         width: min(10vw, 5.5vh);
         margin: 0 auto 3px;
+      }
+      /* Short phones: the tazos at stake must stay readable. */
+      @media (max-height: 660px) {
+        .foes button small {
+          display: none;
+        }
+        .foes .face {
+          width: 4.5vh;
+        }
+        section:has(.foes) #grid {
+          min-height: 170px;
+        }
       }
       .foes .on {
         border: 2px solid #ffd34d;

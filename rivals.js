@@ -9,8 +9,8 @@ export const rivals = {
     tilt: [0.4, 1.05],
     restack: "behind",
     lines: {
-      start: ["Va, pero no llores.", "Ese tazo ya es mío."],
-      capture: ["¡Ándale! Pa' mi colección.", "Te dije."],
+      start: ["Va, pero no llores.", { real: "Ese tazo ya es mío." }],
+      capture: ["¡Ándale!", "Te dije.", { real: "¡Ándale! Pa' mi colección." }],
       miss: ["Ash, se resbaló.", "Ni lo vi."],
       yours: ["Suerte de principiante.", "Uy, qué miedo."],
       yes: ["Va, apílalos. Igual te gano."],
@@ -31,11 +31,11 @@ export const rivals = {
       start: ["¡Ahí te va el trancazo!", "Puro metálico, compa."],
       capture: ["¡Pum! Eso es fuerza.", "¿Viste ese golpe?"],
       miss: ["Le di muy duro, ¿verdad?", "Se me fue."],
-      yours: ["Ni dolió.", "Bah, ese ni me gustaba."],
+      yours: ["Ni dolió.", { real: "Bah, ese ni me gustaba." }],
       yes: ["Va, pero nomás porque sí."],
       no: ["¡Así se queda! Ahí está lo bueno."],
       win: ["El metálico no perdona."],
-      lose: ["Era mi tazo de la suerte…"],
+      lose: ["Hoy no era mi día.", { real: "Era mi tazo de la suerte…" }],
     },
   },
   memo: {
@@ -48,7 +48,7 @@ export const rivals = {
     restack: "always",
     lines: {
       start: ["¿Así se juega? Va.", "Me los prestó mi primo."],
-      capture: ["¡Volteé uno! ¿Sí cuenta?", "¡Órale, salió!"],
+      capture: ["¡Volteé! ¿Sí cuenta?", "¡Órale, salió!"],
       miss: ["Ups.", "Casi, ¿no?"],
       yours: ["¡Qué tiro!", "¿Cómo le hiciste?"],
       yes: ["Sí, sí, apílalos."],
@@ -78,9 +78,11 @@ rivals.chuy = {
     lose: ["Ahora sí me ganaste. Otra."],
   },
 };
-export function line(who, event, rand = Math.random) {
-  const list = rivals[who].lines[event];
-  return list[Math.floor(rand() * list.length)];
+// { real: "…" } only makes sense when tazos change hands (de a devis).
+export function line(who, event, rand = Math.random, real = false) {
+  const list = rivals[who].lines[event].filter((l) => real || !l.real);
+  const pick = list[Math.floor(rand() * list.length)];
+  return pick.real ?? pick;
 }
 // Lola restacks only while behind; Toño never; Memo always.
 export function restack(who, won) {

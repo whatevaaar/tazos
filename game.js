@@ -508,7 +508,9 @@ const COACH = [
 function coach() {
   const el = $("#coach"),
     msg = COACH[state.coach ?? 0];
-  el.hidden = !msg || !panel.hidden || !!shot || !!drag || cpuTurn();
+  // Lessons are for your own throws; a friend's turn on the same phone gets none.
+  el.hidden =
+    !msg || !panel.hidden || !!shot || !!drag || cpuTurn() || !!match?.duo;
   $("#read").hidden = !!drag;
   el.textContent = msg || "";
 }
@@ -1054,7 +1056,14 @@ function say(event) {
   if (match?.duo) return;
   const el = $("#say");
   el.textContent =
-    foe().name + ": " + line(match?.rival ?? state.foe ?? "lola", event);
+    foe().name +
+    ": " +
+    line(
+      match?.rival ?? state.foe ?? "lola",
+      event,
+      Math.random,
+      !!match?.real,
+    );
   el.hidden = false;
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
@@ -1569,6 +1578,37 @@ function openPack() {
       else end();
     };
   }
+  // Under its tazo, but never over another label nor past the screen edge.
+  function place(tag, box, root) {
+    const w = tag.offsetWidth,
+      h = tag.offsetHeight,
+      x = Math.min(
+        Math.max(box.left + box.width / 2 - root.left, w / 2 + 4),
+        root.width - w / 2 - 4,
+      );
+    let y = Math.min(box.bottom - root.top + 4, root.height - h - 4);
+    const others = [...$(".tags").children].filter((t) => t !== tag);
+    for (let moved = true, n = 0; moved && n < 6; n++) {
+      moved = false;
+      for (const o of others) {
+        const ox = parseFloat(o.style.left),
+          oy = parseFloat(o.style.top);
+        if (
+          Math.abs(ox - x) < (o.offsetWidth + w) / 2 + 4 &&
+          Math.abs(oy - y) < (o.offsetHeight + h) / 2 + 4
+        ) {
+          // Below if there is room, otherwise above.
+          y =
+            oy + o.offsetHeight + 4 + h <= root.height
+              ? oy + o.offsetHeight + 4
+              : oy - h - 4;
+          moved = true;
+        }
+      }
+    }
+    tag.style.left = x + "px";
+    tag.style.top = Math.max(0, y) + "px";
+  }
   function label(i) {
     const d = pieces[i],
       special = d.holo || d.k === 2,
@@ -1577,16 +1617,12 @@ function openPack() {
       root = $(".spill").getBoundingClientRect(),
       tag = document.createElement("em");
     tag.innerHTML = title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
-    tag.style.left = box.left + box.width / 2 - root.left + "px";
-    tag.style.top =
-      Math.min(box.bottom - root.top + 4, root.height - 40) + "px";
     $(".tags").append(tag);
+    place(tag, box, root);
     el.classList.add("shown");
     if (special) el.classList.add("special");
     if (++opened === pieces.length) {
-      hint.textContent = testing
-        ? "Fase de pruebas · sin espera de 24 h"
-        : "El próximo sobre llega en 24 h";
+      hint.textContent = testing ? "" : "El próximo sobre llega en 24 h";
       actions.forEach((b) => (b.hidden = false));
     }
   }
@@ -2062,8 +2098,7 @@ function results(m, r, owned) {
       group("Recuperaste", r.recovered, "") +
       group("Regresan a salvo", r.safe, "")
     : "<small>" +
-      (m.duo ? "Reta" : "De a mentís") +
-      " · " +
+      (star ? "" : (m.duo ? "Reta" : "De a mentís") + " · ") +
       named(0) +
       " " +
       a +
@@ -2079,7 +2114,7 @@ function results(m, r, owned) {
       '<small class="quote">' +
       foe().name +
       ": “" +
-      line(m.rival ?? "lola", lead > 0 ? "win" : "lose") +
+      line(m.rival ?? "lola", lead > 0 ? "win" : "lose", Math.random, m.real) +
       "”</small>";
   const gone =
     m.stranded &&
@@ -2087,19 +2122,21 @@ function results(m, r, owned) {
       m.stranded +
       ": regresó a su dueño</small>";
   screen(
-    m.real
-      ? net > 0
-        ? "Ganaste"
-        : net < 0
-          ? "Perdiste"
-          : "Tablas"
-      : a === b
-        ? "Empate"
-        : a > b
-          ? m.duo
-            ? "Ganó " + named(0)
-            : "Ganaste"
-          : "Ganó " + named(1),
+    m.quit
+      ? "Abandonaste"
+      : m.real
+        ? net > 0
+          ? "Ganaste"
+          : net < 0
+            ? "Perdiste"
+            : "Tablas"
+        : a === b
+          ? "Empate"
+          : a > b
+            ? m.duo
+              ? "Ganó " + named(0)
+              : "Ganaste"
+            : "Ganó " + named(1),
     hero + body + (gone || "") + (lead && !m.duo ? quote : ""),
     [
       [
@@ -2127,9 +2164,14 @@ function menu() {
     [
       match.real ? "Abandonar y ceder los restantes" : "Abandonar",
       () => {
-        finish(state, true);
+        // De a devis: say what was handed over instead of vanishing to the menu.
+        const m = match,
+          owned = new Set(state.bag.map((d) => d.id)),
+          r = finish(state, true);
         save();
-        home();
+        if (!m.real) return home();
+        m.quit = true;
+        results(m, r, owned);
       },
     ],
   ]);
