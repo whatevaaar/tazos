@@ -808,3 +808,19 @@ test("instalar: diálogo nativo, pasos en iPhone/iPad, nada si ya es app", () =>
     "app",
   );
 });
+import { reach } from "./gesture.js";
+test("cualquier deslizamiento natural cae en la torre; lo lejano sigue al alcance", () => {
+  for (const H of [568, 664, 844, 932]) {
+    const at = (dy) => H * 0.69 - reach(dy, H),
+      tower = H * 0.45,
+      radius = H * 0.075;
+    // 0.15–0.33 H is what a thumb does without thinking.
+    for (let dy = 0.15 * H; dy <= 0.33 * H; dy += 4)
+      assert.ok(Math.abs(at(dy) - tower) <= radius, `H=${H} dy=${dy}`);
+    // Monotonic: longer always goes farther.
+    for (let dy = 0; dy < 0.6 * H; dy += 2)
+      assert.ok(reach(dy + 2, H) > reach(dy, H));
+    // The far edge of the framed table is still reachable by the thumb.
+    assert.ok(at(0.6 * H) <= H * 0.23, `H=${H} lejos`);
+  }
+});
