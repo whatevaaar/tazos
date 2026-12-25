@@ -14,10 +14,9 @@ export function unlock() {
   }
   if (ctx.state === "suspended") ctx.resume();
 }
-export function toggle() {
-  enabled = !enabled;
+export function setSound(on) {
+  enabled = on;
   if (enabled) unlock();
-  return enabled;
 }
 export function sound(i, volume, rate = 1) {
   if (!enabled || !bank[i]) return;
