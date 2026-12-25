@@ -336,20 +336,6 @@ function render() {
     c.fill();
     c.shadowBlur = 0;
   }
-  if (!match && !shot && challenge?.target >= 0) {
-    const b = game.pieces[challenge.target],
-      q = b.translation(),
-      [x, y] = project(q);
-    c.save();
-    c.strokeStyle = "#ffd34d";
-    c.lineWidth = 3;
-    c.setLineDash([6, 6]);
-    c.lineDashOffset = -performance.now() / 60;
-    c.beginPath();
-    c.ellipse(x, y, S * types[b.kind][0] * 1.25, S * types[b.kind][0], 0, 0, 7);
-    c.stroke();
-    c.restore();
-  }
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
     return 0.8 * q.y + 0.6 * q.z;
@@ -398,6 +384,7 @@ function render() {
     for (let { b, r, i } of list)
       draw(...project(b.translation()), r * S, i, b);
   if (lastHit) chalk(project(lastHit));
+  target_();
   if (drag && hand) gauge();
   if (target) guide();
 }
@@ -500,14 +487,31 @@ function step() {
     flight > 14
   );
 }
+// Each lesson stays until the throw shows it was learned, not for a count.
 const COACH = [
-  "Pon el dedo aquí abajo y desliza hacia arriba para tirar.",
-  "Donde empieza tu dedo inclina el tazo; qué tan rápido deslizas le da fuerza. La cruz de gis marca dónde pegó.",
-  "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
+  {
+    msg: "Pon el dedo aquí abajo y desliza hacia arriba. Lo largo es la distancia: el aro marca dónde cae.",
+    done: (o) => o.touched,
+  },
+  {
+    msg: "¡Ya le pegas! Ahora voltea uno: lo rápido es la fuerza y donde empieza tu dedo inclina el tazo. La cruz de gis marca dónde pegó.",
+    done: (o) => o.flipped > 0,
+  },
+  {
+    msg: "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
+    done: (o) => o.side || o.turned,
+  },
 ];
+function learn(outcome) {
+  const step = state.coach ?? 0;
+  if (step >= COACH.length || !COACH[step].done(outcome)) return;
+  state.coach = step + 1;
+  save();
+  coach();
+}
 function coach() {
   const el = $("#coach"),
-    msg = COACH[state.coach ?? 0];
+    msg = COACH[state.coach ?? 0]?.msg;
   // Lessons are for your own throws; a friend's turn on the same phone gets none.
   el.hidden =
     !msg || !panel.hidden || !!shot || !!drag || cpuTurn() || !!match?.duo;
@@ -519,6 +523,8 @@ let lastShot = null;
 function readout(flipped) {
   if (!lastShot) return;
   const o = lastShot;
+  if (!o.who && !match?.duo)
+    learn({ touched: !!lastHit, flipped, side: o.side, turned: o.turned });
   const [line, hint] = describe({
     who: match ? named(o.who).toUpperCase() : "",
     lever: lastLever,
@@ -548,25 +554,95 @@ function land() {
   readout(flipped.length - (challenge?.before ?? 0));
   $("p").textContent = warmup(flipped);
 }
-// Calentar: a named target piece and a streak.
+// Calentar's target, drawn over the pieces so the tower never hides it.
+function target_() {
+  if (!match && !shot && challenge?.target >= 0) {
+    const b = game.pieces[challenge.target],
+      [x, y] = project(b.translation()),
+      r = S * types[b.kind][0];
+    c.save();
+    c.strokeStyle = "#ffd34d";
+    c.lineWidth = 3;
+    c.shadowColor = "#000c";
+    c.shadowBlur = 4;
+    c.setLineDash([6, 6]);
+    c.lineDashOffset = -performance.now() / 60;
+    c.beginPath();
+    c.ellipse(x, y, r * 1.25, r, 0, 0, 7);
+    c.stroke();
+    c.restore();
+  }
+  // A flipped target shows its face for a moment: the back says only the family.
+  const v = reveal && (performance.now() - reveal.at) / 1400;
+  if (v >= 1) reveal = null;
+  if (!reveal) return;
+  const [x, y] = project(reveal.b.translation()),
+    up = Math.min(1, v * 5),
+    fade = Math.min(1, (1 - v) * 4),
+    r = S * 1.15,
+    cy = y - S * 1.9 * up;
+  c.save();
+  c.globalAlpha = fade;
+  c.beginPath();
+  c.arc(x, cy, r + 4, 0, 7);
+  c.fillStyle = "#ffd34d";
+  c.shadowColor = "#000a";
+  c.shadowBlur = 10;
+  c.fill();
+  c.shadowBlur = 0;
+  c.beginPath();
+  c.arc(x, cy, r, 0, 7);
+  c.clip();
+  c.drawImage(artwork(reveal.i), x - r, cy - r, 2 * r, 2 * r);
+  c.restore();
+}
+let reveal = null;
+function showFace(b, i) {
+  reveal = { b, i, at: performance.now() };
+  const tick = () => {
+    render();
+    if (reveal) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+// Calentar: a named target piece and a streak. Only tazos you can see from
+// above are named: one buried in the tower can't be aimed at.
 function pickTarget() {
-  const open = game.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : []));
+  const up = game.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : []));
+  const covered = (i) => {
+    const a = game.pieces[i].translation(),
+      ra = types[game.pieces[i].kind][0];
+    return game.pieces.some((o, j) => {
+      if (j === i) return false;
+      const q = o.translation();
+      return (
+        q.y > a.y + 0.05 &&
+        Math.hypot(q.x - a.x, q.z - a.z) < ra + types[o.kind][0] - 0.35
+      );
+    });
+  };
+  const seen = up.filter((i) => !covered(i)),
+    open = seen.length ? seen : up;
   challenge = {
     ...challenge,
     target: open.length ? open[Math.floor(Math.random() * open.length)] : -1,
-    before: game.pieces.length - open.length,
+    before: game.pieces.length - up.length,
   };
 }
 function warmup(flipped) {
-  const hit = flipped.includes(game.pieces[challenge.target]);
+  const was = challenge.target,
+    hit = flipped.includes(game.pieces[was]);
   challenge.streak = hit ? challenge.streak + 1 : 0;
+  if (hit) showFace(game.pieces[was], (was + 2) % 3);
   pickTarget();
   const next =
     challenge.target < 0
       ? "Torre limpia · ↻ para otra"
       : "Ahora voltea " + names[(challenge.target + 2) % 3];
   return (
-    (hit ? "¡Reto cumplido! Racha " + challenge.streak : "Racha 0") +
+    (hit
+      ? "¡Volteaste a " + names[(was + 2) % 3] + "! Racha " + challenge.streak
+      : "Racha 0") +
     " · " +
     next
   );
@@ -643,12 +719,13 @@ function launch(x, z, p, a, tilt) {
     requestAnimationFrame(tick);
     return;
   }
-  lastShot = { ...params, who: match?.turn ?? 0 };
+  lastShot = {
+    ...params,
+    who: match?.turn ?? 0,
+    side: !!hand && Math.abs(hand.origin - W / 2) > W * 0.12,
+    turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
+  };
   lastHit = lastLever = lastStruck = null;
-  if (!lastShot.who && (state.coach ?? 0) < COACH.length) {
-    state.coach = (state.coach ?? 0) + 1;
-    save();
-  }
   coach();
   if (match) {
     match.pending = params;
