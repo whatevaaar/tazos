@@ -758,3 +758,40 @@ test("lo que sale del círculo regresa adentro, sin encimarse", async () => {
   assert.equal(g.corral(), 0);
   g.w.free();
 });
+import { platform } from "./install.js";
+test("instalar: diálogo nativo, pasos en iPhone/iPad, nada si ya es app", () => {
+  const iphone =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
+  const ipad =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15";
+  const android =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
+  assert.equal(
+    platform({ ua: iphone, touch: 5, standalone: false, prompt: false }),
+    "ios",
+  );
+  assert.equal(
+    platform({ ua: ipad, touch: 5, standalone: false, prompt: false }),
+    "ios",
+  );
+  assert.equal(
+    platform({ ua: ipad, touch: 0, standalone: false, prompt: false }),
+    null,
+  );
+  assert.equal(
+    platform({ ua: android, touch: 5, standalone: false, prompt: false }),
+    null,
+  );
+  assert.equal(
+    platform({ ua: android, touch: 5, standalone: false, prompt: true }),
+    "prompt",
+  );
+  assert.equal(
+    platform({ ua: iphone, touch: 5, standalone: true, prompt: false }),
+    "app",
+  );
+  assert.equal(
+    platform({ ua: android, touch: 5, standalone: true, prompt: true }),
+    "app",
+  );
+});
