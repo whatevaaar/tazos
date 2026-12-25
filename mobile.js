@@ -117,6 +117,12 @@ try {
   // A real stake never starts filled in.
   assert.ok(await page.locator(".gold").isDisabled());
   await page.screenshot({ path: "stakes.png" });
+  // A first stake goes to Memo, the easiest, listed first.
+  assert.equal(
+    await page.locator(".foes button").first().getAttribute("data-who"),
+    "memo",
+  );
+  assert.ok(await page.locator(".foes .on[data-who=memo]").isVisible());
   assert.ok(
     await page.locator("#grid").evaluate((g) => {
       const r = g.getBoundingClientRect();
@@ -237,7 +243,7 @@ try {
   await tap("De a mentís");
   // Practice comes ready: one tap to play.
   assert.ok(await page.locator(".gold").isEnabled());
-  await tap("Jugar con Lola");
+  await page.getByText(/^Jugar con /).tap();
   await page.reload();
   await page.waitForSelector("footer[hidden]", {
     state: "attached",
@@ -280,7 +286,7 @@ try {
   while (!(await read()).active) {
     await tap("Menú principal");
     await tap("De a mentís");
-    await tap("Jugar con Lola");
+    await page.getByText(/^Jugar con /).tap();
     await myTurn();
   }
   const before = JSON.stringify((await read()).active.positions);
@@ -321,6 +327,33 @@ try {
   await page.locator("#home").tap();
   await tap("Abandonar");
   assert.equal((await read()).bag.length, 11);
+  // De a devis: the stake is sealed by holding, and quitting says what it cost.
+  await tap("De a devis");
+  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  await page.getByText(/^Jugar con /).tap();
+  assert.equal(await page.locator(".ritual .side > span").count(), 6);
+  await tap("Cambiar");
+  assert.equal(await page.locator("#grid .selected").count(), 3);
+  await page.getByText(/^Jugar con /).tap();
+  const hold = await page.locator(".hold").boundingBox();
+  const cx = hold.x + hold.width / 2,
+    cy = hold.y + hold.height / 2;
+  // A quick tap is not a deal.
+  await touch("touchStart", cx, cy);
+  await page.waitForTimeout(200);
+  await touch("touchEnd");
+  await page.waitForTimeout(900);
+  assert.equal((await read()).active, null);
+  await touch("touchStart", cx, cy);
+  await page.waitForTimeout(1100);
+  await touch("touchEnd");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  assert.equal((await read()).active.real, true);
+  await page.locator("#home").tap();
+  await tap("Abandonar y ceder los restantes");
+  await page.getByText("Abandonaste").waitFor();
+  assert.equal((await read()).active, null);
+  await page.screenshot({ path: "abandono.png" });
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

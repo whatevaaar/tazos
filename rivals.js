@@ -4,7 +4,7 @@ export const rivals = {
     name: "Lola",
     tag: "La presumida de quinto",
     launcher: { id: 9, k: 1 },
-    aim: 0.6,
+    aim: 0.5,
     power: [0.45, 0.72],
     tilt: [0.4, 1.05],
     restack: "behind",

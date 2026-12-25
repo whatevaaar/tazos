@@ -1261,7 +1261,7 @@ function screen(title, body, actions) {
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
-  if ($("#grid") || $(".hero-win")) {
+  if ($("#grid") || $(".hero-win") || $(".ritual")) {
     actionsRoot = document.createElement("div");
     actionsRoot.className = "actions";
     panel.append(actionsRoot);
@@ -1975,7 +1975,8 @@ function prepare(real, again = false, quick = false) {
     ? []
     : [...kept, ...pool.filter((d) => !kept.includes(d))].slice(0, 3);
   match = null;
-  state.foe ??= "lola";
+  // A first stake goes to the one still learning.
+  state.foe ??= "memo";
   for (const who in rivals) stock(state, who);
   save();
   const owned = new Set(state.bag.map((d) => d.id));
@@ -1986,9 +1987,11 @@ function prepare(real, again = false, quick = false) {
       !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
     return token(d, note || "&nbsp;");
   }
+  // Easiest first: the order reads as a ladder.
   const foes = () =>
     '<div class="foes">' +
-    Object.entries(rivals)
+    ["memo", "lola", "tono", "chuy"]
+      .map((who) => [who, rivals[who]])
       .map(
         ([who, r]) =>
           '<button data-who="' +
@@ -2012,10 +2015,11 @@ function prepare(real, again = false, quick = false) {
       (again ? "" : foes()) +
         "<small>" +
         (real
-          ? foe().name +
-            " iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís."
-          : "Nada cambia en tu colección.") +
-        "<br>Lanzas con " +
+          ? "Lo que te volteen se lo queda " +
+            foe().name +
+            ". <details><summary>¿Cómo pone?</summary>Iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís.</details>"
+          : "Nada cambia en tu colección.<br>") +
+        "Lanzas con " +
         title(launcher()) +
         ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
         foe().name +
@@ -2027,26 +2031,85 @@ function prepare(real, again = false, quick = false) {
           "Jugar con " + foe().name,
           () => {
             if (mine.length !== 3) return;
-            if (!real) state.practice = mine.map((d) => d.uid);
-            state.active = match = round(
-              mine,
-              offer(state, mine, state.foe),
-              real,
-              toss(),
-            );
-            match.rival = state.foe;
-            save();
-            board();
-            $("p").textContent =
-              "Volado · " +
-              (match.turn ? "empieza " + foe().name : "empiezas tú");
-            say("start");
+            if (real) return ritual();
+            start();
           },
           "gold",
         ],
         ["Menú principal", home],
       ],
     );
+    after();
+  }
+  // De a devis: both stakes land on the table face to face, and the deal is
+  // sealed by holding, not by a tap that could be a slip.
+  function ritual() {
+    const theirs = offer(state, mine, state.foe),
+      risk = (d) => (d.safe ? "Protegido" : "En riesgo"),
+      side = (list, cls, note) =>
+        '<div class="side ' +
+        cls +
+        '">' +
+        list
+          .map(
+            (d, i) =>
+              '<span style="--i:' + i + '">' + token(d, note(d)) + "</span>",
+          )
+          .join("") +
+        "</div>";
+    screen(
+      "¿Va?",
+      '<div class="ritual"><small>' +
+        foe().name +
+        " pone</small>" +
+        side(theirs, "theirs", (d) =>
+          d.play ? "Sin valor" : owned.has(d.id) ? "&nbsp;" : "¡Te falta!",
+        ) +
+        '<b class="vs">VS</b>' +
+        side(mine, "mine", risk) +
+        "<small>Tú pones</small></div>",
+      [
+        ["Mantén para jugar", () => {}, "gold hold"],
+        ["Cambiar", choose],
+      ],
+    );
+    const hold = panel.querySelector(".hold");
+    let t = null;
+    const go = () => {
+      clearTimeout(t);
+      navigator.vibrate?.([30, 40, 60]);
+      start();
+    };
+    const stop = () => {
+      clearTimeout(t);
+      hold.classList.remove("holding");
+    };
+    hold.onpointerdown = (e) => {
+      e.preventDefault();
+      hold.classList.add("holding");
+      t = setTimeout(go, 900);
+    };
+    hold.onpointerup = hold.onpointerleave = hold.onpointercancel = stop;
+    // Keyboard: Enter or Space fire a click with no pointer behind it.
+    hold.onclick = (e) => e.detail === 0 && go();
+  }
+  function start() {
+    if (!real) state.practice = mine.map((d) => d.uid);
+    state.active = match = round(
+      mine,
+      offer(state, mine, state.foe),
+      real,
+      toss(),
+    );
+    match.rival = state.foe;
+    save();
+    board();
+    $("p").textContent =
+      "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+    say("start");
+  }
+  // Wiring for the choose screen, once it is drawn.
+  function after() {
     // De a devis means something is at stake; otherwise it is de a mentís.
     const stakes = !real || mine.some((d) => risk(state, d));
     panel.querySelector(".gold").disabled = mine.length !== 3 || !stakes;

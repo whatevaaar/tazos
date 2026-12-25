@@ -414,7 +414,12 @@ if (
     memo.wins[0] > memo.wins[1],
     pct(share(memo)),
   );
-  check("el aprendiz pelea con Lola", share(lola) >= 0.3, pct(share(lola)));
+  // "Pelea": neither side walks it. Above 60% Lola is a formality.
+  check(
+    "el aprendiz pelea con Lola",
+    share(lola) >= 0.3 && share(lola) <= 0.6,
+    pct(share(lola)),
+  );
   check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
   check(
     "Lola no arrasa al novato con rachas",

@@ -443,7 +443,8 @@
         flex: 1.6;
       }
       /* Results: the rematch stays under the thumb however long the haul. */
-      section:has(.hero-win) .actions {
+      section:has(.hero-win) .actions,
+      section:has(.ritual) .actions {
         position: sticky;
         /* Covers the section's bottom padding too: nothing peeks below the bar. */
         bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
@@ -1359,6 +1360,99 @@
         section:has(.foes) #grid {
           min-height: 170px;
         }
+      }
+      /* De a devis: the stakes face to face before the deal. */
+      .ritual {
+        margin: 2vh auto;
+      }
+      .ritual .side {
+        display: flex;
+        justify-content: center;
+        gap: 4%;
+      }
+      .ritual .side > span {
+        width: 30%;
+        animation: drop-in 0.45s calc(var(--i) * 0.12s) backwards;
+      }
+      .ritual .mine > span {
+        animation-name: rise-in;
+      }
+      .ritual .token {
+        margin: 0;
+        font:
+          600 12px/1.25 "Barlow Condensed",
+          sans-serif;
+      }
+      .ritual .face {
+        width: min(22vw, 12vh);
+      }
+      .ritual .token em {
+        display: block;
+        font-style: normal;
+        color: #ffd34d;
+      }
+      .ritual .mine em {
+        color: #ff9f8a;
+      }
+      .ritual > small {
+        margin: 4px auto;
+      }
+      .ritual .vs {
+        display: block;
+        margin: 1vh auto;
+        font-size: clamp(30px, 6vh, 48px);
+      }
+      @keyframes drop-in {
+        from {
+          opacity: 0;
+          transform: translateY(-70px) rotate(-14deg);
+        }
+      }
+      @keyframes rise-in {
+        from {
+          opacity: 0;
+          transform: translateY(70px) rotate(12deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ritual .side > span {
+          animation: none;
+        }
+      }
+      button.hold {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        touch-action: none;
+      }
+      button.hold::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: #ff9f43;
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+      button.hold.holding::before {
+        transform: scaleX(1);
+        transition: transform 0.9s linear;
+      }
+      section details {
+        display: inline;
+      }
+      section summary {
+        display: inline;
+        color: #ffd34d;
+        text-decoration: underline dotted;
+        cursor: pointer;
+        list-style: none;
+      }
+      section summary::-webkit-details-marker {
+        display: none;
+      }
+      section details[open] summary {
+        display: none;
       }
       .foes .on {
         border: 2px solid #ffd34d;

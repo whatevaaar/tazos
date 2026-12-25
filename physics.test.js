@@ -513,9 +513,10 @@ test("un sobre cada 24 horas salvo en prueba", () => {
 import { rivals, restack, line } from "./rivals.js";
 test("tres rivales con estilo propio, mismo motor", () => {
   const table = [{ x: 0, y: 1, z: 0 }];
-  // Memo misses most, Toño hits hardest, Lola sits between.
+  // Memo misses most; Lola aims as well as Toño, but Toño hits hardest.
   assert.ok(rivals.memo.aim > rivals.lola.aim);
-  assert.ok(rivals.lola.aim > rivals.tono.aim);
+  assert.ok(rivals.lola.aim >= rivals.tono.aim);
+  assert.ok(rivals.tono.power[0] > rivals.lola.power[1]);
   const hard = cpu(table, () => 0.99, rivals.tono)[2],
     soft = cpu(table, () => 0.99, rivals.memo)[2];
   assert.ok(hard > soft);
