@@ -1074,7 +1074,8 @@ test("Canal 99: una revancha por programación; la segunda derrota corta la señ
   // A new schedule, a new revancha; winning moves on to Tito.
   tv.tune(s, 4);
   assert.equal(s.canal.tour.id, 2);
-  assert.equal(tv.advance(s).host, "Tito");
+  for (const ep of ["mugre", "mandibula", "profesor", "tito"])
+    assert.equal(tv.advance(s), tv.shows[ep]);
   assert.equal(tv.advance(s), null);
 });
 
@@ -1111,6 +1112,182 @@ test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo
   assert.ok(tv.SERIES.includes(tv.pick({ wins: 0, found: [] }, Math.random)));
 });
 
+test("Canal 99: dos programas de cada bloque, por hora, y Tito al cierre", async () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const s = await freshState();
+    if (seed % 2)
+      s.canal = { tours: 4, wins: 0, found: [], tour: null, prize: null };
+    const { eps } = tv.tune(s, seed);
+    assert.equal(eps.at(-1), "tito");
+    assert.equal(eps.length, 5);
+    for (const g of tv.GROUPS)
+      assert.equal(eps.filter((ep) => g.includes(ep)).length, 2);
+    // Only shows that exist, in clock order.
+    assert.ok(eps.every((ep) => tv.shows[ep]));
+    const hours = eps.map((ep) => tv.shows[ep].hour);
+    assert.deepEqual(hours, [...hours].sort());
+    // The very first schedule always opens with Pancho.
+    if (!(seed % 2)) assert.equal(eps[0], "pancho");
+  }
+});
+
+test("Canal 99: cada programa arma su pila y la repone idéntica", () => {
+  const mugre = onAir("mugre", 11);
+  assert.deepEqual(
+    mugre.table.map((d) => d.tower),
+    [0, 0, 0, 0, 1, 1, 1, 1],
+  );
+  assert.deepEqual(
+    tv.spots(mugre).map(({ x, level }) => [x, level]),
+    [
+      [-1.5, 0],
+      [-1.5, 1],
+      [-1.5, 2],
+      [-1.5, 3],
+      [1.5, 0],
+      [1.5, 1],
+      [1.5, 2],
+      [1.5, 3],
+    ],
+  );
+  assert.equal(tv.spots(onAir("pancho")), undefined);
+  const jaw = onAir("mandibula", 11);
+  assert.equal(jaw.table.filter((d) => d.shield).length, 3);
+  assert.deepEqual(tv.refill(jaw), jaw.table);
+  const prof = onAir("profesor", 11);
+  assert.equal(prof.table.filter((d) => d.mark).length, 1);
+  assert.match(tv.showing({ eps: ["mugre"], at: 0 }).rule, /torre/);
+});
+
+test("Canal 99: dos torres de Mugre y Pelusa se sostienen de pie", async () => {
+  await ready;
+  const m = onAir("mugre", 5),
+    g = lab(
+      m.table.length,
+      m.table.map((d) => d.k),
+      null,
+      tv.spots(m),
+    );
+  for (let i = 0; i < 240; i++) g.advance();
+  g.pieces.forEach((b, i) => {
+    const p = b.translation();
+    assert.ok(
+      Math.abs(p.x - (i < 4 ? -1.5 : 1.5)) < 0.3 && Math.abs(p.z) < 0.3,
+    );
+    assert.ok(normal(b) > 0.95);
+  });
+  g.w.free();
+});
+
+test("Canal 99: Mugre y Pelusa se turnan y cada uno va por su torre", () => {
+  const m = onAir("mugre", 3),
+    coords = m.table.map((d, i) => ({
+      x: d.tower ? 1.5 : -1.5,
+      y: 0.1 + (i % 4) * 0.18,
+      z: 0,
+      r: 1,
+    }));
+  m.turn = 1;
+  const xs = [[], []];
+  for (let i = 0; i < 40; i++) {
+    const who = m.canal.mp;
+    assert.equal(tv.host(m).name, who ? "Pelusa" : "Mugre");
+    xs[who].push(tv.hostThrow(m, coords, 0)[0]);
+    // Even a repeat after a capture hands over to the other one.
+    m.turn = 1;
+    tv.resolve(m, 1, i % 2);
+    m.canal.shots = 0;
+  }
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  assert.ok(
+    mean(xs[0]) < -0.8 && mean(xs[1]) > 0.8,
+    JSON.stringify(xs.map(mean)),
+  );
+  // Your own throws never change who comes next.
+  const next = m.canal.mp;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.canal.mp, next);
+  // With its tower gone, it aims at what is left.
+  m.table.forEach((d) => (d.tower = 1 - next));
+  assert.ok(Number.isFinite(tv.hostThrow(m, coords, 0)[0]));
+});
+
+test("Canal 99: el escudo se rompe al primer golpe directo y ese tazo no cuenta", () => {
+  const m = onAir("mandibula", 9),
+    shielded = m.table.findIndex((d) => d.shield),
+    plain = m.table.findIndex((d) => !d.shield);
+  // A plain first contact: the shield behind it is not touched.
+  tv.struck(m, plain);
+  tv.struck(m, shielded);
+  assert.deepEqual(tv.spare(m, [plain, shielded]), {
+    ids: [plain, shielded],
+    back: null,
+  });
+  assert.ok(m.table[shielded].shield);
+  // A shield hit first: it breaks, and the flip under it does not score.
+  tv.struck(m, shielded);
+  assert.deepEqual(tv.spare(m, [plain, shielded]), {
+    ids: [plain],
+    back: shielded,
+  });
+  assert.equal(m.table[shielded].shield, false);
+  // Broken but not flipped: nothing to turn back.
+  const other = m.table.findIndex((d) => d.shield);
+  tv.struck(m, other);
+  assert.deepEqual(tv.spare(m, []), { ids: [], back: null });
+  assert.equal(m.table.filter((d) => d.shield).length, 1);
+  // A shot with no contact at all.
+  assert.deepEqual(tv.spare(m, [plain]), { ids: [plain], back: null });
+});
+
+test("Canal 99: el duplicador copia al marcado que sobrevive la ronda, hasta tres", () => {
+  const m = onAir("profesor", 4);
+  m.turn = 0;
+  const marked = () => m.table.findIndex((d) => d.mark);
+  // Round 1: you miss, he misses: the round closes with the mark alive.
+  const id = m.table[marked()].id;
+  // take() has already passed the turn when resolve() runs.
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.canal.spawn, undefined);
+  m.turn = 0;
+  tv.resolve(m, 1, 0);
+  assert.deepEqual(m.canal.spawn, {
+    id,
+    k: m.canal.spawn.k,
+    play: true,
+    copy: true,
+  });
+  assert.equal(m.table.filter((d) => d.mark).length, 1, "otro marcado");
+  tv.placed(m, true);
+  assert.equal(m.table.length, 8);
+  assert.equal(m.canal.copies, 1);
+  assert.ok(!m.table[marked()].copy, "nunca marca una copia");
+  // No room: the attempt is cancelled and does not count.
+  m.canal.spawn = { id: 1, k: 0, play: true, copy: true };
+  tv.placed(m, false);
+  assert.equal(m.canal.copies, 1);
+  assert.equal(m.canal.spawn, null);
+  // Capturing the target prevents the copy.
+  m.table.splice(marked(), 1);
+  m.canal.turns = 1;
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.canal.spawn, null);
+  // Never more than three.
+  m.canal.copies = 3;
+  m.canal.turns = 1;
+  m.turn = 0;
+  tv.resolve(m, 1, 0);
+  assert.ok(!m.canal.spawn);
+  // Room: a free point inside the circle, or none when crowded.
+  const p = tv.room(m, [{ x: 0, z: 0 }], 1, 3.1);
+  assert.ok(Math.hypot(p.x, p.z) <= 3.1 && Math.hypot(p.x, p.z) > 2.1);
+  const crowd = [];
+  for (let x = -3; x <= 3; x += 1.5)
+    for (let z = -3; z <= 3; z += 1.5) crowd.push({ x, z });
+  assert.equal(tv.room(m, crowd, 1, 3.1), null);
+});
 import { spot } from "./pack.js";
 const clash = (a, b, gap = 4) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap - 1e-6 &&
