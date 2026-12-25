@@ -1827,7 +1827,7 @@ function warm() {
 function home() {
   if (location.hash === "#practica") location.hash = "";
   const how = installable();
-  $("#stack").hidden = $("#ad").hidden = true;
+  $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   match = state.active;
   if (match) {
     board();
@@ -2517,6 +2517,8 @@ function board() {
   panel.hidden = true;
   inflight.fill(0);
   $("footer").hidden = !!match;
+  // Canal 99 is seen through an old TV set; everything else is the street.
+  $("#tv").hidden = !match?.canal;
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));

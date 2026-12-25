@@ -44,6 +44,7 @@ try {
   await page.waitForTimeout(150);
   assert.match(await page.locator("output").innerText(), /TIROS 0/);
   await page.screenshot({ path: "start.png" });
+  assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   await page.locator("#mute").tap();
   await page.waitForFunction(
     () => document.querySelector("#mute").textContent === "OFF",
@@ -383,6 +384,8 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   const ep = (await read()).active;
   assert.equal(ep.canal.ep, "pancho");
+  // On the air: the table is seen through the TV frame.
+  assert.ok(await page.locator("#tv").isVisible());
   assert.equal(ep.table.length, 9);
   assert.ok(ep.table.every((d) => d.play));
   assert.match(

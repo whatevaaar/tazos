@@ -236,6 +236,7 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 - Rachas (fase 58): voltear da otro tiro, pero máximo tres seguidos (`RUN`); al tercero el turno pasa aunque voltees. Con los doce tiros compartidos, una racha del rival se comía tus turnos: en playtest Gallo ganó 7–0 con un solo tiro tuyo. Cargar también corta la racha.
 - Una revancha por programa (fase 61; antes era una para toda la programación y casi nadie terminaba) con la misma pila; en la revancha abres tú (fase 59: con el mismo volado y el azar sembrado del rival, la revancha repetía la misma partida tiro por tiro). Se marca con `tour.again`; los programas siguientes vuelven a sortear. La segunda derrota en el mismo programa corta la señal. Rendirse cuenta como derrota.
 - Premio: los ocho exclusivos son IDs 48–55, familia 6 «Canal 99». Nunca salen en sobres, bolsas de rivales ni inventario inicial (`PACKED = 48`). Las tres primeras victorias prefieren diseños no descubiertos (`canal.found`). Se decide y se guarda en una sola escritura; si la apertura se interrumpe, la bolsa vuelve con la misma pieza.
+- Marco de tele (fase 61): durante los programas, `#tv` (en `index.html`, encima de la mesa y debajo de los controles, sin recibir toques) agrega líneas de barrido, una franja brillante que baja lenta, bordes oscuros de tubo, «EN VIVO» con punto rojo y el 99 abajo a la derecha. `board()` lo muestra solo si `match.canal`; `home()` lo quita. Con movimiento reducido no se anima.
 - Despedida (fase 61): al descubrir los ocho (`canal.found`), `tv.memento` entrega una sola vez el ID 56 «Elenco de Canal 99», noveno lugar de la familia 6, con `safe: true` (nunca se arriesga) y procedencia «Despedida de Canal 99». `SERIES` son solo los ocho primeros, así que el 56 nunca sale como premio. Se revisa después de cada premio y al abrir Canal 99, para que una partida guardada que ya tenía los ocho también lo reciba. Pantalla «Fin de transmisión» con la despedida de cada anfitrión (`lines.bye`), botón «Apagar la tele» con el apagado de tubo (línea, punto blanco, negro) y la revelación del lenticular. `canal.memento = { uid, shown }` evita repetirla.
 - Lenticular: tomas A/B en `assets/canal99` (WebP de 320 px, ~600 KB). Álbum y vitrina muestran la toma B al inclinar. En la mesa (fase 60) la toma sale de la inclinación real del cuerpo (`tv.lens`): plano es A; desde ~5° entra B en 16 franjas verticales y a ~20° es B completa. Aplica a piezas, lanzador en la mano, en vuelo y al reverso (barras → estática). Va codificado en la clave de arte (+10000 × paso), así que sirve igual en Three.js y en el respaldo Canvas.
 - Estado: `state.canal = { tours, wins, found, tour, prize }`; la partida en curso vive en `state.active.canal` con semilla y cursor del azar.
@@ -250,8 +251,7 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 
 Pendiente, en orden sugerido:
 
-1. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
-2. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
+1. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 
