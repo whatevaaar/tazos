@@ -806,36 +806,6 @@
         min-height: clamp(58px, 9vh, 76px);
         font-size: clamp(22px, 3.6vh, 30px);
       }
-      .tiles {
-        display: flex;
-        gap: 8px;
-        margin: 5px auto;
-      }
-      .tiles button {
-        flex: 1;
-        margin: 0;
-        min-height: clamp(52px, 8vh, 68px);
-        white-space: normal;
-        line-height: 1.15;
-      }
-      .tiles .ready {
-        animation: glow 1.6s ease-in-out infinite alternate;
-      }
-      @keyframes glow {
-        to {
-          box-shadow:
-            0 4px #0c1816,
-            0 0 18px #ffd34daa;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .tiles .ready {
-          animation: none;
-          box-shadow:
-            0 4px #0c1816,
-            0 0 14px #ffd34d88;
-        }
-      }
       section > button.small {
         min-height: 44px;
         font-size: 14px;
@@ -1152,31 +1122,6 @@
       }
       .later {
         opacity: 0.55;
-      }
-      section > button.install {
-        position: absolute;
-        z-index: 2;
-        top: max(8px, env(safe-area-inset-top));
-        right: 8px;
-        width: auto;
-        min-height: 0;
-        margin: 0;
-        padding: 3px 10px;
-        font:
-          700 13px "Barlow Condensed",
-          sans-serif;
-        letter-spacing: 0.5px;
-        background: #0d181899;
-        border: 2px dashed #ffd34d99;
-        border-radius: 99px;
-        color: #ffd34d;
-        box-shadow: none;
-      }
-      /* Small to look at, 44 px to hit. */
-      section > button.install::after {
-        content: "";
-        position: absolute;
-        inset: -11px -10px;
       }
       .steps {
         text-align: left;
@@ -1968,6 +1913,132 @@
         .spill .tags em {
           animation: deal 0.35s backwards;
         }
+      }
+      /* Home: your launcher up top, Jugar over the thumb, places in a dock. */
+      section:has(> .dock) {
+        display: flex;
+        flex-direction: column;
+      }
+      section:has(> .dock) > .grow {
+        flex: 1;
+      }
+      /* The launcher floats a little above the middle. */
+      section:has(> .dock) > .grow:last-of-type {
+        flex: 1.6;
+      }
+      section:has(> .dock) .hero {
+        margin: 2vh auto 3vh;
+      }
+      section:has(> .dock) .hero .face {
+        width: min(30vw, 17vh);
+      }
+      .hero {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 0.12s;
+      }
+      .hero:active {
+        transform: scale(0.96);
+      }
+      .caption u {
+        text-decoration-color: var(--sun);
+        text-underline-offset: 3px;
+      }
+      .dock {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+        flex-shrink: 0;
+      }
+      .dock button {
+        flex: 1;
+        margin: 0;
+        min-height: clamp(64px, 10vh, 84px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: #0d181899;
+        border: 2px solid #fff4d544;
+        border-radius: 12px;
+        box-shadow: none;
+        color: var(--paper);
+      }
+      .dock button:active {
+        transform: translateY(2px);
+      }
+      .dock b {
+        font:
+          clamp(20px, 3vh, 26px) / 1 Anton,
+          sans-serif;
+        letter-spacing: 0.5px;
+        color: var(--paper);
+        -webkit-text-stroke: 0;
+        text-shadow: 2px 2px 0 var(--ink);
+      }
+      .dock span {
+        font:
+          700 13px "Barlow Condensed",
+          sans-serif;
+        opacity: 0.75;
+      }
+      .dock .ready {
+        border-color: var(--sun);
+        animation: glow 1.6s ease-in-out infinite alternate;
+      }
+      .dock .ready span {
+        color: var(--sun);
+        opacity: 1;
+      }
+      .dock .later {
+        opacity: 0.55;
+      }
+      @keyframes glow {
+        to {
+          box-shadow: 0 0 18px #ffd34daa;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dock .ready {
+          animation: none;
+          box-shadow: 0 0 14px #ffd34d88;
+        }
+      }
+      section > button.gear {
+        position: absolute;
+        z-index: 2;
+        top: max(8px, env(safe-area-inset-top));
+        right: 8px;
+        width: 46px;
+        min-height: 46px;
+        margin: 0;
+        padding: 10px;
+        background: none;
+        border: 0;
+        box-shadow: none;
+        color: var(--paper);
+        opacity: 0.85;
+      }
+      section > button.gear:active {
+        transform: rotate(40deg);
+        box-shadow: none;
+      }
+      .gear svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .gear.dot::after {
+        content: "";
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--sun);
+        box-shadow: 0 0 0 2px var(--deep);
       }
     </style>
     <canvas></canvas>

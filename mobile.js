@@ -149,7 +149,9 @@ try {
   const read = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
   await tap("Menú principal");
-  await tap("Abrir sobre gratis");
+  // The menu keeps one big action; places to visit wait in the dock.
+  assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
+  await page.locator(".dock .ready").tap();
   assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
   await page.locator(".packet").tap();

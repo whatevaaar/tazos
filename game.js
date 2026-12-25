@@ -44,7 +44,7 @@ function paint(c, i) {
 function back(c, i, size = 384) {
   c.drawImage(backs[family(i % 100)], 0, 0, size, size);
 }
-import { cue, sound, unlock, toggle } from "./effects.js";
+import { cue, sound, unlock, setSound } from "./effects.js";
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
@@ -923,14 +923,8 @@ Promise.all([
         }),
     );
     buttons[0].click();
-    $("#mute").onclick = () => {
-      const on = toggle();
-      $("#mute").textContent = on ? "SFX" : "OFF";
-      $("#mute").setAttribute(
-        "aria-label",
-        on ? "Silenciar sonido" : "Activar sonido",
-      );
-    };
+    $("#mute").onclick = () => sfx(!!state.quiet);
+    if (state.quiet) sfx(false);
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = propose;
@@ -1574,63 +1568,105 @@ function home() {
     board();
     return;
   }
-  // Your own launcher in the middle: the menu is about your tazos.
+  // Your own launcher in the middle: the menu is about your tazos. Tapping it
+  // opens its page in the album, where another can take its place.
   const mine = launcher(),
     face = (d) => token(d).match(/<i .*?<\/i>/)[0],
     sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
   screen(
     "TAZOS",
     (warning ? "<small>" + warning + "</small>" : "") +
-      '<div class="hero">' +
+      '<div class="grow"></div>' +
+      '<div class="hero" role="button" tabindex="0" aria-label="Cambiar lanzador">' +
       face({ id: sides[0], k: 0 }) +
       face(mine ?? { id: 0, k: 0 }) +
       face({ id: sides[1], k: 0 }) +
       "</div>" +
       (mine
-        ? '<small class="caption">Lanzas con ' + title(mine) + "</small>"
-        : ""),
+        ? '<small class="caption">Lanzas con ' +
+          title(mine) +
+          " · <u>cambiar</u></small>"
+        : "") +
+      '<div class="grow"></div>',
     [
       // First time here, the warm-up leads: it is where the throw is taught.
+      // After that it waits with the other ways to play.
       ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
       ["Jugar", modes, state.warmed ? "gold play" : "play"],
-      [
-        "Álbum · " + owned().size + "/" + names.length,
-        () => collection(),
-        "tile",
-      ],
-      wait()
-        ? ["Sobre en " + wait(), () => {}, "tile later"]
-        : ["Abrir sobre gratis", openPack, "tile ready"],
-      ...(state.warmed ? [["Calentar", warm, "small"]] : []),
     ],
   );
-  // Album and pack side by side: objects to visit, not menu rows.
-  const tiles = document.createElement("div");
-  tiles.className = "tiles";
-  panel.querySelector(".tile").before(tiles);
-  tiles.append(...panel.querySelectorAll(":scope > .tile"));
-  // A corner chip: the menu is already full and must not be pushed down.
-  if (how === "prompt" || how === "ios") {
-    const chip = document.createElement("button");
-    chip.className = "install";
-    chip.textContent = "⤓ Instalar";
-    chip.onclick = how === "ios" ? steps : install;
-    panel.prepend(chip);
+  const hero = $(".hero");
+  hero.onclick = () => (mine ? inspect(mine) : collection());
+  hero.onkeydown = (e) =>
+    (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
+  // Places to visit sit in a dock under the thumb. New ones join the dock
+  // instead of pushing the column down.
+  const dock = document.createElement("div"),
+    later = wait(),
+    spots = [
+      ["Álbum", owned().size + "/" + names.length, () => collection()],
+      later
+        ? ["Sobre", "en " + later, () => {}, "later"]
+        : ["Sobre", "¡Gratis!", openPack, "ready"],
+    ];
+  dock.className = "dock";
+  for (const [name, note, fn, cls] of spots) {
+    const b = document.createElement("button");
+    b.className = cls || "";
+    b.innerHTML = "<b>" + name + "</b><span>" + note + "</span>";
+    b.onclick = fn;
+    dock.append(b);
   }
+  panel.append(dock);
+  // Settings in a corner, with a dot while the phone can still install it.
+  const gear = document.createElement("button");
+  gear.className = "gear" + (how === "prompt" || how === "ios" ? " dot" : "");
+  gear.setAttribute("aria-label", "Ajustes");
+  gear.innerHTML = cog;
+  gear.onclick = settings;
+  panel.prepend(gear);
   atHome = true;
 }
-// One big "Jugar"; the three ways to play, each with what it means.
+const cog =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+// Sound, installing and anything else that is not playing.
+function settings() {
+  const how = installable(),
+    on = !state.quiet,
+    rows = [
+      [
+        "Sonido: " + (on ? "sí" : "no"),
+        () => (sfx(!on), settings()),
+        "",
+        "Golpes, caídas y el sobre al romperse",
+      ],
+    ];
+  if (how === "prompt" || how === "ios")
+    rows.push([
+      "Instalar en el teléfono",
+      how === "ios" ? steps : () => install().then(settings),
+      "",
+      "Pantalla completa y se juega sin internet",
+    ]);
+  screen("Ajustes", "", [...rows, ["Volver", home, "small"]]);
+  panel
+    .querySelectorAll(":scope > button")
+    .forEach((b, i) => rows[i] && (b.dataset.note = rows[i][3]));
+}
+// One big "Jugar"; the ways to play, each with what it means.
 function modes() {
   screen("A jugar", "", [
     ["De a mentís", () => prepare(false), "gold"],
     ["De a devis", () => prepare(true)],
     ["Reta con un amigo", () => friends()],
+    ["Calentar", warm],
     ["Volver", home, "small"],
   ]);
   const notes = [
     "Práctica: nadie se queda con nada",
     "Lo que volteas es tuyo. Lo que te voltean, no",
     "Dos en un mismo teléfono",
+    "Tú solo contra la torre, para agarrar el pulso",
   ];
   panel
     .querySelectorAll(":scope > button")
@@ -1642,6 +1678,17 @@ onInstall(() => atHome && !match && home());
 async function install() {
   await installPrompt();
   if (atHome) home();
+}
+// Sound on or off, remembered between visits; the table's chip follows.
+function sfx(on) {
+  setSound(on);
+  state.quiet = !on;
+  save();
+  $("#mute").textContent = on ? "SFX" : "OFF";
+  $("#mute").setAttribute(
+    "aria-label",
+    on ? "Silenciar sonido" : "Activar sonido",
+  );
 }
 // Safari has no install dialog: show the taps it takes.
 const share =
