@@ -1074,7 +1074,7 @@ test("Canal 99: una revancha por programación; la segunda derrota corta la señ
   // A new schedule, a new revancha; winning moves on to Tito.
   tv.tune(s, 4);
   assert.equal(s.canal.tour.id, 2);
-  for (const ep of ["mugre", "mandibula", "profesor", "tito"])
+  for (const ep of s.canal.tour.eps.slice(1))
     assert.equal(tv.advance(s), tv.shows[ep]);
   assert.equal(tv.advance(s), null);
 });
@@ -1341,4 +1341,123 @@ test("sobre: tres etiquetas al azar nunca se enciman ni se salen", () => {
       placed.push(p);
     }
   }
+});
+
+test("Canal 99: con siete programas la programación cambia de una vez a otra", async () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 40; seed++) {
+    const s = await freshState();
+    s.canal = { tours: 3, wins: 0, found: [], tour: null, prize: null };
+    seen.add(tv.tune(s, seed).eps.join());
+  }
+  assert.ok(seen.size >= 8, seen.size + " programaciones");
+});
+
+test("Canal 99: las Chicas rotan cada dos rondas, para los dos lados", () => {
+  const m = onAir("chicas", 2);
+  const at = (turns) => ((m.canal.turns = turns), tv.girl(m));
+  assert.deepEqual([0, 3, 4, 7, 8, 12].map(at), [0, 0, 1, 1, 2, 0]);
+  at(0);
+  assert.equal(tv.gravity(m), 0.75);
+  assert.equal(tv.host(m).name, "Lola");
+  assert.equal(tv.pull(m, 1, 1), null);
+  at(8);
+  assert.equal(tv.gravity(m), 1);
+  assert.ok(tv.pull(m, 2, 0).x < 0);
+  assert.equal(tv.host(m).name, "Nina");
+  assert.equal(tv.gravity(onAir("pancho")), 1);
+  assert.equal(tv.girl(onAir("pancho")), -1);
+});
+
+test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
+  const m = onAir("chicas", 2);
+  m.canal.turns = 4;
+  m.turn = 0;
+  tv.keep(m);
+  const before = JSON.stringify(m.table);
+  // You flip one, then miss: the turn passes.
+  take(m, [0]);
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.ok(tv.canRewind(m, 0));
+  assert.ok(!tv.canRewind(m, 1), "sin tiro guardado del rival");
+  tv.rewind(m, 0);
+  assert.equal(JSON.stringify(m.table), before);
+  assert.equal(m.turn, 0);
+  assert.equal(m.won[0].length, 0);
+  assert.equal(m.canal.used[0], 1);
+  // Once per window.
+  tv.keep(m);
+  assert.ok(!tv.canRewind(m, 0));
+  // Not while another chica rules, and nothing kept then.
+  const n = onAir("chicas", 2);
+  tv.keep(n);
+  assert.equal(n.canal.undo[0], null);
+  assert.ok(!tv.canRewind(n, 0));
+});
+
+test("Canal 99: con Rocco, rebotar en la pared antes de un tazo vale doble", () => {
+  const m = onAir("rocco", 6);
+  m.turn = 0;
+  // Bank first: the two flips count four.
+  tv.bank(m);
+  take(m, [0, 1]);
+  tv.resolve(m, 0, 2);
+  assert.equal(tv.score(m, 0), 4);
+  // The pile first, the wall after: no bonus.
+  tv.touch(m);
+  tv.bank(m);
+  take(m, [0]);
+  tv.resolve(m, 0, 1);
+  assert.equal(tv.score(m, 0), 5);
+  // Only the launcher's own bank counts, and only for that shot.
+  assert.equal(m.canal.bank, false);
+  assert.equal(tv.score(onAir("pancho"), 0), 0);
+});
+
+test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () => {
+  const m = onAir("gallo", 8);
+  m.turn = 0;
+  assert.ok(tv.canCharge(m));
+  tv.charge(m);
+  assert.deepEqual([m.canal.charge, m.canal.shots, m.turn], [[1, 0], 1, 1]);
+  m.turn = 0;
+  tv.charge(m);
+  m.turn = 0;
+  assert.ok(!tv.canCharge(m), "dos niveles como máximo");
+  tv.arm(m);
+  assert.equal(m.canal.armed, 2);
+  assert.equal(m.canal.charge[0], 0);
+  assert.ok(tv.blast(m).r > tv.blast({ canal: { armed: 1 } }).r);
+  // Hit or miss, the charge is gone after the shot.
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.canal.armed, 0);
+  assert.equal(tv.blast(m), null);
+  // Never on the last action, nor in a tiebreak.
+  m.canal.shots = tv.SHOTS - 1;
+  assert.ok(!tv.canCharge(m));
+  m.canal.shots = 0;
+  m.canal.duel = { got: [null, null] };
+  assert.ok(!tv.canCharge(m));
+  m.canal.duel = null;
+  assert.ok(!tv.canCharge(onAir("pancho")));
+  // The rival charges only with a tall pile, and not every time.
+  m.turn = 1;
+  const tries = Array.from({ length: 60 }, () => tv.wantsCharge(m, 7));
+  assert.ok(tries.some(Boolean) && !tries.every(Boolean));
+  assert.ok(!tv.wantsCharge(m, 2));
+});
+
+test("Canal 99: las paredes de Rocco detienen y regresan lo que llega", async () => {
+  await ready;
+  const { WALL } = await import("./physics.js");
+  const g = lab(1, [0], null, [{ x: 0, z: 0, level: 0 }], true);
+  assert.equal(g.sides.length, 2);
+  const b = g.pieces[0];
+  b.setLinvel({ x: 0, y: 0, z: -40 }, true);
+  for (let i = 0; i < 480; i++) g.advance();
+  assert.ok(b.translation().z > -WALL, String(b.translation().z));
+  g.w.free();
+  assert.equal(lab(1, [0]).sides.length, 0);
 });

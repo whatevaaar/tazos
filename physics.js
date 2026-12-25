@@ -38,7 +38,9 @@ export function quality(lever, tilt, power) {
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
-export function lab(n = 5, stack = [], feedback, spots) {
+// walls: two low walls just outside the circle, far and near (Rocco's show).
+export const WALL = 3.7;
+export function lab(n = 5, stack = [], feedback, spots, walls = false) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
   w.timestep = dt;
   w.numSolverIterations = 8;
@@ -49,6 +51,17 @@ export function lab(n = 5, stack = [], feedback, spots) {
       .setFriction(0.62)
       .setCollisionGroups(FLOOR),
   );
+  const sides = walls
+    ? [-1, 1].map((s) =>
+        w.createCollider(
+          R.ColliderDesc.cuboid(3.4, 0.6, 0.15)
+            .setTranslation(0, 0.6, s * WALL)
+            .setFriction(0.3)
+            .setRestitution(0.6)
+            .setCollisionGroups(FLOOR),
+        ),
+      )
+    : [];
   function disc(x, y, z, type = 0) {
     const [r, m, friction, damping, bounce] = types[type];
     const b = w.createRigidBody(
@@ -445,7 +458,7 @@ export function lab(n = 5, stack = [], feedback, spots) {
     }
     return moved;
   }
-  return { w, pieces, shoot, advance, hold, corral };
+  return { w, pieces, shoot, advance, hold, corral, sides };
 }
 
 // A pack poured onto the floor: the same gravity, discs and floor as the
