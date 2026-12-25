@@ -245,14 +245,16 @@ export function pile(seed, n) {
   }));
 }
 const seedOf = (t) => (t.seed + 7919 * (t.at + 1)) | 0;
-// The episode on now, as a match. A revancha rebuilds exactly this.
+// The episode on now, as a match. A revancha rebuilds the same pile, but you
+// open it: replaying the rival's lead shot for shot would be a rerun.
 export function episode(t) {
   const ep = t.eps[t.at],
     show = shows[ep],
     seed = seedOf(t),
     box = { s: seed ^ 0x5bd1e995 },
+    coin = draw(box),
     // Tito always lets you open; the rest is a volado.
-    first = ep === "tito" ? 0 : draw(box) < 0.5 ? 0 : 1;
+    first = ep === "tito" || t.again === t.at ? 0 : coin < 0.5 ? 0 : 1;
   return {
     real: false,
     table: dress(ep, seed),
@@ -618,6 +620,8 @@ export function lose(s) {
     t = c.tour;
   if (t?.rematch) {
     t.rematch = false;
+    // The show the revancha is for: there, you open.
+    t.again = t.at;
     return "rematch";
   }
   c.tour = null;

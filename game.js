@@ -2831,7 +2831,9 @@ function onAirStart() {
   board();
   $("p").textContent = match.canal.tito
     ? onAirNote(match)
-    : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+    : state.canal.tour.again === state.canal.tour.at
+      ? "Revancha · abres tú"
+      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
   say("start");
 }
 // The end of a show, already settled in the save.
@@ -2869,7 +2871,7 @@ function aired(m, outcome, quit = false) {
       quit ? "Te rendiste" : "Perdiste",
       score +
         quote +
-        "<small>Te queda una revancha en esta programación: la misma pila y el mismo volado.</small>",
+        "<small>Te queda una revancha en esta programación: la misma pila, y esta vez abres tú.</small>",
       [
         ["Revancha", bumper, "gold"],
         ["Salir · tu programación se guarda", home, "small"],

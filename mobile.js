@@ -396,8 +396,10 @@ try {
   await tap("Revancha");
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  // The revancha is the same episode: same pile, same volado.
+  // The revancha is the same pile, and you open it.
   assert.deepEqual((await read()).active.table, ep.table);
+  assert.equal((await read()).active.turn, 0);
+  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.getByText("Se cortó la señal").waitFor();
