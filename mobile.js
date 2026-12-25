@@ -44,6 +44,7 @@ try {
   await page.waitForTimeout(150);
   assert.match(await page.locator("output").innerText(), /TIROS 0/);
   await page.screenshot({ path: "start.png" });
+  assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   await page.locator("#mute").tap();
   await page.waitForFunction(
     () => document.querySelector("#mute").textContent === "OFF",
@@ -373,7 +374,7 @@ try {
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
   await page.screenshot({ path: "abandono.png" });
-  // Canal 99: borrowed tazos, one revancha, then the signal cuts.
+  // Canal 99: borrowed tazos, one revancha per show, then the signal cuts.
   await tap("Menú principal");
   await tap("Jugar");
   await tap("Canal 99");
@@ -383,6 +384,8 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   const ep = (await read()).active;
   assert.equal(ep.canal.ep, "pancho");
+  // On the air: the table is seen through the TV frame.
+  assert.ok(await page.locator("#tv").isVisible());
   assert.equal(ep.table.length, 9);
   assert.ok(ep.table.every((d) => d.play));
   assert.match(
@@ -405,6 +408,57 @@ try {
   await page.getByText("Se cortó la señal").waitFor();
   assert.equal((await read()).canal.tour, null);
   assert.equal((await read()).bag.length, owned);
+  // Commercials: after a win before Tito, two sponsors; the one you keep
+  // waits in the nav and is used on your turn.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = { id: 98, seed: 5, eps: ["pancho", "rocco", "tito"], at: 1 };
+    s.active = null;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await tap("Jugar");
+  await tap("Canal 99");
+  await tap("Seguir viendo");
+  await page.getByText("Corte comercial").waitFor();
+  assert.equal(await page.locator(".ads figure").count(), 2);
+  await page
+    .getByText(/^Me quedo con/)
+    .first()
+    .tap();
+  assert.equal((await read()).canal.tour.seen, 1);
+  const kept = (await read()).canal.tour.ad;
+  assert.ok(kept);
+  await tap("¡A jugar!");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  assert.equal((await read()).active.turn, 0);
+  await page.locator("#ad").tap();
+  await page.locator("#ask .yes").tap();
+  assert.equal((await read()).active.canal.ad, kept);
+  assert.equal((await read()).canal.tour.ad, null);
+  assert.ok(await page.locator("#ad").isDisabled());
+  await page.screenshot({ path: "comercial.png" });
+  // The farewell: all eight discovered, the channel says goodbye once and
+  // the Elenco joins the album, safe for good.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.found = [48, 49, 50, 51, 52, 53, 54, 55];
+    s.canal.tour = null;
+    s.active = null;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await tap("Jugar");
+  await tap("Canal 99");
+  await page.getByText("Fin de transmisión").waitFor();
+  await tap("Apagar la tele");
+  await page.getByText("Elenco de Canal 99").waitFor({ timeout: 5000 });
+  const elenco = (await read()).bag.filter((d) => d.id === 56);
+  assert.equal(elenco.length, 1);
+  assert.ok(elenco[0].safe);
+  await page.screenshot({ path: "despedida.png" });
+  await tap("Sintonizar otra programación");
+  assert.equal(await page.locator("section h1").innerText(), "Canal 99");
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {

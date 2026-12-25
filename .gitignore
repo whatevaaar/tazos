@@ -4,3 +4,4 @@ Tazos.html
 dist/
 lcov.info
 !icons/*.png
+!assets/**/*.png

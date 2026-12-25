@@ -5,6 +5,7 @@ import { still } from "./flight.js";
 import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
 import { grip, REST_Y } from "./gesture.js";
+import { shows, SHOTS, RUN } from "./canal.js";
 
 await ready;
 let seed = 20261223;
@@ -146,6 +147,46 @@ export function skill(who, games = 40) {
     g.w.free();
   }
   return { rate: hits / shots, flips: flips / shots };
+}
+// Canal 99 hosts, by their own throwing style (the show's twist aside).
+for (const ep in shows) {
+  const st = shows[ep].style;
+  players["tv:" + ep] = (g) => {
+    const s = cpu([top(g)], rand, st);
+    s[3] += (rand() - 0.5) * (st.spread ?? 0);
+    return s;
+  };
+  kinds["tv:" + ep] = 0;
+}
+// A Canal 99 episode in its plain form: a pile of nine, twelve shots between
+// the two, a flip earns another shot up to RUN, an empty table is refilled.
+// Ties count half. Returns how often `a` wins.
+export function onAir(a, b, games = 40) {
+  let wins = 0;
+  for (let i = 0; i < games; i++) {
+    let g = lab(9, Array(9).fill(0));
+    const won = [0, 0];
+    let turn = i % 2,
+      run = 0;
+    for (let n = 0; n < SHOTS; n++) {
+      const who = turn ? b : a,
+        k = fire(g, kinds[who], players[who](g)).flips;
+      g.corral();
+      won[turn] += k;
+      if (!g.pieces.length) {
+        g.w.free();
+        g = lab(9, Array(9).fill(0));
+      }
+      run = k ? run + 1 : 0;
+      if (!k || run >= RUN) {
+        turn = 1 - turn;
+        run = 0;
+      }
+    }
+    g.w.free();
+    wins += won[0] > won[1] ? 1 : won[0] === won[1] ? 0.5 : 0;
+  }
+  return wins / games;
 }
 // Full matches: turn passes on a miss, as in the game.
 // regroup: after that many dry shots in a row the leftovers go back into a
@@ -395,7 +436,9 @@ if (
     (100 * fair).toFixed(0) + "%",
   );
   const s = {};
-  for (const who of Object.keys(players)) s[who] = skill(who);
+  // Canal 99 hosts have their own gate at the end, off this seed.
+  for (const who of Object.keys(players))
+    if (!who.startsWith("tv:")) s[who] = skill(who);
   const pct = (v) => (100 * v).toFixed(0) + "%";
   check("el novato acierta poco", s.novato.rate <= 0.2, pct(s.novato.rate));
   check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
@@ -452,6 +495,18 @@ if (
     "el lanzador rebota, no se mete en la torre",
     sink < 0.05,
     (100 * sink).toFixed(1) + "% de tiros",
+  );
+  // Canal 99: five episodes in a row, one revancha each. Every host was a
+  // wall for the aprendiz (Tito won 94%); now each one is a fight.
+  const tv = Object.keys(shows).map((ep) => [
+      ep,
+      onAir("aprendiz", "tv:" + ep, 60),
+    ]),
+    avg = tv.reduce((a, [, v]) => a + v, 0) / tv.length;
+  check(
+    "Canal 99: el aprendiz le pelea a cada programa",
+    tv.every(([, v]) => v >= 0.33) && avg >= 0.45,
+    tv.map(([ep, v]) => ep + " " + pct(v)).join(" · "),
   );
   for (const who in rivals)
     console.log(

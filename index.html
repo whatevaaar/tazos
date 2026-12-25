@@ -98,6 +98,90 @@
       width: 100%;
       height: 100%;
     }
+    /* Canal 99 on the air: the table seen through an old set. Scan lines, a
+       slow bright sweep, the tube's dark edges, EN VIVO and the channel bug.
+       Above the table, under every control; it never takes a touch. */
+    #tv {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background: repeating-linear-gradient(
+        to bottom,
+        #0000 0 2px,
+        #00000026 2px 3px
+      );
+      box-shadow: inset 0 0 70px 18px #000b;
+    }
+    #tv[hidden] {
+      display: none;
+    }
+    #tv::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 18%;
+      top: -18%;
+      background: linear-gradient(#fff0, #ffffff12 60%, #fff0);
+      animation: sweep 7s linear infinite;
+    }
+    @keyframes sweep {
+      to {
+        top: 100%;
+      }
+    }
+    #tv .live,
+    #tv .bug {
+      position: absolute;
+      right: 4%;
+    }
+    #tv .live {
+      bottom: calc(4.5% + env(safe-area-inset-bottom));
+      padding: 2px 8px 2px 18px;
+      border-radius: 4px;
+      background: #c4161cdd;
+      color: #fff;
+      font:
+        800 11px/1.3 "Barlow Condensed",
+        sans-serif;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+    #tv .live::before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      margin-top: -3px;
+      border-radius: 50%;
+      background: #fff;
+      animation: blink 1.2s steps(1) infinite;
+    }
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
+    #tv .bug {
+      bottom: calc(4.5% + 24px + env(safe-area-inset-bottom));
+      color: #ffffffb0;
+      font:
+        28px/1 Anton,
+        sans-serif;
+      -webkit-text-stroke: 1.5px #129fffcc;
+      paint-order: stroke fill;
+      transform: skew(-8deg);
+      text-shadow: 0 0 8px #67eeff88;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #tv::before,
+      #tv .live::before {
+        animation: none;
+      }
+    }
     header,
     footer {
       position: absolute;
@@ -2063,6 +2147,136 @@
         letter-spacing: 2px;
         text-transform: uppercase;
       }
+      /* Corte comercial: two sponsors side by side, logo first. */
+      .ads {
+        display: flex;
+        gap: 3vw;
+        justify-content: center;
+        margin: 1.5vh 0;
+      }
+      .ads figure {
+        flex: 1;
+        max-width: 44vw;
+        margin: 0;
+        padding: 1.2vh 2vw 1.6vh;
+        background: var(--paper);
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        border-radius: 12px;
+        box-shadow: 4px 4px 0 var(--ink);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.6vh;
+      }
+      .ads img {
+        width: 80%;
+        aspect-ratio: 1;
+        object-fit: contain;
+      }
+      .ads b {
+        font:
+          800 15px/1.1 "Barlow Condensed",
+          sans-serif;
+        color: var(--ink);
+        transform: none;
+        text-shadow: none;
+        -webkit-text-stroke: 0;
+        text-transform: uppercase;
+        text-align: center;
+      }
+      .ads small {
+        color: var(--ink) !important;
+        font-size: 13px;
+        line-height: 1.25;
+        text-align: center;
+      }
+      /* Fin de transmisión: the cast's goodbyes, one line each. */
+      .byes {
+        list-style: none;
+        margin: 1.2vh auto;
+        padding: 0;
+        max-width: 92%;
+        text-align: left;
+        font:
+          600 14px/1.3 "Barlow Condensed",
+          sans-serif;
+        color: #eadfc4;
+      }
+      .byes li {
+        padding: 0.45vh 0;
+        border-bottom: 1px dashed #eadfc433;
+      }
+      .byes .who {
+        color: #67eeff;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-right: 4px;
+      }
+      /* The tube shutting down: the picture folds to a line, the line to a
+         white dot, the dot fades. */
+      .tube {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #000;
+        animation: tube-dark 1.7s ease-in forwards;
+      }
+      .tube::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 100vw;
+        height: 100vh;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 40px 12px #bff;
+        transform: translate(-50%, -50%);
+        animation: tube-off 1.7s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+      }
+      @keyframes tube-dark {
+        from {
+          background: #0000;
+        }
+        8% {
+          background: #000;
+        }
+      }
+      @keyframes tube-off {
+        0% {
+          width: 100vw;
+          height: 100vh;
+          border-radius: 0;
+          opacity: 0.9;
+        }
+        30% {
+          width: 100vw;
+          height: 3px;
+          border-radius: 0;
+          opacity: 1;
+        }
+        55% {
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+        }
+        80% {
+          width: 10px;
+          height: 10px;
+          opacity: 1;
+        }
+        100% {
+          width: 0;
+          height: 0;
+          opacity: 0;
+        }
+      }
+      #ad.on {
+        opacity: 1;
+        background: #ffd34d;
+      }
       .lenti {
         position: relative;
         width: min(44vw, 24vh);
@@ -2277,6 +2491,9 @@
       }
     </style>
     <canvas></canvas>
+    <div id="tv" hidden>
+      <span class="live">En vivo</span><span class="bug">99</span>
+    </div>
     <header>
       <b>TAZOS</b><output></output
       ><button
@@ -2297,7 +2514,7 @@
       <button>Plástico</button><button>Jumbo</button><button>Metálico</button>
     </footer>
     <nav>
-      <button id="home">Menú</button
+      <button id="home">Menú</button><button hidden id="ad"></button
       ><button hidden id="stack">Proponer torre</button>
     </nav>
     <small id="read"></small>

@@ -5,8 +5,10 @@ import { PACKED, roster } from "./collection.js";
 import { cpu } from "./rules.js";
 import { turn } from "./camera.js";
 
-// The eight prizes, IDs 48–55, one per show.
-export const SERIES = roster[6];
+// The eight prizes, IDs 48–55, one per show. The family page also holds
+// MEMENTO, the farewell piece, which is never drawn as a prize.
+export const SERIES = roster[6].slice(0, 8);
+export const MEMENTO = 56;
 // Every episode but Tito's ends here, counting both sides.
 export const SHOTS = 12;
 // A flip earns another shot, but never more than RUN in a row: under the
@@ -35,6 +37,11 @@ export const GROUPS = [
   ["mandibula", "rocco", "profesor", "gallo"],
 ];
 export const TOUR = ["pancho", "tito"];
+// Styles are tuned on the real physics (`npm run balance`, «Canal 99»): a
+// player who aims at the lip but is unsure of force and tilt wins about half
+// of each episode, a bit more in the morning block, a bit less against Tito.
+// Before, every host but Pancho out-threw Lola and the run was nearly
+// unwinnable.
 
 export const shows = {
   pancho: {
@@ -46,7 +53,7 @@ export const shows = {
     rule: "Pancho siempre tira con todo. Piensa dónde van a quedar los sueltos.",
     discs: 9,
     // Full power, wild aim: the scatter comes from the throw, not from luck.
-    style: { aim: 0.55, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
+    style: { aim: 0.65, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
     lines: {
       start: ["¡Yo me encargo!", "¡Ningún cartero me detiene!"],
       throw: ["¡Ahí va el cañonazo!", "¡Con todo!", "¡Orejas arriba!"],
@@ -55,6 +62,7 @@ export const shows = {
       yours: ["¡Un villano con suerte!", "¡No me hagas enojar!"],
       win: ["¡La ciudad está a salvo otra vez!"],
       lose: ["¡Volveré! …después de mi siesta."],
+      bye: "¡Ciudad Pancho te saluda! ¡Orejas arriba!",
     },
   },
   mugre: {
@@ -67,7 +75,7 @@ export const shows = {
     quote: "¡Era mi turno, animal!",
     rule: "Dos torres. Mugre y Pelusa se turnan y cada uno va por los de su torre: déjale al que sigue el tiro incómodo.",
     discs: 8,
-    style: { aim: 0.4, power: [0.55, 0.8], tilt: [0.45, 1] },
+    style: { aim: 0.8, power: [0.55, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Era mi turno, animal!", "Pelusa, no estornudes."],
       throw: ["¡Me toca a mí!", "¡Quítate, cucaracha!"],
@@ -76,6 +84,7 @@ export const shows = {
       yours: ["¡Oye, ese era de mi torre!", "¡Nos estás despeinando!"],
       win: ["¡Ganamos! Ahora sí, a bañarse… no."],
       lose: ["Esto pasa por compartir marcador."],
+      bye: "—¡No limpies nada! —Por favor, sí limpia.",
     },
   },
   chicas: {
@@ -86,7 +95,7 @@ export const shows = {
     quote: "¡Por el poder de faltar a matemáticas!",
     rule: "Cada dos rondas cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
-    style: { aim: 0.35, power: [0.5, 0.8], tilt: [0.45, 1] },
+    style: { aim: 0.8, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Por el poder de faltar a matemáticas!", "¡Transformación!"],
       throw: ["¡Rayo de recreo!", "¡Polvo de gis lunar!"],
@@ -95,6 +104,7 @@ export const shows = {
       yours: ["¡Qué tramposa!", "¡Eso no se vale en el recreo!"],
       win: ["¡El apocalipsis puede esperar!"],
       lose: ["Mañana hay examen… y revancha."],
+      bye: "¡Las tres te decimos: hasta el próximo apocalipsis!",
       vicky: ["¡Vicky, otra vez!", "¡Eso no pasó!"],
     },
   },
@@ -107,7 +117,7 @@ export const shows = {
     rule: "Tres tazos traen escudo. El primer golpe directo lo rompe y ese tazo no cuenta en ese tiro.",
     discs: 7,
     shields: 3,
-    style: { aim: 0.35, power: [0.7, 0.9], tilt: [0.4, 0.9] },
+    style: { aim: 0.72, power: [0.7, 0.9], tilt: [0.4, 0.9] },
     lines: {
       start: ["¡A morder el pavimento!", "¡Escudos arriba, marineros!"],
       throw: ["¡Mordida de acero!", "¡Al ataque!"],
@@ -116,6 +126,7 @@ export const shows = {
       yours: ["¡Mi blindaje!", "¡Imposible, era cromo!"],
       win: ["¡El mar es mío!"],
       lose: ["¡Me retiro a la base submarina!"],
+      bye: "¡Blindaje fuera! Fue un honor, cadete.",
     },
   },
   rocco: {
@@ -127,7 +138,7 @@ export const shows = {
     rule: "Hay dos paredes. Si tu lanzador rebota en una antes de tocar un tazo, lo que voltees vale doble.",
     discs: 7,
     walls: true,
-    style: { aim: 0.4, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    style: { aim: 0.65, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
       start: ["¿Un tiro normal? Qué oso, carnal.", "¡A rodar!"],
       throw: ["¡Kickflip!", "¡Desde la pared, carnal!"],
@@ -136,6 +147,7 @@ export const shows = {
       yours: ["Nada mal, morro.", "¡Ese tiro tiene barrio!"],
       win: ["¡El barrio manda!"],
       lose: ["Me la rifo mañana."],
+      bye: "Nos vemos en la banqueta, compa.",
     },
   },
   profesor: {
@@ -147,7 +159,7 @@ export const shows = {
     rule: "Cada ronda marca un tazo. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto.",
     discs: 7,
     copies: 3,
-    style: { aim: 0.3, power: [0.55, 0.75], tilt: [0.5, 0.95] },
+    style: { aim: 0.62, power: [0.55, 0.75], tilt: [0.5, 0.95] },
     lines: {
       start: ["¡Estadísticamente insignificante!", "Casimiro, ¡calcula!"],
       throw: ["Ángulo de 37 grados…", "¡Según mis cálculos!"],
@@ -156,6 +168,7 @@ export const shows = {
       yours: ["¡Una anomalía!", "Eso no estaba en el modelo."],
       win: ["¡La ciencia triunfa!"],
       lose: ["Repetiremos el experimento."],
+      bye: "Conclusión: eres un desastre… ¡magnífico!",
     },
   },
   gallo: {
@@ -166,7 +179,7 @@ export const shows = {
     quote: "¡Todavía me queda el 97 % de mi poder!",
     rule: "En vez de tirar puedes cargar (gasta un tiro). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando.",
     discs: 7,
-    style: { aim: 0.35, power: [0.6, 0.85], tilt: [0.45, 0.95] },
+    style: { aim: 0.7, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
       start: ["¡Todavía me queda el 97 % de mi poder!", "¡Kikirikí-ZETA!"],
       throw: ["¡Ultra picotazo!", "¡Plumas de fuego!"],
@@ -175,6 +188,7 @@ export const shows = {
       yours: ["¡Tienes poder oculto!", "¡Un rival digno!"],
       win: ["¡Hermano, voy por ti!"],
       lose: ["¡Volveré más fuerte, al 100 %!"],
+      bye: "¡Poder máximo para ti, rival!",
       charge: ["¡Cargando poder!", "¡Aaaaah!"],
     },
   },
@@ -186,7 +200,7 @@ export const shows = {
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
     rule: "Tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
     discs: 7,
-    style: { aim: 0.3, power: [0.6, 0.74], tilt: [0.55, 0.9] },
+    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],
@@ -195,6 +209,7 @@ export const shows = {
       yours: ["¡Qué bien tiras!", "¡Repítelo para la cámara!"],
       win: ["¡Gracias por sintonizar!"],
       lose: ["¡Qué bien tiras! ¡Hasta el próximo sábado!"],
+      bye: "Y así termina nuestra programación…",
     },
   },
 };
@@ -243,7 +258,6 @@ export function tune(s, seed) {
     seed: seed | 0,
     eps: [...eps, "tito"],
     at: 0,
-    rematch: true,
   };
   return c.tour;
 }
@@ -359,6 +373,11 @@ export function resolve(m, who, n) {
       : decide(m, t.pts[0] > t.pts[1] ? 0 : 1);
   }
   c.shots++;
+  // Refresco Relámpago: your first miss while it is on keeps the turn.
+  if (who === 0 && !n && boost(m) === "refresco") {
+    m.turn = 0;
+    c.ad = null;
+  }
   c.run = c.runner === who ? (c.run ?? 0) + 1 : 1;
   c.runner = who;
   c.capped = m.turn === who && c.run >= RUN;
@@ -621,24 +640,146 @@ export function say(m, event, r = Math.random) {
   return list[Math.floor(r() * list.length)];
 }
 
+// Commercials: after each win before Tito, two sponsors to pick from, or
+// skip. One slot for the whole schedule: a new pick replaces the old. Using
+// one is a tap on your turn; it lasts until it fires or the show ends.
+// The game sends back what leaves the circle and already rings where the
+// shot lands, so Pegatodo and Rayos X do what the design meant in spirit:
+// Pegatodo glues the rival's next flip to the table, Rayos X takes the
+// shake out of your hand.
+export const ads = {
+  dinamita: {
+    name: "Cereales Dinamita",
+    short: "Dinamita",
+    note: "Tu próximo tiro sale con más fuerza, sin más temblor.",
+  },
+  pegatodo: {
+    name: "Chicles Pegatodo",
+    short: "Pegatodo",
+    note: "El próximo tazo que voltee el rival se queda pegado y no cuenta.",
+  },
+  refresco: {
+    name: "Refresco Relámpago",
+    short: "Relámpago",
+    note: "Si fallas, no pierdes el turno. Una vez.",
+  },
+  rayos: {
+    name: "Lentes Rayos X",
+    short: "Rayos X",
+    note: "Tu próximo tiro va exactamente donde apuntas.",
+  },
+  rebobin: {
+    name: "Videoclub Rebobín",
+    short: "Rebobín",
+    note: "Si fallas, se rebobina el tiro y lo repites. Una vez.",
+  },
+};
+// Sponsors that clash with a show's own rule: Vicky already rewinds,
+// Tito's mangas are one and one, Mandíbula's shields already eat a flip.
+const clash = { rebobin: "chicas", refresco: "tito", pegatodo: "mandibula" };
+export const fits = (ad, ep) => clash[ad] !== ep;
+// The two offered after winning the show before `t.at`: seeded by the
+// schedule, so a reload offers the same two, never the one you hold.
+export function offer(t) {
+  const box = { s: (t.seed ^ (0x2c1b3c6d * (t.at + 1))) | 0 },
+    pool = Object.keys(ads).filter(
+      (ad) => ad !== t.ad && fits(ad, t.eps[t.at]),
+    ),
+    out = [];
+  while (out.length < 2 && pool.length)
+    out.push(pool.splice(Math.floor(draw(box) * pool.length), 1)[0]);
+  return out;
+}
+// A break is due after every win before Tito, once.
+export const due = (t) => !!t && t.at > 0 && t.seen !== t.at;
+export function tuneIn(t, ad = null) {
+  if (ad) t.ad = ad;
+  t.seen = t.at;
+}
+// Sponsors stay off the air in a tiebreak and in Tito's last manga.
+const live = (m) => !m.canal.duel && m.canal.tito?.manga !== MANGAS - 1;
+// Can the one you hold be used now, on your turn?
+export const canAd = (m, t) =>
+  !!t?.ad &&
+  !m.canal.ad &&
+  m.turn === 0 &&
+  live(m) &&
+  fits(t.ad, m.canal.ep) &&
+  // Dinamita does not stack with Gallo's charge.
+  !(t.ad === "dinamita" && m.canal.charge?.[0]);
+export function useAd(m, t) {
+  m.canal.ad = t.ad;
+  t.ad = null;
+}
+// Which sponsor shapes this shot of yours, if any.
+export const boost = (m) => (live(m) ? m.canal.ad : null);
+export const POWER = 1.2;
+// Your throw is out: Dinamita and Rayos X are spent on it.
+export function thrown(m) {
+  if (["dinamita", "rayos"].includes(m.canal.ad)) m.canal.ad = null;
+}
+// Pegatodo: the rival's first flip while it is on stays on the table.
+export function glue(m, who, ids) {
+  if (who !== 1 || !ids.length || boost(m) !== "pegatodo")
+    return { ids, back: null };
+  m.canal.ad = null;
+  return { ids: ids.slice(1), back: ids[0] };
+}
+// Rebobín: the table just before your shot, to bring back after a miss.
+export function tape(m) {
+  const c = m.canal;
+  if (m.turn !== 0 || boost(m) !== "rebobin") return;
+  const { undo, rec, ...rest } = c;
+  c.rec = JSON.parse(JSON.stringify({ ...m, canal: rest }));
+}
+export const canRewindAd = (m, who, n) =>
+  who === 0 && !n && boost(m) === "rebobin" && !!m.canal.rec;
+export function rewindAd(m) {
+  const snap = m.canal.rec;
+  for (const k of Object.keys(m)) delete m[k];
+  Object.assign(m, snap);
+  m.canal.ad = null;
+}
+
 // After a won episode: the next show, or null once Tito is beaten.
 export function advance(s) {
   const t = canalOf(s).tour;
   t.at++;
   return t.at < t.eps.length ? showing(t) : null;
 }
-// A loss spends the one revancha of the schedule; a second one ends it.
+// Every show has its own revancha: five in a row with one spare for the
+// whole schedule ended almost every run. Has the show on now still got it?
+export const retry = (t) => !!t && t.again !== t.at;
+// A loss spends the show's revancha; a second loss in the same show ends it.
 export function lose(s) {
   const c = canalOf(s),
     t = c.tour;
-  if (t?.rematch) {
-    t.rematch = false;
+  if (retry(t)) {
     // The show the revancha is for: there, you open.
     t.again = t.at;
     return "rematch";
   }
   c.tour = null;
   return "off";
+}
+// The farewell: discovering all eight gives the Elenco de Canal 99 once,
+// for good (safe: never at stake). Called after every prize and when the
+// channel opens, so a save that already had the eight gets it too.
+// Returns the record when the farewell still has to be shown.
+export function memento(s, now) {
+  const c = canalOf(s);
+  if (!c.memento && SERIES.every((id) => c.found.includes(id))) {
+    const d = {
+      id: MEMENTO,
+      k: 0,
+      safe: true,
+      uid: s.next++,
+      got: { how: "despedida", at: now },
+    };
+    s.bag.push(d);
+    c.memento = { uid: d.uid, shown: false };
+  }
+  return c.memento && !c.memento.shown ? c.memento : null;
 }
 // Which design comes out of the bag: any of the eight, even shows you did not
 // see. The first three wins prefer designs you have never had.
@@ -658,6 +799,7 @@ export function award(s, now, r = Math.random) {
   s.bag.push(d);
   if (!c.found.includes(id)) c.found.push(id);
   c.wins++;
+  memento(s, now);
   c.prize = { tour: t.id, uid: d.uid, opened: false };
   c.tour = null;
   return c.prize;

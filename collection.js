@@ -58,6 +58,8 @@ export const names = [
   "Profesor Desastre",
   "Ultra Gallo Z",
   "Tito",
+  // 56: the farewell piece, given once for discovering all eight above.
+  "Elenco de Canal 99",
 ];
 // Only these come out of packs and rival top-ups.
 export const PACKED = 48;
@@ -80,7 +82,7 @@ export const roster = [
   [24, 25, 26, 27, 28, 29, 30, 31],
   [32, 33, 34, 35, 36, 37, 38, 39],
   [40, 41, 42, 43, 44, 45, 46, 47],
-  [48, 49, 50, 51, 52, 53, 54, 55],
+  [48, 49, 50, 51, 52, 53, 54, 55, 56],
 ];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
 const where = new Map(home);
@@ -243,6 +245,8 @@ export function provenance(d, rivals) {
   if (g.how === "inicial") return "De los primeros cinco";
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
+  if (g.how === "despedida")
+    return "Despedida de Canal 99 · no se arriesga" + when;
   const name = rivals[g.who]?.name ?? "un rival";
   return (g.back ? "Se lo recuperaste a " : "Se lo ganaste a ") + name + when;
 }

@@ -442,8 +442,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "./collection.js";
-test("56 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 56);
+test("57 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 57);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -658,20 +658,22 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   assert.equal(JSON.stringify(m.rivals.lola), lola);
 });
 
-test("Gen II y Canal 99: siete familias de ocho y los de Gen I no se mueven", async () => {
+test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
   const { roster, family, members, names, families } =
     await import("./collection.js");
-  assert.equal(names.length, 56);
+  assert.equal(names.length, 57);
   assert.equal(families.length, 7);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(56).keys()]);
-  for (let f = 0; f < 7; f++) assert.equal(members(f).length, 8);
-  for (let id = 48; id < 56; id++) assert.equal(family(id), 6);
+  assert.deepEqual(all, [...Array(57).keys()]);
+  for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
+  // Canal 99: the eight prizes and the farewell piece.
+  assert.equal(members(6).length, 9);
+  for (let id = 48; id < 57; id++) assert.equal(family(id), 6);
   // The old formula, frozen: a saved Gen I tazo stays on its page.
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 56);
+  assert.equal(new Set(names).size, 57);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
@@ -1119,7 +1121,7 @@ test("Canal 99: Tito solo comenta lo que pasó", () => {
   }
 });
 
-test("Canal 99: una revancha por programación; la segunda derrota corta la señal", async () => {
+test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta la señal", async () => {
   const s = await freshState();
   assert.equal(tv.lose(s), "off", "sin programación no hay revancha");
   const t = tv.tune(s, 3);
@@ -1146,7 +1148,11 @@ test("Canal 99: una revancha por programación; la segunda derrota corta la señ
     next.some((m) => m.turn === 1),
     "el siguiente programa sí sortea",
   );
+  // Each show has its own revancha: a loss in the next one still gets one.
   t.at = 0;
+  assert.ok(!tv.retry(t), "Pancho ya gastó la suya");
+  assert.equal(tv.lose({ canal: { tour: { ...t, at: 1 } } }), "rematch");
+  // A second loss in the same show cuts the signal.
   assert.equal(tv.lose(s), "off");
   assert.equal(s.canal.tour, null);
   // A new schedule, a new revancha; winning moves on to Tito.
@@ -1538,4 +1544,133 @@ test("Canal 99: las paredes de Rocco detienen y regresan lo que llega", async ()
   assert.ok(b.translation().z > -WALL, String(b.translation().z));
   g.w.free();
   assert.equal(lab(1, [0]).sides.length, 0);
+});
+
+test("Canal 99: el corte comercial ofrece dos marcas distintas que encajan con el programa", () => {
+  const t = {
+    id: 1,
+    seed: 11,
+    eps: ["pancho", "chicas", "mandibula", "rocco", "tito"],
+    at: 0,
+  };
+  assert.ok(!tv.due(t), "antes del primer programa no hay comerciales");
+  for (let at = 1; at < t.eps.length; at++) {
+    t.at = at;
+    assert.ok(tv.due(t));
+    const two = tv.offer(t);
+    assert.equal(two.length, 2);
+    assert.notEqual(two[0], two[1]);
+    assert.deepEqual(tv.offer(t), two, "recargar ofrece lo mismo");
+    for (const ad of two)
+      assert.ok(tv.fits(ad, t.eps[at]), ad + " en " + t.eps[at]);
+  }
+  // Never the one you hold; picking fills the one slot and closes the break.
+  t.at = 1;
+  t.ad = "rayos";
+  assert.ok(!tv.offer(t).includes("rayos"));
+  tv.tuneIn(t, "dinamita");
+  assert.equal(t.ad, "dinamita");
+  assert.ok(!tv.due(t));
+  tv.tuneIn(t);
+  assert.equal(t.ad, "dinamita", "saltar conserva el que traes");
+  assert.ok(!tv.fits("rebobin", "chicas"));
+  assert.ok(!tv.fits("refresco", "tito"));
+  assert.ok(!tv.fits("pegatodo", "mandibula"));
+});
+
+test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
+  const t = { id: 1, seed: 5, eps: ["rocco", "tito"], at: 0 },
+    on = (ad, m = tv.episode(t)) => {
+      m.turn = 0;
+      t.ad = ad;
+      assert.ok(tv.canAd(m, t), ad);
+      tv.useAd(m, t);
+      assert.equal(t.ad, null, "se gasta del lugar");
+      assert.ok(!tv.canAd(m, t), "una a la vez");
+      return m;
+    };
+  // Only on your turn.
+  const theirs = tv.episode(t);
+  theirs.turn = 1;
+  t.ad = "rayos";
+  assert.ok(!tv.canAd(theirs, t));
+  // Dinamita and Rayos X ride on your next throw only.
+  let m = on("dinamita");
+  assert.equal(tv.boost(m), "dinamita");
+  tv.thrown(m);
+  assert.equal(tv.boost(m), null);
+  // Refresco: your first miss keeps the turn, then it is gone.
+  m = on("refresco");
+  m.turn = 1; // take() hands the turn over on a miss
+  tv.resolve(m, 0, 0);
+  assert.equal(m.turn, 0);
+  assert.equal(m.canal.ad, null);
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.turn, 1, "el segundo fallo sí pasa el turno");
+  // Pegatodo: the rival's first flip stays; yours are untouched.
+  m = on("pegatodo");
+  assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
+  assert.deepEqual(tv.glue(m, 1, [2, 3]), { ids: [3], back: 2 });
+  assert.deepEqual(tv.glue(m, 1, [4]), { ids: [4], back: null });
+  // Rebobín: a miss brings back the table from before the shot.
+  m = on("rebobin");
+  tv.tape(m);
+  const before = JSON.stringify(m.table);
+  m.table.pop();
+  m.canal.shots = 3;
+  assert.ok(!tv.canRewindAd(m, 0, 1), "si volteas no rebobina");
+  assert.ok(tv.canRewindAd(m, 0, 0));
+  tv.rewindAd(m);
+  assert.equal(JSON.stringify(m.table), before);
+  assert.equal(m.canal.shots, 0);
+  assert.equal(m.canal.ad, null);
+  // Off the air in a tiebreak and in Tito's last manga.
+  m = tv.episode(t);
+  m.turn = 0;
+  m.canal.duel = { got: [null, null] };
+  t.ad = "rayos";
+  assert.ok(!tv.canAd(m, t));
+  const tito = tv.episode({ ...t, at: 1 });
+  tito.canal.tito.manga = tv.MANGAS - 1;
+  assert.ok(!tv.canAd(tito, t));
+  // Dinamita does not stack with Gallo's charge.
+  const gallo = tv.episode({ ...t, eps: ["gallo", "tito"] });
+  gallo.turn = 0;
+  gallo.canal.charge[0] = 1;
+  t.ad = "dinamita";
+  assert.ok(!tv.canAd(gallo, t));
+});
+
+test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async () => {
+  const s = await freshState();
+  assert.equal(tv.SERIES.length, 8);
+  assert.ok(!tv.SERIES.includes(tv.MEMENTO), "nunca sale como premio");
+  // Seven found: nothing yet.
+  s.canal = {
+    tours: 7,
+    wins: 7,
+    found: tv.SERIES.slice(0, 7),
+    tour: null,
+    prize: null,
+  };
+  assert.equal(tv.memento(s, 1), null);
+  assert.ok(!s.bag.some((d) => d.id === tv.MEMENTO));
+  // The eighth, through a real win: the prize and the Elenco together.
+  s.canal.tour = { id: 8, seed: 1, eps: ["tito"], at: 1 };
+  const last = tv.SERIES[7];
+  tv.award(s, 2, () => 0.99);
+  assert.ok(s.canal.found.includes(last));
+  const elenco = s.bag.filter((d) => d.id === tv.MEMENTO);
+  assert.equal(elenco.length, 1);
+  assert.equal(elenco[0].safe, true);
+  assert.equal(elenco[0].got.how, "despedida");
+  assert.deepEqual(tv.memento(s, 3), { uid: elenco[0].uid, shown: false });
+  // Shown once; asking again never adds another.
+  s.canal.memento.shown = true;
+  assert.equal(tv.memento(s, 4), null);
+  assert.equal(s.bag.filter((d) => d.id === tv.MEMENTO).length, 1);
+  // Later prizes come only from the eight.
+  for (let i = 0; i < 20; i++)
+    assert.ok(tv.SERIES.includes(tv.pick(s.canal, () => i / 20)));
 });
