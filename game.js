@@ -439,10 +439,11 @@ function render() {
     // The rival holds its tazo on the far side, across the circle.
     let pos = turn(
       cpuTurn()
-        ? {
+        ? // Low and past the far edge of the circle: never over the tower.
+          {
             x: X,
-            y: 12,
-            z: Z + (7.2 - ((CY - 0.17) * H) / S) / 0.8,
+            y: 6,
+            z: Z + (3.6 - ((CY - 0.15) * H) / S) / 0.8,
           }
         : {
             x: X + (origin() - W / 2) / S,
@@ -483,7 +484,17 @@ function render() {
 }
 function status() {
   if (match) {
-    $("output").innerText = "EN LA MESA\n" + match.table.length;
+    // One scoreboard: both counts, whose turn it is, and what is left.
+    const side = (i) =>
+      '<span class="' +
+      (match.turn === i ? "on" : "") +
+      '">' +
+      named(i).toUpperCase() +
+      " " +
+      match.won[i].length +
+      "</span>";
+    $("output").innerHTML =
+      side(0) + " · " + side(1) + "<br>EN LA MESA " + match.table.length;
     piles();
     return;
   }
@@ -1345,8 +1356,6 @@ function piles() {
     root.children[i].innerHTML =
       "<span>" +
       named(i).toUpperCase() +
-      " " +
-      shown.length +
       "</span><div>" +
       shown
         .slice(-4)
@@ -1565,28 +1574,41 @@ function home() {
     board();
     return;
   }
+  // Your own launcher in the middle: the menu is about your tazos.
+  const mine = launcher(),
+    face = (d) => token(d).match(/<i .*?<\/i>/)[0],
+    sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
   screen(
     "TAZOS",
-    "<small>GEN I · II　/　LA BANQUETA " +
-      warning +
-      '</small><div class="hero">' +
-      [7, 0, 9]
-        .map((id) => token({ id, k: 0 }).match(/<i .*?<\/i>/)[0])
-        .join("") +
-      "</div>",
+    (warning ? "<small>" + warning + "</small>" : "") +
+      '<div class="hero">' +
+      face({ id: sides[0], k: 0 }) +
+      face(mine ?? { id: 0, k: 0 }) +
+      face({ id: sides[1], k: 0 }) +
+      "</div>" +
+      (mine
+        ? '<small class="caption">Lanzas con ' + title(mine) + "</small>"
+        : ""),
     [
       // First time here, the warm-up leads: it is where the throw is taught.
       ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
-      ["De a mentís", () => prepare(false), state.warmed ? "gold" : ""],
-      ["De a devis", () => prepare(true)],
-      ["Reta con un amigo", () => friends()],
-      ["Álbum · " + owned().size + "/" + names.length, () => collection()],
+      ["Jugar", modes, state.warmed ? "gold play" : "play"],
+      [
+        "Álbum · " + owned().size + "/" + names.length,
+        () => collection(),
+        "tile",
+      ],
       wait()
-        ? ["Sobre en " + wait(), () => {}, "later"]
-        : ["Abrir sobre gratis", openPack],
-      ...(state.warmed ? [["Calentar", warm]] : []),
+        ? ["Sobre en " + wait(), () => {}, "tile later"]
+        : ["Abrir sobre gratis", openPack, "tile ready"],
+      ...(state.warmed ? [["Calentar", warm, "small"]] : []),
     ],
   );
+  // Album and pack side by side: objects to visit, not menu rows.
+  const tiles = document.createElement("div");
+  tiles.className = "tiles";
+  panel.querySelector(".tile").before(tiles);
+  tiles.append(...panel.querySelectorAll(":scope > .tile"));
   // A corner chip: the menu is already full and must not be pushed down.
   if (how === "prompt" || how === "ios") {
     const chip = document.createElement("button");
@@ -1596,6 +1618,23 @@ function home() {
     panel.prepend(chip);
   }
   atHome = true;
+}
+// One big "Jugar"; the three ways to play, each with what it means.
+function modes() {
+  screen("A jugar", "", [
+    ["De a mentís", () => prepare(false), "gold"],
+    ["De a devis", () => prepare(true)],
+    ["Reta con un amigo", () => friends()],
+    ["Volver", home, "small"],
+  ]);
+  const notes = [
+    "Práctica: nadie se queda con nada",
+    "Lo que volteas es tuyo. Lo que te voltean, no",
+    "Dos en un mismo teléfono",
+  ];
+  panel
+    .querySelectorAll(":scope > button")
+    .forEach((b, i) => notes[i] && (b.dataset.note = notes[i]));
 }
 // The browser can offer (or withdraw) its install dialog after the menu is up.
 let atHome = false;
