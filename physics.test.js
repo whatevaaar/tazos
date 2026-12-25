@@ -1543,3 +1543,99 @@ test("Canal 99: las paredes de Rocco detienen y regresan lo que llega", async ()
   g.w.free();
   assert.equal(lab(1, [0]).sides.length, 0);
 });
+
+test("Canal 99: el corte comercial ofrece dos marcas distintas que encajan con el programa", () => {
+  const t = {
+    id: 1,
+    seed: 11,
+    eps: ["pancho", "chicas", "mandibula", "rocco", "tito"],
+    at: 0,
+  };
+  assert.ok(!tv.due(t), "antes del primer programa no hay comerciales");
+  for (let at = 1; at < t.eps.length; at++) {
+    t.at = at;
+    assert.ok(tv.due(t));
+    const two = tv.offer(t);
+    assert.equal(two.length, 2);
+    assert.notEqual(two[0], two[1]);
+    assert.deepEqual(tv.offer(t), two, "recargar ofrece lo mismo");
+    for (const ad of two)
+      assert.ok(tv.fits(ad, t.eps[at]), ad + " en " + t.eps[at]);
+  }
+  // Never the one you hold; picking fills the one slot and closes the break.
+  t.at = 1;
+  t.ad = "rayos";
+  assert.ok(!tv.offer(t).includes("rayos"));
+  tv.tuneIn(t, "dinamita");
+  assert.equal(t.ad, "dinamita");
+  assert.ok(!tv.due(t));
+  tv.tuneIn(t);
+  assert.equal(t.ad, "dinamita", "saltar conserva el que traes");
+  assert.ok(!tv.fits("rebobin", "chicas"));
+  assert.ok(!tv.fits("refresco", "tito"));
+  assert.ok(!tv.fits("pegatodo", "mandibula"));
+});
+
+test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
+  const t = { id: 1, seed: 5, eps: ["rocco", "tito"], at: 0 },
+    on = (ad, m = tv.episode(t)) => {
+      m.turn = 0;
+      t.ad = ad;
+      assert.ok(tv.canAd(m, t), ad);
+      tv.useAd(m, t);
+      assert.equal(t.ad, null, "se gasta del lugar");
+      assert.ok(!tv.canAd(m, t), "una a la vez");
+      return m;
+    };
+  // Only on your turn.
+  const theirs = tv.episode(t);
+  theirs.turn = 1;
+  t.ad = "rayos";
+  assert.ok(!tv.canAd(theirs, t));
+  // Dinamita and Rayos X ride on your next throw only.
+  let m = on("dinamita");
+  assert.equal(tv.boost(m), "dinamita");
+  tv.thrown(m);
+  assert.equal(tv.boost(m), null);
+  // Refresco: your first miss keeps the turn, then it is gone.
+  m = on("refresco");
+  m.turn = 1; // take() hands the turn over on a miss
+  tv.resolve(m, 0, 0);
+  assert.equal(m.turn, 0);
+  assert.equal(m.canal.ad, null);
+  m.turn = 1;
+  tv.resolve(m, 0, 0);
+  assert.equal(m.turn, 1, "el segundo fallo sí pasa el turno");
+  // Pegatodo: the rival's first flip stays; yours are untouched.
+  m = on("pegatodo");
+  assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
+  assert.deepEqual(tv.glue(m, 1, [2, 3]), { ids: [3], back: 2 });
+  assert.deepEqual(tv.glue(m, 1, [4]), { ids: [4], back: null });
+  // Rebobín: a miss brings back the table from before the shot.
+  m = on("rebobin");
+  tv.tape(m);
+  const before = JSON.stringify(m.table);
+  m.table.pop();
+  m.canal.shots = 3;
+  assert.ok(!tv.canRewindAd(m, 0, 1), "si volteas no rebobina");
+  assert.ok(tv.canRewindAd(m, 0, 0));
+  tv.rewindAd(m);
+  assert.equal(JSON.stringify(m.table), before);
+  assert.equal(m.canal.shots, 0);
+  assert.equal(m.canal.ad, null);
+  // Off the air in a tiebreak and in Tito's last manga.
+  m = tv.episode(t);
+  m.turn = 0;
+  m.canal.duel = { got: [null, null] };
+  t.ad = "rayos";
+  assert.ok(!tv.canAd(m, t));
+  const tito = tv.episode({ ...t, at: 1 });
+  tito.canal.tito.manga = tv.MANGAS - 1;
+  assert.ok(!tv.canAd(tito, t));
+  // Dinamita does not stack with Gallo's charge.
+  const gallo = tv.episode({ ...t, eps: ["gallo", "tito"] });
+  gallo.turn = 0;
+  gallo.canal.charge[0] = 1;
+  t.ad = "dinamita";
+  assert.ok(!tv.canAd(gallo, t));
+});

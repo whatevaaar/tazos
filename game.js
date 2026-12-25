@@ -1,5 +1,5 @@
 import { discs } from "./discs.js";
-import { fronts, backs, flips, statik, loaded, floors } from "./art.js";
+import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
 // Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower),
 // +10000 × how far a lenticular's take B has slid in (tv.lens, from its body).
 const mark = (d) =>
@@ -994,7 +994,7 @@ let windup = null,
 const WIND = 320;
 function launch(x, z, p, a, tilt) {
   if (shot || windup) return;
-  $("#stack").hidden = true;
+  $("#stack").hidden = $("#ad").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
@@ -1010,7 +1010,11 @@ function launch(x, z, p, a, tilt) {
       yaw,
       hand ? Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12))) : 0,
     );
-  if (!rival) [x, z] = scatter(x, z, p);
+  // Canal 99 sponsors: Rayos X takes the shake out of your hand; Dinamita
+  // adds force after the shake, so the extra power costs no extra error.
+  const sponsor = match?.canal && !rival ? tv.boost(match) : null;
+  if (!rival && sponsor !== "rayos") [x, z] = scatter(x, z, p);
+  if (sponsor === "dinamita") p = Math.min(tv.POWER, p * tv.POWER);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -1079,7 +1083,10 @@ function launch(x, z, p, a, tilt) {
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
   coach();
   if (match) {
-    if (match.canal) tv.arm(match);
+    if (match.canal) {
+      tv.arm(match);
+      if (!rival) tv.thrown(match);
+    }
     match.pending = params;
     save();
     rebuild();
@@ -1171,6 +1178,7 @@ Promise.all([
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
+    $("#ad").onclick = offerAd;
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -1819,7 +1827,7 @@ function warm() {
 function home() {
   if (location.hash === "#practica") location.hash = "";
   const how = installable();
-  $("#stack").hidden = true;
+  $("#stack").hidden = $("#ad").hidden = true;
   match = state.active;
   if (match) {
     board();
@@ -2522,10 +2530,14 @@ function turnReady() {
     q: b.rotation(),
   }));
   match.pending = null;
-  if (match.canal) tv.keep(match);
+  if (match.canal) {
+    tv.keep(match);
+    tv.tape(match);
+  }
   save();
 
   status();
+  sponsorButton();
   // Canal 99 never restacks: its piles come and go with the show's rules.
   // On Ultra Gallo Z the same button charges instead of restacking.
   const power = !!match.canal && !match.turn && tv.canCharge(match);
@@ -2573,6 +2585,13 @@ function settle() {
     ids = kept.ids;
     if (kept.back != null)
       game.pieces[kept.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    // Chicles Pegatodo: the rival's first flip stays stuck, face up.
+    const stuck = tv.glue(match, match.turn, ids);
+    ids = stuck.ids;
+    if (stuck.back != null) {
+      game.pieces[stuck.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      glued = true;
+    }
   }
   match.declined = false;
   const who = match.turn;
@@ -2663,18 +2682,42 @@ function carryOn(n) {
 }
 // ——— Canal 99 ———
 // Its own timer: opening the pause screen must not cancel a pile change.
-let airTimer,
+let glued = false,
+  airTimer,
   airing = false;
 // After each shot: the same table, a fresh identical pile, or the end. The
 // outcome is saved before anything is shown, so a reload never loses a win.
 function onAir(who, n, flown) {
   const m = match,
-    next = tv.resolve(m, who, n),
+    fizz = tv.boost(m) === "refresco",
+    stuck = glued;
+  glued = false;
+  // Videoclub Rebobín: a miss of yours is taken back, table and all.
+  if (tv.canRewindAd(m, who, n)) {
+    tv.rewindAd(m);
+    save();
+    board();
+    $("p").textContent = "Videoclub Rebobín: tiro rebobinado · repites";
+    return;
+  }
+  const next = tv.resolve(m, who, n),
     wait = 300 + 180 * flown + 900;
   status();
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
   if (next === "go" && m.turn !== who && tv.canRewind(m, who))
     return who ? vicky(m, 1) : offerVicky(m);
+  if (next === "go" && fizz && !m.canal.ad) {
+    turnReady();
+    $("p").textContent = "Refresco Relámpago: fallaste, pero sigues tirando";
+    return;
+  }
+  if (next === "go" && stuck) {
+    turnReady();
+    $("p").textContent =
+      "Chicles Pegatodo: un tazo se quedó pegado" +
+      (n ? " · " + named(1) + " repite · +" + n : "");
+    return;
+  }
   if (next === "go") {
     turnReady();
     if (n && m.turn === who)
@@ -2757,6 +2800,87 @@ function powerUp() {
     "/2 · " +
     $("p").textContent;
 }
+// Commercials. The sponsor you hold sits in the nav, usable on your turn;
+// once on, it says so until it fires.
+function sponsorButton() {
+  const el = $("#ad"),
+    t = state.canal?.tour,
+    on = match?.canal?.ad;
+  el.hidden = !match?.canal || cpuTurn() || !(on || t?.ad);
+  if (el.hidden) return;
+  el.textContent = on ? tv.ads[on].short + " ✓" : "📺 " + tv.ads[t.ad].short;
+  el.classList.toggle("on", !!on);
+  el.disabled = !!on || !tv.canAd(match, t);
+}
+function offerAd() {
+  const t = state.canal?.tour;
+  if (!match?.canal || shot || airing || asking || !tv.canAd(match, t)) return;
+  asking = true;
+  const ad = tv.ads[t.ad],
+    el = $("#ask"),
+    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
+    before = [text, yes, no].map((e) => e.textContent);
+  text.textContent = ad.name + ": " + ad.note;
+  yes.textContent = "Usar ahora";
+  no.textContent = "Guardar";
+  el.hidden = false;
+  answer = (use) => {
+    answer = null;
+    el.hidden = true;
+    asking = false;
+    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
+    if (!use) return;
+    tv.useAd(match, t);
+    turnReady();
+    $("p").textContent = ad.short + " al aire · " + $("p").textContent;
+  };
+}
+// After a win before Tito: two sponsors, or skip. Picking never plays an ad.
+function adBreak() {
+  const t = state.canal.tour,
+    picks = tv.offer(t),
+    card = (ad) =>
+      '<figure><img alt="" src="' +
+      brands[ad] +
+      '"><b>' +
+      tv.ads[ad].name +
+      "</b><small>" +
+      tv.ads[ad].note +
+      "</small></figure>";
+  screen(
+    "Corte comercial",
+    '<small class="sabado">Ya regresamos con ' +
+      tv.showing(t).name +
+      '</small><div class="ads">' +
+      picks.map(card).join("") +
+      "</div><small>" +
+      (t.ad
+        ? "Ya traes " + tv.ads[t.ad].name + ": si eliges otro, lo cambias."
+        : "Llévate uno: lo usas cuando quieras, una vez, en tu turno.") +
+      "</small>",
+    [
+      ...picks.map((ad) => [
+        "Me quedo con " + tv.ads[ad].short,
+        () => {
+          tv.tuneIn(t, ad);
+          save();
+          bumper();
+        },
+        "gold",
+      ]),
+      [
+        "Saltar comerciales",
+        () => {
+          tv.tuneIn(t);
+          save();
+          bumper();
+        },
+        "small",
+      ],
+    ],
+  );
+}
+const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
 // Vicky: the shot is undone, table and all, and thrown again.
 function vicky(m, who) {
   tv.rewind(m, who);
@@ -2867,7 +2991,7 @@ function tvGuide() {
             tv.tune(state, Math.floor(Math.random() * 2 ** 31));
             save();
           }
-          bumper();
+          nextUp();
         },
         "gold",
       ],
@@ -2933,7 +3057,7 @@ function aired(m, outcome, quit = false) {
   if (outcome === "prize") return prize();
   if (outcome === "next") {
     screen("¡Ganaste!", score + quote + schedule(state.canal.tour), [
-      ["Siguiente programa", bumper, "gold"],
+      ["Siguiente programa", nextUp, "gold"],
       ["Salir · tu programación se guarda", home, "small"],
     ]);
     return;

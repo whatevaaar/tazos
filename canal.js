@@ -363,6 +363,11 @@ export function resolve(m, who, n) {
       : decide(m, t.pts[0] > t.pts[1] ? 0 : 1);
   }
   c.shots++;
+  // Refresco Relámpago: your first miss while it is on keeps the turn.
+  if (who === 0 && !n && boost(m) === "refresco") {
+    m.turn = 0;
+    c.ad = null;
+  }
   c.run = c.runner === who ? (c.run ?? 0) + 1 : 1;
   c.runner = who;
   c.capped = m.turn === who && c.run >= RUN;
@@ -623,6 +628,107 @@ export function say(m, event, r = Math.random) {
     return "¡Uy, con todo! ¿Así se hace?";
   const list = shows[c.ep].lines[event] ?? shows[c.ep].lines.start;
   return list[Math.floor(r() * list.length)];
+}
+
+// Commercials: after each win before Tito, two sponsors to pick from, or
+// skip. One slot for the whole schedule: a new pick replaces the old. Using
+// one is a tap on your turn; it lasts until it fires or the show ends.
+// The game sends back what leaves the circle and already rings where the
+// shot lands, so Pegatodo and Rayos X do what the design meant in spirit:
+// Pegatodo glues the rival's next flip to the table, Rayos X takes the
+// shake out of your hand.
+export const ads = {
+  dinamita: {
+    name: "Cereales Dinamita",
+    short: "Dinamita",
+    note: "Tu próximo tiro sale con más fuerza, sin más temblor.",
+  },
+  pegatodo: {
+    name: "Chicles Pegatodo",
+    short: "Pegatodo",
+    note: "El próximo tazo que voltee el rival se queda pegado y no cuenta.",
+  },
+  refresco: {
+    name: "Refresco Relámpago",
+    short: "Relámpago",
+    note: "Si fallas, no pierdes el turno. Una vez.",
+  },
+  rayos: {
+    name: "Lentes Rayos X",
+    short: "Rayos X",
+    note: "Tu próximo tiro va exactamente donde apuntas.",
+  },
+  rebobin: {
+    name: "Videoclub Rebobín",
+    short: "Rebobín",
+    note: "Si fallas, se rebobina el tiro y lo repites. Una vez.",
+  },
+};
+// Sponsors that clash with a show's own rule: Vicky already rewinds,
+// Tito's mangas are one and one, Mandíbula's shields already eat a flip.
+const clash = { rebobin: "chicas", refresco: "tito", pegatodo: "mandibula" };
+export const fits = (ad, ep) => clash[ad] !== ep;
+// The two offered after winning the show before `t.at`: seeded by the
+// schedule, so a reload offers the same two, never the one you hold.
+export function offer(t) {
+  const box = { s: (t.seed ^ (0x2c1b3c6d * (t.at + 1))) | 0 },
+    pool = Object.keys(ads).filter(
+      (ad) => ad !== t.ad && fits(ad, t.eps[t.at]),
+    ),
+    out = [];
+  while (out.length < 2 && pool.length)
+    out.push(pool.splice(Math.floor(draw(box) * pool.length), 1)[0]);
+  return out;
+}
+// A break is due after every win before Tito, once.
+export const due = (t) => !!t && t.at > 0 && t.seen !== t.at;
+export function tuneIn(t, ad = null) {
+  if (ad) t.ad = ad;
+  t.seen = t.at;
+}
+// Sponsors stay off the air in a tiebreak and in Tito's last manga.
+const live = (m) => !m.canal.duel && m.canal.tito?.manga !== MANGAS - 1;
+// Can the one you hold be used now, on your turn?
+export const canAd = (m, t) =>
+  !!t?.ad &&
+  !m.canal.ad &&
+  m.turn === 0 &&
+  live(m) &&
+  fits(t.ad, m.canal.ep) &&
+  // Dinamita does not stack with Gallo's charge.
+  !(t.ad === "dinamita" && m.canal.charge?.[0]);
+export function useAd(m, t) {
+  m.canal.ad = t.ad;
+  t.ad = null;
+}
+// Which sponsor shapes this shot of yours, if any.
+export const boost = (m) => (live(m) ? m.canal.ad : null);
+export const POWER = 1.2;
+// Your throw is out: Dinamita and Rayos X are spent on it.
+export function thrown(m) {
+  if (["dinamita", "rayos"].includes(m.canal.ad)) m.canal.ad = null;
+}
+// Pegatodo: the rival's first flip while it is on stays on the table.
+export function glue(m, who, ids) {
+  if (who !== 1 || !ids.length || boost(m) !== "pegatodo")
+    return { ids, back: null };
+  m.canal.ad = null;
+  return { ids: ids.slice(1), back: ids[0] };
+}
+// Rebobín: the table just before your shot, to bring back after a miss.
+export function tape(m) {
+  const c = m.canal;
+  if (m.turn !== 0 || boost(m) !== "rebobin") return;
+  const { undo, rec, ...rest } = c;
+  c.rec = JSON.parse(JSON.stringify({ ...m, canal: rest }));
+}
+export const canRewindAd = (m, who, n) =>
+  who === 0 && !n && boost(m) === "rebobin" && !!m.canal.rec;
+export function rewindAd(m) {
+  const snap = m.canal.rec;
+  for (const k of Object.keys(m)) delete m[k];
+  Object.assign(m, snap);
+  m.canal.ad = null;
 }
 
 // After a won episode: the next show, or null once Tito is beaten.

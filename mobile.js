@@ -405,6 +405,36 @@ try {
   await page.getByText("Se cortó la señal").waitFor();
   assert.equal((await read()).canal.tour, null);
   assert.equal((await read()).bag.length, owned);
+  // Commercials: after a win before Tito, two sponsors; the one you keep
+  // waits in the nav and is used on your turn.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = { id: 98, seed: 5, eps: ["pancho", "rocco", "tito"], at: 1 };
+    s.active = null;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await tap("Jugar");
+  await tap("Canal 99");
+  await tap("Seguir viendo");
+  await page.getByText("Corte comercial").waitFor();
+  assert.equal(await page.locator(".ads figure").count(), 2);
+  await page
+    .getByText(/^Me quedo con/)
+    .first()
+    .tap();
+  assert.equal((await read()).canal.tour.seen, 1);
+  const kept = (await read()).canal.tour.ad;
+  assert.ok(kept);
+  await tap("¡A jugar!");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  assert.equal((await read()).active.turn, 0);
+  await page.locator("#ad").tap();
+  await page.locator("#ask .yes").tap();
+  assert.equal((await read()).active.canal.ad, kept);
+  assert.equal((await read()).canal.tour.ad, null);
+  assert.ok(await page.locator("#ad").isDisabled());
+  await page.screenshot({ path: "comercial.png" });
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {

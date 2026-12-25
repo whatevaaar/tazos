@@ -66,7 +66,13 @@ import f9chicas from "./assets/canal99/floors/chicas.webp";
 import f9mandibula from "./assets/canal99/floors/mandibula.webp";
 import f9rocco from "./assets/canal99/floors/rocco.webp";
 import f9profesor from "./assets/canal99/floors/profesor.webp";
+import f9gallo from "./assets/canal99/floors/gallo.webp";
 import f9tito from "./assets/canal99/floors/tito.webp";
+import a9dinamita from "./assets/canal99/ads/cereales-dinamita.webp";
+import a9pegatodo from "./assets/canal99/ads/chicles-pegatodo.webp";
+import a9refresco from "./assets/canal99/ads/refresco-relampago.webp";
+import a9rayos from "./assets/canal99/ads/lentes-rayos-x.webp";
+import a9rebobin from "./assets/canal99/ads/videoclub-rebobin.webp";
 const load = (src) => {
   const i = new Image();
   i.src = src;
@@ -152,6 +158,15 @@ export const floors = Object.fromEntries(
     mandibula: f9mandibula,
     rocco: f9rocco,
     profesor: f9profesor,
+    gallo: f9gallo,
     tito: f9tito,
   }).map(([ep, src]) => [ep, load(src)]),
 );
+// Canal 99 sponsors, keyed as canal.js names them. Plain URLs: shown as <img>.
+export const brands = {
+  dinamita: a9dinamita,
+  pegatodo: a9pegatodo,
+  refresco: a9refresco,
+  rayos: a9rayos,
+  rebobin: a9rebobin,
+};

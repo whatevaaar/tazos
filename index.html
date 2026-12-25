@@ -2063,6 +2063,54 @@
         letter-spacing: 2px;
         text-transform: uppercase;
       }
+      /* Corte comercial: two sponsors side by side, logo first. */
+      .ads {
+        display: flex;
+        gap: 3vw;
+        justify-content: center;
+        margin: 1.5vh 0;
+      }
+      .ads figure {
+        flex: 1;
+        max-width: 44vw;
+        margin: 0;
+        padding: 1.2vh 2vw 1.6vh;
+        background: var(--paper);
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        border-radius: 12px;
+        box-shadow: 4px 4px 0 var(--ink);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.6vh;
+      }
+      .ads img {
+        width: 80%;
+        aspect-ratio: 1;
+        object-fit: contain;
+      }
+      .ads b {
+        font:
+          800 15px/1.1 "Barlow Condensed",
+          sans-serif;
+        color: var(--ink);
+        transform: none;
+        text-shadow: none;
+        -webkit-text-stroke: 0;
+        text-transform: uppercase;
+        text-align: center;
+      }
+      .ads small {
+        color: var(--ink) !important;
+        font-size: 13px;
+        line-height: 1.25;
+        text-align: center;
+      }
+      #ad.on {
+        opacity: 1;
+        background: #ffd34d;
+      }
       .lenti {
         position: relative;
         width: min(44vw, 24vh);
@@ -2297,7 +2345,7 @@
       <button>Plástico</button><button>Jumbo</button><button>Metálico</button>
     </footer>
     <nav>
-      <button id="home">Menú</button
+      <button id="home">Menú</button><button hidden id="ad"></button
       ><button hidden id="stack">Proponer torre</button>
     </nav>
     <small id="read"></small>

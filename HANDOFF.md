@@ -117,9 +117,9 @@ Inventario de Canal 99 (rama de la fase 61):
 | Carpeta | Contenido | Estado |
 |---|---|---|
 | `assets/canal99/fronts`, `flips`, `backs` | Lenticulares A/B de los ocho exclusivos y reverso compartido (WebP) | En el juego |
-| `assets/canal99/escenarios/` | Originales PNG de 1024 px de los pisos de pancho, mugre, chicas, mandibula, rocco, profesor y tito | Conservar como fuente. **Falta Gallo:** el PNG llegó truncado, hay que regenerarlo; mientras, Gallo juega en la banqueta |
-| `assets/canal99/floors/` | Los mismos pisos en WebP de 768 px (~100 KB c/u), importados en `art.js` como `floors` | En el juego (fase 61): `stage()` en `game.js` los dibuja como mosaico en el mundo, de 10 unidades con el centro en la pila, girando con la cámara y oscurecidos hacia los bordes |
-| `assets/canal99/marcas/` | Cereales Dinamita, Chicles Pegatodo, Refresco Relámpago, Lentes Rayos X y Videoclub Rebobín | Por conectar con los comerciales |
+| `assets/canal99/escenarios/` | Originales PNG de 1024 px de los ocho pisos (pancho, mugre, chicas, mandibula, rocco, profesor, gallo, tito) | Conservar como fuente |
+| `assets/canal99/floors/` | Los mismos pisos en WebP de 768 px (~100–190 KB c/u), importados en `art.js` como `floors` | En el juego (fase 61): `stage()` en `game.js` los dibuja como mosaico en el mundo, de 10 unidades con el centro en la pila, girando con la cámara y oscurecidos hacia los bordes. Si una imagen falta o no cargó, sale la banqueta |
+| `assets/canal99/marcas/` → `ads/` | Las cinco marcas: PNG de 512 px como fuente y WebP de 256 px en `ads/`, importadas en `art.js` como `brands` | En el juego (fase 61): corte comercial |
 | `assets/canal99/conmemorativo/` | `canal-99-A.png` (foto del elenco, también logo del canal) y `canal-99-B.png` (estalla la señal) | Por conectar: premio al completar los ocho |
 
 Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. Cada programa de Canal 99 tiene su propio escenario.
@@ -221,7 +221,7 @@ La última entrega reunió 12 commits mediante PRs apilados y un único merge a 
 
 La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
 
-Hay 89 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright y el harness de balance (`npm run balance`).
+Hay 91 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright y el harness de balance (`npm run balance`).
 
 ### Canal 99 · TeleTazos (fases 54–61)
 
@@ -239,14 +239,19 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
 - Lenticular: tomas A/B en `assets/canal99` (WebP de 320 px, ~600 KB). Álbum y vitrina muestran la toma B al inclinar. En la mesa (fase 60) la toma sale de la inclinación real del cuerpo (`tv.lens`): plano es A; desde ~5° entra B en 16 franjas verticales y a ~20° es B completa. Aplica a piezas, lanzador en la mano, en vuelo y al reverso (barras → estática). Va codificado en la clave de arte (+10000 × paso), así que sirve igual en Three.js y en el respaldo Canvas.
 - Estado: `state.canal = { tours, wins, found, tour, prize }`; la partida en curso vive en `state.active.canal` con semilla y cursor del azar.
 - Balance (fase 61): todos los anfitriones menos Pancho tiraban mejor que Lola, y con una sola revancha la programación completa casi nunca se ganaba. Se abrió la puntería de cada uno con curva (mañana más suave, Tito al cierre). `npm run balance` juega cada anfitrión contra el «aprendiz» en partidas de 9 tazos y 12 tiros; debe ganarle al menos 33% a cada uno y 45% en promedio. Hoy está en 40–57% (Tito pasó de 6% a 42%). Solo simula el estilo de tiro, no la regla de cada programa.
+- Comerciales (fase 61): tras cada victoria antes de Tito sale «Corte comercial» con dos marcas sorteadas (con semilla de la programación: recargar ofrece las mismas) o «Saltar». Hay un solo lugar por programación (`tour.ad`): elegir otra reemplaza la que traes. La que traes aparece en la barra de arriba; en tu turno la tocas, confirmas y queda activa (`canal.ad`) hasta que surte efecto o termina el programa. No se usan en desempates ni en la última manga de Tito. El corte se marca con `tour.seen`, así que salir y volver no lo repite ni lo salta.
+  - **Cereales Dinamita:** tu próximo tiro con fuerza ×1.2 (tope 1.2), aplicada después del temblor de la mano, así que no agrega error. No se puede usar con carga de Gallo.
+  - **Chicles Pegatodo:** el próximo tazo que voltee el rival se queda pegado boca arriba y no cuenta. No sale con Mandíbula (sus escudos ya hacen eso).
+  - **Refresco Relámpago:** tu primer fallo con él activo no pasa el turno. No sale con Tito.
+  - **Lentes Rayos X:** tu próximo tiro sin temblor de mano: va exacto a donde apuntas.
+  - **Videoclub Rebobín:** tu primer fallo con él activo se rebobina (mesa, marcador y tiros, como Vicky) y repites. No sale con las Chicas.
+  - Pegatodo y Rayos X se apartan del diseño original («retener el disco que sale de la cancha» y «prever la zona de impacto») porque el juego ya regresa lo que sale del círculo y el aro ya marca dónde cae el tiro.
 
 Pendiente, en orden sugerido:
 
-1. Regenerar el piso de Ultra Gallo Z (PNG 1024, guardar en `escenarios/gallo.png`, convertir a `floors/gallo.webp` de 768 px y agregarlo en `art.js`).
-2. Comerciales entre programas con las cinco marcas (`marcas/`): dos opciones tras cada victoria antes de Tito, un uso, se pueden saltar (ver el diseño).
-3. Despedida al completar los ocho, con el conmemorativo A/B (`conmemorativo/`).
-4. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
-5. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito.
+1. Despedida al completar los ocho, con el conmemorativo A/B (`conmemorativo/`), y la variante conmemorativa permanente.
+2. Marco de tele en partida: líneas de barrido, «EN VIVO» y el 99.
+3. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 
