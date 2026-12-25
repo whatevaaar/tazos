@@ -91,6 +91,11 @@ import { still } from "./flight.js";
 import { pour } from "./pack.js";
 let held;
 import { lab, ready, dt, types, normal, TILT, FORCE, RING } from "./physics.js";
+import {
+  offer as installable,
+  prompt as installPrompt,
+  onChange as onInstall,
+} from "./install.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   c = cv.getContext("2d"),
@@ -693,6 +698,18 @@ function replay() {
   land();
   render();
 }
+// The loader in index.html paints while the 8 MB page is still arriving.
+function booted(error) {
+  const boot = $("#boot");
+  if (!boot) return;
+  if (error) {
+    boot.querySelector("span").textContent = error;
+    boot.classList.add("failed");
+    return;
+  }
+  boot.classList.add("out");
+  setTimeout(() => boot.remove(), 400);
+}
 Promise.all([
   ready,
   loaded,
@@ -701,6 +718,7 @@ Promise.all([
   document.fonts.ready,
 ])
   .then(() => {
+    booted();
     resize();
     reset();
     buttons.forEach(
@@ -838,6 +856,7 @@ Promise.all([
     };
   })
   .catch((e) => {
+    booted("No se pudo cargar el juego");
     $("p").textContent = "No se pudo cargar el juego";
     console.error(e);
   });
@@ -1044,6 +1063,7 @@ let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
   clearTimeout(timer);
+  atHome = false;
   rivalGo = null;
   panel.hidden = false;
   $("#piles").hidden = true;
@@ -1350,6 +1370,7 @@ function warm() {
 }
 function home() {
   if (location.hash === "#practica") location.hash = "";
+  const how = installable();
   $("#stack").hidden = true;
   match = state.active;
   if (match) {
@@ -1377,6 +1398,36 @@ function home() {
         : ["Abrir sobre gratis", openPack],
       ...(state.warmed ? [["Calentar", warm]] : []),
     ],
+  );
+  // A corner chip: the menu is already full and must not be pushed down.
+  if (how === "prompt" || how === "ios") {
+    const chip = document.createElement("button");
+    chip.className = "install";
+    chip.textContent = "⤓ Instalar";
+    chip.onclick = how === "ios" ? steps : install;
+    panel.prepend(chip);
+  }
+  atHome = true;
+}
+// The browser can offer (or withdraw) its install dialog after the menu is up.
+let atHome = false;
+onInstall(() => atHome && !match && home());
+async function install() {
+  await installPrompt();
+  if (atHome) home();
+}
+// Safari has no install dialog: show the taps it takes.
+const share =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function steps() {
+  screen(
+    "Instálalo",
+    '<ol class="steps"><li>Toca <b>Compartir</b> ' +
+      share +
+      "<small>En la barra de Safari. Si no lo ves, está en el menú ⋯</small></li>" +
+      "<li>Elige <b>Agregar a inicio</b></li><li>Toca <b>Agregar</b></li></ol>" +
+      "<small>Ábrelo desde el ícono: pantalla completa y sin internet.</small>",
+    [["Listo", home, "gold"]],
   );
 }
 // Playtest: packs without the 24 h wait for everyone. Set to false at launch;
