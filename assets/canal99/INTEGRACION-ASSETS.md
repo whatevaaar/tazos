@@ -14,7 +14,7 @@ PNG 1024 × 1024, cenitales, repetibles. Asociar a `m.canal.ep` de canal.js; no 
 | rocco | [rocco](escenarios/rocco.png) |
 | profesor | [profesor](escenarios/profesor.png) |
 | tito | [tito](escenarios/tito.png) |
-| gallo | Pendiente: el blob recibido estaba truncado; mantener el piso actual hasta recibir PNG válido. |
+| gallo | [gallo](escenarios/gallo.png) |
 
 ## Marcas ficticias
 PNG RGBA 512 × 512. Usar contain, conservar proporciones y transparencia. No modificar mecánicas.
