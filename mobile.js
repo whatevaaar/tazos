@@ -118,6 +118,15 @@ try {
   assert.ok(await page.locator(".gold").isDisabled());
   await page.screenshot({ path: "stakes.png" });
   assert.ok(
+    await page.locator("#grid").evaluate((g) => {
+      const r = g.getBoundingClientRect();
+      return [...g.children]
+        .slice(0, 3)
+        .every((b) => b.getBoundingClientRect().bottom <= r.bottom + 1);
+    }),
+    "la primera fila de tazos a apostar se ve completa en 320×568",
+  );
+  assert.ok(
     await page
       .locator(".gold")
       .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
@@ -165,6 +174,41 @@ try {
   }
   assert.equal(lifted, 3);
   assert.equal(await page.locator(".spill .tags em").count(), 3);
+  // Measured at rest: the labels deal in with a rotation.
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll(".spill .tags em")].flatMap((t) =>
+        t.getAnimations().map((a) => a.finished),
+      ),
+    ),
+  );
+  const spill = await page.evaluate(() => {
+    const s = document.querySelector("section"),
+      tags = [...document.querySelectorAll(".spill .tags em")].map((t) =>
+        t.getBoundingClientRect().toJSON(),
+      );
+    const apart = (a, b) =>
+      a.right <= b.left ||
+      b.right <= a.left ||
+      a.bottom <= b.top ||
+      b.bottom <= a.top;
+    return {
+      ok:
+        // Nothing the player can scroll sideways.
+        (getComputedStyle(s).overflowX === "hidden" ||
+          s.scrollWidth <= s.clientWidth) &&
+        document.documentElement.scrollWidth <= innerWidth &&
+        tags.every((r) => r.left >= 0 && r.right <= innerWidth) &&
+        tags.every((a, i) => tags.every((b, j) => i >= j || apart(a, b))),
+      scroll: [s.scrollWidth, s.clientWidth],
+      tags,
+    };
+  });
+  assert.ok(
+    spill.ok,
+    "etiquetas del sobre visibles, sin encimarse ni scroll horizontal: " +
+      JSON.stringify(spill),
+  );
   await page.screenshot({ path: "sobre.png" });
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });

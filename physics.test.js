@@ -520,7 +520,20 @@ test("tres rivales con estilo propio, mismo motor", () => {
     soft = cpu(table, () => 0.99, rivals.memo)[2];
   assert.ok(hard > soft);
   for (const who in rivals)
-    for (const e in rivals.lola.lines) assert.ok(line(who, e));
+    for (const e in rivals.lola.lines)
+      for (const real of [false, true])
+        for (const r of [0, 0.5, 0.99])
+          assert.equal(typeof line(who, e, () => r, real), "string");
+  // De a mentís nobody keeps anything: no line may claim otherwise.
+  for (const r of [0, 0.5, 0.99])
+    assert.doesNotMatch(
+      line("lola", "capture", () => r),
+      /colección/,
+    );
+  assert.equal(
+    line("lola", "capture", () => 0.99, true),
+    "¡Ándale! Pa' mi colección.",
+  );
 });
 test("reapilar depende de la personalidad, no de una moneda", () => {
   assert.equal(restack("memo", [0, 3]), true);
