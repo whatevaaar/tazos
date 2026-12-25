@@ -866,7 +866,33 @@ test("Canal 99: sus tazos nunca salen en sobres ni en la bolsa de un rival", asy
   assert.ok(fresh().bag.every((d) => !exclusive(d.id)));
 });
 
-test("Canal 99: la programación fija pila y volado; la revancha es idéntica", () => {
+test("Canal 99: el lenticular cambia de toma con la inclinación real del tazo", () => {
+  const about = (axis, deg) => {
+    const h = (deg * Math.PI) / 360;
+    return { x: 0, y: 0, z: 0, [axis]: Math.sin(h), w: Math.cos(h) };
+  };
+  // Flat, however it is turned: take A.
+  assert.equal(tv.lens({ x: 0, y: 0, z: 0, w: 1 }), 0);
+  assert.equal(tv.lens(about("y", 70)), 0);
+  assert.equal(tv.lens(about("x", 3)), 0);
+  // A little tilt starts the stripes; on its edge it is all take B.
+  const some = tv.lens(about("z", 10));
+  assert.ok(some > 0 && some < tv.LENS, "a medio cambio: " + some);
+  for (const axis of ["x", "z"]) {
+    assert.equal(tv.lens(about(axis, 30)), tv.LENS);
+    assert.equal(tv.lens(about(axis, -30)), tv.LENS);
+    assert.equal(tv.lens(about(axis, 90)), tv.LENS);
+  }
+  // It only grows with the tilt.
+  let last = 0;
+  for (let deg = 0; deg <= 40; deg += 2) {
+    const k = tv.lens(about("x", deg));
+    assert.ok(k >= last);
+    last = k;
+  }
+});
+
+test("Canal 99: la programación fija pila y volado", () => {
   const a = onAir("pancho", 99),
     b = onAir("pancho", 99);
   assert.deepEqual(a.table, b.table);
@@ -1099,8 +1125,28 @@ test("Canal 99: una revancha por programación; la segunda derrota corta la señ
   const t = tv.tune(s, 3);
   assert.equal(t.id, 1);
   assert.equal(tv.showing(t).name, "Súper Pancho");
+  // The revancha: the same pile, and you open it even if the rival won
+  // the volado. Only that show; the next ones toss again.
+  t.seed = Array.from({ length: 50 }, (_, i) => i).find(
+    (seed) => tv.episode({ ...t, seed }).turn === 1,
+  );
+  const lost = tv.episode(t);
   assert.equal(tv.lose(s), "rematch");
   assert.equal(s.canal.tour, t);
+  const again = tv.episode(t);
+  assert.deepEqual(again.table, lost.table);
+  assert.equal(again.turn, 0);
+  assert.equal(again.first, 0);
+  t.at = 1;
+  t.eps = ["pancho", "mugre", "tito"];
+  const next = Array.from({ length: 30 }, (_, seed) =>
+    tv.episode({ ...t, seed }),
+  );
+  assert.ok(
+    next.some((m) => m.turn === 1),
+    "el siguiente programa sí sortea",
+  );
+  t.at = 0;
   assert.equal(tv.lose(s), "off");
   assert.equal(s.canal.tour, null);
   // A new schedule, a new revancha; winning moves on to Tito.

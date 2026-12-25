@@ -1,17 +1,25 @@
 import { discs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded } from "./art.js";
-// Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower).
+// Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower),
+// +10000 × how far a lenticular's take B has slid in (tv.lens, from its body).
 const mark = (d) =>
   d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : 0;
-const art = (d) => d.id + (d.holo ? 100 : 0) + 1000 * mark(d);
+const art = (d, b) =>
+  d.id +
+  (d.holo ? 100 : 0) +
+  1000 * mark(d) +
+  (b && exclusive(d.id) ? 10000 * tv.lens(b.rotation()) : 0);
 const images = new Map();
+// Lenticular ridges: take B fills each stripe from its left edge.
+const STRIPES = 16;
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
   const c = v.getContext("2d"),
     i = key % 100,
-    badge = Math.floor(key / 1000);
+    badge = Math.floor(key / 1000) % 10,
+    slid = Math.floor(key / 10000) / tv.LENS;
   c.beginPath();
   c.arc(192, 192, 192, 0, 7);
   c.clip();
@@ -29,6 +37,7 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
+  if (slid) ridges(c, flips[i - PACKED], slid);
   if (badge) stamp(c, badge);
   if (key % 1000 >= 100) {
     const g = c.createLinearGradient(0, 0, 384, 250);
@@ -101,7 +110,32 @@ function paint(c, i) {
 }
 // The back shows only the family: never identity, material or rarity.
 function back(c, i, size = 384) {
-  c.drawImage(backs[family(i % 100)], 0, 0, size, size);
+  c.drawImage(reverse(i), 0, 0, size, size);
+}
+// Canal 99's shared back is lenticular too: color bars, then static.
+const reverses = new Map();
+function reverse(key) {
+  const slid = Math.floor(key / 10000);
+  if (!slid) return backs[family(key % 100)];
+  if (!reverses.has(slid)) {
+    const v = document.createElement("canvas");
+    v.width = v.height = 384;
+    const c = v.getContext("2d");
+    c.drawImage(backs[family(key % 100)], 0, 0, 384, 384);
+    ridges(c, statik, slid / tv.LENS);
+    reverses.set(slid, v);
+  }
+  return reverses.get(slid);
+}
+// Take B over take A, filling each lenticular ridge from its left edge.
+function ridges(c, take, slid) {
+  const w = 384 / STRIPES;
+  c.save();
+  c.beginPath();
+  for (let s = 0; s < STRIPES; s++) c.rect(s * w, 0, w * slid, 384);
+  c.clip();
+  c.drawImage(take, 0, 0, 384, 384);
+  c.restore();
 }
 import { cue, sound, unlock, setSound } from "./effects.js";
 let sinceImpact = Infinity,
@@ -461,7 +495,7 @@ function draw(x, y, r, i, b) {
       if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
       else {
         c.scale(1, -1);
-        c.drawImage(backs[family(i % 100)], -r, -r, 2 * r, 2 * r);
+        c.drawImage(reverse(i), -r, -r, 2 * r, 2 * r);
       }
       if ((b?.kind ?? kind) === 2) {
         const sheen = c.createLinearGradient(-r, -r, r, r);
@@ -500,11 +534,11 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: match ? art((shown ?? match.table)[i]) : (i + 2) % 3,
+    i: match ? art((shown ?? match.table)[i], b) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled())
-    list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
+    list.push({ b: shot, i: art(shooter(), shot), r: types[kind][0] });
   // The lifted rival tazo stays in view until its throw comes on screen.
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
@@ -571,7 +605,7 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[kind][0], i: art(shooter()) });
+    list.push({ b: held, r: types[kind][0], i: art(shooter(), held) });
   }
   if (!discs(c, list, W, H, S, X, Z, yaw, paint, back))
     for (let { b, r, i } of list)
@@ -985,11 +1019,8 @@ function launch(x, z, p, a, tilt) {
         k = held.kind;
       windup = null;
       if (match !== m || shot) return;
-      ghost = {
-        b: { translation: () => end, rotation: () => turnTo, kind: k },
-        r: types[k][0],
-        i: art(shooter()),
-      };
+      const b = { translation: () => end, rotation: () => turnTo, kind: k };
+      ghost = { b, r: types[k][0], i: art(shooter(), b) };
       wound = true;
       launch(x, z, p, a, tilt);
       wound = false;
@@ -2831,7 +2862,9 @@ function onAirStart() {
   board();
   $("p").textContent = match.canal.tito
     ? onAirNote(match)
-    : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+    : state.canal.tour.again === state.canal.tour.at
+      ? "Revancha · abres tú"
+      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
   say("start");
 }
 // The end of a show, already settled in the save.
@@ -2869,7 +2902,7 @@ function aired(m, outcome, quit = false) {
       quit ? "Te rendiste" : "Perdiste",
       score +
         quote +
-        "<small>Te queda una revancha en esta programación: la misma pila y el mismo volado.</small>",
+        "<small>Te queda una revancha en esta programación: la misma pila, y esta vez abres tú.</small>",
       [
         ["Revancha", bumper, "gold"],
         ["Salir · tu programación se guarda", home, "small"],

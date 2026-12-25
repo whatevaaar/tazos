@@ -12,6 +12,19 @@ export const SHOTS = 12;
 // A flip earns another shot, but never more than RUN in a row: under the
 // shared limit, one streak must not eat the other side's turns.
 export const RUN = 3;
+// Lenticular on the table: how far take B has slid over take A, in LENS
+// steps, from the tazo's real tilt. Flat shows take A; from FLAT on, take B
+// comes in stripe by stripe and is whole at SHARP, about twenty degrees of
+// edge: in flight, on its edge or leaning on the pile.
+export const LENS = 8;
+const FLAT = 0.08,
+  SHARP = 0.34;
+export function lens({ x, y, z, w }) {
+  // World up in the tazo's own frame: its sideways part is the tilt.
+  const sin = Math.hypot(2 * (x * y + w * z), 2 * (y * z - w * x)),
+    k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
+  return Math.round(Math.max(0, Math.min(1, k)) * LENS);
+}
 // Tito: three mangas of three shots a side.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
@@ -245,14 +258,16 @@ export function pile(seed, n) {
   }));
 }
 const seedOf = (t) => (t.seed + 7919 * (t.at + 1)) | 0;
-// The episode on now, as a match. A revancha rebuilds exactly this.
+// The episode on now, as a match. A revancha rebuilds the same pile, but you
+// open it: replaying the rival's lead shot for shot would be a rerun.
 export function episode(t) {
   const ep = t.eps[t.at],
     show = shows[ep],
     seed = seedOf(t),
     box = { s: seed ^ 0x5bd1e995 },
+    coin = draw(box),
     // Tito always lets you open; the rest is a volado.
-    first = ep === "tito" ? 0 : draw(box) < 0.5 ? 0 : 1;
+    first = ep === "tito" || t.again === t.at ? 0 : coin < 0.5 ? 0 : 1;
   return {
     real: false,
     table: dress(ep, seed),
@@ -618,6 +633,8 @@ export function lose(s) {
     t = c.tour;
   if (t?.rematch) {
     t.rematch = false;
+    // The show the revancha is for: there, you open.
+    t.again = t.at;
     return "rematch";
   }
   c.tour = null;
