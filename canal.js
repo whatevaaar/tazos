@@ -118,10 +118,10 @@ export const shows = {
     id: 50,
     hour: "08:00",
     name: "Chicas del Apocalipsis",
-    host: "Lola",
+    host: "Itzel",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada ronda manda otra chica, con poder para los dos: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
     style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -634,9 +634,11 @@ export function tally(m) {
 // tag: the short rule for the HUD chip, which fits one line at 390 px
 // (fase 67). lines: what each one says in her own voice; the show's lines
 // cover the rest (fase 67: Vicky and Nina shared the same miss).
+// Itzel was Lola until the street rival's name clashed (playtest): no girl
+// shares a name or an initial with a rival or a host.
 export const girls = [
   {
-    name: "Lola",
+    name: "Itzel",
     note: "gravedad al 75 %",
     tag: "gravedad 75 %",
     lines: {
