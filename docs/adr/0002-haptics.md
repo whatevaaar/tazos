@@ -28,6 +28,9 @@ Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
   en la aplicación efectiva, sin datos hápticos en el snapshot. El lenticular
   solo produce señal al cruzar el umbral al arrastrar en vitrina (histéresis);
   no al renderizar el tablero o una animación automática.
+- Tras fases 62–65: la Dinamita vibra una vez al estallar la mecha; el rebote
+  de Rocco, al contar; Relámpago, con el turno de regalo; cada manga de Tito
+  que cierra reutiliza victoria/derrota/empate. Sin patrones nuevos.
 - Resultados diferidos conservan la supresión del replay. El ajuste de menús
   controla selección/inspección, no las recompensas físicas o el combate.
   El driver web recibe pulsos cortos (duración aproximada, sin amplitud).

@@ -1,11 +1,11 @@
 // Balance harness: plays thousands of shots on the real physics and fails
 // when the game stops rewarding skill. `npm run balance`.
-import { lab, normal, ready, types, AIR } from "./physics.js";
+import { lab, normal, ready, types, AIR, WALL } from "./physics.js";
 import { still } from "./flight.js";
 import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
 import { grip, REST_Y } from "./gesture.js";
-import { shows, SHOTS, RUN } from "./canal.js";
+import { shows, SIDE, RUN } from "./canal.js";
 
 await ready;
 let seed = 20261223;
@@ -158,35 +158,51 @@ for (const ep in shows) {
   };
   kinds["tv:" + ep] = 0;
 }
-// A Canal 99 episode in its plain form: a pile of nine, twelve shots between
-// the two, a flip earns another shot up to RUN, an empty table is refilled.
-// Ties count half. Returns how often `a` wins.
+// A Canal 99 episode in its plain form: a pile of nine, SIDE turns a side,
+// alternated; a flip earns a free shot, up to RUN in a row; an empty table
+// ends it, as in the game. Ties count half. Returns how often `a` wins, how
+// often whoever opened won (the volado's weight), and how often the match
+// was settled before its last shot (the game closes it there).
 export function onAir(a, b, games = 40) {
-  let wins = 0;
+  let wins = 0,
+    opener = 0,
+    early = 0;
   for (let i = 0; i < games; i++) {
-    let g = lab(9, Array(9).fill(0));
-    const won = [0, 0];
-    let turn = i % 2,
-      run = 0;
-    for (let n = 0; n < SHOTS; n++) {
-      const who = turn ? b : a,
-        k = fire(g, kinds[who], players[who](g)).flips;
-      g.corral();
-      won[turn] += k;
-      if (!g.pieces.length) {
-        g.w.free();
-        g = lab(9, Array(9).fill(0));
+    const g = lab(9, Array(9).fill(0)),
+      won = [0, 0],
+      turns = [0, 0],
+      first = i % 2;
+    let turn = first,
+      settled = false;
+    while (g.pieces.length && turns[turn] < SIDE) {
+      turns[turn]++;
+      const who = turn ? b : a;
+      for (let run = 0; run < RUN && g.pieces.length; run++) {
+        const k = fire(g, kinds[who], players[who](g)).flips;
+        g.corral();
+        won[turn] += k;
+        if (!k) break;
       }
-      run = k ? run + 1 : 0;
-      if (!k || run >= RUN) {
-        turn = 1 - turn;
-        run = 0;
-      }
+      turn = 1 - turn;
+      if (turns[turn] >= SIDE) turn = 1 - turn;
+      // Unreachable: the trailing side could not even tie with every tazo
+      // left, or has no turn left.
+      const reach = (s) => (turns[s] < SIDE ? g.pieces.length : 0);
+      if (
+        !settled &&
+        g.pieces.length &&
+        turns[turn] < SIDE &&
+        (won[0] + reach(0) < won[1] || won[1] + reach(1) < won[0])
+      )
+        settled = true;
     }
     g.w.free();
-    wins += won[0] > won[1] ? 1 : won[0] === won[1] ? 0.5 : 0;
+    early += settled ? 1 : 0;
+    const share = won[0] > won[1] ? 1 : won[0] === won[1] ? 0.5 : 0;
+    wins += share;
+    opener += first ? 1 - share : share;
   }
-  return wins / games;
+  return { rate: wins / games, opener: opener / games, early: early / games };
 }
 // Full matches: turn passes on a miss, as in the game.
 // regroup: after that many dry shots in a row the leftovers go back into a
@@ -374,6 +390,69 @@ export function launcherClip(games = 30) {
   }
   return bad / shots;
 }
+// Rocco's bank shot (fase 65): aimed at the far wall's label behind the
+// pile, as the default camera shows it, the finger off by `off` world units
+// (one unit is ~62 px at 390×844). Returns how often it banks, how often a
+// bank flips (each flip counts double) and the points per shot.
+const banker = {
+  novato: { off: [1, 0.8], power: [0.3, 1], tilt: [0.14, 1.24] },
+  aprendiz: { off: [0.5, 0.5], power: [0.4, 0.9], tilt: [0.3, 1.1] },
+  experto: { off: [0.25, 0.25], power: [0.58, 0.72], tilt: [0.6, 0.9] },
+};
+export function bank(who, shots = 80, direct = false) {
+  const st = banker[who];
+  let banks = 0,
+    hits = 0,
+    pts = 0;
+  for (let i = 0; i < shots; i++) {
+    const g = lab(7, Array(7).fill(0), null, undefined, true),
+      p = mix(st.power),
+      aim = direct
+        ? players[who](g)
+        : [
+            ...scatter(
+              (rand() - 0.5) * 2 * st.off[0],
+              -WALL + (rand() - 0.5) * 2 * st.off[1],
+              p,
+              rand,
+            ),
+            p,
+            0,
+            mix(st.tilt),
+          ],
+      b = g.shoot(0, ...aim);
+    let banked = false,
+      touched = false,
+      el = 0,
+      fl = 0;
+    for (;;) {
+      g.advance();
+      for (const s of g.sides)
+        g.w.contactPair(s, b.collider(0), (f) => {
+          if (f.numSolverContacts() && !touched) banked = true;
+        });
+      for (const d of g.pieces)
+        g.w.contactPair(d.collider(0), b.collider(0), (f) => {
+          if (f.numSolverContacts()) touched = true;
+        });
+      el += 1 / 240;
+      fl += 1 / 240;
+      if (el > 0.42 && b.isEnabled() && still(b)) {
+        b.setEnabled(false);
+        el = 0;
+        continue;
+      }
+      if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 10)
+        break;
+    }
+    const flips = g.pieces.filter((d) => normal(d) < 0).length;
+    g.w.free();
+    if (banked) banks++;
+    if (flips && (banked || direct)) hits++;
+    pts += flips * (banked ? 2 : 1);
+  }
+  return { bank: banks / shots, hit: hits / shots, pts: pts / shots };
+}
 // Gates. Each names the audit finding it guards.
 export const gates = [
   [
@@ -498,15 +577,57 @@ if (
   );
   // Canal 99: five episodes in a row, one revancha each. Every host was a
   // wall for the aprendiz (Tito won 94%); now each one is a fight.
+  // Fase 62: six turns a side, a streak's shots free. Whoever opens must
+  // not take the match with the volado.
   const tv = Object.keys(shows).map((ep) => [
       ep,
       onAir("aprendiz", "tv:" + ep, 60),
     ]),
-    avg = tv.reduce((a, [, v]) => a + v, 0) / tv.length;
+    mean = (f) => tv.reduce((a, [, v]) => a + f(v), 0) / tv.length,
+    avg = mean((v) => v.rate);
   check(
     "Canal 99: el aprendiz le pelea a cada programa",
-    tv.every(([, v]) => v >= 0.33) && avg >= 0.45,
-    tv.map(([ep, v]) => ep + " " + pct(v)).join(" · "),
+    tv.every(([, v]) => v.rate >= 0.33) && avg >= 0.45,
+    tv.map(([ep, v]) => ep + " " + pct(v.rate)).join(" · ") +
+      " · promedio " +
+      pct(avg),
+  );
+  check(
+    "Canal 99: el volado no decide el programa",
+    mean((v) => v.opener) <= 0.6,
+    "quien abre gana " +
+      pct(mean((v) => v.opener)) +
+      " · se cierra antes del último tiro en " +
+      pct(mean((v) => v.early)),
+  );
+  // Fase 65: Rocco's bank shot could not be made (0 flips: the read looked
+  // for a tazo under the aim point, on the wall). It must be within a
+  // player's reach, pay off with skill and not be the blind default.
+  const banks = Object.fromEntries(
+      Object.keys(banker).map((who) => [who, bank(who)]),
+    ),
+    straight = bank("novato", 80, true);
+  check(
+    "Canal 99: el rebote de Rocco se logra desde la cámara por defecto",
+    banks.aprendiz.hit >= 0.15 &&
+      banks.experto.hit >= 0.5 &&
+      banks.novato.pts <= straight.pts * 1.3 + 0.05,
+    Object.entries(banks)
+      .map(
+        ([who, v]) =>
+          who +
+          " rebota " +
+          pct(v.bank) +
+          ", voltea " +
+          pct(v.hit) +
+          " (" +
+          v.pts.toFixed(2) +
+          " pts/tiro)",
+      )
+      .join(" · ") +
+      " · novato directo " +
+      straight.pts.toFixed(2) +
+      " pts/tiro",
   );
   for (const who in rivals)
     console.log(

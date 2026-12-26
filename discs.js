@@ -1,6 +1,6 @@
 import * as T from "three";
 import { rotateFace, turn, CY } from "./camera.js";
-import { finish, finishes, surface } from "./finishes.js";
+import { finish, finishes, surface, edge } from "./finishes.js";
 
 import { atlas, rows } from "./materials.js";
 import { columns, count } from "./masks.js";
@@ -93,7 +93,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
       key = i - (i % 1000) + (i % 100);
-    disc.material[0].color.set(finishes[style].side);
+    disc.material[0].color.set(edge(i, finishes[style].side));
     face(
       disc.material[1],
       artwork(key),
