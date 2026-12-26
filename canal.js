@@ -76,7 +76,7 @@ export const shows = {
     name: "Súper Pancho",
     host: "Pancho",
     quote: "¡Yo me encargo!",
-    rule: "Pancho siempre tira con todo: desparrama la torre y deja tazos sueltos. Tú escoges: la torre, que de un golpe al borde puede darte dos, o un suelto, que está solo y sin nada encima.",
+    rule: "Pancho siempre tira con todo: la torre sale volando por toda la mesa.",
     discs: 9,
     // Full power, wild aim: the scatter comes from the throw, not from luck.
     style: { aim: 1.25, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
@@ -100,7 +100,7 @@ export const shows = {
     // They share the score and take turns, even when the side repeats.
     hosts: ["Mugre", "Pelusa"],
     quote: "¡Era mi turno, animal!",
-    rule: "Dos torres. Mugre y Pelusa se turnan y cada uno va por los de su torre: déjale al que sigue el tiro incómodo.",
+    rule: "Dos torres, una para cada quien. Mugre y Pelusa se turnan cada tiro… y se pelean por él.",
     discs: 8,
     style: { aim: 1.15, power: [0.55, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -121,7 +121,7 @@ export const shows = {
     host: "Lola",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada ronda (un turno tuyo y uno de ellas) cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro. Cada una sale dos veces.",
+    rule: "Cada ronda manda otra chica, con poder para los dos: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
     style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -142,7 +142,7 @@ export const shows = {
     name: "Capitán Mandíbula",
     host: "Mandíbula",
     quote: "¡A morder el pavimento!",
-    rule: "Tres tazos traen escudo de acero (aro plateado con remaches). El primer golpe directo lo estrella y ese tazo no cuenta en ese tiro; ya estrellado, cuenta como cualquiera.",
+    rule: "Tres tazos traen escudo de acero: el primer golpe solo lo estrella. Ya estrellado, cuenta como cualquiera.",
     discs: 7,
     shields: 3,
     style: { aim: 1.2, power: [0.7, 0.9], tilt: [0.4, 0.9] },
@@ -162,14 +162,14 @@ export const shows = {
     hour: "09:00",
     name: "Rocco de Barrio Bestial",
     host: "Rocco",
-    quote: "¿Un tiro normal? Qué oso, carnal.",
-    rule: "Hay dos paredes. Tira a la del fondo, detrás de la torre: si tu lanzador rebota en ella antes de tocar un tazo, regresa contra la torre y lo que voltees vale doble.",
+    quote: "¡Aquí se rueda con estilo, carnal!",
+    rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar un tazo, lo que voltees vale doble.",
     discs: 7,
     walls: true,
     style: { aim: 1.15, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
-      start: ["¿Un tiro normal? Qué oso, carnal.", "¡A rodar!"],
-      throw: ["¡Kickflip!", "¡Desde la pared, carnal!"],
+      start: ["¡Aquí se rueda con estilo, carnal!", "¡A rodar!"],
+      throw: ["¡Kickflip!", "¡Ollie, carnal!"],
       capture: ["¡Rifado!", "¡Eso es estilo!"],
       miss: ["Se me fue la tabla.", "Le faltó flow."],
       yours: ["Nada mal, morro.", "¡Ese tiro tiene barrio!"],
@@ -184,7 +184,7 @@ export const shows = {
     name: "Profesor Desastre",
     host: "Profesor",
     quote: "¡Estadísticamente insignificante!",
-    rule: "Cada ronda (un turno de cada lado) marca un tazo de arriba con la diana naranja. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto. Voltéalo antes o déjalo crecer.",
+    rule: "Cada ronda, el duplicador marca un tazo con la diana. Si sigue en la mesa al cerrar la ronda, sale una copia que también cuenta.",
     discs: 7,
     copies: 3,
     style: { aim: 1.15, power: [0.55, 0.75], tilt: [0.5, 0.95] },
@@ -205,7 +205,7 @@ export const shows = {
     name: "Ultra Gallo Z",
     host: "Gallo",
     quote: "¡Todavía me queda el 97 % de mi poder!",
-    rule: "En vez de tirar puedes cargar ⚡ (gasta ese tiro; hasta ⚡ 2/2). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando. Solo se puede si te queda un tiro para soltarla.",
+    rule: "En vez de tirar puedes cargar ⚡, hasta dos veces. Tu siguiente tiro suelta la carga y los tazos cercanos salen volando.",
     discs: 7,
     style: { aim: 0.85, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
@@ -226,7 +226,7 @@ export const shows = {
     name: "El Show de Tito",
     host: "Tito",
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
-    rule: "Al mejor de tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
+    rule: "Al mejor de tres mangas, tres tiros por lado y sin repetir. En la primera, Tito copia tu último tiro.",
     discs: 7,
     style: { aim: 0.7, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
@@ -314,7 +314,8 @@ export function tune(
 }
 // A show's side in words: the team on team shows, otherwise the host.
 export const team = (ep) => shows[ep].team ?? shows[ep].host;
-// How every show is won, for the cortinilla: the format, not the twist.
+// How every show is won: the format, not the twist. Fase 68: said on the
+// account's first cortinilla only, and always in the pause.
 export function format(ep) {
   if (ep === "tito")
     return (

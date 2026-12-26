@@ -101,18 +101,9 @@ try {
 
   await page.screenshot({ path: "start.png" });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
-  await page.locator("#mute").tap();
-  await page.waitForFunction(
-    () => document.querySelector("#mute").textContent === "OFF",
-    null,
-    { timeout: 4000 },
-  );
-  await page.locator("#mute").tap();
-  await page.waitForFunction(
-    () => document.querySelector("#mute").textContent === "SFX",
-    null,
-    { timeout: 4000 },
-  );
+  // Fase 68: sound lives in the menus (Ajustes, the pause), not over the
+  // table; the street keeps its full read of the shot.
+  assert.equal(await page.locator("#mute").count(), 0, "sin SFX en la mesa");
   for (const label of ["Plástico", "Jumbo", "Metálico"]) {
     await page.getByLabel("Reiniciar torre").tap();
     await page.getByText(label).tap();
@@ -506,8 +497,9 @@ try {
     guide,
   );
   assert.equal(await page.locator("section h1").innerText(), "Súper Pancho");
-  // The cortinilla says how a show is won, not only its twist.
+  // The account's first cortinilla says how a show is won, once (fase 68).
   assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
+  assert.equal((await read()).canal.told, true);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   const ep = (await read()).active;
@@ -522,15 +514,13 @@ try {
   );
   // Whose turn it is has its own place, where the corner logo was.
   assert.ok(await page.locator("header b").isHidden());
+  // Fase 68: the sign never names the rival; the score does, once.
   assert.match(
     await page.locator("#turno").innerText(),
-    /^(TU TURNO|TURNO DE PANCHO)$/i,
+    /^(TU TURNO|SU TURNO)$/i,
   );
-  // Help on demand: the format and the rule, closed again with one tap.
-  await page.locator("#help").tap();
-  assert.match(await page.locator("#tip").innerText(), /Gana quien voltee más/);
-  await page.locator("#help").tap();
-  assert.ok(await page.locator("#tip").isHidden());
+  // No «?» and no SFX chip over the table: both live in the pause.
+  assert.equal(await page.locator("#help, #tip, #mute").count(), 0);
   // You open this one (seeded above): the pause is open right away.
   assert.equal(ep.turn, 0);
   await page.waitForFunction(
@@ -538,11 +528,60 @@ try {
     null,
     { timeout: 15000 },
   );
+  // Fase 68: one datum, one place. On the table the rival is named once
+  // (in the score): not by the sign, the piles, the chip or the bubble;
+  // and the line below says nothing while nothing happened.
+  const onTable = () =>
+    page.evaluate(() => {
+      const seen = (el) =>
+        el.getClientRects().length &&
+        getComputedStyle(el).visibility !== "hidden" &&
+        !el.closest("[hidden], section");
+      return [...document.querySelectorAll("main *")]
+        .filter((el) => seen(el) && !el.children.length)
+        .map((el) => el.textContent.trim())
+        .filter(Boolean);
+    });
+  const hud = await onTable();
+  assert.equal(
+    hud.filter((t) => /pancho/i.test(t)).length,
+    1,
+    "Pancho una sola vez en la mesa: " + JSON.stringify(hud),
+  );
+  // A notice («Volado · empiezas tú») goes away by itself.
+  await page.waitForFunction(
+    () => document.querySelector("p").textContent === "",
+    null,
+    { timeout: 6000 },
+  );
+  // The pause is the help: the show's rule and how it is won, and sound.
+  await page.locator("#home").tap();
+  assert.match(await page.locator(".regla").innerText(), /con todo/);
+  assert.match(
+    await page.locator(".regla").innerText(),
+    /Gana quien voltee más/,
+  );
+  await tap("Sonido: sí");
+  assert.equal((await read()).quiet, true);
+  await tap("Sonido: no");
+  assert.equal((await read()).quiet, false);
+  await tap("Continuar");
   const owned = (await read()).bag.length;
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.getByText("Te rendiste").waitFor();
+  // The Revancha button is the offer: no line explains the revancha.
+  assert.doesNotMatch(
+    await page.locator("section").innerText(),
+    /tiene revancha/,
+  );
   await tap("Revancha");
+  // Fase 68: the format was told once; this cortinilla only has the rule.
+  assert.doesNotMatch(
+    await page.locator(".regla").innerText(),
+    /tiros por lado/,
+  );
+  assert.match(await page.locator(".regla").innerText(), /con todo/);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   // The revancha is the same pile, and you open it.
@@ -577,6 +616,8 @@ try {
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.getByText("Se cortó la señal").waitFor();
+  // Fase 68: the cut signal speaks for itself.
+  assert.doesNotMatch(await page.locator("section").innerText(), /derrotas/);
   assert.equal((await read()).canal.tour, null);
   assert.equal((await read()).bag.length, owned);
   // Commercials: after a win before Tito, two sponsors; the one you keep
@@ -647,6 +688,10 @@ try {
   await page.reload();
   await page.getByText(/^Cargar ⚡/).tap();
   assert.equal((await read()).active.canal.charge[0], 1);
+  // Fase 68: the charge shows once, by your score; no chip, no read line.
+  assert.match(await page.locator("output").innerText(), /TÚ 0 ⚡1\/2/);
+  assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
+  assert.equal(await page.locator("#read").innerText(), "");
   assert.ok(
     await page.evaluate(() =>
       window.hapticCalls.some(
@@ -693,7 +738,7 @@ try {
   }, tied());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("p").textContent),
+    () => /Tu turno/.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -709,7 +754,7 @@ try {
     { timeout: 30000 },
   );
   await page.waitForFunction(
-    () => /Desempate/.test(document.querySelector("p").textContent),
+    () => /Desempate · tú/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 10000 },
   );
@@ -727,7 +772,7 @@ try {
   }, settled());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("p").textContent),
+    () => /Tu turno/.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );

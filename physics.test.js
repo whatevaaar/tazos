@@ -2436,3 +2436,13 @@ test("Fase 67: Lola, Vicky y Nina hablan cada una con su voz", () => {
   // Each girl has a short tag for the rule chip.
   assert.ok(tv.girls.every((g) => g.tag && g.tag.length <= 16));
 });
+
+test("Fase 68: las reglas de la cortinilla son cortas, sin formato ni tácticas", () => {
+  for (const [ep, s] of Object.entries(tv.shows)) {
+    // The format (six shots, streaks, most flips) is told once, apart.
+    assert.doesNotMatch(s.rule, /Gana quien|seguidos/, ep);
+    // The rule says what the show does, never what you should do about it.
+    assert.doesNotMatch(s.rule, /déjale|Voltéalo|Tú escoges|Tira a la/i, ep);
+    assert.ok(s.rule.length <= 140, ep + ": " + s.rule.length);
+  }
+});
