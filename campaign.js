@@ -6,8 +6,9 @@
 // What is real: the physics (lab, the same impulses and reads), every rule
 // (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
 // pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,
-// Profesor's marks and copies, Tito's mangas and his mirrored copy) and the
-// host throws (tv.hostThrow on the schedule's own seed). What is modelled:
+// Profesor's marks and copies, Tito's mangas with the rules of the Saturday
+// and his metal launcher) and the host throws (tv.hostThrow on the
+// schedule's own seed). What is modelled:
 // the player's hand (the same novato / aprendiz / experto as balance.js) and
 // the player's choices (below). The camera is fixed (yaw 0): the player
 // throws from +z, the hosts from -z, as in balance.js.
@@ -102,8 +103,7 @@ function uncovered(g) {
 export function play(t, opts) {
   const { who, r, policy = choices[who], camera } = opts,
     hand = hands[who],
-    m = tv.episode(t),
-    walls = !!tv.shows[m.canal.ep].walls;
+    m = tv.episode(t);
   let g,
     shot = null;
   const fb = (event, q, k, at) => {
@@ -133,7 +133,8 @@ export function play(t, opts) {
       m.table.map((d) => d.k),
       fb,
       m.positions ? undefined : tv.spots(m),
-      walls,
+      // Rocco's walls: his show, or his manga of Tito's (fase 69).
+      tv.walled(m),
     );
     m.positions?.forEach(({ p, q }, i) => {
       const b = g.pieces[i];
@@ -153,6 +154,8 @@ export function play(t, opts) {
     charged: 0,
     adFlips: null,
     flips: [0, 0],
+    // Tito's mangas as they closed: the rule and whether you took it.
+    mangas: [],
   };
   for (let guard = 0; guard < 400; guard++) {
     // turnReady
@@ -188,11 +191,11 @@ export function play(t, opts) {
       plan = tv.hostThrow(m, pts, 0);
     } else {
       let target = top(pts);
-      if (policy.mark && m.canal.ep === "profesor") {
+      if (policy.mark && tv.rule(m) === "profesor") {
         const i = m.table.findIndex((d) => d.mark);
         if (i >= 0 && uncovered(g).includes(i)) target = pts[i];
       }
-      const bank = policy.bank && m.canal.ep === "rocco" && !m.canal.duel,
+      const bank = policy.bank && tv.rule(m) === "rocco" && !m.canal.duel,
         st = bank ? hand.bank : hand,
         p = mix(st.power, r),
         [x, z] = bank
@@ -218,7 +221,13 @@ export function play(t, opts) {
     }
     stats.shots[thrower]++;
     g.w.gravity = { x: 0, y: -70 * tv.gravity(m), z: 0 };
-    shot = g.shoot(0, ...plan, undefined, blastAd);
+    // The host's own launcher: Tito's is metal (fase 69).
+    shot = g.shoot(
+      thrower ? tv.host(m).launcher.k : 0,
+      ...plan,
+      undefined,
+      blastAd,
+    );
     let el = 0,
       fl = 0;
     for (;;) {
@@ -269,8 +278,17 @@ export function play(t, opts) {
       build();
       continue;
     }
-    const next = tv.resolve(m, thrower, n, uncovered(g));
+    const was = m.canal.tito && {
+        manga: m.canal.tito.manga,
+        mine: m.canal.tito.mangas[0],
+        his: m.canal.tito.mangas[1],
+        rule: tv.rule(m),
+      },
+      next = tv.resolve(m, thrower, n, uncovered(g));
     if (m.canal.gift) stats.fired = true;
+    const tito = m.canal.tito;
+    if (was && tito.mangas[0] + tito.mangas[1] > was.mine + was.his)
+      stats.mangas.push({ rule: was.rule, won: tito.mangas[0] > was.mine });
     if (next === "go" && m.canal.spawn) {
       const at = g.pieces.map((b) => b.translation()),
         p = tv.room(m, at, types[m.canal.spawn.k][0], RING);
@@ -329,7 +347,14 @@ export function saturday(s, who, seed, opts = {}) {
       m = play(t, { who, r, tour: opts.noAds ? null : t });
     tv.unspent(s, m);
     const won = m.canal.winner === 0;
-    log.push({ ep, again, won, ad: m.stats.ad, fired: m.stats.fired });
+    log.push({
+      ep,
+      again,
+      won,
+      ad: m.stats.ad,
+      fired: m.stats.fired,
+      mangas: m.stats.mangas,
+    });
     if (!won) {
       if (tv.lose(s) === "off") return { done: false, log, eps: t.eps };
       continue;
@@ -706,6 +731,30 @@ async function report(argv) {
           }).join(" | ") +
           " |",
       );
+    // Fase 69: Tito's review of the Saturday, manga by manga.
+    const rules = Object.keys(tv.repaso);
+    console.log(
+      "\nTito, repaso del sábado (mangas ganadas por regla):\n\n| regla | " +
+        PROFILES.join(" | ") +
+        " |\n|---|" +
+        PROFILES.map(() => "---|").join(""),
+    );
+    for (const rule of rules)
+      console.log(
+        `| ${rule} | ` +
+          PROFILES.map((who) => {
+            const list = res
+              .filter((_, i) => jobs[i].who === who)
+              .flatMap((a) => a.runs)
+              .flatMap((r) => r.log)
+              .flatMap((e) => e.mangas ?? [])
+              .filter((x) => x.rule === rule);
+            return list.length
+              ? `${pct(list.filter((x) => x.won).length / list.length)} (n=${list.length})`
+              : "—";
+          }).join(" | ") +
+          " |",
+      );
     // Prizes: from the shows played, all eight reachable.
     const prizes = res.flatMap((a) => a.runs.filter((r) => r.done));
     const outside = prizes.filter(
@@ -839,6 +888,10 @@ export async function slice({ accounts = 12, each = 6 } = {}) {
           return k?.[1] ? k[0] / k[1] : 0.5;
         };
       out.eight = collect(odds, 400);
+      // Fase 69: how often the aprendiz beats each show at the first try.
+      out.first = Object.fromEntries(
+        Object.entries(by).map(([ep, o]) => [ep, o.first[0] / o.first[1]]),
+      );
     }
   }
   out.cam = await camera(6);

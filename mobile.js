@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members, finish4, names } from "./collection.js";
-import { episode, lineup, SIDE, shows } from "./canal.js";
+import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
 // to a minute for "Tu turno" when the volado gave Pancho the first throw,
 // and his streak could even close the show first. Seeded, not lucky.
@@ -202,10 +202,13 @@ try {
   await page.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
   await page.locator("#home").click();
   assert.deepEqual(errors, [], "abrir el inicio desde práctica");
-  await page.locator(".channel button").waitFor({ timeout: 5000 }).catch(async (error) => {
-    console.log(errors, page.url(), await page.locator("body").innerText());
-    throw error;
-  });
+  await page
+    .locator(".channel button")
+    .waitFor({ timeout: 5000 })
+    .catch(async (error) => {
+      console.log(errors, page.url(), await page.locator("body").innerText());
+      throw error;
+    });
   await page.locator(".gear").tap();
   await page.getByText("Vibración: normal", { exact: true }).tap();
   await page.getByText("Vibración: intensa", { exact: true }).tap();
@@ -268,9 +271,17 @@ try {
   await tap("Logros");
   assert.equal(await page.locator(".feat").count(), 21);
   assert.equal(await page.locator("[data-ed]:disabled").count(), 4);
-  assert.ok(await page.locator(".masteries").evaluate(el =>
-    el.getBoundingClientRect().top >= document.querySelector("section h1").getBoundingClientRect().bottom - 12 &&
-    el.scrollHeight > el.clientHeight));
+  assert.ok(
+    await page
+      .locator(".masteries")
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().top >=
+            document.querySelector("section h1").getBoundingClientRect()
+              .bottom -
+              12 && el.scrollHeight > el.clientHeight,
+      ),
+  );
   await tap("Menú principal");
   await page.locator(".dock .ready").tap();
   assert.equal((await read()).bag.length, 11);
@@ -345,7 +356,10 @@ try {
   const bag = (await read()).bag,
     newest = bag.at(-1),
     f = family(newest.id);
-  assert.equal(await page.locator("#grid button").count(), new Set(bag.map(d => d.id)).size);
+  assert.equal(
+    await page.locator("#grid button").count(),
+    new Set(bag.map((d) => d.id)).size,
+  );
   assert.equal(await page.locator("#grid .missing").count(), 0);
   assert.ok(await page.locator("#grid .new-copy").count());
   await page.locator('[data-view="1"]').tap();
@@ -370,8 +384,14 @@ try {
   await page.screenshot({ path: "inspeccion.png" });
   await tap("Lanzar con este");
   await tap("Volver al álbum");
-  assert.equal(await page.locator('[data-key="kind"]').inputValue(), String(finish4(newest)));
-  assert.equal(await page.locator('[data-key="group"]').inputValue(), String(f));
+  assert.equal(
+    await page.locator('[data-key="kind"]').inputValue(),
+    String(finish4(newest)),
+  );
+  assert.equal(
+    await page.locator('[data-key="group"]').inputValue(),
+    String(f),
+  );
   const chosen = await read();
   assert.ok(chosen.albumSeen.includes(newest.uid));
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
@@ -792,16 +812,25 @@ try {
   const firstShot = episode(labTour);
   firstShot.turn = 0;
   firstShot.pending = {
-    kind: 0, x: 0.625, z: 0, p: 0.9, angle: 0, tilt: 0.8, yaw: 0,
+    kind: 0,
+    x: 0.625,
+    z: 0,
+    p: 0.9,
+    angle: 0,
+    tilt: 0.8,
+    yaw: 0,
     pos: { x: 0, y: 12, z: 15 },
     rot: { x: 0, y: 0, z: 0, w: 1 },
   };
-  await page.evaluate(({ tour, active }) => {
-    const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = tour;
-    s.active = active;
-    localStorage.setItem("tazos.v1", JSON.stringify(s));
-  }, { tour: labTour, active: firstShot });
+  await page.evaluate(
+    ({ tour, active }) => {
+      const s = JSON.parse(localStorage.getItem("tazos.v1"));
+      s.canal.tour = tour;
+      s.active = active;
+      localStorage.setItem("tazos.v1", JSON.stringify(s));
+    },
+    { tour: labTour, active: firstShot },
+  );
   await page.reload();
   await page.waitForFunction(() => {
     const m = JSON.parse(localStorage.getItem("tazos.v1")).active;
@@ -930,6 +959,164 @@ try {
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.waitForTimeout(400);
+  // Fase 69: El Show de Tito is the review of your Saturday. The cortinilla
+  // is a live show with the three mangas of this schedule; each manga opens
+  // with its card; the audience reacts to each shot; leaving for later and
+  // coming back keeps the review; a match saved before the phase gets one.
+  {
+    const eps = ["pancho", "chicas", "rocco", "gallo", "tito"],
+      review = { id: 94, seed: 31, eps, at: 4, seen: 4 },
+      rules = plan(review);
+    await page.evaluate((t) => {
+      const s = JSON.parse(localStorage.getItem("tazos.v1"));
+      s.canal.tour = t;
+      s.canal.parked = null;
+      s.active = null;
+      localStorage.setItem("tazos.v1", JSON.stringify(s));
+    }, review);
+    await page.reload();
+    await tap("Jugar");
+    await tap("Canal 99");
+    await tap("Seguir viendo");
+    await page.getByText("¡Que empiece el show!").waitFor();
+    assert.ok(
+      await page.locator("section.envivo").isVisible(),
+      "la cortinilla de Tito es un show en vivo",
+    );
+    assert.deepEqual(
+      await page
+        .locator(".repaso li span")
+        .evaluateAll((li) => li.map((e) => e.firstChild.textContent)),
+      rules.map((r) => repaso[r].name),
+    );
+    assert.match(await page.locator("section").innerText(), /EN VIVO/i);
+    await page.screenshot({ path: "tito-show.png" });
+    await tap("¡Que empiece el show!");
+    await page.waitForSelector("#flash.manga:not([hidden])");
+    assert.match(await page.locator("#flash").innerText(), /MANGA 1/i);
+    assert.match(
+      await page.locator("#flash").innerText(),
+      new RegExp(repaso[rules[0]].name, "i"),
+    );
+    assert.ok(await page.locator("#tv.tito").isVisible(), "set de estudio");
+    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    await page.waitForFunction(
+      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      null,
+      { timeout: 15000 },
+    );
+    await touch("touchStart", vw / 2, vh * 0.74);
+    await touch("touchMove", vw / 2, vh * 0.6);
+    await touch("touchMove", vw / 2, vh * 0.42);
+    await touch("touchEnd");
+    await page.waitForSelector("#rating:not([hidden])", { timeout: 30000 });
+    // The audience has no number: the score is the score.
+    assert.doesNotMatch(await page.locator("#rating").innerText(), /\d/);
+    await page.screenshot({ path: "tito-publico.png" });
+    // Salir y seguir después keeps the review as it stood.
+    await page.waitForFunction(
+      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      null,
+      { timeout: 30000 },
+    );
+    await page.waitForFunction(
+      () => !document.querySelector("section:not([hidden])"),
+    );
+    await page.locator("#home").tap();
+    assert.equal(await page.locator(".repaso li").count(), 3);
+    assert.equal(await page.locator(".repaso .now").count(), 1);
+    await tap("Salir y seguir después");
+    assert.deepEqual((await read()).canal.parked.canal.tito.plan, rules);
+    await page.reload();
+    await tap("Jugar");
+    await tap("Canal 99");
+    await page.waitForSelector("footer[hidden]", { state: "attached" });
+    assert.match(await page.locator("p").innerText(), /De vuelta en El Show/);
+    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    // A Tito match saved before fase 69 (no review) gets this one.
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("tazos.v1"));
+      delete s.active.canal.tito.plan;
+      localStorage.setItem("tazos.v1", JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForFunction(
+      () =>
+        JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.tito?.plan
+          ?.length === 3,
+      null,
+      { timeout: 30000 },
+    );
+    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    // Fin de transmisión: the tube closes in from the edges a bit more
+    // between shots, never over the tower in the middle nor your hand.
+    const fin = (shots) => {
+      const m = episode(review);
+      m.turn = 0;
+      Object.assign(m.canal.tito, {
+        manga: 2,
+        shots,
+        pts: [0, 0],
+        mangas: [1, 1],
+      });
+      return m;
+    };
+    const frame = () =>
+      page.evaluate(() => {
+        const el = document.querySelector("#tv"),
+          v = (k) => parseFloat(el.style.getPropertyValue(k)) || 0;
+        return {
+          fin: el.classList.contains("fin"),
+          l: v("--l"),
+          r: v("--r"),
+          t: v("--t"),
+          b: v("--b"),
+          k: v("--k"),
+        };
+      });
+    const sizes = [];
+    for (const shots of [
+      [0, 0],
+      [2, 2],
+    ]) {
+      await page.evaluate((m) => {
+        const s = JSON.parse(localStorage.getItem("tazos.v1"));
+        s.active = m;
+        localStorage.setItem("tazos.v1", JSON.stringify(s));
+      }, fin(shots));
+      await page.reload();
+      await page.waitForFunction(
+        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        null,
+        { timeout: 15000 },
+      );
+      const f = await frame();
+      assert.ok(f.fin, "Fin de transmisión apaga la tele");
+      const S = Math.min(vw * 0.16, vh * 0.075);
+      // The tower stands in the middle: the frame stops short of it.
+      assert.ok(f.l < vw / 2 - S && f.r < vw / 2 - S, JSON.stringify(f));
+      assert.ok(f.t < vh * 0.45 - S, JSON.stringify(f));
+      // Your launcher is held at 74% of the height.
+      assert.ok(f.b <= vh * (1 - 0.742) - S, JSON.stringify(f));
+      sizes.push(f.l + f.r + f.t + f.b);
+    }
+    assert.ok(sizes[1] > sizes[0], "se apaga más entre tiros: " + sizes);
+    await page.screenshot({ path: "tito-fin.png" });
+    // Without motion the static stands still.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page.evaluate(
+        () =>
+          getComputedStyle(document.querySelector("#tv .apagon"), "::after")
+            .animationName,
+      ),
+      "none",
+    );
+    await page.emulateMedia({ reducedMotion: null });
+    await page.locator("#home").tap();
+    await page.getByText(/^Rendirse/).tap();
+    await page.waitForTimeout(400);
+  }
   // Beating Tito wins the schedule: that screen comes before the bag, and
   // Tito's HUD counts the shots of the manga.
   await page.evaluate((m) => {
@@ -962,6 +1149,8 @@ try {
   await touch("touchMove", vw * 0.9, vh * 0.5);
   await touch("touchEnd");
   await page.getByText("¡Ganaste el sábado!").waitFor({ timeout: 30000 });
+  // Fase 69: the end of the show, with its lights.
+  assert.ok(await page.locator("section.envivo").isVisible());
   assert.equal(await page.locator(".guia .done").count(), 2);
   assert.match(await page.locator("section").innerText(), /uno de ellos/);
   // Fase 67: the slot does not outlive the schedule, and it says so.

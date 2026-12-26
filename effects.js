@@ -54,3 +54,60 @@ export function impact(kind, foil, strength) {
   osc.start(t);
   osc.stop(t + duration);
 }
+// Fase 69: El Show de Tito has a live audience. Applause is synthesized
+// (no new clips): short bursts of band-passed noise, each a hand clap, at
+// random moments; more claps, closer together and louder for a bigger
+// reaction. level 0..1; ms how long the audience keeps clapping.
+let noise;
+function grain() {
+  if (!noise) {
+    noise = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+export function applause(level = 0.6, ms = 1400) {
+  if (!enabled || !ctx) return;
+  const t0 = ctx.currentTime,
+    claps = Math.round(18 + 90 * level * (ms / 1000)),
+    out = ctx.createGain();
+  out.gain.value = 0.12 + 0.22 * level;
+  out.connect(ctx.destination);
+  for (let i = 0; i < claps; i++) {
+    // Denser at the start, thinning out as the audience settles.
+    const at = t0 + (ms / 1000) * Math.pow(Math.random(), 1.6),
+      s = ctx.createBufferSource(),
+      band = ctx.createBiquadFilter(),
+      env = ctx.createGain();
+    s.buffer = grain();
+    band.type = "bandpass";
+    band.frequency.value = 900 + Math.random() * 1600;
+    band.Q.value = 1.2;
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(0.5 + Math.random() * 0.5, at + 0.002);
+    env.gain.exponentialRampToValueAtTime(
+      0.001,
+      at + 0.03 + Math.random() * 0.03,
+    );
+    s.connect(band).connect(env).connect(out);
+    s.start(at, Math.random() * 0.4, 0.08);
+  }
+}
+// The tube losing the signal between shots: a soft hiss of static.
+export function hiss(volume = 0.15, ms = 450) {
+  if (!enabled || !ctx) return;
+  const t0 = ctx.currentTime,
+    s = ctx.createBufferSource(),
+    band = ctx.createBiquadFilter(),
+    env = ctx.createGain();
+  s.buffer = grain();
+  s.loop = true;
+  band.type = "highpass";
+  band.frequency.value = 2500;
+  env.gain.setValueAtTime(volume, t0);
+  env.gain.exponentialRampToValueAtTime(0.001, t0 + ms / 1000);
+  s.connect(band).connect(env).connect(ctx.destination);
+  s.start(t0);
+  s.stop(t0 + ms / 1000 + 0.05);
+}

@@ -204,7 +204,15 @@ function reverse(key) {
     ? statik
     : backs[family(editions[(key % 100) - 80]?.id ?? key % 100)];
 }
-import { impact, cue, sound, unlock, setSound } from "./effects.js";
+import {
+  impact,
+  cue,
+  sound,
+  unlock,
+  setSound,
+  applause,
+  hiss,
+} from "./effects.js";
 import { createHaptics } from "./haptics.js";
 import { webDriver } from "./haptic-drivers.js";
 import {
@@ -743,7 +751,7 @@ function walls() {
 }
 function circle() {
   c.save();
-  if (match?.canal && tv.shows[match.canal.ep].walls) walls();
+  if (match?.canal && tv.walled(match)) walls();
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -895,7 +903,27 @@ function stage(ep) {
   v.addColorStop(1, "#0d1818b0");
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
+  if (ep === "tito") studio();
   return true;
+}
+// Fase 69: El Show de Tito is a studio set, not a floor: a warm key light on
+// the pile and two colour washes from the rigs at the top corners, painted
+// once with the floor (the moving beams are CSS, over the set, in #tv).
+function studio() {
+  const [x, y] = project({ x: 0, y: 0, z: 0 }),
+    pool = (px, py, r, color) => {
+      const g = c.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, color.slice(0, 7) + "00");
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    };
+  c.save();
+  c.globalCompositeOperation = "screen";
+  pool(x, y, RING * S * 1.15, "#fff1c440");
+  pool(0, 0, W * 0.9, "#ff3fa83a");
+  pool(W, 0, W * 0.9, "#38d8ff36");
+  c.restore();
 }
 let settleFrame;
 function render() {
@@ -1251,7 +1279,8 @@ function arena() {
     match.table.map((d) => d.k),
     feedback,
     match.positions ? undefined : tv.spots(match),
-    !!tv.shows[match.canal?.ep]?.walls,
+    // Fase 69: on Tito's show, the walls stand on Rocco's manga.
+    !!match.canal && tv.walled(match),
   );
   if (match.canal) g.w.gravity = { x: 0, y: -70 * tv.gravity(match), z: 0 };
   return g;
@@ -1399,7 +1428,13 @@ function readout(flipped) {
     rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
     bank: !!match?.canal?.bank,
     // Ultra Gallo Z: whether the charge this shot carried went off.
-    charge: o.armed ? (discharged ? "descargada" : "perdida") : null,
+    // Fase 69: not on Gallo's manga of Tito's show, where every shot is.
+    charge:
+      o.armed && !match.canal?.tito
+        ? discharged
+          ? "descargada"
+          : "perdida"
+        : null,
     plain: !!match,
   }).split(": ");
   // The shot on one line, what to change on its own line below.
@@ -1983,9 +2018,18 @@ function gauge() {
   const r = S * types[kind][0],
     top = H * 0.655,
     bottom = H * 0.8,
-    tf = (v) => (v - 0.14) / 1.1;
+    tf = (v) => (v - 0.14) / 1.1,
+    right = Math.min(W - 24, origin() + r + 30),
+    left = Math.max(24, origin() - r - 30);
+  // Fase 69: Fin de transmisión's static gives way to both meters too.
+  clearOf(
+    [right, left].flatMap((x) => [
+      [x, top - 16, 28],
+      [x, bottom + 16, 28],
+    ]),
+  );
   meter(
-    Math.min(W - 24, origin() + r + 30),
+    right,
     top,
     bottom,
     tf(hand.tilt),
@@ -1995,7 +2039,7 @@ function gauge() {
   // Force reads bottom (soft) to top (hard): green bites, red gambles.
   const pf = (v) => 1 - (v - 0.24) / 0.76;
   meter(
-    Math.max(24, origin() - r - 30),
+    left,
     top,
     bottom,
     pf(target?.power ?? 0.24),
@@ -2009,7 +2053,7 @@ function gauge() {
 // Rocco (fase 65): aiming at a wall, the guide shows the way back to the
 // pile and the ×2, so the bank shot can be planned instead of guessed.
 function bankHint(pt, angle, sx, sy) {
-  if (!match?.canal || !tv.shows[match.canal.ep].walls || cpuTurn()) return;
+  if (!match?.canal || !tv.walled(match) || cpuTurn()) return;
   const dz = -Math.cos(angle),
     wall = Math.sign(dz) * WALL;
   if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
@@ -2105,6 +2149,11 @@ function guide() {
     c.shadowBlur = 4;
   }
   bankHint(pt, a + yaw, x, edge);
+  // Fase 69: Fin de transmisión never covers the ring or your launcher.
+  clearOf([
+    [x, edge, r * 1.35 + 6],
+    [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
+  ]);
   c.lineWidth = 4;
   c.beginPath();
   c.arc(x, edge, 4, 0, 7);
@@ -2198,6 +2247,7 @@ function screen(title, body, actions) {
   $("#flash").hidden = true;
   asking = offering = false;
   panel.scrollTop = 0;
+  panel.classList.remove("envivo");
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
   if ($("#grid") || $(".hero-win") || $(".ritual")) {
@@ -2249,6 +2299,9 @@ try {
 }
 // Existing saves start with their current copies already seen.
 state.albumSeen ??= state.bag.map((d) => d.uid);
+// Fase 69: a Tito match saved before the review of the Saturday gets its
+// three rules (saved with the next write).
+tv.upgrade(state);
 const album = { view: 0, group: -1, kind: -1, order: 0 };
 haptics.configure(state.haptics);
 function save() {
@@ -2600,6 +2653,7 @@ function home() {
   if (location.hash === "#practica") location.hash = "";
   const how = installable();
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
+  $("#tv").classList.remove("tito", "fin");
   $("#turno").hidden = true;
   $("main").classList.remove("onair");
   $("nav").prepend($("#home"));
@@ -3411,6 +3465,10 @@ function board() {
   $("footer").hidden = !!match;
   // Canal 99 is seen through an old TV set; everything else is the street.
   $("#tv").hidden = !match?.canal;
+  // Fase 69: Tito's show is a studio set, with its lights over the table.
+  $("#tv").classList.toggle("tito", !!match?.canal?.tito);
+  if (match?.canal?.tito) $("#tv").style.setProperty("--estatica", snow());
+  $("#rating").hidden = true;
   $("main").classList.toggle("onair", !!match?.canal);
   $("#turno").hidden = !match?.canal;
   // Fase 68: on the air the menu is a compact button that opens the header
@@ -3440,6 +3498,7 @@ function turnReady() {
     tv.keep(match);
     tv.tape(match);
   }
+  signal();
   save();
 
   status();
@@ -3643,10 +3702,12 @@ function onAir(who, n, flown) {
       // Fase 67: the manga's own score, for its card. resolve() clears it as
       // soon as the manga closes, so it is taken now, with this shot added.
       pts: (m.canal.duel?.got ?? m.canal.tito.pts).map((v, i) =>
-        i === who ? (v ?? 0) + n : (v ?? 0),
+        i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
       ),
     },
     banked = m.canal.bonus?.[who] ?? 0,
+    // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
+    worth = m.canal.tito ? tv.worth(m, n) : n,
     next = tv.resolve(m, who, n, uncovered()),
     // Rocco: a bank doubles what it flipped, and the line says so.
     plus =
@@ -3659,6 +3720,8 @@ function onAir(who, n, flown) {
   // the sign must not say so (status() reads `airing`).
   if (next !== "go") airing = true;
   status();
+  // Fase 69: Tito's studio audience reacts to every shot.
+  if (m.canal.tito && !silent) cheer(worth);
   // Refresco Relámpago: this turn was on the house.
   if (gift) adFx("rayo", "⚡ TURNO DE REGALO");
   if (gift) feel("lightning");
@@ -3684,6 +3747,10 @@ function onAir(who, n, flown) {
   }
   if (next === "go") {
     turnReady();
+    // Fase 69: Rocco's double on his manga of Tito's show.
+    if (m.canal.tito && worth > n)
+      $("p").textContent =
+        (who ? named(who) + " " : "") + "+" + worth + " ¡de rebote!";
     if (n && m.turn === who)
       $("p").textContent =
         (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
@@ -3749,6 +3816,8 @@ function onAir(who, n, flown) {
     if (match !== m) return;
     board();
     $("p").textContent = onAirNote(m);
+    // Fase 69: each manga of the review is announced as it starts.
+    if (t && t.manga !== was.manga) announce(m);
   }, wait);
 }
 // The show is over (`end` settles it in the save and returns the outcome).
@@ -3973,6 +4042,7 @@ let flashTimer;
 function flash(title, note, ms) {
   const el = $("#flash");
   el.innerHTML = title + "<small>" + note + "</small>";
+  el.classList.remove("manga");
   el.hidden = false;
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => (el.hidden = true), ms);
@@ -4001,9 +4071,135 @@ function onAirNote(m) {
     t = c.tito;
   if (c.duel) return "Desempate · un tiro cada quien · tú primero";
   if (!t) return "Pila nueva";
-  // The scoreboard already says which manga: the line says what changes.
-  const g = tv.mangas[t.manga];
-  return g.name + ": " + g.note + (m.turn ? " · abre Tito" : "");
+  // Fase 69: the manga and its rule are announced on a card (announce());
+  // the line only says what the card does not: a volado opened the last.
+  if (!t.shots[0] && !t.shots[1])
+    return t.manga === tv.MANGAS - 1
+      ? "Volado · " + (m.turn ? "abre Tito" : "abres tú")
+      : "";
+  return "Pila nueva";
+}
+// Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
+// with a card: its number, the show it comes from and its rule, short.
+function announce(m) {
+  const t = m.canal.tito,
+    rule = tv.rule(m),
+    r = tv.repaso[rule];
+  flash(
+    "Manga " + (t.manga + 1),
+    (rule === tv.FIN ? r.name : "Lo mejor de " + r.name) + "<br>" + r.note,
+    2400,
+  );
+  $("#flash").classList.add("manga");
+  feel("ad-ready");
+  applause(0.35, 900);
+}
+// The studio audience on Tito's show: after every shot, a short meter by the
+// EN VIVO badge, louder for more flips (Rocco's doubles included), a groan
+// for nothing. No number: the score already counts (fase 68, one fact, one
+// place). It goes away by itself.
+let cheerTimer;
+const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"];
+function cheer(n) {
+  const el = $("#rating"),
+    level = Math.min(3, n);
+  el.dataset.level = String(level);
+  el.querySelector("b").textContent = CHEERS[level];
+  el.hidden = false;
+  clearTimeout(cheerTimer);
+  cheerTimer = setTimeout(() => (el.hidden = true), 1800);
+  if (level) applause(0.25 + 0.25 * level, 700 + 350 * level);
+}
+// Fin de transmisión, Tito's last manga: between shots the set loses the
+// signal a little more. The picture closes in from the edges behind static,
+// like a tube shutting down, but it is only pressure: the frame always
+// stops short of every tazo (and so of the aim and its ring, which sit on
+// them), of the strip your launcher is thrown from and of the rival's hand,
+// and it lies under every control. Called between shots, with the table at
+// rest.
+function signal() {
+  const el = $("#tv"),
+    c = match?.canal,
+    fin = !!c?.tito && tv.rule(match) === tv.FIN && c.winner == null;
+  el.classList.toggle("fin", fin);
+  if (!fin) {
+    for (const k of ["--l", "--r", "--t", "--b", "--k"])
+      el.style.removeProperty(k);
+    return;
+  }
+  const t = c.tito,
+    k = c.duel ? 1 : Math.min(1, (t.shots[0] + t.shots[1] + 1) / 6);
+  let l = W,
+    r = W,
+    top = H;
+  for (const b of game.pieces) {
+    const [x, y] = project(b.translation()),
+      rad = types[b.kind][0] * S + 12;
+    l = Math.min(l, x - rad);
+    r = Math.min(r, W - x - rad);
+    top = Math.min(top, y - rad);
+  }
+  const hand = H - (0.742 * H + S + 14),
+    rival = 0.15 * H - S - 6,
+    side = (most, room) => Math.round(Math.max(0, Math.min(most * k, room)));
+  el.classList.remove("apuntando");
+  frame = {
+    l: side(W * 0.17, l),
+    r: side(W * 0.17, r),
+    t: side(H * 0.2, Math.min(top, rival)),
+    b: side(H * 0.12, hand),
+  };
+  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
+  el.style.setProperty("--k", k.toFixed(2));
+  // The signal drops with a hiss and a tap only as it happens, between two
+  // shots of this match: not when a reload or a new manga paints it.
+  if (lost.m === match && k > lost.k) {
+    hiss(0.05 + 0.08 * k, 380);
+    feel("flip");
+  }
+  lost = { m: match, k };
+}
+let lost = { m: null, k: 0 },
+  frame = null;
+// While you aim on Fin de transmisión, the frame gives way at once to the
+// ring where your shot lands and to the launcher in your hand: they are
+// never under the static. points: [x, y, radius] on screen.
+function clearOf(points) {
+  const el = $("#tv");
+  if (!frame || !el.classList.contains("fin")) return;
+  let moved = false;
+  for (const [x, y, r] of points) {
+    const fit = {
+      l: Math.min(frame.l, x - r),
+      r: Math.min(frame.r, W - x - r),
+      t: Math.min(frame.t, y - r),
+      b: Math.min(frame.b, H - y - r),
+    };
+    for (const s in fit)
+      if (Math.max(0, fit[s]) < frame[s]) {
+        frame[s] = Math.max(0, Math.floor(fit[s]));
+        moved = true;
+      }
+  }
+  if (!moved) return;
+  el.classList.add("apuntando");
+  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
+}
+// TV snow for the static, drawn once: grey noise, tiled and jittered by CSS.
+let snowUrl;
+function snow() {
+  if (snowUrl) return snowUrl;
+  const t = document.createElement("canvas");
+  t.width = t.height = 96;
+  const g = t.getContext("2d"),
+    img = g.createImageData(96, 96);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 40 + Math.random() * 215;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return (snowUrl = "url(" + t.toDataURL() + ")");
 }
 // Two takes of one tazo; tilting (or the animation) slides one into the other.
 const flip = (id) => flips[id - PACKED].src;
@@ -4115,6 +4311,7 @@ function bumper() {
     c = state.canal,
     ep = c.tour.eps[c.tour.at],
     teach = ep !== "tito" && !c.told && !c.aired && !c.wins;
+  if (ep === "tito") return live();
   if (teach) {
     c.told = true;
     save();
@@ -4140,10 +4337,62 @@ function bumper() {
   );
   lentis();
 }
+// Fase 69: Tito's cortinilla is a live show. The host of the channel
+// presents the best of your Saturday: the studio lights up, the audience
+// claps, and the card lists the three mangas, each with the show it comes
+// from. More presence than any other show, the same single tap to play.
+function live() {
+  const show = tv.shows.tito,
+    review = tv.plan(state.canal.tour);
+  screen(
+    show.name,
+    '<small class="sabado">' +
+      show.hour +
+      " · En vivo desde el Estudio 99</small>" +
+      '<div class="foco">' +
+      lenti(show.id, "spin") +
+      "</div>" +
+      '<small class="quote">Tito: “¡Bienvenidos a lo mejor del sábado!”</small>' +
+      '<div class="regla"><b>La regla</b><small>' +
+      show.rule +
+      "</small>" +
+      repasoList(review) +
+      "</div>",
+    [["¡Que empiece el show!", onAirStart, "gold"]],
+  );
+  panel.classList.add("envivo");
+  lentis();
+  feel("reveal");
+  applause(0.8, 2200);
+}
+// The three mangas of the review, the one on now marked (in the pause).
+function repasoList(review, now = -1) {
+  return (
+    '<ol class="repaso">' +
+    review
+      .map((rule, i) => {
+        const r = tv.repaso[rule];
+        return (
+          '<li class="' +
+          (i === now ? "now" : i < now ? "done" : "") +
+          '"><b>' +
+          (i + 1) +
+          "</b><span>" +
+          r.name +
+          "<em>" +
+          r.note +
+          "</em></span></li>"
+        );
+      })
+      .join("") +
+    "</ol>"
+  );
+}
 function onAirStart() {
   state.active = match = tv.episode(state.canal.tour);
   save();
   board();
+  if (match.canal.tito) announce(match);
   $("p").textContent = match.canal.tito
     ? onAirNote(match)
     : state.canal.tour.again === state.canal.tour.at
@@ -4277,7 +4526,12 @@ function aired(m, outcome, quit = false, silent = false) {
         "<small>Tu premio: el lenticular de uno de ellos.</small>",
       [["Abrir tu premio", prize, "gold"]],
     );
-    if (!silent) feel("victory");
+    // Fase 69: beating Tito is the end of the show: lights and an ovation.
+    panel.classList.add("envivo");
+    if (!silent) {
+      feel("victory");
+      applause(1, 2600);
+    }
     return;
   }
   if (outcome === "next") {
@@ -4588,7 +4842,12 @@ function pause() {
     "Pausa",
     '<div class="regla"><b>La regla</b><small>' +
       show.rule +
-      '</small><b class="como">Cómo se gana</b><small>' +
+      "</small>" +
+      // Fase 69: Tito's three mangas, the one on now marked.
+      (match.canal.tito
+        ? repasoList(match.canal.tito.plan, match.canal.tito.manga)
+        : "") +
+      '<b class="como">Cómo se gana</b><small>' +
       tv.format(match.canal.ep) +
       "</small></div>",
     [
