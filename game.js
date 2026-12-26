@@ -1083,6 +1083,8 @@ function reset() {
   $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
   held = null;
+  // A face still rising belongs to the tower being thrown away.
+  reveal = null;
   game?.w.free();
   game = match ? arena() : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
@@ -1312,7 +1314,7 @@ function target_() {
   const v = reveal && (performance.now() - reveal.at) / 1400;
   if (v >= 1) reveal = null;
   if (!reveal) return;
-  const [x, y] = project(reveal.b.translation()),
+  const [x, y] = project(reveal.p),
     up = Math.min(1, v * 5),
     fade = Math.min(1, (1 - v) * 4),
     r = S * 1.15,
@@ -1332,9 +1334,12 @@ function target_() {
   c.drawImage(artwork(reveal.i), x - r, cy - r, 2 * r, 2 * r);
   c.restore();
 }
+// Keeps where the piece lay, never the body: Reiniciar torre frees the world
+// (and every body in it) while the face may still be rising, and reading a
+// freed body throws "null pointer passed to rust" on every frame of it.
 let reveal = null;
 function showFace(b, i) {
-  reveal = { b, i, at: performance.now() };
+  reveal = { p: b.translation(), i, at: performance.now() };
   const tick = () => {
     render();
     if (reveal) requestAnimationFrame(tick);
