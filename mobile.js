@@ -1157,6 +1157,59 @@ try {
       "none",
     );
     await page.emulateMedia({ reducedMotion: null });
+    // Fase 72: a tazo in hand is drawn with its own finish, always. When a
+    // manga closed, the turn passed before the held tazo caught up: your
+    // tazo showed on Tito's metal for a moment (and his on your plastic).
+    // The last shots of manga 1, yours and Tito's, cross that moment.
+    {
+      const m = episode(review);
+      m.turn = 0;
+      Object.assign(m.canal.tito, { manga: 0, shots: [2, 2], pts: [0, 0] });
+      await page.evaluate((m) => {
+        const s = JSON.parse(localStorage.getItem("tazos.v1"));
+        s.active = m;
+        localStorage.setItem("tazos.v1", JSON.stringify(s));
+      }, m);
+      await page.reload();
+      await page.waitForFunction(
+        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        null,
+        { timeout: 15000 },
+      );
+      await page.evaluate(() => (window.__discs = []));
+      await touch("touchStart", vw / 2, vh * 0.74);
+      await touch("touchMove", vw / 2, vh * 0.6);
+      await touch("touchMove", vw / 2, vh * 0.42);
+      await touch("touchEnd");
+      const tito = shows.tito.id;
+      // Tito's turn, then yours again: manga 2 or, tied, the tiebreak.
+      await page.waitForFunction(
+        (id) => window.__discs.some((f) => f.some((d) => d[2] && d[0] === id)),
+        tito,
+        { timeout: 30000 },
+      );
+      await page.waitForFunction(
+        () =>
+          /Tu turno|Desempate · tú/i.test(
+            document.querySelector("#turno").textContent,
+          ),
+        null,
+        { timeout: 45000 },
+      );
+      const looks = await page.evaluate(() => {
+        const seen = {};
+        for (const f of window.__discs)
+          for (const [i, style, hand] of f)
+            if (hand) (seen[i] ??= []).includes(style) || seen[i].push(style);
+        window.__discs = undefined;
+        return seen;
+      });
+      assert.deepEqual(looks[tito], [2], "Tito siempre en metal");
+      // Yours and his, each with one finish from start to end.
+      assert.ok(Object.keys(looks).length >= 2, JSON.stringify(looks));
+      for (const [i, styles] of Object.entries(looks))
+        assert.equal(styles.length, 1, "un acabado por tazo en mano: " + i);
+    }
     await page.locator("#home").tap();
     await page.getByText(/^Rendirse/).tap();
     await page.waitForTimeout(400);
