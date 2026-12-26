@@ -98,10 +98,18 @@ function reverse(key) {
 import { cue, sound, unlock, setSound } from "./effects.js";
 import { createHaptics } from "./haptics.js";
 import { webDriver } from "./haptic-drivers.js";
-import { levels, preferences } from "./haptic-patterns.js";
+import {
+  levels,
+  preferences,
+  contactCue,
+  captureCue,
+  lensState,
+  resultCue,
+  girlCue,
+} from "./haptic-patterns.js";
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
-  if (!quiet && !document.hidden) haptics.play(event, options);
+  return !quiet && !document.hidden && haptics.play(event, options);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) haptics.stop();
@@ -118,8 +126,11 @@ let quiet = false,
   lastHit = null,
   lastLever = null,
   lastStruck = null,
-  slow = 0;
+  slow = 0,
+  landedHaptic = false,
+  shotSponsor = null;
 function feedback(event, impulse, k, at) {
+  let power = null;
   // The launcher's first contact, even while replaying a shot after a reload.
   if (event === "strike" && match?.canal)
     tv.struck(match, game.pieces.indexOf(at));
@@ -127,6 +138,7 @@ function feedback(event, impulse, k, at) {
     tv.touch(match);
     const blast = tv.blast(match);
     if (blast) {
+      power = "blast";
       match.canal.armed = 0;
       for (const b of game.pieces) {
         const p = b.translation(),
@@ -140,6 +152,19 @@ function feedback(event, impulse, k, at) {
     }
   }
   if (quiet) return;
+  if (event === "hit") {
+    if (shotSponsor === "dinamita") power = "dynamite";
+    if (match?.canal?.broke != null) power = "shield";
+  }
+  // Rapier calls this at 240 Hz. Only one incidental landing per shot,
+  // never the resting contact stream; the service also arbitrates pulses.
+  if (event !== "fall" || (!landedHaptic && !hurry)) {
+    const cue = contactCue(event, impulse, k, !!lastHit);
+    if (cue) {
+      if (event === "fall") landedHaptic = true;
+      feel(power ?? cue.event, { strength: power ? 1 : cue.strength });
+    }
+  }
   if (event === "strike") {
     lastLever = k;
     lastStruck = at;
@@ -158,7 +183,6 @@ function feedback(event, impulse, k, at) {
     return;
   }
   sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
-  if (event === "hit") feel("impact", { strength });
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
@@ -785,10 +809,12 @@ function fire(o) {
 function step() {
   game.advance();
   if (match?.canal) {
+    const banked = match.canal.bank;
     for (const side of game.sides)
       game.w.contactPair(side, shot.collider(0), (f) =>
         f.numSolverContacts() ? tv.bank(match) : 0,
       );
+    if (!banked && match.canal.bank) feel("bank");
     for (const b of game.pieces) {
       const v = b.linvel(),
         p = b.translation(),
@@ -872,10 +898,10 @@ function land() {
   status();
   coach();
   if (match) return settle();
-  const flipped = game.pieces.filter((b) => normal(b) < 0);
-  celebrate(
-    flipped.filter((b) => !down.has(b)).map((b) => project(b.translation())),
-  );
+  const flipped = game.pieces.filter((b) => normal(b) < 0),
+    newly = flipped.filter((b) => !down.has(b));
+  celebrate(newly.map((b) => project(b.translation())));
+  feel(captureCue(newly.length));
   readout(flipped.length - (challenge?.before ?? 0));
   $("p").textContent = warmup(flipped);
 }
@@ -1064,6 +1090,8 @@ function launch(x, z, p, a, tilt) {
     turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
   };
   lastHit = lastLever = lastStruck = null;
+  landedHaptic = false;
+  shotSponsor = sponsor;
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
   coach();
   if (match) {
@@ -1077,6 +1105,10 @@ function launch(x, z, p, a, tilt) {
   } else if (held) game.w.removeRigidBody(held);
   held = null;
   fire(params);
+  if (!rival)
+    feel(sponsor === "rayos" ? "xray" : "release", {
+      strength: Math.min(1, p),
+    });
   count++;
   let last = performance.now(),
     acc = 0,
@@ -1117,6 +1149,7 @@ function launch(x, z, p, a, tilt) {
 // A shot interrupted by a reload resolves exactly as it would have.
 function replay() {
   quiet = true;
+  shotSponsor = null;
   rebuild();
   fire(match.pending);
   while (!step());
@@ -1227,6 +1260,7 @@ Promise.all([
       }
       unlock();
       drag = anchor = e;
+      feel("grip");
       coach();
       samples = [];
       flick(samples, e, H);
@@ -1323,6 +1357,7 @@ function update(e) {
     : "Desliza hacia arriba";
 }
 function cancel() {
+  if (drag && !shot) haptics.stop();
   orbit = null;
   drag = target = null;
   coach();
@@ -1666,6 +1701,7 @@ function inspect(d, flipped = false) {
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
       inspect(state.bag.find((o) => o.id === next));
+      feel("select", { ui: true });
     };
   screen(
     names[id],
@@ -1714,6 +1750,7 @@ function inspect(d, flipped = false) {
               state.launcher = d.uid;
               save();
               inspect(d, turned);
+              feel("select", { ui: true });
             },
             "gold",
           ],
@@ -1726,23 +1763,30 @@ function inspect(d, flipped = false) {
     shelf.length < 2;
   panel.querySelectorAll(".copies button").forEach(
     (b) =>
-      (b.onclick = () =>
-        inspect(
-          copies.find((o) => o.uid === +b.dataset.uid),
-          turned,
-        )),
+      (b.onclick = () => {
+        const next = copies.find((o) => o.uid === +b.dataset.uid);
+        if (next === d) return;
+        inspect(next, turned);
+        feel("select", { ui: true });
+      }),
   );
   // Turn with the finger; let go and it settles on whichever side faces you.
   const disc = panel.querySelector(".disc");
   let turned = flipped,
     angle = flipped ? 180 : 0,
     from = null,
-    moved = 0;
+    moved = 0,
+    alternate = false;
   const show = (a, tilt = 0) => {
     disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
     disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
     const t = Math.sin((a * Math.PI) / 180) * 3 - tilt / 30;
     disc.style.setProperty("--t", Math.max(0, Math.min(1, t)));
+    if (exclusive(id)) {
+      const next = lensState(alternate, a, t);
+      if (from && next && !alternate) feel("lens", { ui: true });
+      alternate = next;
+    }
   };
   show(angle);
   disc.onpointerdown = (e) => {
@@ -1763,7 +1807,9 @@ function inspect(d, flipped = false) {
     if (!from) return;
     // A tap turns it over; a drag keeps the nearest side.
     angle = moved < 6 ? from.a + 180 : Math.round(angle / 180) * 180;
+    const previous = turned;
     turned = Math.round(angle / 180) % 2 !== 0;
+    if (previous !== turned) feel("flip", { ui: true });
     from = null;
     disc.classList.remove("held");
     show(angle);
@@ -2103,7 +2149,10 @@ function openPack() {
     if (special) {
       sound(cue("hit", 2), 0.7, 0.85);
       feel("reveal");
-    } else sound(cue("hit", 0), 0.4, 1.3);
+    } else {
+      sound(cue("hit", 0), 0.4, 1.3);
+      feel("flip");
+    }
     const disc = o.querySelector(".disc"),
       to = disc.getBoundingClientRect(),
       start =
@@ -2302,9 +2351,15 @@ function collection(f = 0) {
       ' · Siempre está a salvo</small><div id="grid" class="album"></div>',
     [["Menú principal", home]],
   );
-  panel
-    .querySelectorAll(".tab")
-    .forEach((t) => (t.onclick = () => collection(+t.dataset.f)));
+  panel.querySelectorAll(".tab").forEach(
+    (t) =>
+      (t.onclick = () => {
+        const next = +t.dataset.f;
+        if (next === f) return;
+        collection(next);
+        feel("select", { ui: true });
+      }),
+  );
   for (const id of members(f)) {
     const copies = state.bag.filter((d) => d.id === id),
       b = document.createElement("button");
@@ -2346,7 +2401,10 @@ function collection(f = 0) {
         (copies.length > 1
           ? '<span class="count">×' + copies.length + "</span>"
           : "");
-      b.onclick = () => inspect(best);
+      b.onclick = () => {
+        inspect(best);
+        feel("select", { ui: true });
+      };
     }
     $("#grid").append(b);
   }
@@ -2536,11 +2594,13 @@ function prepare(real, again = false, quick = false) {
                 unico: "¡Único! · en riesgo",
               }[label(state.bag, d)]);
       b.onclick = () => {
-        const y = $("#grid").scrollTop;
+        const y = $("#grid").scrollTop,
+          previous = mine.length;
         if (mine.includes(d)) mine = mine.filter((v) => v !== d);
         else if (mine.length < 3) mine.push(d);
         choose();
         $("#grid").scrollTop = y;
+        if (previous !== mine.length) feel("select", { ui: true });
       };
       $("#grid").append(b);
     }
@@ -2649,7 +2709,8 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
-  if (n) feel("capture");
+  if (glued) feel("glue");
+  else feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
   readout(n);
@@ -2676,9 +2737,13 @@ function settle() {
   if (!match.table.length) {
     const owned = new Set(state.bag.map((d) => d.id)),
       r = finish(state),
-      m = match;
+      m = match,
+      silent = quiet;
     save();
-    setTimeout(() => results(m, r, owned), 300 + 180 * ids.length + 900);
+    setTimeout(
+      () => results(m, r, owned, silent),
+      300 + 180 * ids.length + 900,
+    );
     return;
   }
   // A dry spell only offers a new tower; the player decides.
@@ -2732,6 +2797,8 @@ let glued = false,
 // outcome is saved before anything is shown, so a reload never loses a win.
 function onAir(who, n, flown) {
   const m = match,
+    silent = quiet,
+    girl = tv.girl(m),
     fizz = tv.boost(m) === "refresco",
     stuck = glued;
   glued = false;
@@ -2740,12 +2807,15 @@ function onAir(who, n, flown) {
     tv.rewindAd(m);
     save();
     board();
+    feel("rewind");
     $("p").textContent = "Videoclub Rebobín: tiro rebobinado · repites";
     return;
   }
   const next = tv.resolve(m, who, n),
     wait = 300 + 180 * flown + 900;
   status();
+  if (fizz && !m.canal.ad) feel("lightning");
+  else feel(girlCue(girl, tv.girl(m)));
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
   if (next === "go" && m.turn !== who && tv.canRewind(m, who))
     return who ? vicky(m, 1) : offerVicky(m);
@@ -2788,7 +2858,7 @@ function onAir(who, n, flown) {
     save();
     airTimer = setTimeout(() => {
       airing = false;
-      aired(m, outcome);
+      aired(m, outcome, false, silent);
     }, wait);
     return;
   }
@@ -2822,6 +2892,7 @@ function copy(m, n, who) {
   tv.placed(m, !!p);
   save();
   board();
+  if (p) feel("duplicate");
   $("p").textContent =
     (p
       ? "¡El duplicador hizo una copia!"
@@ -2833,6 +2904,7 @@ function powerUp() {
   if (!match?.canal || shot || airing || !tv.canCharge(match)) return;
   const who = match.turn;
   tv.charge(match);
+  feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
   turnReady();
@@ -2875,6 +2947,7 @@ function offerAd() {
     if (!use) return;
     tv.useAd(match, t);
     turnReady();
+    feel("ad-ready");
     $("p").textContent = ad.short + " al aire · " + $("p").textContent;
   };
 }
@@ -2929,6 +3002,7 @@ function vicky(m, who) {
   tv.rewind(m, who);
   save();
   board();
+  feel("rewind");
   if (who) say("vicky");
   $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
 }
@@ -3079,9 +3153,10 @@ function onAirStart() {
       ? "Revancha · abres tú"
       : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
   say("start");
+  feel(girlCue(-1, tv.girl(match)));
 }
 // The end of a show, already settled in the save.
-function aired(m, outcome, quit = false) {
+function aired(m, outcome, quit = false, silent = false) {
   const c = m.canal,
     show = tv.shows[c.ep],
     won = outcome === "next" || outcome === "prize",
@@ -3102,12 +3177,17 @@ function aired(m, outcome, quit = false) {
       ": “" +
       tv.say(m, won ? "lose" : "win") +
       "”</small>";
-  if (outcome === "prize") return prize();
+  if (outcome === "prize") {
+    prize();
+    if (!silent) feel("victory");
+    return;
+  }
   if (outcome === "next") {
     screen("¡Ganaste!", score + quote + schedule(state.canal.tour), [
       ["Siguiente programa", nextUp, "gold"],
       ["Salir · tu programación se guarda", home, "small"],
     ]);
+    if (!silent) feel("victory");
     return;
   }
   if (outcome === "rematch") {
@@ -3121,6 +3201,7 @@ function aired(m, outcome, quit = false) {
         ["Salir · tu programación se guarda", home, "small"],
       ],
     );
+    if (!silent) feel("defeat");
     return;
   }
   screen(
@@ -3134,6 +3215,7 @@ function aired(m, outcome, quit = false) {
       ["Menú principal", home],
     ],
   );
+  if (!silent) feel("defeat");
 }
 // The prize bag: the tazo was decided when Tito lost; opening only shows it.
 function prize() {
@@ -3167,6 +3249,7 @@ function prize() {
     from = null;
     $(".bolsa").classList.add("open");
     sound(2, 0.5, 1.3);
+    feel("tear");
     setTimeout(() => unwrap(d), 450);
   };
   strip.onlostpointercapture = () => {
@@ -3178,7 +3261,8 @@ function prize() {
   strip.onkeydown = (e) => e.key === "Enter" && unwrap(d);
 }
 function unwrap(d) {
-  const c = tv.canalOf(state);
+  const c = tv.canalOf(state),
+    firstOpen = !c.prize.opened;
   c.prize.opened = true;
   save();
   const first = state.bag.filter((o) => o.id === d.id).length === 1;
@@ -3197,6 +3281,7 @@ function unwrap(d) {
         ],
   );
   lentis();
+  if (firstOpen) feel("reward");
 }
 // The farewell, once you have discovered all eight: the whole cast says
 // goodbye, the tube shuts down to a white dot, and the Elenco is yours.
@@ -3233,6 +3318,7 @@ function tubeOff() {
 function keepsake() {
   const c = tv.canalOf(state),
     d = state.bag.find((o) => o.uid === c.memento?.uid);
+  const firstOpen = c.memento && !c.memento.shown;
   if (c.memento) c.memento.shown = true;
   save();
   if (!d) return home();
@@ -3247,9 +3333,10 @@ function keepsake() {
     ],
   );
   lentis();
+  if (firstOpen) feel("reward");
 }
 // One headline with one meaning: the collection in de a devis, the count in de a mentís.
-function results(m, r, owned) {
+function results(m, r, owned, silent = false) {
   const [a, b] = m.won.map((w) => w.length),
     net = r.gained.length - r.lost.length,
     group = (label, list, cls, note = () => "") =>
@@ -3350,6 +3437,7 @@ function results(m, r, owned) {
     ],
   );
   piles();
+  if (!silent) feel(m.quit ? "defeat" : resultCue(lead, m.duo));
 }
 function menu() {
   // Mid pile change the outcome is already saved: nothing to pause.

@@ -15,6 +15,23 @@ El servicio filtra eventos por prioridad y tiempo de pared, cancela al cambiar
 de pantalla, ocultar la página o deshabilitarlo y nunca bloquea la simulación.
 Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
 
+## Integración del combate y Canal 99
+
+- `feedback` lee impulso y tipo físico (plástico, jumbo, metal); acabados
+  holográfico/lenticular no cambian el contacto. Un impacto decisivo,
+  un fallo si toca piso primero y hasta una caída secundaria por tiro;
+  no se emiten pulsos durante roll/slide ni contactos persistentes.
+- Captura: uno a tres pulsos según las capturas reales, después de escudos
+  y pegamento; no por un vuelco transitorio. Los patrones de poder importantes
+  pueden reemplazar un pulso menor si coinciden.
+- Gallo, Mandíbula, Rocco, Profesor, Chicas y comerciales: eventos discretos
+  en la aplicación efectiva, sin datos hápticos en el snapshot. El lenticular
+  solo produce señal al cruzar el umbral al arrastrar en vitrina (histéresis);
+  no al renderizar el tablero o una animación automática.
+- Resultados diferidos conservan la supresión del replay. El ajuste de menús
+  controla selección/inspección, no las recompensas físicas o el combate.
+  El driver web recibe pulsos cortos (duración aproximada, sin amplitud).
+
 ## Validación
 
 Pruebas unitarias con reloj y driver falsos, recorrido móvil con API simulada,
