@@ -2700,6 +2700,115 @@
           max-width: none;
         }
       }
+      /* Fase 68 · composition on the air. Two rows on the same 5% margins:
+         row 1 (header) is [menu] [turn sign] ··· [score], all 46 px tall
+         and centred on one line; row 2 (nav, at 13%) is [lower third] ···
+         [Cargar] [sponsor]. Left edges and right edges line up. */
+      main.onair header {
+        gap: 10px;
+      }
+      main.onair output {
+        margin-right: 0;
+      }
+      main.onair #turno {
+        display: inline-flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 46px;
+        padding: 0 12px;
+      }
+      main.onair nav {
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      main.onair #home {
+        position: relative;
+        flex-shrink: 0;
+        width: 46px;
+        padding: 0;
+        font-size: 0;
+        background: var(--paper);
+      }
+      /* Three ink bars: the menu as a glyph, same box as every button. */
+      main.onair #home::before {
+        content: "";
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 50%;
+        height: 3px;
+        margin-top: -1.5px;
+        border-radius: 2px;
+        background: var(--ink);
+        box-shadow:
+          0 -7px 0 var(--ink),
+          0 7px 0 var(--ink);
+      }
+      /* The host speaks in a lower third: the show's tazo as the portrait,
+         paper and ink like the turn sign, always in the same place (row 2,
+         left), never over the pile, the pin or the line under your tazo. */
+      main.onair #say {
+        top: 13%;
+        left: 5%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-sizing: border-box;
+        min-height: 46px;
+        max-width: 60%;
+        padding: 4px 12px 4px 4px;
+        background: var(--paper);
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        border-radius: 10px;
+        box-shadow: 3px 3px 0 var(--chili);
+        font:
+          700 15px/1.15 "Barlow Condensed",
+          sans-serif;
+      }
+      main.onair #say .cara {
+        flex-shrink: 0;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 2px solid var(--ink);
+        background: center / cover;
+      }
+      main.onair #say span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+      }
+      main.onair #say.in {
+        animation: tercio 0.22s ease-out;
+      }
+      @keyframes tercio {
+        from {
+          opacity: 0;
+          transform: translateX(-14px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main.onair #say.in {
+          animation: none;
+        }
+      }
+      @media (max-height: 640px), (max-width: 340px) {
+        main.onair #say {
+          font-size: 14px;
+        }
+      }
+      /* Narrow phones put the header on 3% margins: both rows follow. */
+      @media (max-width: 380px), (max-height: 540px) {
+        main.onair nav {
+          left: 3%;
+          width: 94%;
+        }
+        main.onair #say {
+          left: 3%;
+        }
+      }
       /* Fase 68: on the air the score names both sides; the piles do not
          label them again (yours is by your thumb, theirs up top). The help
          and the sound live in the pause. */

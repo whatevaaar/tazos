@@ -521,6 +521,39 @@ try {
   );
   // No «?» and no SFX chip over the table: both live in the pause.
   assert.equal(await page.locator("#help, #tip, #mute").count(), 0);
+  // Fase 68 · composition: the menu opens the header row, centred with the
+  // turn sign; the host speaks in a lower third on the nav row, flush with
+  // the menu's left edge, clear of the action buttons on its right.
+  const layout = await page.evaluate(async () => {
+    // Measured at rest: the lower third slides in.
+    await Promise.all(
+      document
+        .querySelector("#say")
+        .getAnimations()
+        .map((a) => a.finished),
+    );
+    const r = (q) => document.querySelector(q).getBoundingClientRect(),
+      mid = (b) => b.top + b.height / 2,
+      [menu, sign, say, nav] = ["#home", "#turno", "#say", "nav"].map(r),
+      acts = [...document.querySelectorAll("#stack, #ad")]
+        .filter((b) => !b.hidden && b.getClientRects().length)
+        .map((b) => b.getBoundingClientRect().left);
+    return {
+      inHeader: !!document.querySelector("header #home"),
+      row: Math.abs(mid(menu) - mid(sign)),
+      shown: !document.querySelector("#say").hidden,
+      left: Math.abs(say.left - menu.left),
+      top: Math.abs(say.top - nav.top),
+      clear: acts.every((x) => say.right <= x - 8),
+    };
+  });
+  assert.ok(layout.inHeader, "Menú en la fila del letrero");
+  assert.ok(layout.row <= 2, "Menú y letrero en una línea: " + layout.row);
+  assert.ok(layout.shown, "el anfitrión saluda en el tercio inferior");
+  assert.ok(
+    layout.left <= 1 && layout.top <= 1 && layout.clear,
+    "tercio en su lugar fijo: " + JSON.stringify(layout),
+  );
   // You open this one (seeded above): the pause is open right away.
   assert.equal(ep.turn, 0);
   await page.waitForFunction(

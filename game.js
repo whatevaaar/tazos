@@ -687,8 +687,13 @@ function walls() {
     c.restore();
     if (!far) return;
     // The label sits on the face of the wall, clear of the nav above it.
+    // Fase 68: on short phones the wall sits behind the nav row (the lower
+    // third, the sponsor): the label then reads just under that row.
     const x = (foot[0][0] + foot[1][0]) / 2,
-      y = (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6;
+      y = Math.max(
+        (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6,
+        roof() + 20,
+      );
     c.save();
     c.font = "15px Anton, sans-serif";
     c.textAlign = "center";
@@ -1006,6 +1011,20 @@ const roof = () =>
 function unblock(l, r, t, b) {
   const el = $("#say");
   if (el.hidden) return;
+  // Fase 68: on the air the line is a lower third with a fixed place; if
+  // the pin ever reaches it, it narrows to the left of the label, or steps
+  // off the air early, but never moves.
+  if (match?.canal) {
+    fitSay();
+    const s = el.getBoundingClientRect(),
+      o = cv.getBoundingClientRect();
+    [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
+    if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
+    const room = l - s.left - 8;
+    if (room >= 120) el.style.maxWidth = room + "px";
+    else el.hidden = true;
+    return;
+  }
   el.style.top = el.style.maxWidth = "";
   const s = el.getBoundingClientRect(),
     o = cv.getBoundingClientRect();
@@ -2079,23 +2098,54 @@ let hush;
 function say(event) {
   if (match?.duo) return;
   const el = $("#say");
-  el.textContent =
-    // Fase 68: on the air there is one rival and the score names it.
-    (match?.canal ? "" : foe().name + ": ") +
-    (match?.canal
-      ? tv.say(match, event)
-      : line(
-          match?.rival ?? state.foe ?? "lola",
-          event,
-          Math.random,
-          !!match?.real,
-        ));
+  if (match?.canal) {
+    // Fase 68: on the air the host speaks in a lower third, always in the
+    // same place (left of the nav row, under the menu), with the show's
+    // tazo as its portrait. The score already names the rival.
+    const cara = document.createElement("i"),
+      words = document.createElement("span");
+    cara.className = "cara";
+    cara.style.backgroundImage =
+      "url(" + url({ id: tv.shows[match.canal.ep].id, k: 0 }) + ")";
+    words.textContent = tv.say(match, event);
+    el.replaceChildren(cara, words);
+  } else
+    el.textContent =
+      foe().name +
+      ": " +
+      line(
+        match?.rival ?? state.foe ?? "lola",
+        event,
+        Math.random,
+        !!match?.real,
+      );
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
+  // Replays the entrance of the lower third.
+  el.classList.remove("in");
+  void el.offsetWidth;
+  el.classList.add("in");
+  fitSay();
   if (match?.canal?.ep === "profesor") render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
+}
+// Fase 68: the lower third never runs under the action buttons on its
+// right (Cargar, the sponsor), whichever of them are showing.
+function fitSay() {
+  const el = $("#say");
+  if (!match?.canal || el.hidden) return;
+  el.style.maxWidth = "";
+  // Its resting place, not where its entrance slide has it right now.
+  const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
+    right = [$("#stack"), $("#ad")]
+      .filter((b) => !b.hidden && b.getClientRects().length)
+      .map((b) => b.getBoundingClientRect().left);
+  const edge = right.length
+    ? Math.min(...right) - 14
+    : $("header").getBoundingClientRect().right;
+  el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
 let match, timer;
 const panel = $("section");
@@ -2437,6 +2487,7 @@ function home() {
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   $("#turno").hidden = true;
   $("main").classList.remove("onair");
+  $("nav").prepend($("#home"));
   match = state.active;
   if (match) {
     board();
@@ -3198,6 +3249,10 @@ function board() {
   $("#tv").hidden = !match?.canal;
   $("main").classList.toggle("onair", !!match?.canal);
   $("#turno").hidden = !match?.canal;
+  // Fase 68: on the air the menu is a compact button that opens the header
+  // row, on the same line as the turn sign; off the air it stays in the nav.
+  if (match?.canal) $("header").prepend($("#home"));
+  else $("nav").prepend($("#home"));
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
@@ -3251,6 +3306,7 @@ function turnReady() {
       : match.turn
         ? foe().name + " prepara el tiro… · toca para acelerar"
         : "Tu turno · Desliza hacia arriba";
+  fitSay();
   if (!cpuTurn()) hurry = false;
   coach();
   if (cpuTurn()) {
@@ -3593,6 +3649,9 @@ function powerUp() {
   // before is cleared instead of telling it a third time.
   $("#read").textContent = "";
   turnReady();
+  // The rival's tazo leaves its hand on the screen too (it stayed drawn
+  // over your turn until the next frame was asked for).
+  render();
 }
 // Commercials (fase 64). The sponsor you hold sits in the nav, always in
 // the same place: it pulses when you can use it, greys out when you cannot
