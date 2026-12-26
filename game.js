@@ -96,6 +96,17 @@ function reverse(key) {
   return key >= 10000 ? statik : backs[family(key % 100)];
 }
 import { cue, sound, unlock, setSound } from "./effects.js";
+import { createHaptics } from "./haptics.js";
+import { webDriver } from "./haptic-drivers.js";
+import { levels, preferences } from "./haptic-patterns.js";
+const haptics = createHaptics(webDriver(navigator));
+function feel(event, options) {
+  if (!quiet && !document.hidden) haptics.play(event, options);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) haptics.stop();
+});
+window.addEventListener("pagehide", () => haptics.stop());
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
@@ -147,13 +158,13 @@ function feedback(event, impulse, k, at) {
     return;
   }
   sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
+  if (event === "hit") feel("impact", { strength });
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
     freeze = 0.035 + 0.03 * strength;
     kick = 3 + 8 * strength;
     dust(at, strength);
-    navigator.vibrate?.(Math.round(18 * strength));
   }
 }
 // Chalk dust where the shot lands: screen-space particles, gone in half a second.
@@ -697,6 +708,7 @@ function status() {
 // What the pieces on screen show while a Canal 99 pile is being replaced.
 let shown = null;
 function reset() {
+  haptics.stop();
   shown = null;
   yaw = 0;
   sinceImpact = Infinity;
@@ -1108,8 +1120,8 @@ function replay() {
   rebuild();
   fire(match.pending);
   while (!step());
-  quiet = false;
   land();
+  quiet = false;
   render();
 }
 // The loader in index.html paints while the 8 MB page is still arriving.
@@ -1261,7 +1273,10 @@ Promise.all([
       if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
         cancel();
     };
-    window.onblur = cancel;
+    window.onblur = () => {
+      haptics.stop();
+      cancel();
+    };
     window.onkeydown = (e) => {
       if (e.key === "Escape") cancel();
     };
@@ -1485,6 +1500,7 @@ function say(event) {
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
+  haptics.stop();
   clearTimeout(timer);
   atHome = false;
   rivalGo = null;
@@ -1540,6 +1556,7 @@ try {
   store = null;
   warning = "Sin guardado local";
 }
+haptics.configure(state.haptics);
 function save() {
   try {
     store?.write(state);
@@ -1614,7 +1631,6 @@ function fly(d, [x, y], size, who, delay) {
   if (reduce.matches) return setTimeout(end, 200 + delay);
   setTimeout(() => {
     sound(cue("hit", d.k === 2 ? 2 : 0), 0.35, 1.7);
-    navigator.vibrate?.(12);
   }, delay);
   el.animate(
     [
@@ -1879,6 +1895,8 @@ const cog =
 function settings() {
   const how = installable(),
     on = !state.quiet,
+    pref = preferences(state.haptics),
+    names = ["no", "suave", "normal", "intensa"],
     rows = [
       [
         "Sonido: " + (on ? "sí" : "no"),
@@ -1887,6 +1905,38 @@ function settings() {
         "Golpes, caídas y el sobre al romperse",
       ],
     ];
+  if (haptics.available)
+    rows.push(
+      [
+        "Vibración: " + names[levels.indexOf(pref.level)],
+        () => {
+          setHaptics({
+            ...pref,
+            level: levels[(levels.indexOf(pref.level) + 1) % levels.length],
+          });
+          settings();
+          feel("impact");
+        },
+        "",
+        "Toca para cambiar la intensidad",
+      ],
+      [
+        "Vibración en menús: " + (pref.ui ? "sí" : "no"),
+        () => {
+          setHaptics({ ...pref, ui: !pref.ui });
+          settings();
+        },
+        "",
+        "Independiente de los golpes y el sonido",
+      ],
+    );
+  else
+    rows.push([
+      "Vibración no disponible",
+      () => {},
+      "later",
+      "Este navegador no ofrece vibración",
+    ]);
   if (how === "prompt" || how === "ios")
     rows.push([
       "Instalar en el teléfono",
@@ -1929,6 +1979,11 @@ onInstall(() => atHome && !match && home());
 async function install() {
   await installPrompt();
   if (atHome) home();
+}
+function setHaptics(value) {
+  state.haptics = preferences(value);
+  haptics.configure(state.haptics);
+  save();
 }
 // Sound on or off, remembered between visits; the table's chip follows.
 function sfx(on) {
@@ -2047,7 +2102,7 @@ function openPack() {
     el.style.visibility = "hidden";
     if (special) {
       sound(cue("hit", 2), 0.7, 0.85);
-      navigator.vibrate?.([20, 40, 30]);
+      feel("reveal");
     } else sound(cue("hit", 0), 0.4, 1.3);
     const disc = o.querySelector(".disc"),
       to = disc.getBoundingClientRect(),
@@ -2178,7 +2233,7 @@ function openPack() {
     if (packet.classList.contains("torn")) return;
     packet.classList.add("torn");
     sound(cue("slide"), 0.5, 1.2);
-    navigator.vibrate?.(15);
+    feel("tear");
     hint.textContent = "";
     const wait = reduce.matches ? 0 : 380;
     setTimeout(() => packet.classList.add("pour"), wait);
@@ -2415,8 +2470,8 @@ function prepare(real, again = false, quick = false) {
     let t = null;
     const go = () => {
       clearTimeout(t);
-      navigator.vibrate?.([30, 40, 60]);
       start();
+      feel("wager", { ui: true });
     };
     const stop = () => {
       clearTimeout(t);
@@ -2594,6 +2649,7 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
+  if (n) feel("capture");
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
   readout(n);

@@ -405,3 +405,11 @@ Evita caer en un ciclo interminable de refinamiento de físicas mientras descuid
 
 Primero entrega tu diagnóstico y propuesta. Espera mi aprobación antes de implementar.
 
+
+## Hápticos (en revisión · fase 1)
+
+- Servicio de presentación `haptics.js`, catálogo `haptic-patterns.js`, driver web/no-op.
+- Ajustes persistentes independientes del sonido y movimiento reducido; sin
+  dependencia nativa ni cambio a la física. Ver [ADR 0002](docs/adr/0002-haptics.md).
+- Pendiente: combate/materiales, Canal 99/UI y calibración en teléfonos reales.
+  Safari iOS no expone Vibration API; Capacitor se evaluará por separado.

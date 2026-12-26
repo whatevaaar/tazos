@@ -24,6 +24,12 @@ try {
     hasTouch: true,
     isMobile: true,
   });
+  await page.addInitScript(() => {
+    window.hapticCalls = [];
+    Object.defineProperty(navigator, "vibrate", {
+      value: (pattern) => (window.hapticCalls.push(pattern), true),
+    });
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
@@ -124,6 +130,25 @@ try {
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#home").tap();
+  await page.locator(".gear").tap();
+  await page.getByText("Vibración: normal", { exact: true }).tap();
+  await page.getByText("Vibración: intensa", { exact: true }).tap();
+  await page.getByText("Vibración: no", { exact: true }).tap();
+  await page.getByText("Vibración: suave", { exact: true }).tap();
+  await page.getByText("Vibración en menús: sí", { exact: true }).tap();
+  assert.deepEqual(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("tazos.v1")).haptics,
+    ),
+    { level: "normal", ui: false },
+  );
+  await page.reload();
+  await page.locator(".gear").tap();
+  assert.ok(
+    await page.getByText("Vibración en menús: no", { exact: true }).isVisible(),
+  );
+  await page.getByText("Vibración en menús: no", { exact: true }).tap();
+  await page.getByText("Volver", { exact: true }).tap();
   // First visit: the warm-up leads the menu.
   assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
   await page.getByText("Jugar", { exact: true }).tap();
