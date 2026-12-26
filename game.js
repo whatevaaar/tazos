@@ -13,12 +13,19 @@ import { compare } from "./compare.js";
 // shield already broken (fase 65).
 const mark = (d) =>
   d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
-import { editions, quests, progress, settleProgress, recordShot, bonusPack } from "./mastery.js";
+import {
+  editions,
+  quests,
+  progress,
+  settleProgress,
+  recordShot,
+  bonusPack,
+} from "./mastery.js";
 import editionSheet from "./editions.webp";
 const specialArt = new Image();
 specialArt.src = editionSheet;
 // Render-only keys. Storage, family and reverse keep the original character.
-const printId = d => d.edition == null ? d.id : 80 + d.edition;
+const printId = (d) => (d.edition == null ? d.id : 80 + d.edition);
 const art = (d) => printId(d) + (d.holo ? 100 : 0) + 1000 * mark(d);
 const images = new Map();
 function artwork(key) {
@@ -33,15 +40,26 @@ function artwork(key) {
   c.arc(192, 192, 192, 0, 7);
   c.clip();
   if (i >= 80) {
-    const x = (i % 2) * 480, y = i >= 82 ? 480 : 0;
+    const x = (i % 2) * 480,
+      y = i >= 82 ? 480 : 0;
     c.fillStyle = "#151521";
     c.fillRect(0, 0, 384, 384);
     c.drawImage(specialArt, x, y, 480, 300, 0, 0, 384, 240);
     // Keep the wide lettering inside the circular die.
     for (let row = 0; row < 180; row++) {
-      const t = row / 180, w = 384 - 168 * t;
-      c.drawImage(specialArt, x, y + 300 + row, 480, 1,
-        (384-w)/2, 240 + row * 0.58, w, 1.5);
+      const t = row / 180,
+        w = 384 - 168 * t;
+      c.drawImage(
+        specialArt,
+        x,
+        y + 300 + row,
+        480,
+        1,
+        (384 - w) / 2,
+        240 + row * 0.58,
+        w,
+        1.5,
+      );
     }
     c.fillStyle = "#ffc846";
     c.fillRect(154, 356, 76, 4);
@@ -203,7 +221,9 @@ function armor(c, broken) {
   }
 }
 function reverse(key) {
-  return key >= 10000 ? statik : backs[family(editions[key % 100 - 80]?.id ?? key % 100)];
+  return key >= 10000
+    ? statik
+    : backs[family(editions[(key % 100) - 80]?.id ?? key % 100)];
 }
 import { impact, cue, sound, unlock, setSound } from "./effects.js";
 import { createHaptics } from "./haptics.js";
@@ -292,7 +312,10 @@ function feedback(event, impulse, k, at) {
   }
   if (event === "hit") {
     lastHit = at;
-    const deciding = match && !match.canal && match.table.length === 1 &&
+    const deciding =
+      match &&
+      !match.canal &&
+      match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
     if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
   }
@@ -304,7 +327,8 @@ function feedback(event, impulse, k, at) {
     }
     return;
   }
-  const hit = event === "hit", foil = hit && shooter()?.holo;
+  const hit = event === "hit",
+    foil = hit && shooter()?.holo;
   if (hit) impact(k, foil, strength);
   const rate = (k === 1 ? 0.8 : 1) * (hit ? 0.94 + Math.random() * 0.12 : 1);
   sound(cue(event, k), 0.25 + 0.65 * strength, rate);
@@ -324,7 +348,11 @@ function dust(at, strength, kind, foil) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
     puffs.push({
-      color: foil ? ["#95fff1","#ffc0fc","#fff799"][i%3] : kind === 2 ? "#c6e5ff" : "#fff8e4",
+      color: foil
+        ? ["#95fff1", "#ffc0fc", "#fff799"][i % 3]
+        : kind === 2
+          ? "#c6e5ff"
+          : "#fff8e4",
       at,
       t: now,
       a,
@@ -340,7 +368,7 @@ function celebrate(points, sweep = false) {
   if (points.length >= 3) sound(sweep ? 1 : 0, 0.52, sweep ? 0.74 : 1.15);
   const now = performance.now();
   points.forEach(([x, y], j) => {
-    pops.push({ x, y, sweep, multi:points.length >= 3, t: now + j * 180 });
+    pops.push({ x, y, sweep, multi: points.length >= 3, t: now + j * 180 });
     setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * Math.min(j, 5)), j * 180);
   });
   animate(now + 180 * points.length + 900);
@@ -2260,7 +2288,10 @@ function url(d) {
   if (!urls.has(key))
     urls.set(
       key,
-      printFace(artwork(printId(d)), printId(d), style).toDataURL("image/webp", 0.9),
+      printFace(artwork(printId(d)), printId(d), style).toDataURL(
+        "image/webp",
+        0.9,
+      ),
     );
   return urls.get(key);
 }
@@ -2339,7 +2370,10 @@ function fly(d, [x, y], size, who, delay) {
 // Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
 // its family's back; every copy says where it came from.
 function finishName(d) {
-  if (d.edition != null) return "★ " + editions[d.edition].name + " · " + editions[d.edition].material;
+  if (d.edition != null)
+    return (
+      "★ " + editions[d.edition].name + " · " + editions[d.edition].material
+    );
   if (exclusive(d.id)) return "Lenticular";
   return d.holo ? "Holográfico" : materials[d.k];
 }
@@ -2352,11 +2386,18 @@ function inspect(d, flipped = false, browse = null) {
     copies = state.bag
       .filter((o) => o.id === id)
       .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
-    shelf = browse ? browse.items.map((o) => o.id) : roster.flat().filter((n) => owned().has(n)),
+    shelf = browse
+      ? browse.items.map((o) => o.id)
+      : roster.flat().filter((n) => owned().has(n)),
     at = shelf.indexOf(id),
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
-      inspect(browse?.items.find((o) => o.id === next) ?? state.bag.find((o) => o.id === next), false, browse);
+      inspect(
+        browse?.items.find((o) => o.id === next) ??
+          state.bag.find((o) => o.id === next),
+        false,
+        browse,
+      );
       feel("select", { ui: true });
     };
   screen(
@@ -2522,36 +2563,55 @@ function warm() {
   board();
 }
 function masteryPage() {
-  const p = progress(state), a = p.stats, count = Object.keys(p.earned).length;
+  const p = progress(state),
+    a = p.stats,
+    count = Object.keys(p.earned).length;
   const recent = p.news.splice(0);
   save();
   function rows(group) {
-    return quests.filter(q => q[5] === group).map(([key, title, detail, metric, goal]) => {
-      const done = p.earned[key];
-      return `<div class="feat ${done ? "earned" : ""}">
+    return quests
+      .filter((q) => q[5] === group)
+      .map(([key, title, detail, metric, goal]) => {
+        const done = p.earned[key];
+        return `<div class="feat ${done ? "earned" : ""}">
         <b>${done ? "★ " : ""}${title}</b><strong>${Math.min(a[metric] ?? 0, goal)}/${goal}</strong>
         <small>${detail}</small></div>`;
-    }).join("");
+      })
+      .join("");
   }
   const actions = [["Menú principal", home]];
-  if (p.packs.length) actions.unshift(["Abrir sobre · "+(p.packs[0] === 1 ? "Holográfico" : "Metálico")+" garantizado", () => openPack(true), "gold"]);
-  screen("Logros", `<div class="masteries">
-    ${recent.length ? "<aside>¡Nuevos! "+recent.join(" · ")+"</aside>" : ""}
+  if (p.packs.length)
+    actions.unshift([
+      "Abrir sobre · " +
+        (p.packs[0] === 1 ? "Holográfico" : "Metálico") +
+        " garantizado",
+      () => openPack(true),
+      "gold",
+    ]);
+  screen(
+    "Logros",
+    `<div class="masteries">
+    ${recent.length ? "<aside>¡Nuevos! " + recent.join(" · ") + "</aside>" : ""}
     <div class="feat-count">${count}/${quests.length} logros · ${p.packs.length === 1 ? "1 sobre pendiente" : p.packs.length + " sobres pendientes"}</div>
     <small>Cada 3 logros ganas un sobre. Alternan holográfico y metálico garantizados.</small>
     <h2>Récords de calle</h2>
     <p>${a.best ?? 0} de un tiro · ${a.run ?? 0} victorias seguidas · ${a.wins ?? 0} ganadas</p>
     <h2>Maestrías</h2><small>Cumple las tres metas con el mismo acabado contra la CPU en calle. La edición que ganes queda protegida.</small>
-    ${editions.map((e,i) => {
-      const copy = state.bag.find(d => d.edition === i);
-      return `<article><button data-ed="${i}" ${copy ? "" : "disabled"}>
-        ${face({...e,edition:i})}<span>${e.material}<small>${e.name} · ${copy ? "Ver tazo" : "Por conseguir"}</small></span></button>
+    ${editions
+      .map((e, i) => {
+        const copy = state.bag.find((d) => d.edition === i);
+        return `<article><button data-ed="${i}" ${copy ? "" : "disabled"}>
+        ${face({ ...e, edition: i })}<span>${e.material}<small>${e.name} · ${copy ? "Ver tazo" : "Por conseguir"}</small></span></button>
         ${rows(i)}</article>`;
-    }).join("")}
+      })
+      .join("")}
     <h2>Calle y Canal 99</h2>${rows()}
-    </div>`, actions);
+    </div>`,
+    actions,
+  );
   for (const b of panel.querySelectorAll("[data-ed]"))
-    b.onclick = () => inspect(state.bag.find(d => d.edition === Number(b.dataset.ed)));
+    b.onclick = () =>
+      inspect(state.bag.find((d) => d.edition === Number(b.dataset.ed)));
 }
 
 function home() {
@@ -2604,10 +2664,14 @@ function home() {
   channel.innerHTML = `<button>
     ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
     <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
-      <small class="pendiente">${show
-        ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
-          show.hour + " " + show.name
-        : "Ver programación"}</small>
+      <small class="pendiente">${
+        show
+          ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
+            show.hour +
+            " " +
+            show.name
+          : "Ver programación"
+      }</small>
     </span><i aria-hidden="true">›</i></button>`;
   channel.firstElementChild.onclick = canal;
   panel.insertBefore(channel, panel.querySelector("button"));
@@ -2634,10 +2698,11 @@ function home() {
     b.onclick = fn;
     dock.append(b);
   }
-  const achievements = document.createElement("button"), p = progress(state);
+  const achievements = document.createElement("button"),
+    p = progress(state);
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
   achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
-    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? p.packs.length === 1 ? "1 sobre" : p.packs.length+" sobres" : Object.keys(p.earned).length+"/"+quests.length}</span>`;
+    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
   achievements.onclick = masteryPage;
   dock.append(achievements);
   panel.append(dock);
@@ -2791,7 +2856,10 @@ let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
 function openPack(bonus = false) {
   const have = owned(),
-    pieces = bonus === true ? bonusPack(state, Date.now()) : pack(state, Date.now(), testing);
+    pieces =
+      bonus === true
+        ? bonusPack(state, Date.now())
+        : pack(state, Date.now(), testing);
   if (!pieces.length) return home();
   save();
   const logos = [0, 2, 4]
@@ -3032,23 +3100,38 @@ const owned = () => new Set(state.bag.map((d) => d.id));
 function collection(scroll = 0) {
   const slots = albumSlots(state.bag, album),
     have = slots.filter((slot) => slot.copies.length),
-    visible = album.view === 0 ? have : album.view === 1 ? slots : slots.slice(have.length),
+    visible =
+      album.view === 0
+        ? have
+        : album.view === 1
+          ? slots
+          : slots.slice(have.length),
     seen = new Set(state.albumSeen),
-    items = have.map(({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0]),
+    items = have.map(
+      ({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0],
+    ),
     select = (key, label, values, offset = 0) =>
-      `<select aria-label="${label}" data-key="${key}">${values.map((name, i) =>
-        `<option value="${i-offset}" ${album[key] === i-offset ? "selected" : ""}>${name}</option>`
-      ).join("")}</select>`;
-  screen("Álbum", `
+      `<select aria-label="${label}" data-key="${key}">${values
+        .map(
+          (name, i) =>
+            `<option value="${i - offset}" ${album[key] === i - offset ? "selected" : ""}>${name}</option>`,
+        )
+        .join("")}</select>`;
+  screen(
+    "Álbum",
+    `
     <div class="album-tools">
       <div class="totals">${owned().size}/${names.length} personajes · ${state.bag.length} tazos</div>
-      <div class="tabs">${["Mis tazos","Álbum","Me faltan"].map((label, i) =>
-        `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`
-      ).join("")}</div>
+      <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
+        .map(
+          (label, i) =>
+            `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`,
+        )
+        .join("")}</div>
       <div class="filters">
-        ${select("kind","Acabado",["Acabados","Plástico","Holográfico","Jumbo","Metálico","Lenticular","Especial"],1)}
-        ${select("group","Familia",["Familias",...families],1)}
-        ${select("order","Orden",["Recientes","Nombre","Copias","Acabado"])}
+        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial"], 1)}
+        ${select("group", "Familia", ["Familias", ...families], 1)}
+        ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
       </div>
       <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
       ${have.length}/${slots.length}</div>
@@ -3067,8 +3150,11 @@ function collection(scroll = 0) {
 
   const grid = $("#grid");
   if (!visible.length) {
-    const message = !slots.length ? "Esta familia no tiene ese acabado."
-      : album.view === 2 ? "¡Completaste esta selección!" : "Aún no tienes tazos de esta selección.";
+    const message = !slots.length
+      ? "Esta familia no tiene ese acabado."
+      : album.view === 2
+        ? "¡Completaste esta selección!"
+        : "Aún no tienes tazos de esta selección.";
     grid.innerHTML = `<small>${message}</small>`;
   }
   for (const { id, copies } of visible) {
@@ -3077,8 +3163,15 @@ function collection(scroll = 0) {
     if (!copies.length) {
       b.className = "missing";
       b.disabled = true;
-      const clue = id === tv.MEMENTO ? "Descubre los ocho" : album.kind === 5 ? "Gana su maestría" : exclusive(id) ? "Solo en Canal 99" : "Por conseguir";
-      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2,"0")}</i>${clue}`;
+      const clue =
+        id === tv.MEMENTO
+          ? "Descubre los ocho"
+          : album.kind === 5
+            ? "Gana su maestría"
+            : exclusive(id)
+              ? "Solo en Canal 99"
+              : "Por conseguir";
+      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2, "0")}</i>${clue}`;
     } else {
       const best = items.find((d) => d.id === id);
       b.innerHTML = `<span class="token">${face(best)}${names[id]}</span>
@@ -3399,8 +3492,10 @@ function settle() {
   }
   match.declined = false;
   const who = match.turn;
-  celebrate(ids.map((i) => project(game.pieces[i].translation())),
-    ids.length >= 3 && ids.length === match.table.length);
+  celebrate(
+    ids.map((i) => project(game.pieces[i].translation())),
+    ids.length >= 3 && ids.length === match.table.length,
+  );
   ids.forEach((i, j) => {
     const b = game.pieces[i];
     fly(
@@ -4403,9 +4498,19 @@ function results(m, r, owned, silent = false) {
               ? "Ganó " + named(0)
               : "Ganaste"
             : "Ganó " + named(1),
-    hero + (m.record ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>" : "") +
-      (m.unlocks?.length ? "<small>★ " + m.unlocks.at(-1) + (m.unlocks.length > 1 ? " · +" + (m.unlocks.length-1) : "") + "</small>" : "") +
-      body + (gone || "") + (lead && !m.duo ? quote : ""),
+    hero +
+      (m.record
+        ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>"
+        : "") +
+      (m.unlocks?.length
+        ? "<small>★ " +
+          m.unlocks.at(-1) +
+          (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : "") +
+          "</small>"
+        : "") +
+      body +
+      (gone || "") +
+      (lead && !m.duo ? quote : ""),
     [
       [
         m.real ? "Revancha" : "Otra",
