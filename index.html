@@ -98,6 +98,12 @@
       width: 100%;
       height: 100%;
     }
+    /* Fase 72: the WebGL tazos and what goes over them are layers over the
+       table canvas; touches still reach the table. */
+    canvas.discs,
+    canvas.over {
+      pointer-events: none;
+    }
     /* Canal 99 on the air: the table seen through an old set. Scan lines, a
        slow bright sweep, the tube's dark edges, EN VIVO and the channel bug.
        Above the table, under every control; it never takes a touch. */
@@ -122,13 +128,18 @@
       left: 0;
       right: 0;
       height: 18%;
-      top: -18%;
+      top: 0;
       background: linear-gradient(#fff0, #ffffff12 60%, #fff0);
+      /* Fase 72: a transform, not `top`. Animating `top` laid out and
+         repainted the whole set (box-shadow and scan lines) on every frame
+         of every show on the air. 556% of its own 18% is the full height. */
+      transform: translateY(-100%);
+      will-change: transform;
       animation: sweep 7s linear infinite;
     }
     @keyframes sweep {
       to {
-        top: 100%;
+        transform: translateY(556%);
       }
     }
     #tv .live,
@@ -196,6 +207,23 @@
       position: absolute;
       inset: 0;
     }
+    /* Fase 72: the two colour washes from the rigs at the top corners are
+       painted here once (they never move on screen); the canvas painted
+       them on every frame. --lavado (game.js) is 90% of the table's width. */
+    #tv.tito {
+      background:
+        radial-gradient(
+          circle var(--lavado, 350px) at 0 0,
+          #ff3fa83a,
+          #ff3fa800
+        ),
+        radial-gradient(
+          circle var(--lavado, 350px) at 100% 0,
+          #38d8ff36,
+          #38d8ff00
+        ),
+        repeating-linear-gradient(to bottom, #0000 0 2px, #00000026 2px 3px);
+    }
     #tv.tito .luces {
       display: block;
       background: radial-gradient(circle, #ffe7a0 0 2.5px, #ffe7a000 3.5px) 0
@@ -216,7 +244,9 @@
         #fff3c80a 30deg,
         #0000 44deg
       );
-      mix-blend-mode: screen;
+      /* Fase 72: plain alpha. "screen" made the compositor blend the whole
+         table under the beams again on every frame; at this faintness it
+         looks the same. */
       transform-origin: 50% 0;
       animation: foco 7s ease-in-out infinite alternate;
     }

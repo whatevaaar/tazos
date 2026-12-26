@@ -1,5 +1,5 @@
 import { readyMasks, printFace } from "./materials.js";
-import { discs } from "./discs.js";
+import { discs, hideDiscs, warmDiscs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
 import {
   finish as visualFinish,
@@ -32,7 +32,11 @@ function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
   v.width = v.height = 384;
-  const c = v.getContext("2d"),
+  // Fase 72: kept in memory, not on the GPU. These faces are painted once
+  // and then read back (WebGL upload, the metal and foil prints, the WebP
+  // of each face): from a GPU canvas each read waited on the GPU (seconds
+  // per face with a software GPU).
+  const c = v.getContext("2d", { willReadFrequently: true }),
     i = key % 100,
     badge = Math.floor(key / 1000) % 10,
     second = key >= 10000;
@@ -211,6 +215,7 @@ import {
   unlock,
   setSound,
   applause,
+  rehearse,
   hiss,
   sting,
 } from "./effects.js";
@@ -585,16 +590,26 @@ import {
 } from "./install.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
-  c = cv.getContext("2d"),
+  table = cv.getContext("2d"),
+  // Fase 72: what goes over the tazos (chalk, aim, effects) has its own
+  // canvas above the WebGL layer (discs.js). `c` is the canvas being drawn:
+  // the table until the tazos are down, then this one.
+  over = document.createElement("canvas"),
+  overlay = over.getContext("2d"),
   img = $("img"),
   buttons = [...document.querySelectorAll("footer button")];
-let W,
+over.className = "over";
+over.setAttribute("aria-hidden", "true");
+cv.after(over);
+let c = table,
+  W,
   H,
   S,
   X,
   Z,
   game,
   shot,
+  shotArt = 0,
   kind = 0,
   count = 0,
   elapsed = 0,
@@ -605,10 +620,17 @@ function resize() {
   W = cv.clientWidth;
   H = cv.clientHeight;
   const d = Math.min(2, devicePixelRatio);
-  cv.width = W * d;
-  cv.height = H * d;
-  c.scale(d, d);
+  for (const [layer, g] of [
+    [cv, table],
+    [over, overlay],
+  ]) {
+    layer.width = W * d;
+    layer.height = H * d;
+    g.scale(d, d);
+  }
   texture = concrete(W, H);
+  // Tito's studio washes (CSS) reach 90% of the table's width.
+  $("#tv").style.setProperty("--lavado", Math.round(W * 0.9) + "px");
 }
 // Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
 // Illustrated sidewalk: flat tone, halftone shading, inked cracks.
@@ -859,23 +881,40 @@ function draw(x, y, r, i, b, slide = 0) {
 }
 // Both axes, alternating, so it reads as a jolt and not a slide.
 function shake(now) {
-  cv.style.transform =
+  jolt(
     kick > 0.2
       ? "translate(" +
-        (Math.sin(now / 17) * kick * 0.6).toFixed(1) +
-        "px," +
-        (Math.cos(now / 23) * kick).toFixed(1) +
-        "px)"
-      : "";
+          (Math.sin(now / 17) * kick * 0.6).toFixed(1) +
+          "px," +
+          (Math.cos(now / 23) * kick).toFixed(1) +
+          "px)"
+      : "",
+  );
+}
+// Every layer of the table moves together.
+function jolt(transform) {
+  for (const el of document.querySelectorAll("main > canvas"))
+    el.style.transform = transform;
 }
 // Canal 99 floors: one tile is TILE world units, its centre on the pile, and
 // it turns and slides with the view like the slab joints do.
 const TILE = 10,
   patterns = {};
+// Fase 72: the pattern is made from a canvas copy of the floor, painted once.
+// Made from the <img>, the browser went back to the image on every frame
+// (decode and upload of a 1024 px tile): with the CPU at 4x a throw ran at
+// ~40 ms a frame on every show; from the copy, at 60 fps.
+function tile(img) {
+  const t = document.createElement("canvas");
+  t.width = img.naturalWidth;
+  t.height = img.naturalHeight;
+  t.getContext("2d").drawImage(img, 0, 0);
+  return t;
+}
 function stage(ep) {
   const img = floors[ep];
   if (!img?.complete || !img.naturalWidth) return false;
-  const p = (patterns[ep] ??= c.createPattern(img, "repeat")),
+  const p = (patterns[ep] ??= c.createPattern(tile(img), "repeat")),
     cos = Math.cos(yaw) * S,
     sin = Math.sin(yaw) * S;
   p.setTransform(
@@ -910,27 +949,49 @@ function stage(ep) {
 }
 // Fase 69: El Show de Tito is a studio set, not a floor: a warm key light on
 // the pile and two colour washes from the rigs at the top corners, painted
-// once with the floor (the moving beams are CSS, over the set, in #tv).
+// with the floor (the moving beams are CSS, over the set, in #tv).
+// Fase 72: it painted three full-screen gradients in "screen" mode on every
+// frame (that mode reads the whole canvas back each time): on a throw it
+// doubled the frame time of Tito's show (78 -> 39 ms with the CPU at 4x
+// without it). The two washes never move on screen, so they are CSS now,
+// painted once (`#tv.tito` in index.html); only the key light follows the
+// pile, added ("lighter" blends without a read back) over its own square.
 function studio() {
   const [x, y] = project({ x: 0, y: 0, z: 0 }),
-    pool = (px, py, r, color) => {
-      const g = c.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, color);
-      g.addColorStop(1, color.slice(0, 7) + "00");
-      c.fillStyle = g;
-      c.fillRect(0, 0, W, H);
-    };
+    r = RING * S * 1.15,
+    g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, "#fff1c43a");
+  g.addColorStop(1, "#fff1c400");
   c.save();
-  c.globalCompositeOperation = "screen";
-  pool(x, y, RING * S * 1.15, "#fff1c440");
-  pool(0, 0, W * 0.9, "#ff3fa83a");
-  pool(W, 0, W * 0.9, "#38d8ff36");
+  c.globalCompositeOperation = "lighter";
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  c.restore();
+}
+// Fase 72: a soft gradient ellipse, not shadowBlur. Each blurred shadow was a
+// Gaussian pass of the GPU per tazo and per frame (pancho's throw 61 -> 38 ms
+// with the CPU at 4x without them). The fade is as wide as the blur was.
+function shade(x, y, rx, blur) {
+  // shadowBlur counted device pixels and spread about twice its sigma.
+  const soft = blur / (cv.width / W),
+    inner = Math.max(0, rx - soft / 2),
+    outer = rx + soft;
+  c.save();
+  c.translate(x, y);
+  c.scale(1, 0.8);
+  const g = c.createRadialGradient(0, 0, inner, 0, 0, outer);
+  g.addColorStop(0, "#00000055");
+  g.addColorStop(1, "#00000000");
+  c.fillStyle = g;
+  c.fillRect(-outer, -outer, 2 * outer, 2 * outer);
   c.restore();
 }
 let settleFrame;
 function render() {
   cancelAnimationFrame(settleFrame);
+  c = table;
   c.clearRect(0, 0, W, H);
+  overlay.clearRect(0, 0, W, H);
   if (!(match?.canal && stage(match.canal.ep))) {
     c.drawImage(texture, 0, 0);
     joints();
@@ -941,8 +1002,10 @@ function render() {
     i: match ? art((shown ?? match.table)[i]) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
+  // Fase 72: the shot keeps the face it was thrown with, whatever the turn
+  // says by the time it is drawn (as the held tazo below).
   if (shot?.isEnabled())
-    list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
+    list.push({ b: shot, i: shotArt, r: types[shot.kind][0], hand: true });
   // The lifted rival tazo stays in view until its throw comes on screen.
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
@@ -950,21 +1013,12 @@ function render() {
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
-    c.beginPath();
-    c.ellipse(
+    shade(
       x + S * (0.06 + q.y * 0.09),
       y + S * (0.07 + q.y * 0.04),
       S * r,
-      S * r * 0.8,
-      0,
-      0,
-      7,
+      Math.min(40, 4 + q.y * 10),
     );
-    c.fillStyle = "#0005";
-    c.shadowBlur = Math.min(40, 4 + q.y * 10);
-    c.shadowColor = "black";
-    c.fill();
-    c.shadowBlur = 0;
   }
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
@@ -992,9 +1046,14 @@ function render() {
     );
     // Winding up: the rival's tazo rises and pulls back to where it throws.
     if (windup) pos = windup(performance.now());
-    if (!held || held.kind !== kind) {
+    // Fase 72: face and material come from the same tazo, the one about to
+    // be thrown. The body used the global `kind`, which only catches up in
+    // turnReady(): between a manga that closes and the next one, your tazo
+    // was drawn on Tito's metal body (and his on your plastic one).
+    const thrower = shooter();
+    if (!held || held.kind !== thrower.k) {
       if (held) game.w.removeRigidBody(held);
-      held = game.hold(kind, pos);
+      held = game.hold(thrower.k, pos);
     }
     held.setTranslation(pos, true);
     held.setRotation(
@@ -1009,12 +1068,15 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[kind][0], i: art(shooter()) });
+    list.push({ b: held, r: types[thrower.k][0], i: art(thrower), hand: true });
   }
   if (updateLens(list) && !shot) settleFrame = requestAnimationFrame(render);
-  if (!discs(c, list, W, H, S, X, Z, yaw, artwork, reverse))
+  if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
+  else {
+    hideDiscs();
     for (let { b, r, i, slide } of list)
       draw(...project(b.translation()), r * S, i, b, slide);
+  }
   if (lastHit) chalk(project(lastHit));
   marked();
   target_();
@@ -1022,6 +1084,7 @@ function render() {
   sponsorFx();
   if (drag && hand) gauge();
   if (target) guide();
+  c = table;
 }
 // Profesor Desastre (fase 65): the marked tazo carries a green pin over the
 // pile, so it reads even half covered, with the turns left before it copies.
@@ -1251,7 +1314,7 @@ function reset() {
   yaw = 0;
   sinceImpact = Infinity;
   freeze = kick = 0;
-  cv.style.transform = "";
+  jolt("");
   orbit = null;
   $("p").textContent = "Gira arriba · Lanza desde abajo";
   drag = target = null;
@@ -1305,6 +1368,7 @@ function rebuild() {
 let flight = 0;
 function fire(o) {
   kind = o.kind;
+  shotArt = art(shooter());
   const b = game.hold(o.kind, o.pos);
   b.setRotation(o.rot, true);
   shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b, !!o.blast);
@@ -2322,19 +2386,64 @@ function save() {
 }
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
-const urls = new Map();
+const urls = new Map(),
+  making = new Set();
+const printKey = (d) => printId(d) * 4 + (d.holo ? 3 : d.k === 2 ? 2 : 0);
+const printed2d = (d, key) =>
+  printFace(artwork(printId(d)), printId(d), key % 4);
 function url(d) {
-  const style = d.holo ? 3 : d.k === 2 ? 2 : 0,
-    key = printId(d) * 4 + style;
+  const key = printKey(d);
   if (!urls.has(key))
-    urls.set(
-      key,
-      printFace(artwork(printId(d)), printId(d), style).toDataURL(
-        "image/webp",
-        0.9,
-      ),
-    );
+    urls.set(key, printed2d(d, key).toDataURL("image/webp", 0.9));
   return urls.get(key);
+}
+// Fase 72: the faces a match can show over the table (piles, a tazo flying
+// to them, the host's portrait) are prepared when it starts, one per idle
+// moment and encoded by toBlob off the main thread. url() made them the
+// first time a capture flew to a pile: a per-pixel metal or foil print and
+// a WebP encode in the middle of the throw (~0.6 s in a desktop profile).
+const idle = (f) =>
+  window.requestIdleCallback
+    ? requestIdleCallback(f, { timeout: 1500 })
+    : setTimeout(f, 80);
+function printAhead(d) {
+  const key = printKey(d);
+  if (urls.has(key) || making.has(key)) return;
+  making.add(key);
+  printed2d(d, key).toBlob(
+    (blob) => {
+      making.delete(key);
+      if (blob && !urls.has(key)) urls.set(key, URL.createObjectURL(blob));
+    },
+    "image/webp",
+    0.9,
+  );
+}
+function warmUp() {
+  const m = match,
+    faces = [
+      ...m.table,
+      ...m.won.flat(),
+      launcher(),
+      foe()?.launcher,
+      // The host's portrait in the lower third.
+      m.canal && { id: tv.shows[m.canal.ep].id, k: 0 },
+    ].filter(Boolean);
+  // The WebGL faces: uploaded and compiled now, not on the frame that
+  // first shows each one.
+  warmDiscs(
+    [...new Set(faces.map(art).map((i) => i - (i % 1000) + (i % 100)))],
+    artwork,
+    reverse,
+  );
+  // Tito's audience: its three reactions recorded before the first shot.
+  if (m.canal?.tito) rehearse([1, 2, 3].map(clapping));
+  const next = () => {
+    if (match !== m || !faces.length) return;
+    printAhead(faces.shift());
+    idle(next);
+  };
+  idle(next);
 }
 const face = (d) =>
   '<i class="face k' +
@@ -3491,6 +3600,7 @@ function board() {
     fit();
     turnReady();
     render();
+    warmUp();
   }
 }
 function turnReady() {
@@ -4105,7 +4215,9 @@ function announce(m) {
 // for nothing. No number: the score already counts (fase 68, one fact, one
 // place). It goes away by itself.
 let cheerTimer;
-const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"];
+const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"],
+  // The applause of each reaction: how loud, how long (ms).
+  clapping = (level) => [0.25 + 0.25 * level, 700 + 350 * level];
 function cheer(n) {
   const el = $("#rating"),
     level = Math.min(3, n);
@@ -4114,7 +4226,7 @@ function cheer(n) {
   el.hidden = false;
   clearTimeout(cheerTimer);
   cheerTimer = setTimeout(() => (el.hidden = true), 1800);
-  if (level) applause(0.25 + 0.25 * level, 700 + 350 * level);
+  if (level) applause(...clapping(level));
 }
 // Fin de transmisión, Tito's last manga: between shots the set loses the
 // signal a little more. The picture closes in from the edges behind static,

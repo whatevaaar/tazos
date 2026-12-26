@@ -41,6 +41,12 @@ function slot(n) {
   }
   return pool[n];
 }
+// Colours parsed once, not per disc and per frame.
+const tints = new Map();
+function tint(css) {
+  if (!tints.has(css)) tints.set(css, new T.Color(css));
+  return tints.get(css);
+}
 function texture(image) {
   if (!cache.has(image)) {
     const map = new T.Texture(image);
@@ -64,22 +70,59 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
-  u.rimColor.value.set(finishes[style].rim);
+  u.rimColor.value.copy(tint(finishes[style].rim));
   u.rimWidth.value = finishes[style].width;
 }
-export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
-  if (renderer === undefined) {
-    masks.needsUpdate = true;
-    const canvas = document.createElement("canvas");
-    renderer = canvas.getContext("webgl2")
-      ? new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
-      : null;
+// Fase 72: the WebGL canvas is its own layer, stacked right over the table
+// canvas (floor and shadows) and under `over` (chalk, aim, effects). It was
+// copied into the table canvas with drawImage every frame: a GPU sync and
+// copy that took most of the frame on a throw (79% of the main thread with
+// the CPU at 4x), on every show.
+function setup() {
+  if (renderer !== undefined) return renderer;
+  masks.needsUpdate = true;
+  const canvas = document.createElement("canvas");
+  renderer = canvas.getContext("webgl2")
+    ? new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
+    : null;
+  if (renderer) {
+    canvas.className = "discs";
+    canvas.setAttribute("aria-hidden", "true");
   }
-  if (!renderer || renderer.getContext().isContextLost()) return false;
-  const w = ctx.canvas.width,
+  return renderer;
+}
+const live = () => !!setup() && !renderer.getContext().isContextLost();
+// The Canvas2D fallback draws the tazos in the table canvas: the GL layer
+// must not keep an old frame over them.
+export function hideDiscs() {
+  if (renderer) renderer.domElement.hidden = true;
+}
+// Fase 72: upload every face a match can show and compile the program before
+// its first throw (the cortinilla or the manga card covers it), instead of
+// in the middle of the first frames that show each tazo.
+export function warmDiscs(keys, artwork, reverse) {
+  if (!live()) return;
+  for (const key of keys)
+    for (const image of [artwork(key), reverse(key)])
+      renderer.initTexture(texture(image));
+  renderer.initTexture(masks);
+  // The program is shared by every slot: one textured slot compiles it.
+  const [key] = keys,
+    { disc, line } = slot(0);
+  if (key == null) return;
+  face(disc.material[1], artwork(key), null, 0, 0, key % 100);
+  face(disc.material[2], reverse(key), null, 0, 0);
+  disc.visible = line.visible = true;
+  renderer.compile(scene, cam);
+}
+export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
+  if (!live()) return false;
+  const canvas = renderer.domElement,
+    w = ctx.canvas.width,
     h = ctx.canvas.height;
-  if (renderer.domElement.width !== w || renderer.domElement.height !== h)
-    renderer.setSize(w, h, false);
+  if (canvas.previousElementSibling !== ctx.canvas) ctx.canvas.after(canvas);
+  canvas.hidden = false;
+  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
   Object.assign(cam, {
     left: -W / 2 / S,
     right: W / 2 / S,
@@ -87,13 +130,17 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     bottom: (-H * (1 - CY)) / S,
   });
   cam.updateProjectionMatrix();
+  // Test hook (mobile.js): what each frame drew, face and finish.
+  globalThis.__discs?.push(
+    list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
+  );
   list.forEach(({ b, i, r, slide }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
       key = i - (i % 1000) + (i % 100);
-    disc.material[0].color.set(edge(i, finishes[style].side));
+    disc.material[0].color.set(tint(edge(i, finishes[style].side)));
     face(
       disc.material[1],
       artwork(key),
@@ -120,7 +167,6 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   for (let n = list.length; n < pool.length; n++)
     pool[n].disc.visible = pool[n].line.visible = false;
   renderer.render(scene, cam);
-  ctx.drawImage(renderer.domElement, 0, 0, W, H);
   return true;
 }
 geo.rotateY(Math.PI / 2);

@@ -67,19 +67,19 @@ function grain() {
   }
   return noise;
 }
-export function applause(level = 0.6, ms = 1400) {
-  if (!enabled || !ctx) return;
-  const t0 = ctx.currentTime,
-    claps = Math.round(18 + 90 * level * (ms / 1000)),
-    out = ctx.createGain();
-  out.gain.value = 0.12 + 0.22 * level;
-  out.connect(ctx.destination);
-  for (let i = 0; i < claps; i++) {
+// Fase 72: each clap was three audio nodes made on the spot, up to ~175 claps
+// (525 nodes) at once after a shot on Tito's show. The audience is recorded
+// once per reaction with an OfflineAudioContext and replayed from a single
+// buffer; until that take is ready, it claps live as before.
+const takes = new Map();
+function claps(audio, out, t0, level, ms) {
+  const n = Math.round(18 + 90 * level * (ms / 1000));
+  for (let i = 0; i < n; i++) {
     // Denser at the start, thinning out as the audience settles.
     const at = t0 + (ms / 1000) * Math.pow(Math.random(), 1.6),
-      s = ctx.createBufferSource(),
-      band = ctx.createBiquadFilter(),
-      env = ctx.createGain();
+      s = audio.createBufferSource(),
+      band = audio.createBiquadFilter(),
+      env = audio.createGain();
     s.buffer = grain();
     band.type = "bandpass";
     band.frequency.value = 900 + Math.random() * 1600;
@@ -93,6 +93,43 @@ export function applause(level = 0.6, ms = 1400) {
     s.connect(band).connect(env).connect(out);
     s.start(at, Math.random() * 0.4, 0.08);
   }
+}
+function record(level, ms) {
+  const key = level + ":" + ms;
+  if (takes.has(key) || !window.OfflineAudioContext) return;
+  const rate = ctx.sampleRate,
+    studio = new OfflineAudioContext(
+      1,
+      Math.ceil(rate * (ms / 1000 + 0.15)),
+      rate,
+    );
+  takes.set(key, null);
+  claps(studio, studio.destination, 0, level, ms);
+  studio
+    .startRendering()
+    .then((buffer) => takes.set(key, buffer))
+    .catch(() => takes.delete(key));
+}
+// The reactions a show will need, recorded before its first shot.
+export function rehearse(list) {
+  if (!enabled || !ctx) return;
+  for (const [level, ms] of list) record(level, ms);
+}
+export function applause(level = 0.6, ms = 1400) {
+  if (!enabled || !ctx) return;
+  const out = ctx.createGain();
+  out.gain.value = 0.12 + 0.22 * level;
+  out.connect(ctx.destination);
+  const take = takes.get(level + ":" + ms);
+  if (take) {
+    const s = ctx.createBufferSource();
+    s.buffer = take;
+    s.connect(out);
+    s.start();
+    return;
+  }
+  record(level, ms);
+  claps(ctx, out, ctx.currentTime, level, ms);
 }
 // The tube losing the signal between shots: a soft hiss of static.
 export function hiss(volume = 0.15, ms = 450) {
