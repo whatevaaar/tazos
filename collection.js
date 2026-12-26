@@ -242,6 +242,7 @@ export function provenance(d, rivals) {
         })
       : "";
   if (!g) return d.safe ? "De los primeros cinco" : "De tu colección";
+  if (g.how === "mastery") return "Maestría · Protegido" + when;
   if (g.how === "inicial") return "De los primeros cinco";
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
@@ -278,11 +279,12 @@ export function repository(storage) {
 
 // One slot per character. Filtering the copies first lets an owned character
 // still have an empty slot for a finish the player hasn't collected.
-export const albumFinish = (d) => exclusive(d.id) ? 4 : finish4(d);
+export const albumFinish = (d) => d.edition != null ? 5 : exclusive(d.id) ? 4 : finish4(d);
 export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
   const slots = new Map();
   for (const id of group < 0 ? names.keys() : members(group)) {
-    if (kind >= 0 && exclusive(id) !== (kind === 4)) continue;
+    if (kind === 5 && ![0, 1, 9, 48].includes(id)) continue;
+    if (kind >= 0 && kind !== 5 && exclusive(id) !== (kind === 4)) continue;
     slots.set(id, { id, copies: [], latest: 0 });
   }
   for (const d of bag) {
@@ -291,7 +293,7 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
     slot.copies.push(d);
     slot.latest = Math.max(slot.latest, d.uid);
   }
-  const rank = (d) => [1, 3, 2, 0, 4][albumFinish(d)];
+  const rank = (d) => [1, 3, 2, 0, 4, -1][albumFinish(d)];
   for (const slot of slots.values()) {
     slot.copies.sort((a, b) => rank(a) - rank(b) || b.uid - a.uid);
   }

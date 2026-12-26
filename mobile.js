@@ -265,6 +265,13 @@ try {
   await tap("Menú principal");
   // The menu keeps one big action; places to visit wait in the dock.
   assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
+  await tap("Logros");
+  assert.equal(await page.locator(".feat").count(), 21);
+  assert.equal(await page.locator("[data-ed]:disabled").count(), 4);
+  assert.ok(await page.locator(".masteries").evaluate(el =>
+    el.getBoundingClientRect().top >= document.querySelector("section h1").getBoundingClientRect().bottom - 12 &&
+    el.scrollHeight > el.clientHeight));
+  await tap("Menú principal");
   await page.locator(".dock .ready").tap();
   assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
