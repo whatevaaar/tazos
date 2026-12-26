@@ -1,0 +1,256 @@
+// Refactor F1 · caracterización en el navegador (Playwright, Tazos.html).
+//
+// Independiente de mobile.js: cada caso abre su propia página con un
+// guardado conocido y espera condiciones (escrituras al storage, el cartel
+// de turno), nunca un tiempo fijo.
+//
+// 1. Arranque con cada fixture de fixtures/saves/ (el lado del navegador de
+//    saves.test.js): cuáles arrancan, cuáles quedan en memoria sin tocar el
+//    guardado y cuál no arranca (sin bag: F4 lo arregla).
+// 2. Recargar a mitad de tiro: el tiro pendiente se guarda antes de soltarlo
+//    y, al recargar en pleno vuelo, replay() lo resuelve igual que sin
+//    recargar (mismas posiciones, capturas y turno, bit a bit).
+//
+// node e2e/caracterizacion.js (después de npm run build).
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { episode } from "../canal.js";
+import { fresh } from "../collection.js";
+
+const url = new URL("../Tazos.html", import.meta.url).href;
+const fixtures = new URL("../fixtures/saves/", import.meta.url);
+const raw = (name) => fs.readFileSync(new URL(name, fixtures), "utf8");
+
+// Antes de cualquier script de la página: el guardado inicial (solo si el
+// storage está vacío: cada caso abre un contexto nuevo, y al recargar ya
+// hay guardado), Math.random con semilla y un registro de cada escritura
+// de tazos.v1. (Con una marca en sessionStorage, alguna recarga sobre
+// file:// volvía a sembrar el guardado inicial.)
+function prime({ save, seed }) {
+  window.__primed = localStorage.getItem("tazos.v1") == null;
+  if (window.__primed) localStorage.setItem("tazos.v1", save);
+  let a = seed;
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  window.__writes = [];
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) {
+    if (k === "tazos.v1") window.__writes.push(String(v));
+    return set.call(this, k, v);
+  };
+}
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: ["--no-sandbox"],
+});
+async function open(save, seed = 7) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(prime, { save, seed });
+  return { context, page, errors };
+}
+const stored = (page) => page.evaluate(() => localStorage.getItem("tazos.v1"));
+const t0 = Date.now();
+const done = (name) => console.log(`✔ ${name} (${Date.now() - t0} ms)`);
+
+try {
+  // ── 1. Arranque con cada fixture ────────────────────────────────────────
+  // ok: arranca sin errores. memoria: arranca con una cuenta nueva y no
+  // vuelve a escribir el guardado (store = null). roto: no arranca.
+  const EXPECT = {
+    "actual-fase73.json": "ok",
+    "campos-de-mas.json": "ok",
+    "v1-fase6.json": "ok",
+    "v2-antes-album.json": "ok",
+    "v2-fase12-tres-rivales.json": "ok",
+    "v2-tito-sin-plan.json": "ok",
+    "v2-fase7-un-rival.json": "memoria",
+    "campos-de-menos.json": "memoria",
+    "version-3.json": "memoria",
+    "corrupto.txt": "memoria",
+    "sin-bag.json": "roto",
+  };
+  assert.deepEqual(Object.keys(EXPECT).sort(), fs.readdirSync(fixtures).sort());
+  for (const [name, expect] of Object.entries(EXPECT)) {
+    const save = raw(name),
+      { context, page, errors } = await open(save);
+    await page.goto(url);
+    if (expect === "roto") {
+      // Comportamiento actual (F4 lo arregla): game.js revienta en el nivel
+      // superior (state.bag.map), el módulo no termina y la pantalla de
+      // carga se queda; no hay pantalla de recuperación.
+      await page.waitForFunction(() => document.readyState === "complete");
+      await page.waitForFunction(
+        () => document.querySelector("#boot span")?.textContent,
+      );
+      assert.equal(errors.length, 1, name);
+      assert.match(errors[0], /reading 'map'/, name);
+      assert.ok(await page.locator("#boot").isVisible(), "sigue cargando");
+      assert.ok(
+        !(await page.locator("#boot").evaluate((b) => b.matches(".out"))),
+      );
+      assert.equal(await stored(page), save, "el guardado queda intacto");
+    } else {
+      await page.waitForSelector("#boot", { state: "detached" });
+      assert.deepEqual(errors, [], name);
+      if (expect === "memoria") {
+        // Comportamiento actual (F4 lo arregla): se juega con una cuenta
+        // nueva que no se guarda, y el guardado viejo no se respalda.
+        await page.getByText("Jugar", { exact: true }).waitFor();
+        assert.equal(
+          await page.evaluate(() => window.__writes.length),
+          0,
+          name,
+        );
+        assert.equal(await stored(page), save, name);
+        assert.deepEqual(
+          await page.evaluate(() => Object.keys(localStorage)),
+          ["tazos.v1"],
+          "sin copia de respaldo",
+        );
+      } else if (name === "v2-tito-sin-plan.json") {
+        // Fase 69: Tito recibe su plan y se guarda con la siguiente
+        // escritura (turnReady al montar la mesa).
+        await page.waitForFunction(() =>
+          window.__writes.some(
+            (w) => JSON.parse(w).active?.canal?.tito?.plan?.length === 3,
+          ),
+        );
+      } else if (name === "v1-fase6.json") {
+        // La partida v1 a medias se retoma sobre la mesa.
+        await page.waitForSelector("footer[hidden]", { state: "attached" });
+        assert.equal(JSON.parse(await stored(page)).version, 2);
+      }
+    }
+    await context.close();
+  }
+  done("arranque con los 11 fixtures de guardado");
+
+  // ── 2. Recargar a mitad de tiro ─────────────────────────────────────────
+  // Pancho, tu turno, la pila completa. El tiro está fijado: la hora de los
+  // eventos fija el gesto y Math.random con semilla fija el pulso.
+  const tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0 },
+    s = fresh(() => 0.3),
+    m = episode(tour);
+  m.turn = 0;
+  s.coach = 3;
+  s.canal = { tours: 1, wins: 0, found: [], tour, prize: null };
+  s.active = m;
+  const start = JSON.stringify(s);
+  async function shoot(page) {
+    await page.goto(url);
+    await page.waitForFunction(
+      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      null,
+      { timeout: 20000 },
+    );
+    const session = await page.context().newCDPSession(page),
+      at = 1_800_000_000,
+      touch = (type, x, y, dt) =>
+        session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+          timestamp: at + dt,
+        });
+    await touch("touchStart", 195, 625, 0);
+    await touch("touchMove", 200, 520, 0.01);
+    await touch("touchEnd", 0, 0, 0.02);
+    // El tiro se guarda antes de soltarlo: la primera escritura con pending.
+    await page.waitForFunction(() =>
+      window.__writes.some((w) => JSON.parse(w).active?.pending),
+    );
+  }
+  // La primera escritura con el tiro ya resuelto.
+  const resolved = (page) =>
+    page
+      .waitForFunction(
+        () => {
+          const i = window.__writes.findIndex(
+              (w) => JSON.parse(w).active?.pending,
+            ),
+            after = window.__writes
+              .slice(i + 1)
+              .find((w) => !JSON.parse(w).active?.pending);
+          return i >= 0 && after;
+        },
+        null,
+        { timeout: 30000 },
+      )
+      .then((h) => h.jsonValue())
+      .then(JSON.parse);
+  const pendingOf = (page) =>
+    page.evaluate(() =>
+      JSON.parse(window.__writes.find((w) => JSON.parse(w).active?.pending)),
+    );
+
+  // a) Sin recargar: el tiro corre en vivo, cuadro a cuadro.
+  const live = await open(start);
+  await shoot(live.page);
+  const livePending = await pendingOf(live.page),
+    liveResult = await resolved(live.page);
+  assert.deepEqual(live.errors, []);
+  await live.context.close();
+
+  // b) Recargando en pleno vuelo: el guardado ya tiene el tiro y, al volver,
+  //    replay() lo resuelve sin animación.
+  const reload = await open(start);
+  await shoot(reload.page);
+  const reloadPending = await pendingOf(reload.page);
+  const inFlight = await reload.page.evaluate(
+    () =>
+      window.__writes.filter((w) => JSON.parse(w).active?.pending).length ===
+        1 && !!JSON.parse(localStorage.getItem("tazos.v1")).active.pending,
+  );
+  assert.ok(inFlight, "se recarga con el tiro todavía en el aire");
+  await reload.page.reload();
+  // Tras recargar, __writes vuelve a empezar: la primera escritura ya es la
+  // del tiro resuelto.
+  const afterReload = await reload.page
+    .waitForFunction(() => window.__writes[0], null, { timeout: 30000 })
+    .then((h) => h.jsonValue())
+    .then(JSON.parse);
+  assert.deepEqual(reload.errors, []);
+  assert.equal(
+    await reload.page.evaluate(() => window.__primed),
+    false,
+    "la recarga abre el guardado con el tiro pendiente, no el inicial",
+  );
+  await reload.context.close();
+
+  assert.deepEqual(
+    reloadPending.active.pending,
+    livePending.active.pending,
+    "el mismo tiro en las dos corridas",
+  );
+  assert.ok(!afterReload.active || !afterReload.active.pending);
+  // No se deshizo: la mesa ya no es la de antes del tiro.
+  assert.notDeepEqual(
+    afterReload.active.positions,
+    reloadPending.active.positions,
+  );
+  for (const k of ["table", "won", "turn", "positions", "canal"])
+    assert.deepEqual(
+      afterReload.active[k],
+      liveResult.active[k],
+      `recargar en pleno vuelo da el mismo ${k} que no recargar`,
+    );
+  console.log(
+    `  tiro: ${liveResult.active.won[0].length} tuyos, ` +
+      `${liveResult.active.table.length} en la mesa, turno ${liveResult.active.turn}`,
+  );
+  done("recargar a mitad de tiro resuelve el mismo tiro");
+} finally {
+  await browser.close();
+}

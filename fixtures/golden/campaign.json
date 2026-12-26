@@ -1,0 +1,418 @@
+{
+  "matches": [
+    {
+      "seed": 11,
+      "ep": "mugre",
+      "who": "novato",
+      "ad": "dinamita",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        9,
+        7
+      ],
+      "flips": [
+        3,
+        1
+      ],
+      "used": "dinamita",
+      "adFlips": 1,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "41:1",
+          "20:0",
+          "47:0"
+        ],
+        [
+          "8:0"
+        ]
+      ],
+      "left": 4,
+      "state": "76b286215a9c6d36"
+    },
+    {
+      "seed": 11,
+      "ep": "chicas",
+      "who": "aprendiz",
+      "ad": "pegatodo",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        4,
+        4
+      ],
+      "flips": [
+        4,
+        1
+      ],
+      "used": "pegatodo",
+      "adFlips": null,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "7:0",
+          "35:1",
+          "41:0",
+          "41:0"
+        ],
+        [
+          "33:0"
+        ]
+      ],
+      "left": 2,
+      "state": "8f501f382e0a68f1"
+    },
+    {
+      "seed": 11,
+      "ep": "rocco",
+      "who": "experto",
+      "ad": "rayos",
+      "first": 1,
+      "winner": 0,
+      "shots": [
+        4,
+        2
+      ],
+      "flips": [
+        4,
+        0
+      ],
+      "used": "rayos",
+      "adFlips": 1,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "41:1",
+          "35:1",
+          "34:0",
+          "33:0"
+        ],
+        []
+      ],
+      "left": 3,
+      "state": "b4479a6655a5ce3c"
+    },
+    {
+      "seed": 11,
+      "ep": "profesor",
+      "who": "novato",
+      "ad": "rebobin",
+      "first": 1,
+      "winner": 0,
+      "shots": [
+        8,
+        8
+      ],
+      "flips": [
+        3,
+        2
+      ],
+      "used": "rebobin",
+      "adFlips": null,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "42:0",
+          "3:0",
+          "43:0"
+        ],
+        [
+          "46:0",
+          "22:0c"
+        ]
+      ],
+      "left": 5,
+      "state": "44d1a344fad87a7a"
+    },
+    {
+      "seed": 11,
+      "ep": "tito",
+      "who": "aprendiz",
+      "ad": "refresco",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        6,
+        6
+      ],
+      "flips": [
+        5,
+        1
+      ],
+      "used": null,
+      "adFlips": null,
+      "fired": false,
+      "mangas": [
+        {
+          "rule": "mugre",
+          "won": true
+        },
+        {
+          "rule": "rocco",
+          "won": true
+        }
+      ],
+      "won": [
+        [
+          "25:0",
+          "44:0",
+          "30:0",
+          "36:0",
+          "31:0"
+        ],
+        [
+          "25:0"
+        ]
+      ],
+      "left": 3,
+      "state": "fdc4be46bfb29731"
+    },
+    {
+      "seed": 44,
+      "ep": "pancho",
+      "who": "experto",
+      "ad": "dinamita",
+      "first": 1,
+      "winner": 0,
+      "shots": [
+        3,
+        1
+      ],
+      "flips": [
+        6,
+        0
+      ],
+      "used": "dinamita",
+      "adFlips": 2,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "1:0",
+          "25:0",
+          "24:0",
+          "39:1",
+          "0:0",
+          "9:0"
+        ],
+        []
+      ],
+      "left": 3,
+      "state": "0cab2976547603d1"
+    },
+    {
+      "seed": 44,
+      "ep": "chicas",
+      "who": "novato",
+      "ad": "pegatodo",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        6,
+        4
+      ],
+      "flips": [
+        4,
+        0
+      ],
+      "used": "pegatodo",
+      "adFlips": null,
+      "fired": false,
+      "mangas": [],
+      "won": [
+        [
+          "36:0",
+          "44:0",
+          "0:0",
+          "19:0"
+        ],
+        []
+      ],
+      "left": 3,
+      "state": "33493f8fc2bd00f9"
+    },
+    {
+      "seed": 44,
+      "ep": "mandibula",
+      "who": "aprendiz",
+      "ad": "rayos",
+      "first": 0,
+      "winner": 1,
+      "shots": [
+        7,
+        7
+      ],
+      "flips": [
+        1,
+        2
+      ],
+      "used": "rayos",
+      "adFlips": 0,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "1:0"
+        ],
+        [
+          "15:0",
+          "33:0"
+        ]
+      ],
+      "left": 4,
+      "state": "ecea45880d89f187"
+    },
+    {
+      "seed": 44,
+      "ep": "gallo",
+      "who": "experto",
+      "ad": "rebobin",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        3,
+        0
+      ],
+      "flips": [
+        4,
+        0
+      ],
+      "used": "rebobin",
+      "adFlips": null,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "2:1",
+          "44:0",
+          "41:0",
+          "36:0"
+        ],
+        []
+      ],
+      "left": 3,
+      "state": "b13244923f4e5f2f"
+    },
+    {
+      "seed": 44,
+      "ep": "tito",
+      "who": "novato",
+      "ad": "refresco",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        6,
+        6
+      ],
+      "flips": [
+        3,
+        1
+      ],
+      "used": null,
+      "adFlips": null,
+      "fired": false,
+      "mangas": [
+        {
+          "rule": "pancho",
+          "won": true
+        },
+        {
+          "rule": "gallo",
+          "won": true
+        }
+      ],
+      "won": [
+        [
+          "32:0",
+          "16:0",
+          "38:0"
+        ],
+        [
+          "18:0"
+        ]
+      ],
+      "left": 6,
+      "state": "e69c3dd1d9a918e1"
+    }
+  ],
+  "saturdays": [
+    {
+      "who": "experto",
+      "seed": 12345,
+      "done": true,
+      "eps": [
+        "pancho",
+        "chicas",
+        "rocco",
+        "profesor",
+        "tito"
+      ],
+      "log": [
+        {
+          "ep": "pancho",
+          "again": false,
+          "won": false,
+          "ad": null,
+          "fired": false,
+          "mangas": []
+        },
+        {
+          "ep": "pancho",
+          "again": true,
+          "won": true,
+          "ad": null,
+          "fired": false,
+          "mangas": []
+        },
+        {
+          "ep": "chicas",
+          "again": false,
+          "won": true,
+          "ad": "dinamita",
+          "fired": true,
+          "mangas": []
+        },
+        {
+          "ep": "rocco",
+          "again": false,
+          "won": true,
+          "ad": "pegatodo",
+          "fired": false,
+          "mangas": []
+        },
+        {
+          "ep": "profesor",
+          "again": false,
+          "won": true,
+          "ad": "dinamita",
+          "fired": true,
+          "mangas": []
+        },
+        {
+          "ep": "tito",
+          "again": false,
+          "won": true,
+          "ad": "pegatodo",
+          "fired": true,
+          "mangas": [
+            {
+              "rule": "chicas",
+              "won": true
+            },
+            {
+              "rule": "rocco",
+              "won": true
+            }
+          ]
+        }
+      ],
+      "prize": 53,
+      "account": "b99c6382bd2c2240"
+    }
+  ]
+}

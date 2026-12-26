@@ -12,6 +12,7 @@ const node = [
   "campaign.js",
   "icons.js",
   "mobile.js",
+  "e2e/**/*.js",
   "probe.js",
   "eslint.config.js",
   "tools/**/*.js",

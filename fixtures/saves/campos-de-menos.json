@@ -1,0 +1,75 @@
+{
+  "version": 2,
+  "timer": 1,
+  "bag": [
+    {
+      "id": 0,
+      "k": 0,
+      "uid": 1,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 2,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 3,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 4,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 9,
+      "k": 0,
+      "uid": 5,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 6,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 7,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 8,
+      "got": {
+        "how": "inicial"
+      }
+    }
+  ]
+}

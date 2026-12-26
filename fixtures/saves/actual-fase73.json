@@ -1,0 +1,364 @@
+{
+  "version": 2,
+  "timer": 1,
+  "next": 12,
+  "launcher": 1,
+  "bag": [
+    {
+      "id": 0,
+      "k": 0,
+      "uid": 1,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 2,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 3,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 4,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 9,
+      "k": 0,
+      "uid": 5,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 6,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 7,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 8,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 48,
+      "k": 2,
+      "uid": 9,
+      "got": {
+        "how": "canal",
+        "at": 1797789600000
+      }
+    },
+    {
+      "id": 33,
+      "k": 0,
+      "holo": true,
+      "uid": 10,
+      "got": {
+        "how": "sobre",
+        "at": 1797789600000
+      }
+    },
+    {
+      "id": 0,
+      "k": 0,
+      "edition": 0,
+      "uid": 11,
+      "safe": true,
+      "got": {
+        "how": "mastery",
+        "at": 1797789600000
+      }
+    }
+  ],
+  "rivals": {
+    "lola": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 25,
+          "k": 2,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 31,
+          "k": 1,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 26,
+          "k": 2,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 0,
+          "k": 0,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 10,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 1,
+          "k": 2,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 21,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 23,
+          "k": 0,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "tono": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 47,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 45,
+          "k": 0,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 33,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 45,
+          "k": 1,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 26,
+          "k": 1,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 14,
+          "k": 1,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 39,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 27,
+          "k": 0,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "memo": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 42,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 13,
+          "k": 0,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 9,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 31,
+          "k": 2,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 15,
+          "k": 1,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 12,
+          "k": 0,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 17,
+          "k": 2,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 17,
+          "k": 2,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "chuy": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 44,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 23,
+          "k": 0,
+          "holo": true,
+          "rid": 2
+        },
+        {
+          "id": 21,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 13,
+          "k": 0,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 7,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 35,
+          "k": 0,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 28,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 7,
+          "k": 1,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    }
+  },
+  "albumSeen": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "coach": 3,
+  "haptics": {
+    "on": true
+  },
+  "quiet": false,
+  "last": 1797789600000,
+  "canal": {
+    "tours": 1,
+    "wins": 1,
+    "found": [],
+    "tour": {
+      "id": 1,
+      "seed": 777,
+      "eps": [
+        "pancho",
+        "chicas",
+        "mandibula",
+        "rocco",
+        "tito"
+      ],
+      "at": 1
+    },
+    "prize": null,
+    "last": [
+      "pancho",
+      "chicas",
+      "mandibula",
+      "rocco",
+      "tito"
+    ]
+  }
+}

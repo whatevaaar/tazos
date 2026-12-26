@@ -4,8 +4,8 @@
   "description": "",
   "scripts": {
     "test": "npm run test:unit && node build.js && npm run test:e2e",
-    "test:unit": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js",
-    "test:e2e": "node mobile.js",
+    "test:unit": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js saves.test.js golden.test.js artkeys.test.js",
+    "test:e2e": "node mobile.js && node e2e/caracterizacion.js",
     "build": "node build.js",
     "masks": "python3 tools/masks.py",
     "icons": "node icons.js",
