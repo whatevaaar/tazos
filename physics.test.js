@@ -2390,3 +2390,49 @@ test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
 });
+
+test("Fase 67: Relámpago con volteo nunca dice «TIRO 0/6»", () => {
+  const m = onAir("pancho");
+  m.turn = 0;
+  m.canal.ad = "refresco";
+  // The turn on the house flips one: the free shot is still your first turn.
+  assert.equal(shoot(m, 1), "go");
+  assert.ok(m.canal.gift);
+  assert.deepEqual(m.canal.shots, [0, 0]);
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
+});
+
+test("Fase 67: el Profesor deja de anunciar copias tras la tercera", () => {
+  const m = onAir("profesor");
+  assert.ok(tv.copying(m));
+  m.canal.copies = 2;
+  assert.ok(tv.copying(m));
+  m.canal.copies = 3;
+  assert.ok(!tv.copying(m));
+  assert.ok(!tv.copying(onAir("pancho")));
+});
+
+test("Fase 67: el cierre anticipado sabe si fue por tiros", () => {
+  const m = onAir("pancho");
+  m.turn = 0;
+  m.canal.shots = [2, tv.SIDE];
+  assert.equal(tv.throws(m, 1), 0);
+  assert.ok(tv.throws(m, 0) > 0);
+  m.canal.shots = [2, 3];
+  assert.equal(tv.throws(m, 1), tv.SIDE - 3);
+});
+
+test("Fase 67: Lola, Vicky y Nina hablan cada una con su voz", () => {
+  const m = onAir("chicas"),
+    said = [0, 2, 4].map((turns) => {
+      m.canal.turns = turns;
+      return tv.say(m, "miss", () => 0);
+    });
+  assert.equal(new Set(said).size, 3);
+  assert.equal(said[1], tv.girls[1].lines.miss[0]);
+  // What a girl has no own line for comes from the show.
+  m.canal.turns = 2;
+  assert.ok(tv.shows.chicas.lines.yours.includes(tv.say(m, "yours", () => 0)));
+  // Each girl has a short tag for the rule chip.
+  assert.ok(tv.girls.every((g) => g.tag && g.tag.length <= 16));
+});

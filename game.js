@@ -446,7 +446,10 @@ function sponsorFx() {
     c.lineWidth = 5;
     c.shadowBlur = 0;
     c.strokeStyle = "#17211e";
-    const ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
+    let ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
+    // Fase 67: Rocco's wall is at the top of the picture, and «¡REBOTE!»
+    // rose over the scoreboard: past the header it reads under the spark.
+    if (ty - S * 0.5 < roof()) ty = y + S * (1.1 + 0.4 * Math.min(1, k * 2));
     c.strokeText(label, x, ty);
     c.fillStyle = {
       boom: "#ff7a1a",
@@ -953,6 +956,8 @@ function render() {
 // pile, so it reads even half covered, with the turns left before it copies.
 function marked() {
   if (!match?.canal || match.canal.ep !== "profesor" || shot) return;
+  // Fase 67: after the third copy there is nothing left to wait for.
+  if (!tv.copying(match)) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
     b = game.pieces[i];
   if (!b) return;
@@ -987,7 +992,31 @@ function marked() {
   c.strokeText(label, x, top - 19);
   c.fillStyle = "#ff7a45";
   c.fillText(label, x, top - 19);
+  const w = c.measureText(label).width;
   c.restore();
+  unblock(x - w / 2 - 4, x + w / 2 + 4, top - 37, top + 15);
+}
+// The lowest edge of the HUD (header and nav) in canvas units.
+const roof = () =>
+  $("nav").getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
+// Fase 67: the host's bubble never covers the pin and its countdown. If they
+// meet, the bubble goes above the label; with the nav in the way, it narrows
+// to the left of it, and only as a last resort under the pin. Canvas units
+// are CSS pixels.
+function unblock(l, r, t, b) {
+  const el = $("#say");
+  if (el.hidden) return;
+  el.style.top = el.style.maxWidth = "";
+  const s = el.getBoundingClientRect(),
+    o = cv.getBoundingClientRect();
+  [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
+  if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
+  const up = t - s.height - 6,
+    room = l - s.left - 8,
+    base = $("main").getBoundingClientRect().top;
+  if (up >= roof() + o.top + 4) el.style.top = up - base + "px";
+  else if (room >= 110) el.style.maxWidth = room + "px";
+  else el.style.top = b + 6 - base + "px";
 }
 // Canal 99 (fase 63): whose turn it is never shares a line with what a
 // power, a sponsor or Tito says; it sits where the corner logo was.
@@ -996,17 +1025,29 @@ function turno() {
     c = match?.canal;
   el.hidden = !c;
   if (!c) return;
-  const mine = !match.turn;
+  // Fase 67: while a new pile or manga is coming (`airing`) no one may throw,
+  // so the sign does not say «Tu turno» yet: on Tito it did, under the
+  // «¡Manga para ti!» card, and the throw was ignored without a word. While
+  // Vicky offers to repeat, the sign is hers, not the next girl's.
+  const mine = !match.turn && !airing && !offering;
   el.classList.toggle("mine", mine && c.winner == null);
   el.textContent =
     c.winner != null
       ? "Fin del programa"
-      : c.duel
-        ? // Short, so the header still fits at 390 px (fase 65).
-          "Desempate · " + (mine ? "tú" : named(1))
-        : mine
-          ? "Tu turno"
-          : "Turno de " + named(1);
+      : offering
+        ? "Vicky: ¿repites?"
+        : airing
+          ? c.duel
+            ? "Desempate"
+            : c.tito
+              ? "Manga " + (c.tito.manga + 1)
+              : "Mesa nueva"
+          : c.duel
+            ? // Short, so the header still fits at 390 px (fase 65).
+              "Desempate · " + (!match.turn ? "tú" : named(1))
+            : mine
+              ? "Tu turno"
+              : "Turno de " + named(1);
 }
 // Ultra Gallo Z's charge, the same everywhere: ⚡ stored/most.
 const charged = (i) => match.canal.charge[i] + "/" + tv.CHARGE;
@@ -1027,7 +1068,14 @@ function status() {
         '<span class="' +
         (match.turn === i ? "on" : "") +
         '">' +
-        named(i).toUpperCase() +
+        // Fase 67: the girls' tiebreak is the team's, not whoever rules;
+        // while Vicky offers a repeat, the side is hers.
+        (i && c?.duel && c.ep === "chicas"
+          ? tv.team(c.ep)
+          : i && offering
+            ? tv.girls[1].name
+            : named(i)
+        ).toUpperCase() +
         " " +
         score(i) +
         "</span>";
@@ -1042,11 +1090,14 @@ function status() {
     // the tiebreak. The score reads first; the rule in play sits apart.
     const over = c.winner != null,
       next = tv.turnOf(match),
-      g = over ? -1 : tv.girl(match),
-      soon = over ? null : tv.nextGirl(match),
-      turns = (k) => (k > 1 ? "en " + k + " turnos" : "tras este turno"),
+      // Vicky's offer is about the shot thrown under her (fase 67).
+      g = over ? -1 : offering ? 1 : tv.girl(match),
+      soon = over || offering ? null : tv.nextGirl(match),
+      // Fase 67: short, so the chip keeps to one line at 390 px; the same
+      // words as the Profesor's pin («COPIA EN 1 TURNO»).
+      turns = (k) => "en " + k + (k > 1 ? " turnos" : " turno"),
       rule = [
-        g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].note : "",
+        g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].tag : "",
         // Fase 65: who comes on next, and when.
         soon ? "sigue " + tv.girls[soon.girl].name + " " + turns(soon.in) : "",
         // One notation for the charge, here and on the button: ⚡ n/2.
@@ -1057,7 +1108,9 @@ function status() {
           ? "Copias " +
             c.copies +
             "/3" +
-            (over || c.duel ? "" : " · se copia " + turns(tv.roundIn(match)))
+            (over || c.duel || !tv.copying(match)
+              ? ""
+              : " · se copia " + turns(tv.roundIn(match)))
           : "",
         c.bonus ? "Rebote en la pared: doble" : "",
         c.ep === "pancho" ? "Pancho tira con todo" : "",
@@ -1483,7 +1536,7 @@ function launch(x, z, p, a, tilt) {
       to = params.pos,
       t0 = performance.now(),
       m = match;
-    windup = (now) => {
+    const lift = (windup = (now) => {
       const k = Math.min(1, (now - t0) / WIND),
         e = k * k * (3 - 2 * k);
       // A short lift in place, pulled a touch toward the circle.
@@ -1492,15 +1545,17 @@ function launch(x, z, p, a, tilt) {
         y: from.y + 0.7 * e,
         z: from.z + (to.z - from.z) * -0.03 * e,
       };
-    };
+    });
     const tick = (now) => {
       render();
       if (now - t0 < WIND) return requestAnimationFrame(tick);
-      const end = windup(t0 + WIND),
+      if (windup === lift) windup = null;
+      // Fase 67: a restart inside the windup leaves `held` null: check
+      // before touching it (it read held.rotation() first: TypeError).
+      if (match !== m || shot || !held) return;
+      const end = lift(t0 + WIND),
         turnTo = held.rotation(),
         k = held.kind;
-      windup = null;
-      if (match !== m || shot) return;
       const b = { translation: () => end, rotation: () => turnTo, kind: k };
       ghost = { b, r: types[k][0], i: art(shooter()) };
       wound = true;
@@ -1655,6 +1710,19 @@ Promise.all([
         }
       };
     }
+    // Fase 67: the read of the shot stays above the line below however many
+    // lines that one takes (a two-line notice covered it).
+    const notice = $("p"),
+      reading = $("#read");
+    new ResizeObserver(() => {
+      reading.style.bottom = "";
+      const base = parseFloat(getComputedStyle(reading).bottom),
+        need =
+          $("main").getBoundingClientRect().bottom -
+          notice.getBoundingClientRect().top +
+          4;
+      if (notice.textContent && need > base) reading.style.bottom = need + "px";
+    }).observe(notice);
     if (location.hash !== "#practica") home();
     window.onresize = () => {
       cancel();
@@ -2018,6 +2086,9 @@ function say(event) {
           !!match?.real,
         ));
   el.hidden = false;
+  // Back to its place; on Profesor's show render() moves it off the pin.
+  el.style.top = el.style.maxWidth = "";
+  if (match?.canal?.ep === "profesor") render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
 }
@@ -2033,7 +2104,7 @@ function screen(title, body, actions) {
   $("#coach").hidden = true;
   $("#ask").hidden = true;
   $("#flash").hidden = $("#tip").hidden = true;
-  asking = false;
+  asking = offering = false;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -2373,6 +2444,7 @@ function home() {
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
     face = (d) => token(d).match(/<i .*?<\/i>/)[0],
+    tour = state.canal?.tour,
     sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
   screen(
     "TAZOS",
@@ -2388,7 +2460,17 @@ function home() {
           title(mine) +
           " · <u>cambiar</u></small>"
         : "") +
-      '<div class="grow"></div>',
+      '<div class="grow"></div>' +
+      // Fase 67: a show left halfway (or a schedule on the go) is said here
+      // too, not only once you are inside Jugar.
+      (tour
+        ? '<small class="pendiente">📺 ' +
+          (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
+          tv.showing(tour).hour +
+          " " +
+          tv.showing(tour).name +
+          "</small>"
+        : ""),
     [
       // First time here, the warm-up leads: it is where the throw is taught.
       // After that it waits with the other ways to play.
@@ -3298,7 +3380,10 @@ function carryOn(n) {
 // Its own timer: opening the pause screen must not cancel a pile change.
 let glued = false,
   airTimer,
-  airing = false;
+  airing = false,
+  // Vicky is asking whether you repeat (fase 67: the sign and the chip are
+  // hers meanwhile, not the next girl's).
+  offering = false;
 // After each shot: the same table, a fresh identical pile, or the end. The
 // outcome is saved before anything is shown, so a reload never loses a win.
 function onAir(who, n, flown) {
@@ -3321,6 +3406,11 @@ function onAir(who, n, flown) {
       manga: m.canal.tito.manga,
       mine: m.canal.tito.mangas[0],
       duel: !!m.canal.duel,
+      // Fase 67: the manga's own score, for its card. resolve() clears it as
+      // soon as the manga closes, so it is taken now, with this shot added.
+      pts: (m.canal.duel?.got ?? m.canal.tito.pts).map((v, i) =>
+        i === who ? (v ?? 0) + n : (v ?? 0),
+      ),
     },
     banked = m.canal.bonus?.[who] ?? 0,
     next = tv.resolve(m, who, n, uncovered()),
@@ -3331,6 +3421,9 @@ function onAir(who, n, flown) {
         : "+" + n,
     gift = !!m.canal.gift,
     wait = 300 + 180 * flown + 900;
+  // Fase 67: a new pile or manga is on its way: nobody can throw yet, and
+  // the sign must not say so (status() reads `airing`).
+  if (next !== "go") airing = true;
   status();
   // Refresco Relámpago: this turn was on the house.
   if (gift) adFx("rayo", "⚡ TURNO DE REGALO");
@@ -3341,8 +3434,9 @@ function onAir(who, n, flown) {
     return who ? vicky(m, 1) : offerVicky(m);
   if (next === "go" && gift) {
     turnReady();
+    // Fase 67: short, so it keeps to one line under the read of the shot.
     $("p").textContent =
-      "Refresco Relámpago: ese turno no se descontó" +
+      "Relámpago: turno de regalo" +
       (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
     return;
   }
@@ -3350,7 +3444,8 @@ function onAir(who, n, flown) {
     turnReady();
     $("p").textContent =
       "Chicles Pegatodo: un tazo se quedó pegado" +
-      (n ? " · " + named(1) + " repite · +" + n : "");
+      // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
+      (n && m.turn === who ? " · " + named(1) + " repite · +" + n : "");
     return;
   }
   if (next === "go") {
@@ -3359,7 +3454,10 @@ function onAir(who, n, flown) {
       $("p").textContent =
         (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
     else if (n && m.canal.capped)
+      // Fase 67: whose +2 it was.
       $("p").textContent =
+        named(who) +
+        " " +
         plus +
         " · ¡Racha de " +
         tv.RUN +
@@ -3376,17 +3474,15 @@ function onAir(who, n, flown) {
         " · Tu turno";
     return;
   }
-  airing = true;
   if (next === "end") {
     state.active = null;
-    // A sponsor that never got to go off is kept for the next show.
-    m.back = tv.unspent(state, m);
-    const outcome =
+    const outcome = signOff(m, () =>
       m.canal.winner !== 0
         ? tv.lose(state)
         : tv.advance(state)
           ? "next"
-          : (tv.award(state, Date.now()), "prize");
+          : (tv.award(state, Date.now()), "prize"),
+    );
     save();
     // Settled before its last shot: say so while the pieces come to rest.
     if (m.canal.early != null) $("p").textContent = closing(m).line;
@@ -3407,9 +3503,16 @@ function onAir(who, n, flown) {
   // Tito: every manga that closes says so, big, before the next one.
   const t = m.canal.tito;
   if (t && t.manga !== was.manga) {
+    // Fase 67: the card says how the manga went («3–1»), not only the
+    // mangas: the HUD shows the next one's 0–0 at once.
     flash(
       t.mangas[0] > was.mine ? "¡Manga para ti!" : "Manga para Tito",
-      "Mangas " + t.mangas[0] + "–" + t.mangas[1],
+      (was.duel ? "Desempate " : "") +
+        was.pts.join("–") +
+        " · Mangas " +
+        t.mangas[0] +
+        "–" +
+        t.mangas[1],
       wait + 500,
     );
     // The same cue as a result: a manga is Tito's match in miniature.
@@ -3424,6 +3527,18 @@ function onAir(who, n, flown) {
     board();
     $("p").textContent = onAirNote(m);
   }, wait);
+}
+// The show is over (`end` settles it in the save and returns the outcome).
+// A sponsor on the air that never went off goes back to the slot (fase 64:
+// m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
+// so when the schedule ends too (prize or cut signal) what is still in it is
+// lost, and the results say so (m.lost) instead of dropping it unnamed.
+function signOff(m, end) {
+  m.back = tv.unspent(state, m);
+  const held = state.canal.tour?.ad ?? null,
+    outcome = end();
+  m.lost = state.canal.tour ? null : held;
+  return outcome;
 }
 // Indices of the tazos with nothing on top (fase 65: Profesor marks one of
 // these, never one buried in the pile).
@@ -3492,13 +3607,9 @@ function powerUp() {
     charged(who) +
     (who ? " · su" : " · tu") +
     " próximo tiro la suelta";
+  // Fase 67: the read line already says «cargaste ⚡ 1/2»; the line below
+  // only says what comes next (it repeated the charge).
   turnReady();
-  $("p").textContent =
-    (who ? foe().name + " cargó" : "Cargaste") +
-    " ⚡ " +
-    charged(who) +
-    " · " +
-    $("p").textContent;
 }
 // Commercials (fase 64). The sponsor you hold sits in the nav, always in
 // the same place: it pulses when you can use it, greys out when you cannot
@@ -3628,7 +3739,8 @@ function vicky(m, who) {
   $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
 }
 function offerVicky(m) {
-  asking = true;
+  asking = offering = true;
+  status();
   const el = $("#ask"),
     [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
     before = [text, yes, no].map((e) => e.textContent);
@@ -3639,7 +3751,7 @@ function offerVicky(m) {
   answer = (again) => {
     answer = null;
     el.hidden = true;
-    asking = false;
+    asking = offering = false;
     [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
     if (again) return vicky(m, 0);
     // Declining does not spend her: she may offer again this window.
@@ -3819,6 +3931,12 @@ function onAirStart() {
     : state.canal.tour.again === state.canal.tour.at
       ? "Revancha · abres tú"
       : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+  // Fase 67: when the host opens, the volado is read before his throw wipes
+  // the line (it lasted 850 ms and nobody saw it).
+  if (match.turn && rivalGo) {
+    clearTimeout(timer);
+    timer = setTimeout(rivalGo, 2000);
+  }
   say("start");
   feel(girlCue(-1, tv.girl(match)));
 }
@@ -3848,6 +3966,9 @@ function closing(m) {
             b,
         };
   }
+  // Fase 67: said by its cause. Out of shots is not «the tazos are not
+  // enough» (it said so after Mugre y Pelusa threw their sixth turn).
+  const dry = tv.throws(m, mine ? 1 : 0) <= 0;
   return mine
     ? {
         title: "¡Ya es tuyo!",
@@ -3855,18 +3976,29 @@ function closing(m) {
           "¡Ya es tuyo! A " +
           host +
           (many ? " ya no les" : " ya no le") +
-          " alcanzan los tazos",
+          (dry ? " quedan tiros" : " alcanzan los tazos"),
+        note:
+          "A " +
+          host +
+          (many ? " ya no les" : " ya no le") +
+          (dry
+            ? " quedaban tiros para alcanzarte."
+            : " alcanzaban los tazos de la mesa."),
       }
     : {
-        title: "¡Ya no te alcanzan!",
+        title: dry ? "¡Se acabaron tus tiros!" : "¡Ya no te alcanzan!",
         line:
-          "¡Ya no te alcanzan! " + host + (many ? " ya ganaron" : " ya ganó"),
+          (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
+          host +
+          (many ? " ya ganaron" : " ya ganó"),
+        note: dry
+          ? "Ya no te quedaban tiros para alcanzar."
+          : "Ya no te alcanzaban los tazos de la mesa.",
       };
 }
 // The end of a show, already settled in the save.
 function aired(m, outcome, quit = false, silent = false) {
   const c = m.canal,
-    show = tv.shows[c.ep],
     // The other side by its team name: Las Chicas, Mugre y Pelusa.
     host = tv.team(c.ep),
     won = outcome === "next" || outcome === "prize",
@@ -3895,16 +4027,7 @@ function aired(m, outcome, quit = false, silent = false) {
           ? "<em>Desempate " + tb[0] + "–" + tb[1] + "</em>"
           : "") +
       "</div>" +
-      (early && !mangas
-        ? "<small>" +
-          (won
-            ? "A " +
-              host +
-              (show.team ? " ya no les" : " ya no le") +
-              " alcanzaban los tazos de la mesa."
-            : "Ya no te alcanzaban los tazos de la mesa.") +
-          "</small>"
-        : ""),
+      (early && !mangas ? "<small>" + closing(m).note + "</small>" : ""),
     quote =
       '<small class="quote">' +
       host +
@@ -3916,6 +4039,12 @@ function aired(m, outcome, quit = false, silent = false) {
         ? '<small class="kept">📺 ' +
           tv.ads[m.back].name +
           " no se llegó a usar: lo conservas.</small>"
+        : "") +
+      // Fase 67: the slot does not outlive its schedule.
+      (m.lost
+        ? '<small class="kept">📺 ' +
+          tv.ads[m.lost].name +
+          " se quedó sin usar: los comerciales solo valen en su programación.</small>"
         : "");
   // Beating Tito wins the whole schedule: that is said first, with the
   // guide all ticked, and only then comes the bag (fase 63).
@@ -4261,8 +4390,7 @@ function pause() {
         () => {
           const m = match;
           state.active = match = null;
-          m.back = tv.unspent(state, m);
-          const outcome = tv.lose(state);
+          const outcome = signOff(m, () => tv.lose(state));
           save();
           aired(m, outcome, true);
         },

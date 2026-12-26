@@ -35,7 +35,9 @@ export const left = (m, i) => SIDE - spent(m)[i];
 export function turnOf(m) {
   const free = !!m.canal.free;
   return {
-    n: Math.min(SIDE, spent(m)[m.turn] + (free ? 0 : 1)),
+    // Fase 67: a flip on Relámpago's turn on the house spent nothing, so
+    // its free shot read «TIRO 0/6»; it is still your first turn.
+    n: Math.max(1, Math.min(SIDE, spent(m)[m.turn] + (free ? 0 : 1))),
     free,
     extra: free ? Math.min(RUN - 1, m.canal.run ?? 1) : 0,
   };
@@ -495,8 +497,10 @@ function pass(m) {
   if (left(m, 1 - m.turn) > 0) return ((m.turn = 1 - m.turn), true);
   return false;
 }
-// Can side i still throw at all in this match (or Tito's manga)?
-function throws(m, i) {
+// Can side i still throw at all in this match (or Tito's manga)? The game
+// asks too (fase 67): a show closed because a side ran out of shots says so,
+// not that the tazos on the table were not enough.
+export function throws(m, i) {
   const c = m.canal;
   if (c.tito) return PER_MANGA - c.tito.shots[i];
   return (m.turn === i && c.free ? 1 : 0) + left(m, i);
@@ -557,6 +561,11 @@ function round(m, open) {
 // 2 at the end of the next. null on any other show.
 export const roundIn = (m) =>
   m.canal.ep === "profesor" ? (m.canal.turns % 2 ? 1 : 2) : null;
+// Will Profesor still copy? After the third copy the pin and the countdown
+// go (fase 67: «Copias 3/3 · se copia en 2 turnos» promised a fourth). The
+// mark itself stays in the table: it draws from the seeded box.
+export const copying = (m) =>
+  m.canal.copies != null && m.canal.copies < shows.profesor.copies;
 // Room for the copy: the first free point inside the circle, from a seeded
 // start. null when there is none: no copy this round.
 export function room(m, at, r, ring) {
@@ -621,10 +630,40 @@ export function tally(m) {
 // girl rules twice and all three are on before the match is half done. Before
 // (fase 65) they swapped every two rounds: an early close or a long streak
 // could end the show before Nina ever came on.
+// tag: the short rule for the HUD chip, which fits one line at 390 px
+// (fase 67). lines: what each one says in her own voice; the show's lines
+// cover the rest (fase 67: Vicky and Nina shared the same miss).
 export const girls = [
-  { name: "Lola", note: "gravedad al 75 %" },
-  { name: "Vicky", note: "cada lado puede repetir un tiro" },
-  { name: "Nina", note: "los tazos se jalan al centro" },
+  {
+    name: "Lola",
+    note: "gravedad al 75 %",
+    tag: "gravedad 75 %",
+    lines: {
+      throw: ["¡Rayo de recreo!", "¡Que flote!"],
+      miss: ["¡Se me fue volando!", "¡Sin gravedad no se vale!"],
+      capture: ["¡Victoria escolar!", "¡Flotó y cayó volteado!"],
+    },
+  },
+  {
+    name: "Vicky",
+    note: "cada lado puede repetir un tiro",
+    tag: "repites un tiro",
+    lines: {
+      throw: ["¡Polvo de gis lunar!", "Si sale mal, no pasó."],
+      miss: ["¡Ay, se me corrió el delineador!", "Ese no cuenta, ¿va?"],
+      capture: ["¡Eso fue de diez!", "Este sí se queda."],
+    },
+  },
+  {
+    name: "Nina",
+    note: "los tazos se jalan al centro",
+    tag: "imán al centro",
+    lines: {
+      throw: ["¡Todos al centro!", "¡Imán de recreo!"],
+      miss: ["¡El imán no me hizo caso!", "¡Fue la profe!"],
+      capture: ["¡Imantados!", "¡Se vinieron solitos!"],
+    },
+  },
 ];
 export const WINDOW = 2;
 const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
@@ -847,7 +886,8 @@ export function say(m, event, r = Math.random) {
   }
   if (c.ep === "tito" && event === "yours" && c.gesture?.p > 0.9)
     return "¡Uy, con todo! ¿Así se hace?";
-  const list = shows[c.ep].lines[event] ?? shows[c.ep].lines.start;
+  const own = c.ep === "chicas" ? girls[girl(m)]?.lines[event] : null,
+    list = own ?? shows[c.ep].lines[event] ?? shows[c.ep].lines.start;
   return list[Math.floor(r() * list.length)];
 }
 
