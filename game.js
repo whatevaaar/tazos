@@ -219,7 +219,7 @@ import {
   hiss,
   sting,
 } from "./effects.js";
-import { tema } from "./cortinillas.js";
+import { commercial, spots, tema } from "./cortinillas.js";
 import { createHaptics } from "./haptics.js";
 import { webDriver } from "./haptic-drivers.js";
 import {
@@ -1328,7 +1328,7 @@ function reset() {
   game = match ? arena() : lab(5, [1, 0, 2, 0, 0], feedback);
   shot = null;
   count = 0;
-  lastShot = lastHit = null;
+  lastHit = null;
   if (!match) {
     challenge = { streak: challenge?.streak ?? 0 };
     pickTarget();
@@ -1425,25 +1425,19 @@ function step() {
     flight > 14
   );
 }
-// Each lesson stays until the throw shows it was learned, not for a count.
+// Only an explicit tap advances the guide. A real throw retires the
+// whole guide, even on a miss. Keep the saved step used by older games.
 const COACH = [
-  {
-    msg: "Desliza hacia arriba para tirar.",
-    done: (o) => o.touched,
-  },
-  {
-    msg: "Desliza más rápido para golpear fuerte.",
-    done: (o) => o.flipped > 0,
-  },
-  {
-    msg: "Mueve el dedo de lado antes de tirar.",
-    done: (o) => o.side || o.turned,
-  },
+  "Desliza hacia arriba para tirar.",
+  "Desliza más rápido para pegar más fuerte.",
+  "Mueve el dedo de lado antes de tirar.",
 ];
-// A lesson past the first one retires by itself after SHOWN throws it sat
-// over, learned or not (fase 63): in playtests the side-swipe tip still
-// covered the table several shows later. The pause keeps the rules at hand.
-const SHOWN = 3;
+const tutorialOn = () => (state.coach ?? 0) < COACH.length;
+function setLesson(step) {
+  state.coach = step;
+  delete state.seen;
+  save();
+}
 // Canal 99 is the campaign, not the classroom: once Calentar was played or
 // a show was won, it teaches nothing over the table.
 const schooled = () =>
@@ -1452,19 +1446,6 @@ const schooled = () =>
     !!state.canal?.aired ||
     !!state.canal?.wins ||
     !!state.canal?.tour?.at);
-function learn(outcome) {
-  const step = state.coach ?? 0;
-  if (step >= COACH.length || schooled()) return;
-  if (!COACH[step].done(outcome)) {
-    if (!step) return;
-    state.seen = (state.seen ?? 0) + 1;
-    if (state.seen < SHOWN) return save();
-  }
-  state.coach = step + 1;
-  state.seen = 0;
-  save();
-}
-// Never present the next lesson while the previous result is still moving.
 function coach() {
   const el = $("#coach"),
     step = state.coach ?? 0,
@@ -1487,17 +1468,8 @@ function coach() {
     (!match && challenge?.target === -1);
   if (el.hidden) return;
   el.dataset.step = String(step);
-  el.querySelector("span").textContent = lesson.msg;
-}
-let lastShot = null;
-function learnFromShot(flipped) {
-  if (!lastShot || lastShot.who || match?.duo) return;
-  learn({
-    touched: !!lastHit,
-    flipped,
-    side: lastShot.side,
-    turned: lastShot.turned,
-  });
+  el.querySelector("span").textContent = lesson;
+  $("#tip-next").textContent = step === COACH.length - 1 ? "Listo" : "Siguiente";
 }
 // Notices about turns and powers expire on air.
 const EPHEMERAL = 2600,
@@ -1525,7 +1497,6 @@ function land() {
     newly = flipped.filter((b) => !down.has(b));
   celebrate(newly.map((b) => project(b.translation())));
   feel(captureCue(newly.length));
-  learnFromShot(newly.length);
   $("p").textContent = warmup(flipped);
   coach();
 }
@@ -1712,11 +1683,8 @@ function launch(x, z, p, a, tilt) {
     requestAnimationFrame(tick);
     return;
   }
-  lastShot = {
-    who: match?.turn ?? 0,
-    side: !!hand && Math.abs(hand.origin - W / 2) > W * 0.12,
-    turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
-  };
+  if (!rival && !match?.duo && !schooled() && tutorialOn())
+    setLesson(COACH.length);
   lastHit = null;
   landedHaptic = false;
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
@@ -1822,6 +1790,14 @@ Promise.all([
     );
     buttons[0].click();
     if (state.quiet) sfx(false);
+    $("#tip-next").onclick = () => {
+      setLesson((state.coach ?? 0) + 1);
+      coach();
+    };
+    $("#tip-off").onclick = () => {
+      setLesson(COACH.length);
+      coach();
+    };
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
@@ -2924,6 +2900,15 @@ function settings() {
       "later",
       "Este navegador no ofrece vibración",
     ]);
+  rows.push([
+    "Tutorial: " + (tutorialOn() ? "sí" : "no"),
+    () => {
+      setLesson(tutorialOn() ? COACH.length : 0);
+      settings();
+    },
+    "",
+    "Consejos antes del primer tiro en Calentar",
+  ]);
   if (how === "prompt" || how === "ios")
     rows.push([
       "Instalar en el teléfono",
@@ -3711,7 +3696,6 @@ function settle() {
   else feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  learnFromShot(n);
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -4075,57 +4059,61 @@ function adBreak() {
   const t = state.canal.tour,
     picks = tv.offer(t),
     held = t.ad && tv.ads[t.ad],
-    card = (ad) =>
-      '<button class="ad" data-ad="' +
-      ad +
-      '" aria-pressed="false"><img alt="" src="' +
-      brands[ad] +
-      '"><b>' +
-      tv.ads[ad].name +
-      "</b><small>" +
-      tv.ads[ad].note +
-      "</small><i>¡Elegido!</i></button>";
+    card = (ad) => `
+      <button class="ad" data-ad="${ad}" aria-pressed="false">
+        <span class="spot-art"><img alt="" src="${brands[ad]}"></span>
+        <b>${tv.ads[ad].name}</b>
+        <small>${tv.ads[ad].note}</small>
+        <i aria-hidden="true">¡Elegido!</i>
+      </button>`;
   let chosen = null;
   const keep = () => {
     tv.tuneIn(t, chosen);
     save();
     bumper();
+    // Share the channel's non-interactive layer. An immediate tap on Play
+    // cancels this cut and starts the episode's own transition.
+    if (reduce.matches) return;
+    const cut = $("#corte");
+    clearTimeout(corteTimer);
+    cut.className = "regreso";
+    cut.hidden = false;
+    corteTimer = setTimeout(() => (cut.hidden = true), 500);
   };
   screen(
     "Corte comercial",
-    '<small class="sabado">Ya regresamos con ' +
-      tv.showing(t).name +
-      '</small><div class="ads">' +
-      picks.map(card).join("") +
-      // Fase 68: the buttons below already say what to do.
-      "</div>",
+    `<div class="spot-set" aria-hidden="true"></div>
+     <div class="spot-strip"><img alt="Canal 99" src="${backs[6].src}"></div>
+     <div class="ads">${picks.map(card).join("")}</div>
+     <small class="spot-next">Al volver · ${tv.showing(t).name}</small>`,
     [
       ["Toca un producto", () => chosen && keep(), "gold"],
       [
-        held
-          ? "Me quedo con lo que traigo · " + held.short
-          : "Saltar comerciales",
+        held ? "Conservar " + held.short : "Saltar comerciales",
         () => ((chosen = null), keep()),
         "small",
       ],
     ],
   );
+  panel.className = "comerciales";
+  sting(commercial);
   const go = panel.querySelector("button.gold"),
+    set = panel.querySelector(".spot-set"),
     cards = [...panel.querySelectorAll(".ads button")];
   go.disabled = true;
-  cards.forEach(
-    (b) =>
-      (b.onclick = () => {
-        chosen = b.dataset.ad;
-        cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-        go.disabled = false;
-        go.textContent =
-          "Llevarme " +
-          tv.ads[chosen].short +
-          (held ? " · dejo " + held.short : "");
-        sound(4, 0.35, 1.6);
-      }),
-  );
+  cards.forEach((b) => {
+    b.onclick = () => {
+      if (chosen === b.dataset.ad) return;
+      chosen = b.dataset.ad;
+      set.dataset.ad = chosen;
+      cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      go.disabled = false;
+      go.textContent =
+        "Llevarme " + tv.ads[chosen].short +
+        (held ? " · dejo " + held.short : "");
+      sting(spots[chosen]);
+    };
+  });
 }
 const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
 // Vicky: the shot is undone, table and all, and thrown again.

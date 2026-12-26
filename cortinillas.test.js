@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { temas, tema, largo, ENTRADA, CORTE } from "./cortinillas.js";
-import { shows } from "./canal.js";
+import { temas, tema, largo, ENTRADA, CORTE, commercial, spots } from "./cortinillas.js";
+import { ads, shows } from "./canal.js";
 import { patterns } from "./haptic-patterns.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -93,4 +93,18 @@ test("un programa sin tema queda con la cortinilla de siempre", () => {
   assert.equal(tema("nadie"), null);
   assert.equal(tema("toString"), null);
   assert.equal(largo([]), 0);
+});
+
+test("cada patrocinador tiene arte, sonido y una explicación breve", () => {
+  const ids = Object.keys(ads);
+  assert.deepEqual(Object.keys(spots).sort(), [...ids].sort());
+  assert.equal(new Set(Object.values(spots).map((s) => JSON.stringify(s))).size, ids.length);
+  assert.ok(largo(commercial) > 0 && largo(commercial) <= 1);
+  for (const id of ids) {
+    assert.ok(largo(spots[id]) > 0 && largo(spots[id]) <= 0.3, id);
+    const look = rules.find((r) => r.sel.includes(`.comerciales [data-ad="${id}"]`));
+    assert.ok(look?.body.includes("--print:"), id);
+    assert.ok(look?.body.includes("--move:"), id);
+    assert.ok(ads[id].note.length <= 50, id);
+  }
 });
