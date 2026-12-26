@@ -786,6 +786,31 @@ try {
   await page.screenshot({ path: "despedida.png" });
   await tap("Sintonizar otra programación");
   assert.equal(await page.locator("section h1").innerText(), "Canal 99");
+  // Profesor redraws the board when he speaks. Replay a first throw
+  // that captures a piece, then verify both the save and the scoreboard.
+  const labTour = { id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 };
+  const firstShot = episode(labTour);
+  firstShot.turn = 0;
+  firstShot.pending = {
+    kind: 0, x: 0.625, z: 0, p: 0.9, angle: 0, tilt: 0.8, yaw: 0,
+    pos: { x: 0, y: 12, z: 15 },
+    rot: { x: 0, y: 0, z: 0, w: 1 },
+  };
+  await page.evaluate(({ tour, active }) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = tour;
+    s.active = active;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, { tour: labTour, active: firstShot });
+  await page.reload();
+  await page.waitForFunction(() => {
+    const m = JSON.parse(localStorage.getItem("tazos.v1")).active;
+    return !m.pending && m.won[0].length > 0;
+  });
+  const resolved = (await read()).active;
+  assert.equal(resolved.positions.length, resolved.table.length);
+  assert.equal(resolved.table.length + resolved.won[0].length, 7);
+  assert.match(await page.locator("header").innerText(), /TÚ [1-7]/i);
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {
