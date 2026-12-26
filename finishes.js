@@ -4,8 +4,8 @@ import { exclusive } from "./collection.js";
 export const finishes = [
   { name: "Plástico", side: "#237973", rim: "#ffe3a8", width: 0.035 },
   { name: "Jumbo", side: "#ffb31a", rim: "#ffbe21", width: 0.065 },
-  { name: "Metal", side: "#718198", rim: "#ced5df", width: 0.125 },
-  { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.115 },
+  { name: "Metal", side: "#718198", rim: "#ced5df", width: 0.105 },
+  { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.105 },
 ];
 export const finish = (key, kind) => (key % 1000 >= 100 ? 3 : kind);
 // Canal 99 marks that must read edge-on too (fase 65): Mandíbula's shield
@@ -41,17 +41,20 @@ export function surface(material) {
     slide: { value: 0 },
     styleId: { value: 0 },
     rimColor: { value: material.color.clone() },
+    pancho: { value: false },
+    inspection: { value: [0, 0, 0] },
     rimWidth: { value: 0 },
   };
   material.userData.optics = uniforms;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
-      "varying vec2 eyeTilt;\n" +
+      "uniform vec3 inspection;\nvarying vec2 eyeTilt;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-      eyeTilt = vec2(normalize(modelViewMatrix[0].xyz).z, normalize(modelViewMatrix[2].xyz).z);`,
+      eyeTilt = vec2(normalize(modelViewMatrix[0].xyz).z, normalize(modelViewMatrix[2].xyz).z);
+      if (inspection.z > .5) eyeTilt = inspection.xy;`,
       );
     shader.fragmentShader =
       `
@@ -60,6 +63,11 @@ export function surface(material) {
       uniform vec4 cell;
       uniform float slide, styleId, rimWidth;
       uniform vec3 rimColor;
+      uniform bool pancho;
+float facetHash(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
+float band(float x,float w){return exp(-x*x/(w*w));}
+vec3 spectrum(float z){vec3 v=.5+.5*cos(z+vec3(0.,2.094,4.189));return .025+v*v;}
+
     ` +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
@@ -79,54 +87,82 @@ export function surface(material) {
       }
       vec3 edge = rimColor;
       float phase = dot(eyeTilt,vec2(1.7,.9));
-      float sweep = p.x + .46*p.y + phase;
       if(styleId > 1.5) {
         vec2 uv = (cell.xy + vMapUv)/cell.zw;
         float fg = texture2D(subject,uv).r;
         float lum = dot(diffuseColor.rgb,vec3(.299,.587,.114));
         float ink = smoothstep(.004,.075,lum);
-        float field = (1.-fg)*ink;
-        // Raised print. Screen-space slope of the ink and silhouette.
-        float height = .65*fg+.35*ink;
-        float relief = clamp(dFdx(height)-dFdy(height),-.6,.6);
         vec3 paint = diffuseColor.rgb;
+        vec3 raw = pow(max(paint,vec3(0.)),vec3(1./2.2));
         float angle = atan(p.y,p.x+.00001);
-        if(styleId > 2.5) {
-          // Diffraction fan and sparse four-point glints on the foil.
-          float fan = sin(5.*angle+phase*2.+radius*4.);
-          float wave = 5.*sweep + 1.9*fan*smoothstep(.1,.55,radius);
-          vec3 prism = .5+.5*cos(wave+vec3(0.,2.094,4.189));
-          prism *= prism;
-          float blaze = pow(.5+.5*cos(wave*2.2),8.);
-          vec2 st = p*3.6;
-          vec2 d = abs(fract(st)-.5);
-          float seed = fract(dot(floor(st),vec2(.37,.61)));
-          float star = max(0.,1.-min(d.x,d.y)*24.)*max(0.,1.-length(d)*3.);
-          star *= smoothstep(.5,1.,cos(phase*4.+seed*15.));
-          float foil = max(field, smoothstep(.67,.91,radius)*ink*smoothstep(-.72,-.34,p.y));
-          diffuseColor.rgb = mix(paint,prism*(.57+.8*lum)+blaze*.32,foil*.94);
-          diffuseColor.rgb += ink*(.32*prism*max(0.,relief)+.045*blaze)+star*foil*2.;
-          edge = mix(prism*1.6+.04,vec3(1.),smoothstep(.94,.99,radius));
-          if(radius<.90) edge=vec3(.03,.008,.09);
-        } else {
-          // Struck silver with a recessed field and spot enamel.
-          float flash = smoothstep(.44,.95,cos(7.*sweep));
-          float brushed = .028*sin(310.*radius)*(1.-smoothstep(.008,.03,aa));
-          float roll = .5+.5*cos(3.*angle+phase*3.);
-          float chrome = .07+.76*roll*roll+.3*flash;
-          vec3 silver = vec3(.78,.89,1.);
-          float stamp = .12+.65*sqrt(lum)+.24*flash+.12*roll;
-          float recessed = .06+.18*roll+.16*flash+.18*lum;
-          vec3 coin = silver*(mix(recessed,stamp,fg)+brushed);
-          float enamel = smoothstep(.15,.55,paint.r-max(paint.b,paint.g*.65))*fg;
-          coin = mix(coin,paint*(.78+.23*flash),enamel*.85);
-          diffuseColor.rgb = mix(vec3(.012,.018,.03),coin,ink);
-          diffuseColor.rgb *= 1.+relief*.92;
-          diffuseColor.rgb += .34*max(0.,relief)*ink;
-          edge = silver*chrome;
-          if(radius<.96) edge = silver*(.97-.76*roll);
-          if(radius<.91) edge = silver*(.035+.18*roll);
-          if(radius<.89) edge = silver*(.32+.68*roll);
+        float warm=smoothstep(.02,.19,raw.r-raw.b);
+        float keep=max(warm,max(smoothstep(.55,.82,-p.y),fg*.8));
+        float bevel=smoothstep(.912,.93,radius)-smoothstep(.956,.968,radius);
+        if(styleId > 2.5){
+          vec2 q=mat2(1.,.41,-.21,1.)*p*p*9.5;
+          vec2 gridCell=floor(q), f=fract(q), id=gridCell, local=f;
+          float dist=9., second=9.;
+          for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+            vec2 k=vec2(i,j), c=gridCell+k;
+            vec2 v=k+.08+.84*vec2(facetHash(c),facetHash(c+29.))-f;
+            float d=dot(v,v);
+            if(d<dist){second=dist;dist=d;id=c;local=v;}
+            else second=min(second,d);
+          }
+          float a=facetHash(id+7.), b=facetHash(id-21.);
+          vec2 axis=vec2(cos(a*6.28),sin(a*6.28));
+          float cut=step(0.,dot(local,axis));
+          float sweep2=dot(p,vec2(.86,.42))+dot(eyeTilt,vec2(2.8,-1.6));
+          float z=5.2*sweep2+4.6*a+cut*.87+dot(axis,eyeTilt)*4.;
+          float fire=band(sin(sweep2*2.2+3.*b+cut*.6),.26);
+          float seam=1.-smoothstep(.0,.055,second-dist);
+          vec3 hue=spectrum(z);
+          float under=dot(p,vec2(-.46,1.))+dot(eyeTilt,vec2(-1.3,2.));
+          float caustic=band(sin(under*4.+a*1.35),.32);
+          vec3 underHue=spectrum(under*6.+a*2.+1.7);
+          vec3 foil=.07*paint+hue*(.14+fire*1.65)+underHue*(.035+.83*caustic)+seam*(.022+.62*fire)+.22*fire*fire;
+          vec2 st=p*3.35;
+          vec2 key=floor(st);
+          vec2 delta=fract(st)-.5+.39*(vec2(facetHash(key+8.),facetHash(key-13.))-.5);
+          float twinkle=smoothstep(.38,.99,cos(facetHash(key+53.)*31.+phase*6.));
+          vec2 crossUV=abs(mat2(.98,.2,-.2,.98)*delta);
+          float ray=band(min(crossUV.x,crossUV.y),.021)*band(length(delta),.22);
+          float point=band(length(delta),.049);
+          float halo=band(length(delta),.15);
+          foil+=twinkle*(ray*3.2+point*4.+halo*(.24+.42*hue));
+          float foilMask=(1.-max(keep,smoothstep(.48,.78,min(raw.r,raw.g))))*ink;
+          diffuseColor.rgb=mix(paint,foil,foilMask);
+          diffuseColor.rgb+=ink*keep*(1.-smoothstep(.4,.8,lum))*band(sweep2-.18,.11)*(.06+.095*hue);
+          float enamelMask=keep*ink*smoothstep(-.56,-.4,p.y)*(1.-smoothstep(.48,.78,min(raw.r,raw.g)));
+          enamelMask*=smoothstep(.035,.15,lum)*(1.-smoothstep(.89,1.,raw.g)*.28);
+          // Only Pancho has the red chest emblem at this location.
+          if(pancho) enamelMask*=1.-.86*(1.-smoothstep(.12,.17,length((p-vec2(.13,-.08))*vec2(1.1,1.))))*smoothstep(.3,.6,raw.r-raw.g);
+          // Cristal C Intenso: translucent shards under a travelling coat.
+          float travel=p.x-.63*p.y+.08*sin(6.*p.y)+eyeTilt.x*2.15-eyeTilt.y*.82;
+          float gloss=band(sin(2.3*travel+.73),.48);
+          vec3 pearl=spectrum(8.*travel+2.*p.y+phase);
+          vec3 varnish=paint*(.80+.12*gloss)+gloss*(.115+.98*pearl)+.105*pearl;
+          vec3 shard=paint*(.59+.32*a)+hue*(.13+.87*fire)+underHue*(.03+.39*caustic)+seam*.07+.074*fire;
+          vec3 hybrid=mix(shard,varnish,.43)+.12*gloss*hue;
+          diffuseColor.rgb=mix(diffuseColor.rgb,hybrid,enamelMask);
+          float ring=cos(3.*angle+phase*5.);
+          edge=spectrum(angle*2.+phase*5.)*(.13+bevel*(.77+.49*ring))+.78*band(radius-.978,.008)+pow(abs(ring),40.)*.48;
+        }else{
+          // Cromo V2: cool sky, warm floor and narrow reflected light panels.
+          float u=p.x+.46*p.y+.18*sin(3.*p.y)+phase*1.44;
+          float v=p.y-.19*p.x+.23*p.x*p.x+eyeTilt.y*2.-.17;
+          float panel=sin(u*4.1+.25*sin(v*5.));
+          float sky=smoothstep(.0,.035,v);
+          float light=.018+.48*sky*exp(-v*v*2.)+.28*band(v+.62,.23);
+          light*=.15+.85*smoothstep(-.65,-.56,panel);
+          float flash=1.28*band(panel-.69,.25)+.85*band(v-.06,.04);
+          vec3 silver=mix(vec3(.92,.87,.81),vec3(.59,.78,1.),sky);
+          vec3 plate=silver*light+vec3(.94,.97,1.)*flash;
+          float enamel=max(max(warm,keep*.55),smoothstep(.8,.97,min(raw.r,raw.g)));
+          vec3 coat=paint*(.72+.32*light)+flash*.12;
+          diffuseColor.rgb=mix(vec3(.004,.008,.016),mix(plate,coat,enamel),ink);
+          float arc=cos(3.*angle+phase*3.);
+          edge=vec3(.82,.91,1.)*(.015+mix(pow(abs(arc),3.),pow(1.-abs(arc),1.3),bevel)+band(radius-.97,.009)*.87+band(radius-.906,.006)*.55);
         }
       }
       if(rimWidth > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,edge,
