@@ -614,6 +614,20 @@
       }
       /* Foil: a rainbow tint and a bright edge in overlay, so darks stay dark
          and the art keeps its contrast while the colours move. */
+      .face.foil:before, .front.foil:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: 50%;
+        background: conic-gradient(#71ffef, #ff73e2, #ffef77, #74faff, #bf8cff, #71ffef);
+        mask: radial-gradient(closest-side, transparent 89%, black 91%);
+        pointer-events: none;
+      }
+      .face.foil:after {
+        animation: none;
+        background-position: 45% 50%;
+      }
       .foil:after {
         content: "";
         position: absolute;
@@ -641,7 +655,7 @@
           260% 260%,
           220% 220%;
         mix-blend-mode: overlay;
-        opacity: 0.6;
+        opacity: 0.16;
         animation: foil 2.6s ease-in-out infinite alternate;
       }
       @keyframes foil {
@@ -717,7 +731,8 @@
       }
       /* Metal: a brushed steel rim and a glint that crosses the art. */
       .vitrina .metal .front:before,
-      .vitrina .metal .back:before,
+      .face.k2:before,
+      .hero-win .front.metal:before,
       .lift .metal .front:before {
         content: "";
         position: absolute;
@@ -746,6 +761,13 @@
           #000 calc(100% - 8px)
         );
         z-index: 1;
+      }
+      .face.k2:before, .hero-win .front.metal:before {
+        mask: radial-gradient(closest-side, transparent 84%, black 86%);
+        pointer-events: none;
+      }
+      .face.k2 {
+        border: 0;
       }
       .lift .metal .front:not(.foil):after,
       .vitrina .metal .front:not(.foil):after {

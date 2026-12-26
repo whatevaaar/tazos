@@ -40,18 +40,14 @@ export function turnOf(m) {
     extra: free ? Math.min(RUN - 1, m.canal.run ?? 1) : 0,
   };
 }
-// Lenticular on the table: how far take B has slid over take A, in LENS
-// steps, from the tazo's real tilt. Flat shows take A; from FLAT on, take B
-// comes in stripe by stripe and is whole at SHARP, about twenty degrees of
-// edge: in flight, on its edge or leaning on the pile.
-export const LENS = 8;
+// Continuous fraction of take B. Fully visible at roughly 20 degrees.
 const FLAT = 0.08,
   SHARP = 0.34;
 export function lens({ x, y, z, w }) {
   // World up in the tazo's own frame: its sideways part is the tilt.
   const sin = Math.hypot(2 * (x * y + w * z), 2 * (y * z - w * x)),
     k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
-  return Math.round(Math.max(0, Math.min(1, k)) * LENS);
+  return Math.max(0, Math.min(1, k));
 }
 // Tito: best of three mangas, three shots a side each.
 export const MANGAS = 3;
