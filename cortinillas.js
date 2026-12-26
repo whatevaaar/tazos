@@ -134,3 +134,31 @@ export const tema = (ep) => (Object.hasOwn(temas, ep) ? temas[ep] : null);
 // How long a sting sounds, in seconds.
 export const largo = (sting) =>
   Math.max(0, ...sting.map((n) => (n.at ?? 0) + (n.d ?? 0)));
+
+// Channel ident and product cues. All go through the game's sound switch.
+export const commercial = [
+  { wave: "triangle", f: 466, to: 622, d: 0.13, v: 0.13 },
+  { f: 932, at: 0.1, d: 0.11, v: 0.09 },
+  { wave: "triangle", f: 784, at: 0.18, d: 0.14, v: 0.12 },
+  { f: 1245, at: 0.28, d: 0.21, v: 0.07 },
+];
+export const spots = {
+  dinamita: [
+    { noise: true, f: 680, d: 0.19, v: 0.26 },
+    { f: 174, to: 45, d: 0.23, v: 0.23 },
+  ],
+  pegatodo: [
+    { f: 215, to: 880, d: 0.13, v: 0.14 },
+    { f: 660, to: 320, at: 0.09, d: 0.14, v: 0.13 },
+  ],
+  refresco: [
+    { noise: true, f: 4600, d: 0.22, v: 0.11 },
+    { wave: "triangle", f: 540, to: 1470, d: 0.12, v: 0.1 },
+    { f: 1150, at: 0.11, d: 0.1, v: 0.06 },
+  ],
+  rayos: [{ wave: "triangle", f: 1560, to: 320, d: 0.21, v: 0.11 }],
+  rebobin: [
+    { wave: "sawtooth", f: 310, to: 720, d: 0.11, v: 0.045 },
+    { wave: "sawtooth", f: 355, to: 890, at: 0.085, d: 0.13, v: 0.04 },
+  ],
+};
