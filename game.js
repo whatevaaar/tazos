@@ -245,12 +245,9 @@ let sinceImpact = Infinity,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
-  discharged = 0,
   hurry = false,
   rivalGo = null,
   lastHit = null,
-  lastLever = null,
-  lastStruck = null,
   slow = 0,
   landedHaptic = false;
 function feedback(event, impulse, k, at) {
@@ -271,7 +268,6 @@ function feedback(event, impulse, k, at) {
     if (blast) {
       power = "blast";
       // Gallo's charge lets go where everyone can see it (fase 65).
-      discharged = match.canal.armed;
       sponsorMark("zap", at);
       if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
       match.canal.armed = 0;
@@ -299,11 +295,7 @@ function feedback(event, impulse, k, at) {
       feel(power ?? cue.event, { strength: power ? 1 : cue.strength });
     }
   }
-  if (event === "strike") {
-    lastLever = k;
-    lastStruck = at;
-    return;
-  }
+  if (event === "strike") return;
   if (event === "hit") {
     lastHit = at;
     const deciding =
@@ -1327,7 +1319,7 @@ function reset() {
   freeze = kick = 0;
   jolt("");
   orbit = null;
-  $("p").textContent = "Gira arriba · Lanza desde abajo";
+  $("p").textContent = "";
   drag = target = null;
   held = null;
   // A face still rising belongs to the tower being thrown away.
@@ -1337,7 +1329,6 @@ function reset() {
   shot = null;
   count = 0;
   lastShot = lastHit = null;
-  $("#read").textContent = "";
   if (!match) {
     challenge = { streak: challenge?.streak ?? 0 };
     pickTarget();
@@ -1383,6 +1374,7 @@ function fire(o) {
   const b = game.hold(o.kind, o.pos);
   b.setRotation(o.rot, true);
   shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b, !!o.blast);
+  coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
   fuse = o.blast && !quiet ? [] : null;
   const q = shot.rotation(),
@@ -1436,15 +1428,15 @@ function step() {
 // Each lesson stays until the throw shows it was learned, not for a count.
 const COACH = [
   {
-    msg: "Pon el dedo aquí abajo y desliza hacia arriba. Lo largo es la distancia: el aro marca dónde cae.",
+    msg: "Desliza hacia arriba para tirar.",
     done: (o) => o.touched,
   },
   {
-    msg: "¡Ya le pegas! Ahora voltea uno: lo rápido es la fuerza y donde empieza tu dedo inclina el tazo. La cruz de gis marca dónde pegó.",
+    msg: "Desliza más rápido para golpear fuerte.",
     done: (o) => o.flipped > 0,
   },
   {
-    msg: "Antes de subir, desliza de lado para tirar desde otro punto. Arriba de la torre giras la vista.",
+    msg: "Mueve el dedo de lado antes de tirar.",
     done: (o) => o.side || o.turned,
   },
 ];
@@ -1471,58 +1463,43 @@ function learn(outcome) {
   state.coach = step + 1;
   state.seen = 0;
   save();
-  coach();
 }
+// Never present the next lesson while the previous result is still moving.
 function coach() {
   const el = $("#coach"),
-    msg = schooled() ? null : COACH[state.coach ?? 0]?.msg;
-  // Lessons are for your own throws; a friend's turn on the same phone gets none.
+    step = state.coach ?? 0,
+    lesson = COACH[step];
   el.hidden =
-    !msg || !panel.hidden || !!shot || !!drag || cpuTurn() || !!match?.duo;
-  $("#read").hidden = !!drag;
-  el.textContent = msg || "";
+    !lesson ||
+    schooled() ||
+    !panel.hidden ||
+    !!match?.duo ||
+    cpuTurn() ||
+    !!shot ||
+    !!windup ||
+    !!drag ||
+    !!orbit ||
+    !!match?.pending ||
+    asking ||
+    airing ||
+    !!reveal ||
+    inflight.some(Boolean) ||
+    (!match && challenge?.target === -1);
+  if (el.hidden) return;
+  el.dataset.step = String(step);
+  el.querySelector("span").textContent = lesson.msg;
 }
 let lastShot = null;
-// Names what the shot did so the next one can be different on purpose.
-function readout(flipped) {
-  if (!lastShot) return;
-  const o = lastShot;
-  if (!o.who && !match?.duo)
-    learn({ touched: !!lastHit, flipped, side: o.side, turned: o.turned });
-  // Fase 68: on the air only your own shot is read, without «TÚ», and the
-  // line goes away by itself; the rival's shot is told by the score and
-  // the host's bubble. Calentar and the street keep the full read.
-  const air = !!match?.canal;
-  if (air && o.who) return;
-  const [line, hint] = describe({
-    who: match && !air ? named(o.who).toUpperCase() : "",
-    lever: lastLever,
-    t: o.tilt,
-    p: o.p,
+function learnFromShot(flipped) {
+  if (!lastShot || lastShot.who || match?.duo) return;
+  learn({
     touched: !!lastHit,
     flipped,
-    // Something turned, but not the piece the shot actually read.
-    rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
-    bank: !!match?.canal?.bank,
-    // Ultra Gallo Z: whether the charge this shot carried went off.
-    // Fase 69: not on Gallo's manga of Tito's show, where every shot is.
-    charge:
-      o.armed && !match.canal?.tito
-        ? discharged
-          ? "descargada"
-          : "perdida"
-        : null,
-    plain: !!match,
-  }).split(": ");
-  // The shot on one line, what to change on its own line below.
-  const el = $("#read"),
-    em = document.createElement("em");
-  em.textContent = hint ?? "";
-  el.replaceChildren(line, ...(hint ? [em] : []));
-  if (air) fade(el);
+    side: lastShot.side,
+    turned: lastShot.turned,
+  });
 }
-// Fase 68: what a shot or a power did, on the air, is said for a moment
-// near where you look and then leaves the table clean.
+// Notices about turns and powers expire on air.
 const EPHEMERAL = 2600,
   fading = new WeakMap();
 function fade(el, ms = EPHEMERAL) {
@@ -1543,14 +1520,14 @@ function land() {
   fuse = null;
   fit();
   status();
-  coach();
   if (match) return settle();
   const flipped = game.pieces.filter((b) => normal(b) < 0),
     newly = flipped.filter((b) => !down.has(b));
   celebrate(newly.map((b) => project(b.translation())));
   feel(captureCue(newly.length));
-  readout(flipped.length - (challenge?.before ?? 0));
+  learnFromShot(newly.length);
   $("p").textContent = warmup(flipped);
+  coach();
 }
 // Calentar's target, drawn over the pieces so the tower never hides it.
 function target_() {
@@ -1603,6 +1580,7 @@ function showFace(b, i) {
   const tick = () => {
     render();
     if (reveal) requestAnimationFrame(tick);
+    else coach();
   };
   requestAnimationFrame(tick);
 }
@@ -1627,7 +1605,6 @@ function pickTarget() {
   challenge = {
     ...challenge,
     target: open.length ? open[Math.floor(Math.random() * open.length)] : -1,
-    before: game.pieces.length - up.length,
   };
 }
 function warmup(flipped) {
@@ -1736,22 +1713,18 @@ function launch(x, z, p, a, tilt) {
     return;
   }
   lastShot = {
-    ...params,
     who: match?.turn ?? 0,
     side: !!hand && Math.abs(hand.origin - W / 2) > W * 0.12,
     turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
   };
-  lastHit = lastLever = lastStruck = null;
+  lastHit = null;
   landedHaptic = false;
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
-  coach();
   if (match) {
     if (match.canal) {
       tv.arm(match);
-      lastShot.armed = match.canal.armed;
-      discharged = 0;
       // The charge leaves the HUD as it goes into the throw.
-      if (lastShot.armed) status();
+      if (match.canal.armed) status();
       // Spent on this throw; Rayos X shows where it lands, exactly.
       if (!rival && tv.thrown(match) === "rayos") exact(params);
     }
@@ -1879,19 +1852,7 @@ Promise.all([
         }
       };
     }
-    // Fase 67: the read of the shot stays above the line below however many
-    // lines that one takes (a two-line notice covered it).
-    const notice = $("p"),
-      reading = $("#read");
-    new ResizeObserver(() => {
-      reading.style.bottom = "";
-      const base = parseFloat(getComputedStyle(reading).bottom),
-        need =
-          $("main").getBoundingClientRect().bottom -
-          notice.getBoundingClientRect().top +
-          4;
-      if (notice.textContent && need > base) reading.style.bottom = need + "px";
-    }).observe(notice);
+    const notice = $("p");
     // Fase 68: on the air every notice on the line below is ephemeral.
     new MutationObserver(() => {
       if (match?.canal && notice.textContent) fade(notice);
@@ -1924,8 +1885,10 @@ Promise.all([
         e.button !== 0
       )
         return;
+      beforeGesture = $("p").textContent;
       if (e.clientY < H * 0.54) {
         orbit = { id: e.pointerId, x: e.clientX, yaw };
+        coach();
         cv.setPointerCapture(e.pointerId);
         $("p").textContent = "Gira la vista";
         return;
@@ -2028,12 +1991,13 @@ function update(e) {
     ? "Regresa para cancelar"
     : "Desliza hacia arriba";
 }
+let beforeGesture = "";
 function cancel() {
+  if ((drag || orbit) && !shot) $("p").textContent = beforeGesture;
   if (drag && !shot) haptics.stop();
   orbit = null;
   drag = target = null;
   coach();
-  $("p").textContent = shot ? "" : "Gira arriba · Lanza desde abajo";
   render();
 }
 // A chalk cross where the last shot first touched the tower.
@@ -2247,7 +2211,6 @@ function guide() {
   c.restore();
 }
 import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
-import { describe } from "./read.js";
 import { rivals, line, restack } from "./rivals.js";
 import * as tv from "./canal.js";
 // The rival of the current match, or the one chosen for the next. On Canal 99
@@ -2506,6 +2469,7 @@ function fly(d, [x, y], size, who, delay) {
       el.remove();
       inflight[who] = Math.max(0, inflight[who] - 1);
       piles();
+      coach();
     };
   if (reduce.matches) return setTimeout(end, 200 + delay);
   setTimeout(() => {
@@ -3684,7 +3648,7 @@ function turnReady() {
       ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
       : match.turn
         ? foe().name + " prepara el tiro… · toca para acelerar"
-        : "Tu turno · Desliza hacia arriba";
+        : "Tu turno";
   fitSay();
   if (!cpuTurn()) hurry = false;
   coach();
@@ -3747,7 +3711,7 @@ function settle() {
   else feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  readout(n);
+  learnFromShot(n);
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -3887,7 +3851,6 @@ function onAir(who, n, flown) {
     return who ? vicky(m, 1) : offerVicky(m);
   if (next === "go" && gift) {
     turnReady();
-    // Fase 67: short, so it keeps to one line under the read of the shot.
     $("p").textContent =
       "Relámpago: turno de regalo" +
       (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
@@ -4043,9 +4006,6 @@ function powerUp() {
   feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
-  // Fase 68: the charge shows by the score (1/2); the read of the shot
-  // before is cleared instead of telling it a third time.
-  $("#read").textContent = "";
   turnReady();
   // The rival's tazo leaves its hand on the screen too (it stayed drawn
   // over your turn until the next frame was asked for).
@@ -4084,6 +4044,7 @@ function offerAd() {
     return;
   }
   asking = true;
+  coach();
   const ad = tv.ads[t.ad],
     el = $("#ask"),
     [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
@@ -4097,7 +4058,7 @@ function offerAd() {
     el.hidden = true;
     asking = false;
     [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
-    if (!use) return;
+    if (!use) return coach();
     tv.useAd(match, t);
     save();
     [0, 90].forEach((ms, i) =>
