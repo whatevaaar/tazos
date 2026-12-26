@@ -644,6 +644,100 @@
         }
       }
     }
+    section:has(.masteries) {
+      display: flex;
+      flex-direction: column;
+    }
+    section:has(.masteries) h1 {
+      margin: 8px auto 12px;
+      font-size: clamp(32px, 5.4vh, 50px);
+    }
+    section:has(.masteries) > button {
+      flex-shrink: 0;
+      margin: 6px auto;
+      font-size: 19px;
+    }
+    .masteries .feat b {
+      font:
+        20px Anton,
+        sans-serif;
+      color: inherit;
+    }
+    .masteries .face {
+      margin: 0;
+    }
+    .dock .new-feats {
+      border-color: #ffd34d;
+      color: #ffd34d;
+    }
+    .masteries b {
+      text-shadow: none;
+      -webkit-text-stroke: 0;
+    }
+    .masteries {
+      min-height: 0;
+      overflow-y: auto;
+      color: #fff5dc;
+      text-align: left;
+      padding: 4px 6px 18px;
+      font:
+        600 18px "Barlow Condensed",
+        sans-serif;
+    }
+    .masteries h2,
+    .masteries .feat-count,
+    .masteries aside {
+      color: #ffd34d;
+      margin: 12px 0 6px;
+    }
+    .masteries small,
+    .masteries p {
+      display: block;
+      position: static;
+      color: inherit;
+      margin: 0;
+      font: inherit;
+      font-size: 16px;
+      text-align: left;
+    }
+    .masteries article {
+      background: #0003;
+      border-radius: 14px;
+      margin: 12px 0;
+      padding: 8px;
+    }
+    .masteries article button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      margin: 0;
+      padding: 6px;
+      opacity: 1;
+    }
+    .masteries article button:disabled {
+      cursor: default;
+      filter: saturate(0.65);
+    }
+    .masteries .face {
+      width: 66px;
+      height: 66px;
+      flex: none;
+    }
+    .feat {
+      padding: 7px;
+      border-bottom: 1px solid #fff3;
+    }
+    .feat strong {
+      float: right;
+    }
+    .feat.earned {
+      color: #ffd34d;
+    }
+    .dock button {
+      min-width: 0;
+    }
   </style>
   <div id="boot" role="status" aria-live="polite">
     <div class="toss">

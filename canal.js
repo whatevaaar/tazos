@@ -118,10 +118,10 @@ export const shows = {
     id: 50,
     hour: "08:00",
     name: "Chicas del Apocalipsis",
-    host: "Lola",
+    host: "Itzel",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada ronda manda otra chica, con poder para los dos: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
     style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -255,8 +255,8 @@ export const shows = {
 // - pancho: Tito throws with everything (Pancho's power and wild angle, his
 //   own aim).
 // - mugre: the two towers. Tito is one host, so nobody takes turns.
-// - chicas: Lola and Nina hand the power over every round (one shot each):
-//   Lola, Nina, Lola. Vicky is left out: taking a shot back would undo the
+// - chicas: Itzel and Nina hand the power over every round (one shot each):
+//   Itzel, Nina, Itzel. Vicky is left out: taking a shot back would undo the
 //   one and one, and a manga could never close early under her.
 // - mandibula: three tazos with a steel shield, on every fresh pile.
 // - rocco: the wall at the back; a bank shot counts double.
@@ -274,7 +274,7 @@ export const FIN = "fin";
 export const repaso = {
   pancho: { name: "Súper Pancho", note: "Tito tira con todo" },
   mugre: { name: "Mugre y Pelusa", note: "dos torres" },
-  chicas: { name: "Las Chicas", note: "Lola y Nina se pasan el poder" },
+  chicas: { name: "Las Chicas", note: "Itzel y Nina se pasan el poder" },
   mandibula: { name: "Capitán Mandíbula", note: "tres tazos con escudo" },
   rocco: { name: "Rocco", note: "de rebote vale doble" },
   gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados ⚡" },
@@ -734,9 +734,11 @@ export function tally(m) {
 // tag: the short rule for the HUD chip, which fits one line at 390 px
 // (fase 67). lines: what each one says in her own voice; the show's lines
 // cover the rest (fase 67: Vicky and Nina shared the same miss).
+// Itzel was Lola until the street rival's name clashed (playtest): no girl
+// shares a name or an initial with a rival or a host.
 export const girls = [
   {
-    name: "Lola",
+    name: "Itzel",
     note: "gravedad al 75 %",
     tag: "gravedad 75 %",
     lines: {
@@ -768,8 +770,8 @@ export const girls = [
 ];
 export const WINDOW = 2;
 const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
-// Fase 69: on Tito's manga with their rule, Lola and Nina take a round each
-// (one shot a side), Lola again on the third; Vicky stays home.
+// Fase 69: on Tito's manga with their rule, Itzel and Nina take a round each
+// (one shot a side), Itzel again on the third; Vicky stays home.
 const ROUNDS = [0, 2, 0];
 const titoRound = (t) => Math.floor((t.shots[0] + t.shots[1]) / 2);
 export function girl(m) {

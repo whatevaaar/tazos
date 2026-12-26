@@ -5,7 +5,7 @@
 //
 // What is real: the physics (lab, the same impulses and reads), every rule
 // (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
-// pull, Lola's gravity, Gallo's charge and blast, Rocco's walls and bank,
+// pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,
 // Profesor's marks and copies, Tito's mangas with the rules of the Saturday
 // and his metal launcher) and the host throws (tv.hostThrow on the
 // schedule's own seed). What is modelled:
