@@ -8,6 +8,10 @@ export const finishes = [
   { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.115 },
 ];
 export const finish = (key, kind) => (key % 1000 >= 100 ? 3 : kind);
+// Canal 99 marks that must read edge-on too (fase 65): Mandíbula's shield
+// shows bright steel on its rim, a broken one rust. By badge (key / 1000).
+export const EDGES = { 1: "#dbe9f5", 5: "#d2541f" };
+export const edge = (key, side) => EDGES[Math.floor(key / 1000) % 10] ?? side;
 const states = new WeakMap();
 export function updateLens(list, now = performance.now()) {
   let moving = false;
