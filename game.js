@@ -1,11 +1,18 @@
 import { readyMasks, printFace } from "./materials.js";
 import { discs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
-import { finish as visualFinish, finishes, updateLens } from "./finishes.js";
+import {
+  finish as visualFinish,
+  finishes,
+  updateLens,
+  edge,
+} from "./finishes.js";
 import { compare } from "./compare.js";
 // Static keys only: +100 foil, +1000 per mark, +10000 for take B.
+// 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
+// shield already broken (fase 65).
 const mark = (d) =>
-  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : 0;
+  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
 const art = (d) => d.id + (d.holo ? 100 : 0) + 1000 * mark(d);
 const images = new Map();
 function artwork(key) {
@@ -41,20 +48,8 @@ function artwork(key) {
 // Canal 99 marks, readable from above at a glance.
 function stamp(c, badge) {
   c.save();
-  if (badge === 1) {
-    // Chrome shield: a steel wash and a heavy rim.
-    const g = c.createLinearGradient(0, 0, 384, 384);
-    ["#ffffffaa", "#7d8b9766", "#f5f8fbaa", "#5f6b7666"].forEach((v, i) =>
-      g.addColorStop(i / 3, v),
-    );
-    c.fillStyle = g;
-    c.fillRect(0, 0, 384, 384);
-    c.lineWidth = 34;
-    c.strokeStyle = "#cfd8e0";
-    c.beginPath();
-    c.arc(192, 192, 175, 0, 7);
-    c.stroke();
-  } else {
+  if (badge === 1 || badge === 5) armor(c, badge === 5);
+  else {
     const color = ["#e2552b", "#6bd34d", "#ff7ad9"][badge - 2];
     c.lineWidth = 26;
     c.strokeStyle = color;
@@ -92,6 +87,99 @@ function stamp(c, badge) {
   }
   c.restore();
 }
+// Capitán Mandíbula's armour (fase 65). Intact: a bright steel band with
+// rivets and a shield on top, over art left crisp (it used to be washed out
+// under a white glaze). Broken: the band in pieces, dark, cracked through.
+function armor(c, broken) {
+  const steel = c.createLinearGradient(0, 0, 384, 384);
+  (broken
+    ? ["#6e7781", "#3b4148", "#5d646c", "#2b3036"]
+    : ["#ffffff", "#9fb2c4", "#eef4f9", "#7b8ea1"]
+  ).forEach((v, i) => steel.addColorStop(i / 3, v));
+  c.lineWidth = 40;
+  c.strokeStyle = "#16130f";
+  c.beginPath();
+  c.arc(192, 192, 170, 0, 7);
+  c.stroke();
+  c.lineWidth = 30;
+  c.strokeStyle = steel;
+  if (broken) {
+    // Four shards with gaps, and the gaps charred.
+    for (let k = 0; k < 4; k++) {
+      c.beginPath();
+      c.arc(192, 192, 170, k * 1.571 + 0.32, k * 1.571 + 1.36);
+      c.stroke();
+    }
+  } else {
+    c.beginPath();
+    c.arc(192, 192, 170, 0, 7);
+    c.stroke();
+  }
+  // Rivets around the band.
+  c.fillStyle = broken ? "#2b3036" : "#f6f9fc";
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 3;
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2 + 0.26;
+    if (broken && k % 3 === 2) continue;
+    c.beginPath();
+    c.arc(192 + Math.cos(a) * 170, 192 + Math.sin(a) * 170, 7, 0, 7);
+    c.fill();
+    c.stroke();
+  }
+  // The shield on top: whole, or split by a jagged crack.
+  c.save();
+  c.translate(192, 46);
+  c.beginPath();
+  c.moveTo(-34, -30);
+  c.lineTo(34, -30);
+  c.lineTo(30, 10);
+  c.quadraticCurveTo(18, 32, 0, 42);
+  c.quadraticCurveTo(-18, 32, -30, 10);
+  c.closePath();
+  c.fillStyle = broken ? "#4b5259" : "#cfe0ee";
+  c.fill();
+  c.lineWidth = 7;
+  c.stroke();
+  if (broken) {
+    c.strokeStyle = "#ff6a2b";
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(-6, -30);
+    c.lineTo(6, -10);
+    c.lineTo(-8, 6);
+    c.lineTo(5, 24);
+    c.lineTo(-2, 42);
+    c.stroke();
+  } else {
+    c.fillStyle = "#16130f";
+    c.fillRect(-4, -20, 8, 44);
+    c.fillRect(-22, -4, 44, 8);
+  }
+  c.restore();
+  if (broken) {
+    // Cracks running in from the band.
+    c.strokeStyle = "#16130fcc";
+    c.lineWidth = 5;
+    c.beginPath();
+    for (const [a, l] of [
+      [0.32, 70],
+      [1.9, 56],
+      [3.46, 64],
+      [5.03, 50],
+    ]) {
+      const x = 192 + Math.cos(a) * 155,
+        y = 192 + Math.sin(a) * 155;
+      c.moveTo(x, y);
+      c.lineTo(
+        x - Math.cos(a - 0.3) * l * 0.5,
+        y - Math.sin(a - 0.3) * l * 0.5,
+      );
+      c.lineTo(x - Math.cos(a + 0.2) * l, y - Math.sin(a + 0.2) * l);
+    }
+    c.stroke();
+  }
+}
 function reverse(key) {
   return key >= 10000 ? statik : backs[family(key % 100)];
 }
@@ -102,6 +190,7 @@ let sinceImpact = Infinity,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
+  discharged = 0,
   hurry = false,
   rivalGo = null,
   lastHit = null,
@@ -114,8 +203,18 @@ function feedback(event, impulse, k, at) {
     tv.struck(match, game.pieces.indexOf(at));
   if (event === "hit" && match?.canal) {
     tv.touch(match);
+    // Cereales Dinamita goes off on the first piece it meets.
+    if (fuse) {
+      fuse = null;
+      sponsorMark("boom", at);
+      sound(cue("hit", 2), 0.9, 0.5);
+    }
     const blast = tv.blast(match);
     if (blast) {
+      // Gallo's charge lets go where everyone can see it (fase 65).
+      discharged = match.canal.armed;
+      sponsorMark("zap", at);
+      if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
       match.canal.armed = 0;
       for (const b of game.pieces) {
         const p = b.translation(),
@@ -182,6 +281,150 @@ function celebrate(points) {
     setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * j), j * 180);
   });
   animate(now + 180 * points.length + 900);
+}
+// Canal 99 sponsors going off (fase 64), short and over the table: a fuse
+// trailing Dinamita's throw and its blast, Rayos X's gold ring where the
+// shot lands exactly, Pegatodo's gum on the tazo it holds.
+let fuse = null,
+  marks = [];
+// Fase 65 adds Gallo's charge letting go (zap) and Rocco's bank (bank).
+const LIFE = { boom: 750, gold: 1100, gum: 1300, zap: 900, bank: 900 };
+function sponsorMark(kind, at) {
+  if (quiet) return;
+  const now = performance.now();
+  marks.push({ kind, at, t: now });
+  animate(now + LIFE[kind]);
+}
+function exact(o) {
+  sponsorMark("gold", { x: o.x, y: 0, z: o.z });
+  sound(4, 0.45, 2.4);
+}
+function sponsorFx() {
+  const now = performance.now();
+  if (fuse && shot?.isEnabled()) {
+    fuse.push(project(shot.translation()));
+    if (fuse.length > 16) fuse.shift();
+  }
+  if (fuse && !reduce.matches)
+    fuse.forEach(([x, y], i) => {
+      const k = (i + 1) / fuse.length;
+      c.globalAlpha = 0.8 * k;
+      c.fillStyle = k > 0.7 ? "#ffe066" : "#ff7a1a";
+      c.beginPath();
+      c.arc(x, y, S * (0.12 + 0.3 * k), 0, 7);
+      c.fill();
+    });
+  marks = marks.filter((m) => now - m.t < LIFE[m.kind]);
+  for (const m of marks) {
+    const k = (now - m.t) / LIFE[m.kind],
+      [x, y] = project(m.at),
+      label = {
+        boom: "¡BOOM!",
+        gold: "EXACTO",
+        gum: "¡PEGADO!",
+        zap: "⚡ ¡DESCARGA!",
+        bank: "¡REBOTE!",
+      }[m.kind];
+    c.save();
+    if (m.kind === "boom") {
+      for (const [col, f] of [
+        ["#ff3b1f", 1],
+        ["#ffb000", 0.65],
+      ]) {
+        c.globalAlpha = 1 - k;
+        c.strokeStyle = col;
+        c.lineWidth = 7 * (1 - k);
+        c.beginPath();
+        c.ellipse(
+          x,
+          y,
+          S * (0.6 + 2.6 * k * f),
+          S * (0.5 + 2 * k * f),
+          0,
+          0,
+          7,
+        );
+        c.stroke();
+      }
+    } else if (m.kind === "gold") {
+      c.globalAlpha = Math.min(1, 2.5 * (1 - k));
+      c.strokeStyle = "#ffc400";
+      c.shadowColor = "#ffe680";
+      c.shadowBlur = 12;
+      for (const f of [1, 1.35]) {
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.ellipse(x, y, S * 0.55 * f, S * 0.44 * f, 0, 0, 7);
+        c.stroke();
+      }
+    } else if (m.kind === "zap") {
+      // Gallo's charge: a jagged gold ring bursting out from the hit.
+      c.globalAlpha = 1 - k;
+      c.strokeStyle = "#ffe14d";
+      c.shadowColor = "#fff3a0";
+      c.shadowBlur = 10;
+      c.lineWidth = 4;
+      const r = S * (0.6 + 2.4 * k);
+      c.beginPath();
+      for (let i = 0; i <= 18; i++) {
+        const a = (i / 18) * Math.PI * 2,
+          f = i % 2 ? 0.82 : 1;
+        c[i ? "lineTo" : "moveTo"](
+          x + Math.cos(a) * r * f,
+          y + Math.sin(a) * r * f * 0.8,
+        );
+      }
+      c.stroke();
+    } else if (m.kind === "bank") {
+      // Rocco: a spark where the launcher met the wall.
+      c.globalAlpha = 1 - k;
+      c.strokeStyle = "#ff8a2b";
+      c.lineWidth = 4;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2,
+          l = S * (0.3 + 0.8 * k);
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * l * 0.4, y + Math.sin(a) * l * 0.4);
+        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+        c.stroke();
+      }
+    } else {
+      // Gum: a pink blob with strands stretching off it.
+      c.globalAlpha = Math.min(1, 3 * (1 - k));
+      c.fillStyle = "#ff6fb5";
+      c.strokeStyle = "#ff6fb5";
+      c.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * 7 + 0.4,
+          l = S * (0.5 + 0.5 * Math.sin(k * 3 + i));
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.7);
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(x, y, S * 0.42, S * 0.32, 0, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = Math.min(1, 3 * (1 - k));
+    c.font = Math.round(S * 0.5) + "px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 5;
+    c.shadowBlur = 0;
+    c.strokeStyle = "#17211e";
+    const ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
+    c.strokeText(label, x, ty);
+    c.fillStyle = {
+      boom: "#ff7a1a",
+      gold: "#ffc400",
+      gum: "#ff8fc6",
+      zap: "#ffe14d",
+      bank: "#ff8a2b",
+    }[m.kind];
+    c.fillText(label, x, ty);
+    c.restore();
+  }
+  c.globalAlpha = 1;
 }
 let until = 0;
 function animate(t) {
@@ -368,20 +611,61 @@ function joints() {
 const wobble = Array.from({ length: 2 }, () =>
   [0, 1, 2, 3].map(() => Math.random() * 7),
 );
+// Rocco's two walls (fase 65): real slabs, not a chalk line, and the one at
+// the far side of the screen says it is the one to bank off. Whichever wall
+// the camera puts at the back is that one.
+function walls() {
+  const sides = [-WALL, WALL]
+    .map((z) => ({
+      z,
+      foot: [-3.4, 3.4].map((x) => project({ x, y: 0, z })),
+      top: [-3.4, 3.4].map((x) => project({ x, y: 1.2, z })),
+    }))
+    .sort((a, b) => a.foot[0][1] + a.foot[1][1] - b.foot[0][1] - b.foot[1][1]);
+  sides.forEach(({ foot, top }, n) => {
+    const far = n === 0;
+    c.save();
+    c.globalAlpha = far ? 1 : 0.55;
+    c.beginPath();
+    c.moveTo(...foot[0]);
+    c.lineTo(...foot[1]);
+    c.lineTo(...top[1]);
+    c.lineTo(...top[0]);
+    c.closePath();
+    c.fillStyle = "#7a6f60";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = "#16130f";
+    c.stroke();
+    // Yellow-and-black hazard tape along the top.
+    c.lineWidth = 7;
+    c.strokeStyle = "#ffd34d";
+    c.beginPath();
+    c.moveTo(...top[0]);
+    c.lineTo(...top[1]);
+    c.stroke();
+    c.setLineDash([10, 10]);
+    c.strokeStyle = "#16130f";
+    c.stroke();
+    c.restore();
+    if (!far) return;
+    // The label sits on the face of the wall, clear of the nav above it.
+    const x = (foot[0][0] + foot[1][0]) / 2,
+      y = (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6;
+    c.save();
+    c.font = "15px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 4;
+    c.strokeStyle = "#16130f";
+    c.strokeText("REBOTA AQUÍ: VALE DOBLE", x, y);
+    c.fillStyle = "#ffd34d";
+    c.fillText("REBOTA AQUÍ: VALE DOBLE", x, y);
+    c.restore();
+  });
+}
 function circle() {
   c.save();
-  if (match?.canal && tv.shows[match.canal.ep].walls) {
-    c.strokeStyle = "#ffd34dcc";
-    c.lineWidth = 6;
-    for (const z of [-WALL, WALL]) {
-      const [ax, ay] = project({ x: -3.4, y: 0, z }),
-        [bx, by] = project({ x: 3.4, y: 0, z });
-      c.beginPath();
-      c.moveTo(ax, ay);
-      c.lineTo(bx, by);
-      c.stroke();
-    }
-  }
+  if (match?.canal && tv.shows[match.canal.ep].walls) walls();
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -455,7 +739,7 @@ function draw(x, y, r, i, b, slide = 0) {
     c.transform(A, B, C, D, 0, 0);
     c.beginPath();
     c.arc(0, 0, r, 0, 7);
-    c.fillStyle = n > 0 ? material.side : "#fff2cd";
+    c.fillStyle = n > 0 ? edge(i, material.side) : "#fff2cd";
     c.fill();
     if (!n) {
       c.clip();
@@ -624,10 +908,52 @@ function render() {
     for (let { b, r, i, slide } of list)
       draw(...project(b.translation()), r * S, i, b, slide);
   if (lastHit) chalk(project(lastHit));
+  marked();
   target_();
   effects();
+  sponsorFx();
   if (drag && hand) gauge();
   if (target) guide();
+}
+// Profesor Desastre (fase 65): the marked tazo carries a green pin over the
+// pile, so it reads even half covered, with the turns left before it copies.
+function marked() {
+  if (!match?.canal || match.canal.ep !== "profesor" || shot) return;
+  const i = (shown ?? match.table).findIndex((d) => d.mark),
+    b = game.pieces[i];
+  if (!b) return;
+  const p = b.translation(),
+    [x, y] = project(p),
+    top = y - S * 1.55,
+    left = tv.roundIn(match);
+  c.save();
+  c.strokeStyle = "#16130f";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(x, y - S * 0.2);
+  c.lineTo(x, top + 13);
+  c.stroke();
+  c.fillStyle = "#e2552b";
+  c.lineWidth = 3.5;
+  c.beginPath();
+  c.arc(x, top, 13, 0, 7);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.arc(x, top, 5, 0, 7);
+  c.moveTo(x, top - 13);
+  c.lineTo(x, top + 13);
+  c.moveTo(x - 13, top);
+  c.lineTo(x + 13, top);
+  c.stroke();
+  const label = "COPIA EN " + left + (left > 1 ? " TURNOS" : " TURNO");
+  c.font = "14px Anton, sans-serif";
+  c.textAlign = "center";
+  c.lineWidth = 4;
+  c.strokeText(label, x, top - 19);
+  c.fillStyle = "#ff7a45";
+  c.fillText(label, x, top - 19);
+  c.restore();
 }
 // Canal 99 (fase 63): whose turn it is never shares a line with what a
 // power, a sponsor or Tito says; it sits where the corner logo was.
@@ -641,9 +967,15 @@ function turno() {
   el.textContent =
     c.winner != null
       ? "Fin del programa"
-      : (c.duel ? "Desempate · " : "") +
-        (mine ? "Tu turno" : "Turno de " + named(1));
+      : c.duel
+        ? // Short, so the header still fits at 390 px (fase 65).
+          "Desempate · " + (mine ? "tú" : named(1))
+        : mine
+          ? "Tu turno"
+          : "Turno de " + named(1);
 }
+// Ultra Gallo Z's charge, the same everywhere: ⚡ stored/most.
+const charged = (i) => match.canal.charge[i] + "/" + tv.CHARGE;
 function status() {
   if (match) {
     // One scoreboard: both counts, whose turn it is, and what is left.
@@ -677,13 +1009,24 @@ function status() {
     const over = c.winner != null,
       next = tv.turnOf(match),
       g = over ? -1 : tv.girl(match),
+      soon = over ? null : tv.nextGirl(match),
+      turns = (k) => (k > 1 ? "en " + k + " turnos" : "tras este turno"),
       rule = [
         g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].note : "",
+        // Fase 65: who comes on next, and when.
+        soon ? "sigue " + tv.girls[soon.girl].name + " " + turns(soon.in) : "",
+        // One notation for the charge, here and on the button: ⚡ n/2.
         c.charge
-          ? "Carga ⚡ tú " + c.charge[0] + " · " + named(1) + " " + c.charge[1]
+          ? "Carga ⚡ tú " + charged(0) + " · " + named(1) + " " + charged(1)
           : "",
-        c.copies != null ? "Copias " + c.copies + "/3" : "",
-        c.bonus ? "Rebote ×2" : "",
+        c.copies != null
+          ? "Copias " +
+            c.copies +
+            "/3" +
+            (over || c.duel ? "" : " · se copia " + turns(tv.roundIn(match)))
+          : "",
+        c.bonus ? "Rebote en la pared: doble" : "",
+        c.ep === "pancho" ? "Pancho tira con todo" : "",
       ].filter(Boolean);
     $("output").innerHTML =
       '<span class="marca">' +
@@ -692,7 +1035,8 @@ function status() {
       side(1) +
       '</span><br><span class="cuenta">' +
       (c.duel
-        ? "DESEMPATE · UN TIRO CADA QUIEN"
+        ? (c.tied ? "EMPATE " + c.tied.join("–") : "MANGA EMPATADA") +
+          " · UNO Y UNO"
         : c.tied
           ? "DESEMPATE " + tv.tally(match).tb.join("–")
           : t
@@ -787,7 +1131,9 @@ function fire(o) {
   kind = o.kind;
   const b = game.hold(o.kind, o.pos);
   b.setRotation(o.rot, true);
-  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b);
+  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b, !!o.blast);
+  // Cereales Dinamita: the lit fuse trails the throw until it goes off.
+  fuse = o.blast && !quiet ? [] : null;
   const q = shot.rotation(),
     cs = Math.cos(o.yaw / 2),
     sn = Math.sin(o.yaw / 2);
@@ -807,9 +1153,15 @@ function step() {
   game.advance();
   if (match?.canal) {
     for (const side of game.sides)
-      game.w.contactPair(side, shot.collider(0), (f) =>
-        f.numSolverContacts() ? tv.bank(match) : 0,
-      );
+      game.w.contactPair(side, shot.collider(0), (f) => {
+        if (!f.numSolverContacts() || match.canal.bank) return;
+        tv.bank(match);
+        // Rocco: the bank that counts shows where it happened.
+        if (match.canal.bank) {
+          sponsorMark("bank", shot.translation());
+          if (!quiet) sound(cue("hit", 1), 0.5, 1.4);
+        }
+      });
     for (const b of game.pieces) {
       const v = b.linvel(),
         p = b.translation(),
@@ -910,6 +1262,9 @@ function readout(flipped) {
     flipped,
     // Something turned, but not the piece the shot actually read.
     rebound: !lastStruck?.isValid() || normal(lastStruck) >= 0,
+    bank: !!match?.canal?.bank,
+    // Ultra Gallo Z: whether the charge this shot carried went off.
+    charge: o.armed ? (discharged ? "descargada" : "perdida") : null,
     plain: !!match,
   }).split(": ");
   // The shot on one line, what to change on its own line below.
@@ -923,6 +1278,7 @@ let challenge = null,
 function land() {
   game.w.removeRigidBody(shot);
   shot = null;
+  fuse = null;
   fit();
   status();
   coach();
@@ -1051,10 +1407,9 @@ function launch(x, z, p, a, tilt) {
       hand ? Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12))) : 0,
     );
   // Canal 99 sponsors: Rayos X takes the shake out of your hand; Dinamita
-  // adds force after the shake, so the extra power costs no extra error.
+  // leaves the throw alone and blows up on the first piece it meets.
   const sponsor = match?.canal && !rival ? tv.boost(match) : null;
   if (!rival && sponsor !== "rayos") [x, z] = scatter(x, z, p);
-  if (sponsor === "dinamita") p = Math.min(tv.POWER, p * tv.POWER);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -1074,6 +1429,7 @@ function launch(x, z, p, a, tilt) {
         z: pt.z + Math.cos(angle) * 15,
       },
       rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
+      blast: sponsor === "dinamita",
     };
   // The rival's tazo does not vanish: it is seen lifting to its throw first.
   if (
@@ -1125,7 +1481,12 @@ function launch(x, z, p, a, tilt) {
   if (match) {
     if (match.canal) {
       tv.arm(match);
-      if (!rival) tv.thrown(match);
+      lastShot.armed = match.canal.armed;
+      discharged = 0;
+      // The charge leaves the HUD as it goes into the throw.
+      if (lastShot.armed) status();
+      // Spent on this throw; Rayos X shows where it lands, exactly.
+      if (!rival && tv.thrown(match) === "rayos") exact(params);
     }
     match.pending = params;
     save();
@@ -1465,6 +1826,42 @@ function gauge() {
     ["FUERTE", "SUAVE"],
   );
 }
+// Rocco (fase 65): aiming at a wall, the guide shows the way back to the
+// pile and the ×2, so the bank shot can be planned instead of guessed.
+function bankHint(pt, angle, sx, sy) {
+  if (!match?.canal || !tv.shows[match.canal.ep].walls || cpuTurn()) return;
+  const dz = -Math.cos(angle),
+    wall = Math.sign(dz) * WALL;
+  if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
+    return;
+  // Off the face of the wall, travelling the other way along z.
+  const dx = Math.sin(angle),
+    face = wall - Math.sign(dz) * 0.15,
+    hit = { x: pt.x + (dx * (face - pt.z)) / dz, z: face },
+    to = { x: hit.x + dx * 4.2, y: 0, z: hit.z - dz * 4.2 },
+    [hx, hy] = project({ ...hit, y: 0.3 }),
+    [tx, ty] = project(to);
+  c.save();
+  c.strokeStyle = "#ff8a2b";
+  c.lineWidth = 3;
+  c.setLineDash([6, 7]);
+  c.beginPath();
+  c.moveTo(hx, hy);
+  c.lineTo(tx, ty);
+  c.stroke();
+  c.setLineDash([]);
+  // Beside the ring: above it is the wall and the nav.
+  const right = sx < W / 2,
+    lx = sx + (right ? 1 : -1) * S * 1.25;
+  c.font = "17px Anton, sans-serif";
+  c.textAlign = right ? "left" : "right";
+  c.lineWidth = 5;
+  c.strokeStyle = "#16130f";
+  c.strokeText("REBOTE: DOBLE", lx, sy + S * 0.5);
+  c.fillStyle = "#ff8a2b";
+  c.fillText("REBOTE: DOBLE", lx, sy + S * 0.5);
+  c.restore();
+}
 function guide() {
   const { x, y, power } = target;
   c.save();
@@ -1506,6 +1903,28 @@ function guide() {
     7,
   );
   c.stroke();
+  // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
+  if (match?.canal && !cpuTurn() && tv.boost(match) === "rayos") {
+    c.strokeStyle = "#ffc400";
+    c.shadowColor = "#ffe680";
+    c.shadowBlur = 10;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(x, edge, r * 1.3, r * 1.05, 0, 0, 7);
+    c.stroke();
+    c.shadowBlur = 0;
+    c.font = Math.round(S * 0.42) + "px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 4;
+    c.strokeStyle = "#17211e";
+    c.strokeText("EXACTO", x, edge - r * 1.3);
+    c.fillStyle = "#ffc400";
+    c.fillText("EXACTO", x, edge - r * 1.3);
+    c.strokeStyle = "#ffdf68";
+    c.shadowColor = "#161a13";
+    c.shadowBlur = 4;
+  }
+  bankHint(pt, a + yaw, x, edge);
   c.lineWidth = 4;
   c.beginPath();
   c.arc(x, edge, 4, 0, 7);
@@ -2606,10 +3025,15 @@ function turnReady() {
   sponsorButton();
   // Canal 99 never restacks: its piles come and go with the show's rules.
   // On Ultra Gallo Z the same button charges instead of restacking.
-  const power = !!match.canal && !match.turn && tv.canCharge(match);
+  // Fase 65: on Gallo's show the button stays put on your turns and greys
+  // out when charging cannot pay off (a tap says why), instead of vanishing.
+  const power = match.canal?.ep === "gallo" && !match.turn && !match.canal.duel,
+    block = power && tv.chargeBlock(match);
   $("#stack").textContent = power
-    ? "Cargar ⚡ " + match.canal.charge[0] + "/2"
+    ? "Cargar ⚡ " + charged(0)
     : "Proponer torre";
+  $("#stack").classList.toggle("off", !!block);
+  $("#stack").setAttribute("aria-disabled", String(!!block));
   $("#stack").hidden =
     !power &&
     (!!match.duo ||
@@ -2657,6 +3081,8 @@ function settle() {
     if (stuck.back != null) {
       game.pieces[stuck.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
       glued = true;
+      sponsorMark("gum", game.pieces[stuck.back].translation());
+      sound(5, 0.55, 0.5);
     }
   }
   match.declined = false;
@@ -2755,7 +3181,6 @@ let glued = false,
 // outcome is saved before anything is shown, so a reload never loses a win.
 function onAir(who, n, flown) {
   const m = match,
-    fizz = tv.boost(m) === "refresco",
     stuck = glued;
   glued = false;
   // Videoclub Rebobín: a miss of yours is taken back, table and all.
@@ -2763,7 +3188,8 @@ function onAir(who, n, flown) {
     tv.rewindAd(m);
     save();
     board();
-    $("p").textContent = "Videoclub Rebobín: tiro rebobinado · repites";
+    adFx("vhs", "◀◀ REBOBINANDO");
+    $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
     return;
   }
   const was = m.canal.tito && {
@@ -2771,15 +3197,26 @@ function onAir(who, n, flown) {
       mine: m.canal.tito.mangas[0],
       duel: !!m.canal.duel,
     },
-    next = tv.resolve(m, who, n),
+    banked = m.canal.bonus?.[who] ?? 0,
+    next = tv.resolve(m, who, n, uncovered()),
+    // Rocco: a bank doubles what it flipped, and the line says so.
+    plus =
+      m.canal.bonus && m.canal.bonus[who] > banked
+        ? "+" + (n + m.canal.bonus[who] - banked) + " ¡de rebote!"
+        : "+" + n,
+    gift = !!m.canal.gift,
     wait = 300 + 180 * flown + 900;
   status();
+  // Refresco Relámpago: this turn was on the house.
+  if (gift) adFx("rayo", "⚡ TURNO DE REGALO");
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
   if (next === "go" && m.turn !== who && tv.canRewind(m, who))
     return who ? vicky(m, 1) : offerVicky(m);
-  if (next === "go" && fizz && !m.canal.ad) {
+  if (next === "go" && gift) {
     turnReady();
-    $("p").textContent = "Refresco Relámpago: fallaste, pero sigues tirando";
+    $("p").textContent =
+      "Refresco Relámpago: ese turno no se descontó" +
+      (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
     return;
   }
   if (next === "go" && stuck) {
@@ -2793,20 +3230,30 @@ function onAir(who, n, flown) {
     turnReady();
     if (n && m.turn === who)
       $("p").textContent =
-        (who ? named(who) + " repite" : "Vuelves a tirar") + " · +" + n;
+        (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
     else if (n && m.canal.capped)
       $("p").textContent =
-        "+" +
-        n +
+        plus +
         " · ¡Racha de " +
         tv.RUN +
         "! · " +
         (who ? "te toca" : "le toca a " + named(1));
+    // Súper Pancho (fase 65): his cannon is the rule, so the line says what
+    // it left you to choose from.
+    const loose = who && m.canal.ep === "pancho" ? alone() : 0;
+    if (loose && m.turn !== who)
+      $("p").textContent =
+        "¡Con todo! Dejó " +
+        loose +
+        (loose > 1 ? " sueltos" : " suelto") +
+        " · Tu turno";
     return;
   }
   airing = true;
   if (next === "end") {
     state.active = null;
+    // A sponsor that never got to go off is kept for the next show.
+    m.back = tv.unspent(state, m);
     const outcome =
       m.canal.winner !== 0
         ? tv.lose(state)
@@ -2847,6 +3294,29 @@ function onAir(who, n, flown) {
     $("p").textContent = onAirNote(m);
   }, wait);
 }
+// Indices of the tazos with nothing on top (fase 65: Profesor marks one of
+// these, never one buried in the pile).
+function uncovered() {
+  return game.pieces.flatMap((b, i) => {
+    const a = b.translation(),
+      r = types[b.kind][0];
+    return game.pieces.some((o, j) => {
+      if (j === i) return false;
+      const q = o.translation();
+      return (
+        q.y > a.y + 0.05 &&
+        Math.hypot(q.x - a.x, q.z - a.z) < r + types[o.kind][0] - 0.35
+      );
+    })
+      ? []
+      : [i];
+  });
+}
+// Tazos lying on their own: on the floor, nothing on top, nothing under.
+function alone() {
+  const open = uncovered();
+  return open.filter((i) => game.pieces[i].translation().y < 0.2).length;
+}
 // Profesor Desastre: the copy appears in free room inside the circle, or the
 // attempt is cancelled. Either way the table is saved and rebuilt.
 function copy(m, n, who) {
@@ -2872,34 +3342,60 @@ function copy(m, n, who) {
 }
 // Ultra Gallo Z: give up this shot to store power.
 function powerUp() {
-  if (!match?.canal || shot || airing || !tv.canCharge(match)) return;
+  if (!match?.canal || shot || airing) return;
+  const block = tv.chargeBlock(match);
+  if (block) {
+    if (!match.turn) $("p").textContent = block;
+    return;
+  }
   const who = match.turn;
   tv.charge(match);
   save();
   if (who) say("charge");
+  // The read line was about the shot before: it says what just happened.
+  $("#read").textContent =
+    named(who).toUpperCase() +
+    (who ? " · cargó ⚡ " : " · cargaste ⚡ ") +
+    charged(who) +
+    (who ? " · su" : " · tu") +
+    " próximo tiro la suelta";
   turnReady();
   $("p").textContent =
     (who ? foe().name + " cargó" : "Cargaste") +
     " ⚡ " +
-    match.canal.charge[who] +
-    "/2 · " +
+    charged(who) +
+    " · " +
     $("p").textContent;
 }
-// Commercials. The sponsor you hold sits in the nav, usable on your turn;
-// once on, it says so until it fires.
+// Commercials (fase 64). The sponsor you hold sits in the nav, always in
+// the same place: it pulses when you can use it, greys out when you cannot
+// (a tap says why), and reads "al aire" once on, until it goes off.
 function sponsorButton() {
   const el = $("#ad"),
     t = state.canal?.tour,
     on = match?.canal?.ad;
   el.hidden = !match?.canal || cpuTurn() || !(on || t?.ad);
   if (el.hidden) return;
-  el.textContent = on ? tv.ads[on].short + " ✓" : "📺 " + tv.ads[t.ad].short;
+  const block = on ? null : tv.adBlock(match, t);
+  el.textContent = on
+    ? "✓ " + tv.ads[on].short + " al aire"
+    : "📺 " + tv.ads[t.ad].short;
   el.classList.toggle("on", !!on);
-  el.disabled = !!on || !tv.canAd(match, t);
+  el.classList.toggle("ready", !on && !block);
+  el.classList.toggle("off", !on && !!block);
+  el.setAttribute("aria-disabled", String(!!on || !!block));
 }
 function offerAd() {
   const t = state.canal?.tour;
-  if (!match?.canal || shot || airing || asking || !tv.canAd(match, t)) return;
+  if (!match?.canal || shot || airing || asking) return;
+  const on = match.canal.ad,
+    block = on ? null : tv.adBlock(match, t);
+  if (on || block) {
+    $("p").textContent = on
+      ? tv.ads[on].name + " al aire: " + tv.ads[on].on
+      : block;
+    return;
+  }
   asking = true;
   const ad = tv.ads[t.ad],
     el = $("#ask"),
@@ -2916,53 +3412,75 @@ function offerAd() {
     [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
     if (!use) return;
     tv.useAd(match, t);
+    save();
+    [0, 90].forEach((ms, i) =>
+      setTimeout(() => sound(4, 0.4, 1.2 + 0.4 * i), ms),
+    );
     turnReady();
-    $("p").textContent = ad.short + " al aire · " + $("p").textContent;
+    $("p").textContent = ad.short + " al aire: " + ad.on;
   };
 }
-// After a win before Tito: two sponsors, or skip. Picking never plays an ad.
+// After a win before Tito: two sponsors, or keep what you have. You pick by
+// tapping the product itself; one button below confirms it by name.
 function adBreak() {
   const t = state.canal.tour,
     picks = tv.offer(t),
+    held = t.ad && tv.ads[t.ad],
     card = (ad) =>
-      '<figure><img alt="" src="' +
+      '<button class="ad" data-ad="' +
+      ad +
+      '" aria-pressed="false"><img alt="" src="' +
       brands[ad] +
       '"><b>' +
       tv.ads[ad].name +
       "</b><small>" +
       tv.ads[ad].note +
-      "</small></figure>";
+      "</small><i>¡Elegido!</i></button>";
+  let chosen = null;
+  const keep = () => {
+    tv.tuneIn(t, chosen);
+    save();
+    bumper();
+  };
   screen(
     "Corte comercial",
     '<small class="sabado">Ya regresamos con ' +
       tv.showing(t).name +
       '</small><div class="ads">' +
       picks.map(card).join("") +
-      "</div><small>" +
-      (t.ad
-        ? "Ya traes " + tv.ads[t.ad].name + ": si eliges otro, lo cambias."
-        : "Llévate uno: lo usas cuando quieras, una vez, en tu turno.") +
+      '</div><small class="pick">' +
+      (held
+        ? "Traes " +
+          held.name +
+          ". Toca un producto para cambiarlo, o quédate con el tuyo."
+        : "Toca el producto que te quieras llevar. Lo usas una vez, en tu turno.") +
       "</small>",
     [
-      ...picks.map((ad) => [
-        "Me quedo con " + tv.ads[ad].short,
-        () => {
-          tv.tuneIn(t, ad);
-          save();
-          bumper();
-        },
-        "gold",
-      ]),
+      ["Toca un producto", () => chosen && keep(), "gold"],
       [
-        "Saltar comerciales",
-        () => {
-          tv.tuneIn(t);
-          save();
-          bumper();
-        },
+        held
+          ? "Me quedo con lo que traigo · " + held.short
+          : "Saltar comerciales",
+        () => ((chosen = null), keep()),
         "small",
       ],
     ],
+  );
+  const go = panel.querySelector("button.gold"),
+    cards = [...panel.querySelectorAll(".ads button")];
+  go.disabled = true;
+  cards.forEach(
+    (b) =>
+      (b.onclick = () => {
+        chosen = b.dataset.ad;
+        cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        go.disabled = false;
+        go.textContent =
+          "Llevarme " +
+          tv.ads[chosen].short +
+          (held ? " · dejo " + held.short : "");
+        sound(4, 0.35, 1.6);
+      }),
   );
 }
 const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
@@ -3001,6 +3519,25 @@ function flash(title, note, ms) {
   el.hidden = false;
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => (el.hidden = true), ms);
+}
+// A sponsor going off over the whole picture, under a second and never
+// blocking: Rebobín's tape rewinding, Relámpago's lightning.
+let fxTimer;
+function adFx(kind, text) {
+  const el = $("#fx");
+  el.className = kind;
+  el.textContent = text;
+  el.hidden = false;
+  if (kind === "vhs")
+    [0, 90, 180, 270].forEach((ms, i) =>
+      setTimeout(() => sound(6, 0.4, 2.6 - 0.3 * i), ms),
+    );
+  else
+    [0, 110].forEach((ms, i) =>
+      setTimeout(() => sound(4, 0.5, 2 + 0.4 * i), ms),
+    );
+  clearTimeout(fxTimer);
+  fxTimer = setTimeout(() => (el.hidden = true), 900);
 }
 function onAirNote(m) {
   const c = m.canal,
@@ -3237,7 +3774,13 @@ function aired(m, outcome, quit = false) {
       host +
       ": “" +
       tv.say(m, won ? "lose" : "win") +
-      "”</small>";
+      "”</small>" +
+      // Fase 64: an unused sponsor is never lost without a word.
+      (m.back && state.canal.tour
+        ? '<small class="kept">📺 ' +
+          tv.ads[m.back].name +
+          " no se llegó a usar: lo conservas.</small>"
+        : "");
   // Beating Tito wins the whole schedule: that is said first, with the
   // guide all ticked, and only then comes the bag (fase 63).
   if (outcome === "prize") {
@@ -3572,6 +4115,7 @@ function pause() {
         () => {
           const m = match;
           state.active = match = null;
+          m.back = tv.unspent(state, m);
           const outcome = tv.lose(state);
           save();
           aired(m, outcome, true);

@@ -2,7 +2,16 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members } from "./collection.js";
-import { episode, SIDE, shows } from "./canal.js";
+import { episode, lineup, SIDE, shows } from "./canal.js";
+// A first schedule whose Pancho you open (fase 65): the walk used to wait up
+// to a minute for "Tu turno" when the volado gave Pancho the first throw,
+// and his streak could even close the show first. Seeded, not lucky.
+const opener = () => {
+  for (let seed = 1; ; seed++) {
+    const eps = lineup({ tours: 0 }, seed);
+    if (episode({ id: 1, seed, eps, at: 0 }).first === 0) return seed;
+  }
+};
 // Profesor Desastre on its last shot, three copies on the table, 0–0.
 const tied = () => {
   const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
@@ -399,6 +408,13 @@ try {
   await page.screenshot({ path: "abandono.png" });
   // Canal 99: borrowed tazos, one revancha per show, then the signal cuts.
   await tap("Menú principal");
+  // The guide's draw is fixed to a schedule you open: no volado to wait on.
+  await page.evaluate((next) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal = { tours: 0, wins: 0, found: [], tour: null, prize: null, next };
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, opener());
+  await page.reload();
   await tap("Jugar");
   await tap("Canal 99");
   // The guide shows the five real shows before tuning in, and tuning in
@@ -436,11 +452,12 @@ try {
   assert.match(await page.locator("#tip").innerText(), /Gana quien voltee más/);
   await page.locator("#help").tap();
   assert.ok(await page.locator("#tip").isHidden());
-  // The pause only opens between shots: wait for yours.
+  // You open this one (seeded above): the pause is open right away.
+  assert.equal(ep.turn, 0);
   await page.waitForFunction(
     () => /Tu turno/i.test(document.querySelector("#turno").textContent),
     null,
-    { timeout: 60000 },
+    { timeout: 15000 },
   );
   const owned = (await read()).bag.length;
   await page.locator("#home").tap();
@@ -491,22 +508,35 @@ try {
   await tap("Canal 99");
   await tap("Seguir viendo");
   await page.getByText("Corte comercial").waitFor();
-  assert.equal(await page.locator(".ads figure").count(), 2);
-  await page
-    .getByText(/^Me quedo con/)
-    .first()
-    .tap();
+  // Fase 64: the product itself is the button; one button below confirms.
+  assert.equal(await page.locator(".ads button.ad").count(), 2);
+  assert.ok(await page.locator("section button.gold").isDisabled());
+  const card = page.locator(".ads button.ad").first(),
+    kept = await card.getAttribute("data-ad");
+  await card.tap();
+  assert.equal(await card.getAttribute("aria-pressed"), "true");
+  assert.match(
+    await page.locator("section button.gold").innerText(),
+    /^Llevarme/i,
+  );
+  assert.equal((await read()).canal.tour.seen, undefined, "aún sin confirmar");
+  await page.locator("section button.gold").tap();
   assert.equal((await read()).canal.tour.seen, 1);
-  const kept = (await read()).canal.tour.ad;
-  assert.ok(kept);
+  assert.equal((await read()).canal.tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
+  assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.canal.ad, kept);
   assert.equal((await read()).canal.tour.ad, null);
-  assert.ok(await page.locator("#ad").isDisabled());
+  assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
+  assert.match(await page.locator("#ad").innerText(), /al aire/i);
+  // Tapping it again says what it waits for instead of doing nothing
+  // (aria-disabled still takes the tap; Playwright needs force for it).
+  await page.locator("#ad").tap({ force: true });
+  assert.match(await page.locator("p").innerText(), /al aire/);
   await page.screenshot({ path: "comercial.png" });
   // The farewell: all eight discovered, the channel says goodbye once and
   // the Elenco joins the album, safe for good.
