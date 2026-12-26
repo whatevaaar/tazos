@@ -4,8 +4,8 @@ import { exclusive } from "./collection.js";
 export const finishes = [
   { name: "Plástico", side: "#237973", rim: "#ffe3a8", width: 0.035 },
   { name: "Jumbo", side: "#ffb31a", rim: "#ffbe21", width: 0.065 },
-  { name: "Metal", side: "#718198", rim: "#ced5df", width: 0.145 },
-  { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.09 },
+  { name: "Metal", side: "#718198", rim: "#ced5df", width: 0.125 },
+  { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.115 },
 ];
 export const finish = (key, kind) => (key % 1000 >= 100 ? 3 : kind);
 const states = new WeakMap();
@@ -85,27 +85,45 @@ export function surface(material) {
         // Raised print. Screen-space slope of the ink and silhouette.
         float height = .65*fg+.35*ink;
         float relief = clamp(dFdx(height)-dFdy(height),-.6,.6);
-      if(styleId > 2.5) {
-        vec2 tile = floor(vec2(p.x+p.y,p.x-p.y)*6.);
-        float shard = fract(dot(tile,vec2(.37,.63)));
-        vec3 prism = .53+.47*cos(6.283*(sweep*.55+shard*.24+vec3(0.,.33,.67)));
-        float shine = pow(max(0.,cos(7.*sweep+shard)),12.);
-        diffuseColor.rgb = mix(diffuseColor.rgb,prism*(.32+.65*lum),
-           field*(.58+.32*shard))+shine*ink*(.04+field*.43);
-        edge = prism * 1.35 + .08;
-      } else if(styleId > 1.5) {
-        float band = abs(dot(p/max(radius,.001),vec2(.707,.707)));
-        float chrome = .5+.5*cos(12.*band+phase*4.);
-        edge = mix(vec3(.065,.095,.15),vec3(.94,.98,1.),chrome);
-        if(radius < .90) edge = 1.0-edge*.82;
-        if(radius < .865) edge = vec3(.055);
-        float brush = sin(p.y*240.)*(1.-smoothstep(.01,.04,aa));
-        float gleam = 1.-smoothstep(.04,.15,abs(sweep));
-        vec3 steel = vec3(.76,.85,1.)*(.27+.18*cos(sweep*11.)+.19*lum+.03*brush+.47*gleam);
-        diffuseColor.rgb = mix(diffuseColor.rgb,steel,field*.92);
-        diffuseColor.rgb *= 1.+relief*.85;
-        diffuseColor.rgb += ink*(.11*gleam+.32*max(relief,0.));
-      }
+        vec3 paint = diffuseColor.rgb;
+        float angle = atan(p.y,p.x+.00001);
+        if(styleId > 2.5) {
+          // Diffraction fan and sparse four-point glints on the foil.
+          float fan = sin(5.*angle+phase*2.+radius*4.);
+          float wave = 5.*sweep + 1.9*fan*smoothstep(.1,.55,radius);
+          vec3 prism = .5+.5*cos(wave+vec3(0.,2.094,4.189));
+          prism *= prism;
+          float blaze = pow(.5+.5*cos(wave*2.2),8.);
+          vec2 st = p*3.6;
+          vec2 d = abs(fract(st)-.5);
+          float seed = fract(dot(floor(st),vec2(.37,.61)));
+          float star = max(0.,1.-min(d.x,d.y)*24.)*max(0.,1.-length(d)*3.);
+          star *= smoothstep(.5,1.,cos(phase*4.+seed*15.));
+          float foil = max(field, smoothstep(.67,.91,radius)*ink*smoothstep(-.72,-.34,p.y));
+          diffuseColor.rgb = mix(paint,prism*(.57+.8*lum)+blaze*.32,foil*.94);
+          diffuseColor.rgb += ink*(.32*prism*max(0.,relief)+.045*blaze)+star*foil*2.;
+          edge = mix(prism*1.6+.04,vec3(1.),smoothstep(.94,.99,radius));
+          if(radius<.90) edge=vec3(.03,.008,.09);
+        } else {
+          // Struck silver with a recessed field and spot enamel.
+          float flash = smoothstep(.44,.95,cos(7.*sweep));
+          float brushed = .028*sin(310.*radius)*(1.-smoothstep(.008,.03,aa));
+          float roll = .5+.5*cos(3.*angle+phase*3.);
+          float chrome = .07+.76*roll*roll+.3*flash;
+          vec3 silver = vec3(.78,.89,1.);
+          float stamp = .12+.65*sqrt(lum)+.24*flash+.12*roll;
+          float recessed = .06+.18*roll+.16*flash+.18*lum;
+          vec3 coin = silver*(mix(recessed,stamp,fg)+brushed);
+          float enamel = smoothstep(.15,.55,paint.r-max(paint.b,paint.g*.65))*fg;
+          coin = mix(coin,paint*(.78+.23*flash),enamel*.85);
+          diffuseColor.rgb = mix(vec3(.012,.018,.03),coin,ink);
+          diffuseColor.rgb *= 1.+relief*.92;
+          diffuseColor.rgb += .34*max(0.,relief)*ink;
+          edge = silver*chrome;
+          if(radius<.96) edge = silver*(.97-.76*roll);
+          if(radius<.91) edge = silver*(.035+.18*roll);
+          if(radius<.89) edge = silver*(.32+.68*roll);
+        }
       }
       if(rimWidth > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,edge,
         smoothstep(1.-rimWidth-aa*.5,1.-rimWidth+aa*.5,radius));
