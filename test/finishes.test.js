@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MeshToonMaterial, ShaderLib } from "three";
-import { surface } from "./finishes.js";
+import { surface } from "../finishes.js";
 
 test("El shader conserva iluminación y no comparte la transición entre copias", () => {
   const first = surface(new MeshToonMaterial()),
@@ -51,7 +51,7 @@ test("El álbum conserva el centro protegido del foil y distingue acero y plást
     },
     document: { createElement: () => ({ getContext: () => ctx }) },
   });
-  const { printFace } = await import("./materials.js");
+  const { printFace } = await import("../materials.js");
   assert.equal(printFace(original, 0, 0), original);
   assert.equal(printFace(original, 999, 3), original);
   printFace(original, 0, 3);
@@ -102,7 +102,7 @@ test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebG
       return 1;
     },
   });
-  const { compare } = await import("./compare.js");
+  const { compare } = await import("../compare.js");
   compare(null, null, (_, items) => {
     group = items;
     return available;

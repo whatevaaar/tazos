@@ -19,9 +19,10 @@
 - En revisión: `fase-72-rendimiento-materiales`, base `main`: el show de Tito (y todo Canal 99) vuelve a 60 fps en un tiro con la CPU a 4x, y tu tazo ya no se ve metálico un momento al cerrar una manga. Ver «Rendimiento y materiales (fase 72)» en §6.
 - En revisión: `refactor/f0-tooling`, base `main`: fase F0 del plan de refactor de la auditoría de calidad (26-dic): Prettier y ESLint en CI, devtools a `devDependencies`, CI sin doble disparo y con caché, capturas a `artifacts/` y `npm run balance:quick`. Sin cambios de comportamiento (`Tazos.html` idéntico byte a byte). Ver «Herramientas y CI (refactor F0)» en §5.
 - En revisión: `refactor/f1-caracterizacion`, base `refactor/f0-tooling` (apilado sobre F0): fase F1, tests de caracterización (guardados históricos, golden de campaña, recarga a mitad de tiro, límite de llaves de arte) y el arreglo del flake de `mobile.js` («reading 'translation'»). Ver «Tests de caracterización (refactor F1)» en §5.
+- En revisión: `refactor/f2-orden`, base `refactor/f1-caracterizacion` (apilado sobre F1): fase F2, orden del repo (herramientas a `tools/`, pruebas a `test/`, `art.txt`/`atlas.txt` a `assets/`), imports de `game.js` arriba, `rng.js` único, fuera `read.js` y `probe.js`, el gancho `__discs` fuera de producción, `balance:quick` en PRs y Vercel solo construye `main` o commits con `[preview]`. Sin cambios de juego. Ver «Orden del repo, rng único y CI (refactor F2)» en §5.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26 (refactor F1).
+- Actualizado: 2026-12-26 (refactor F2).
 
 ## 2. Visión de producto
 
@@ -148,6 +149,25 @@ Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. 
 - Playwright para pruebas móviles.
 - GitHub Actions y Vercel.
 
+### Estructura del repo (desde F2)
+
+```
+/                 el juego: lo que empaqueta esbuild desde game.js (módulos .js,
+                  index.html, clips.json, editions.webp, masks.js), más sw.js,
+                  manifest.webmanifest, icons/ y la configuración (package.json,
+                  vercel.json, eslint.config.js, sonar-project.properties)
+assets/           arte: .webp por generación, art.txt y atlas.txt (blobs base64
+                  que build.js mete en el HTML), guía estética de Canal 99
+test/             *.test.js (node --test) y test/fixtures/ (guardados, golden)
+test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js
+tools/            herramientas de desarrollo, nunca van al bundle: build.js,
+                  balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
+                  masks.py, vercel-ignore.js
+docs/adr/         decisiones de arquitectura
+```
+
+Regla: si `game.js` lo importa (directa o indirectamente), vive en la raíz; si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`.
+
 ### Archivos principales
 
 | Archivo | Responsabilidad |
@@ -161,18 +181,21 @@ Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. 
 | rules.js | Turnos, capturas y comportamiento de la CPU |
 | collection.js | Inventario, sobres, rarezas y persistencia |
 | canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
+| rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
 | cortinillas.js | Canal 99: tema de cada cortinilla (look, sting, háptico, duraciones); el CSS vive en index.html (lógica pura) |
 | effects.js | Sonido |
 | clips.json | Muestras de audio |
-| art.txt / atlas.txt | Ilustraciones embebidas |
+| assets/art.txt / assets/atlas.txt | Ilustraciones embebidas |
 | index.html | Estructura y estilos |
-| build.js | Compilación de `Tazos.html` y del sitio `dist/` |
+| tools/build.js | Compilación de `Tazos.html` (con ganchos de prueba) y del sitio `dist/` (producción, sin ellos) |
 | manifest.webmanifest | Manifest de la PWA |
 | sw.js | Service worker: precache y juego offline |
-| icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
-| physics.test.js | Regresiones de lógica y físicas |
-| mobile.js | Pruebas de interacción móvil |
-| saves.test.js, golden.test.js, artkeys.test.js, e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
+| tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
+| tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
+| compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
+| test/*.test.js | Regresiones de lógica y físicas, acabados, hápticos, maestrías, sobres, cortinillas, rng |
+| test/e2e/mobile.js | Pruebas de interacción móvil |
+| test/saves.test.js, test/golden.test.js, test/artkeys.test.js, test/e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
 
 ### Desarrollo local
 
@@ -186,7 +209,7 @@ npm run format:check  # Prettier (npm run format para aplicarlo)
 npm run balance:quick # ~1 min; npm run balance es la corrida completa
 ```
 
-`npm run build` genera `Tazos.html` (lo usan las pruebas) y `dist/`, el sitio que publica Vercel: `index.html` (el mismo HTML), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
+`npm run build` (`tools/build.js`) genera `Tazos.html` (lo usan las pruebas) y `dist/`, el sitio que publica Vercel: `index.html` (el mismo HTML menos los ganchos de prueba, ver F2), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
 
 ### Consideraciones técnicas
 
@@ -201,7 +224,7 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 - La primera visita descarga ~8 MB, porque arte y fuentes van dentro del HTML. Después carga al instante desde la caché.
 - `vercel.json` sirve `sw.js` con `Cache-Control: no-cache`. No quitarlo: sin eso las actualizaciones se atrasan.
 - `.gitignore` ignora `*.png` con excepción de `icons/*.png` y `assets/**/*.png` (arte), y `artifacts/`, donde `mobile.js` deja sus capturas (antes las dejaba en la raíz).
-- SonarCloud exige 80% de cobertura en código nuevo y mide los seis `*.test.js` (lcov de `node --test`), sin `game.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js` e `icons.js`) va en `sonar.coverage.exclusions`.
+- SonarCloud exige 80% de cobertura en código nuevo y mide `test/*.test.js` (lcov de `node --test`), sin `game.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js`, `tools/icons.js` y `tools/build.js`) va en `sonar.coverage.exclusions`; `tools/balance.js`, `tools/campaign.js`, `tools/balance-quick.js` y `tools/perf.mjs` quedan fuera del análisis.
 ### Herramientas y CI (refactor F0)
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
@@ -209,20 +232,37 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 - **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js` y `e2e/caracterizacion.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
-- **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo, máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
-- **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild. `vercel.json` no tiene `ignoreCommand`: cada push a cualquier rama genera un preview.
+- **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
+- **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild. Hasta F2, `vercel.json` no tenía `ignoreCommand` y cada push a cualquier rama generaba un preview (desde F2, ver abajo).
 
 ### Tests de caracterización (refactor F1)
 
 Red de seguridad para F3 (motor de partida compartido), F4 (carga de guardados) y F5 (llaves de arte). Fijan el comportamiento de hoy, incluso el malo: los tests cuyo nombre dice «comportamiento actual (F4 lo arregla)» son los que F4 tiene que reescribir a propósito.
 
+Desde F2 viven en `test/` (`test/fixtures/`, `test/e2e/`).
+
 - **`saves.test.js` + `fixtures/saves/`:** once guardados por el arranque de `game.js` (un espejo de esas líneas; el primer test falla si el código del juego cambia y el espejo no). Formas históricas sacadas del git log: v1 (fase 6, partida a medias), v2 de la fase 7 (`rival` singular), v2 de la fase 12 (tres rivales, sin `timer` ni `albumSeen`), antes del álbum, Tito sin plan (antes de la fase 69) y la actual; más corrupto, sin `bag`, campos de más, campos de menos (sin `rivals`, `next`, `launcher`) y `version: 3`.
 - **Comportamiento malo documentado para F4:** (1) sin `bag` el juego no arranca: revienta en `state.bag.map`, fuera del `try`, y la pantalla de carga se queda. (2) Un v2 con `rival` (fase 7) o sin `rivals` hace fallar `migrate` (`data.rivals[who]` sobre undefined): se juega con una cuenta nueva en memoria, «Sin guardado local», y la colección del jugador no aparece. (3) Corrupto o `version: 3`: en memoria y sin pisar el guardado, pero sin respaldo del blob y sin persistir nada de la sesión. (4) Un v1 o un v2 sin `timer` dejan el sobre gratis listo (`last = null`). Los campos desconocidos se conservan.
-- **`golden.test.js` + `fixtures/golden/campaign.json`:** diez programas de `campaign.js` (los ocho shows, las tres manos y los cinco comerciales al aire) y un sábado completo, con semilla fija: ganador, tiros, volteos, tazos ganados, comerciales, mangas de Tito y un hash del estado final (mesa, posiciones, canal). F3 tiene que dar idéntico. `UPDATE_GOLDEN=1 node --test golden.test.js` lo regenera cuando un cambio de reglas o física es intencional (el diff del JSON va en el PR). La ruta de `game.js` no tiene golden headless (no se puede importar en Node); su equivalente es la recarga de abajo, que compara el tiro en vivo con su `replay()`.
+- **`golden.test.js` + `fixtures/golden/campaign.json`:** diez programas de `campaign.js` (los ocho shows, las tres manos y los cinco comerciales al aire) y un sábado completo, con semilla fija: ganador, tiros, volteos, tazos ganados, comerciales, mangas de Tito y un hash del estado final (mesa, posiciones, canal). F3 tiene que dar idéntico. `UPDATE_GOLDEN=1 node --test test/golden.test.js` lo regenera cuando un cambio de reglas o física es intencional (el diff del JSON va en el PR). La ruta de `game.js` no tiene golden headless (no se puede importar en Node); su equivalente es la recarga de abajo, que compara el tiro en vivo con su `replay()`.
 - **`artkeys.test.js`:** evalúa `mark`/`printId`/`art` tal como están en `game.js` y verifica que el decodificado (`% 100`, `/ 1000`, `>= 10000`, `finishes.finish`, `edge`) sigue escrito igual. Todo el catálogo ida y vuelta sin choques; rango válido: ids < 80, ediciones ≤ 4 (la hoja `editions.webp` es 2×2), marcas 0–5. Falla con margen: cuando ya no cabe otra familia de 8 debajo de 80 (hoy 57 + 8 = 65), hay que hacer F5 antes de agregar personajes.
 - **`e2e/caracterizacion.js`** (corre en `test:e2e`, ~30 s): el arranque real de `Tazos.html` con los once fixtures; recargar en pleno vuelo (el tiro pendiente ya está guardado) da la misma mesa, capturas, turno y posiciones que no recargar; y la regresión del flake. Espera condiciones (escrituras al storage, el cartel de turno), sin `waitForTimeout`. Siembra el guardado solo si el storage está vacío: con una marca en `sessionStorage`, alguna recarga sobre `file://` volvía a sembrar el inicial.
 - **Flake de `mobile.js` («Cannot read properties of undefined (reading 'translation')», intermitente desde #113):** `target_()` dibuja el blanco de Calentar con `!match`, pero al salir de una partida al menú `match` queda en null y el mundo sigue siendo el de la partida, con menos piezas, hasta el próximo `reset()`. El blanco sorteado al arrancar (índice 0–4) podía quedar fuera de rango y cualquier `render()` (un resize, el bucle de lentes) lanzaba. Arreglo: dibujar solo si la pieza existe. En el bundle cambia solo esa condición.
 - Los tests unitarios nuevos tardan ~4.5 s en total.
+
+### Orden del repo, rng único y CI (refactor F2)
+
+Sin cambios de juego: el golden de campaña, los guardados, las llaves de arte y la recarga a mitad de tiro siguen verdes sin tocar sus expectativas, y `npm run balance:quick` da los mismos números que F1.
+
+- **Estructura:** ver «Estructura del repo» arriba. Movidos con `git mv` (la historia sigue con `git log --follow`): `balance.js`, `campaign.js`, `icons.js` y `build.js` a `tools/`; los `*.test.js` y `fixtures/` a `test/`; `mobile.js` y `e2e/caracterizacion.js` a `test/e2e/`; `art.txt` y `atlas.txt` a `assets/`. `compare.js` se queda en la raíz porque `game.js` lo importa (`#acabados`). `tools/build.js` y `tools/icons.js` hacen `chdir` a la raíz, así que corren desde cualquier carpeta.
+- **`masks.js`:** la huella `source` incluye la ruta de cada insumo, así que mover `art.txt`/`atlas.txt` (y cambiar esas rutas en `tools/masks.py`) la cambia. Se actualizó solo la línea `source`, con el mismo algoritmo de `fingerprint()`; los píxeles no cambian porque los insumos son los mismos bytes. `source` no va en el bundle (esbuild lo descarta).
+- **Imports de `game.js`:** los 22 `import` (antes en 12 puntos del archivo, hasta la línea ~2300) están al inicio, en el mismo orden relativo: el orden de evaluación de los módulos es el mismo y el bundle sin minificar salió idéntico byte a byte.
+- **`rng.js`:** mulberry32 tenía copias en `canal.js` (`draw`/`stream`), `campaign.js`, `golden.test.js`, `saves.test.js`, `mobile.js` y `e2e/caracterizacion.js`. Ahora hay una: `draw(box)`, `stream(box)` y `seeded(seed)`. `canal.js` reexporta `draw` y `stream` (`tv.draw` sigue igual). Playwright no puede importar dentro de la página, así que `mobile.js` y `caracterizacion.js` le pasan `draw.toString()` y la página lo reconstruye con `new Function`. `test/rng.test.js` compara la secuencia con la copia vieja en ocho semillas.
+- **Borrados:** `read.js` (la lectura del tiro: zona, inclinación, fuerza y consejo). `game.js` lo dejó de importar en 12b9d5e, «Muestra una sola pista entre tiros y elimina la narración de fuerza e inclinación», una decisión de producto: reconectarlo cambiaría el juego. Se fue con sus cuatro pruebas de `physics.test.js`. `probe.js` (14 líneas de laboratorio sin referencias). Ambos siguen en la historia.
+- **Ganchos de prueba fuera de producción:** `globalThis.__discs` (`discs.js`, lo lee `test/e2e/mobile.js`) lo quita `tools/build.js` del sitio con `define: { "globalThis.__discs": "undefined" }`: el minificador borra la línea completa. `Tazos.html` (lo que abren las pruebas) lo conserva; `dist/index.html` (producción) no. Para agregar otro gancho solo de pruebas: escribirlo como `globalThis.__algo?.…` y sumarlo a `TEST_HOOKS` en `tools/build.js`. **Se quedan en producción a propósito:** `?prueba` (saltar la espera del sobre: lo usa el playtesting sobre el sitio publicado, §4) y `#acabados` (la página de revisión de acabados del README). Quitarlos cambiaría lo que el dueño puede hacer en producción.
+- **CI:** en un PR corre `npm run balance:quick` (~1 min); `npm run balance` completo solo en push a `main`. Los unit tests son `test/*.test.js` (cualquier `*.test.js` nuevo en `test/` entra solo, en `npm test` y en la cobertura).
+- **Vercel (`ignoreCommand`):** `vercel.json` corre `node tools/vercel-ignore.js` antes de cada build. Semántica de Vercel: **exit 0 = se salta el build; exit 1 = construye**. Construye si es producción (`VERCEL_ENV=production` o la rama `main`) o si el mensaje del último commit del push contiene `[preview]`; todo lo demás se salta (el deploy aparece como «Canceled» por el Ignored Build Step). `test/vercel-ignore.test.js` lo corre con las variables de Vercel simuladas.
+- **Cómo pedir un preview:** que el último commit del push lleve `[preview]` en el mensaje (título o cuerpo, en minúsculas). Si el trabajo ya está empujado: `git commit --allow-empty -m "Pide preview [preview]"` y `git push`. Vercel solo mira el último commit: un push posterior sin `[preview]` vuelve a saltarse (el preview anterior sigue en su URL). Los commits de los agentes no llevan `[preview]` salvo que el dueño lo pida. Cuenta en cualquier parte del mensaje, también en el cuerpo: un commit que solo *explica* la marca y la escribe literal también construye (le pasó al primer push de F2).
+- **Bundle:** `Tazos.html` contra F1, sin minificar, cambia solo en dónde queda `draw`/`stream` (ahora en el módulo `rng.js`, antes dentro de `canal.js`; son declaraciones, así que da igual). `dist/index.html` además pierde la línea de `__discs`.
 
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
 

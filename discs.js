@@ -161,7 +161,8 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     bottom: (-H * (1 - CY)) / S,
   });
   cam.updateProjectionMatrix();
-  // Test hook (mobile.js): what each frame drew, face and finish.
+  // Test hook (test/e2e/mobile.js): what each frame drew, face and finish.
+  // Only in Tazos.html: tools/build.js leaves it out of dist/ (production).
   globalThis.__discs?.push(
     list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
   );

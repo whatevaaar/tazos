@@ -9,11 +9,11 @@ import {
   CORTE,
   commercial,
   spots,
-} from "./cortinillas.js";
-import { ads, shows } from "./canal.js";
-import { patterns } from "./haptic-patterns.js";
+} from "../cortinillas.js";
+import { ads, shows } from "../canal.js";
+import { patterns } from "../haptic-patterns.js";
 
-const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 // Tito keeps the plain cortinilla until its show (fase 69) hooks in.
 const eps = Object.keys(shows).filter((ep) => ep !== "tito");
 // Every innermost CSS rule: its selector and its declarations.

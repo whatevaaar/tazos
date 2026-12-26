@@ -14,15 +14,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { names } from "./collection.js";
-import { editions } from "./mastery.js";
-import { finish, edge } from "./finishes.js";
+import { names } from "../collection.js";
+import { editions } from "../mastery.js";
+import { finish, edge } from "../finishes.js";
 
 const read = (f) =>
   fs.readFileSync(new URL(f, import.meta.url), "utf8").replaceAll("\r\n", "\n");
-const game = read("./game.js"),
-  discs = read("./discs.js"),
-  finishes = read("./finishes.js");
+const game = read("../game.js"),
+  discs = read("../discs.js"),
+  finishes = read("../finishes.js");
 const grab = (src, re) => {
   const m = src.match(re);
   assert.ok(m, "no encontré " + re + ": ¿cambió el empaquetado de llaves?");

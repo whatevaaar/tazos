@@ -8,22 +8,17 @@
 // compartido: este test tiene que dar idéntico antes y después.
 //
 // Si un cambio de reglas o de física es intencional, se regenera con
-//   UPDATE_GOLDEN=1 node --test golden.test.js
+//   UPDATE_GOLDEN=1 node --test test/golden.test.js
 // y el diff del JSON es parte de la revisión del PR.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
-import * as tv from "./canal.js";
-import { play, saturday, account } from "./campaign.js";
+import * as tv from "../canal.js";
+import { seeded as rng } from "../rng.js";
+import { play, saturday, account } from "../tools/campaign.js";
 
 const file = new URL("./fixtures/golden/campaign.json", import.meta.url);
-const rng = (s) => () => {
-  s = (s + 0x6d2b79f5) | 0;
-  let t = Math.imul(s ^ (s >>> 15), s | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const hash = (v) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
 const HANDS = ["novato", "aprendiz", "experto"];

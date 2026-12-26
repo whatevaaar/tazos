@@ -6,17 +6,10 @@ import globals from "globals";
 // Herramientas y pruebas: corren en Node, y las de Playwright además pasan
 // funciones al navegador (page.evaluate), así que ven ambos mundos.
 const node = [
-  "*.test.js",
-  "balance.js",
-  "build.js",
-  "campaign.js",
-  "icons.js",
-  "mobile.js",
-  "e2e/**/*.js",
-  "probe.js",
-  "eslint.config.js",
+  "test/**/*.js",
   "tools/**/*.js",
   "tools/**/*.mjs",
+  "eslint.config.js",
 ];
 
 export default [

@@ -1,11 +1,11 @@
 // Balance harness: plays thousands of shots on the real physics and fails
 // when the game stops rewarding skill. `npm run balance`.
-import { lab, normal, ready, types, AIR, WALL } from "./physics.js";
-import { still } from "./flight.js";
-import { cpu, scatter, DRY } from "./rules.js";
-import { rivals } from "./rivals.js";
-import { grip, REST_Y } from "./gesture.js";
-import { shows, SIDE, RUN } from "./canal.js";
+import { lab, normal, ready, types, AIR, WALL } from "../physics.js";
+import { still } from "../flight.js";
+import { cpu, scatter, DRY } from "../rules.js";
+import { rivals } from "../rivals.js";
+import { grip, REST_Y } from "../gesture.js";
+import { shows, SIDE, RUN } from "../canal.js";
 import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
 
 await ready;
