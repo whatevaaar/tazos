@@ -17,9 +17,10 @@
 - En revisión: `feat/cortinillas-programa`, base `main`: cada programa de Canal 99 (menos Tito) tiene su cortinilla, su sting, su háptico y su corte a la mesa (ver «Cortinillas por programa (fase 70)» en §6).
 - En revisión: `fase-73-revancha-tito-azar`, base `main`: la revancha (la de Tito y la de cada programa) trae pila y azar del anfitrión nuevos, de una semilla propia. Ver «Revancha con pila y azar nuevos (fase 73)» en §6.
 - En revisión: `fase-72-rendimiento-materiales`, base `main`: el show de Tito (y todo Canal 99) vuelve a 60 fps en un tiro con la CPU a 4x, y tu tazo ya no se ve metálico un momento al cerrar una manga. Ver «Rendimiento y materiales (fase 72)» en §6.
+- En revisión: `refactor/f0-tooling`, base `main`: fase F0 del plan de refactor de la auditoría de calidad (26-dic): Prettier y ESLint en CI, devtools a `devDependencies`, CI sin doble disparo y con caché, capturas a `artifacts/` y `npm run balance:quick`. Sin cambios de comportamiento (`Tazos.html` idéntico byte a byte). Ver «Herramientas y CI (refactor F0)» en §5.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26.
+- Actualizado: 2026-12-26 (refactor F0).
 
 ## 2. Visión de producto
 
@@ -176,8 +177,11 @@ Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. 
 ```bash
 npm ci
 npx playwright install chromium
-npm test
+npm test            # test:unit + build + test:e2e
 npm run build
+npm run lint        # ESLint
+npm run format:check  # Prettier (npm run format para aplicarlo)
+npm run balance:quick # ~1 min; npm run balance es la corrida completa
 ```
 
 `npm run build` genera `Tazos.html` (lo usan las pruebas) y `dist/`, el sitio que publica Vercel: `index.html` (el mismo HTML), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
@@ -194,8 +198,18 @@ npm run build
 - La caché del service worker se llama `tazos-<hash>`, con el hash del HTML compilado que pone `build.js`. Cada deploy que cambia el HTML instala una caché nueva y borra la vieja. Quien ya instaló la app ve la versión nueva en la segunda apertura después del deploy.
 - La primera visita descarga ~8 MB, porque arte y fuentes van dentro del HTML. Después carga al instante desde la caché.
 - `vercel.json` sirve `sw.js` con `Cache-Control: no-cache`. No quitarlo: sin eso las actualizaciones se atrasan.
-- `.gitignore` ignora `*.png` (capturas de las pruebas) con excepción de `icons/*.png` y `assets/**/*.png` (arte).
-- SonarCloud exige 80% de cobertura en código nuevo y solo mide `physics.test.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js` e `icons.js`) va en `sonar.coverage.exclusions`.
+- `.gitignore` ignora `*.png` con excepción de `icons/*.png` y `assets/**/*.png` (arte), y `artifacts/`, donde `mobile.js` deja sus capturas (antes las dejaba en la raíz).
+- SonarCloud exige 80% de cobertura en código nuevo y mide los seis `*.test.js` (lcov de `node --test`), sin `game.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js` e `icons.js`) va en `sonar.coverage.exclusions`.
+### Herramientas y CI (refactor F0)
+
+- **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los 7 archivos que no pasaban está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
+- **Lint:** ESLint 10, flat config (`eslint.config.js`): recomendadas, `no-unused-vars` y `no-undef` con globals de navegador para el juego, de Node + navegador para herramientas y pruebas (por `page.evaluate`) y de service worker para `sw.js`. Los hallazgos que tocan lógica no se arreglaron: llevan `// eslint-disable-next-line` con «Deuda F0» (`lastX`/`lastY` y `airTimer` en `game.js`, `show` en `canal.js`, el `null` inicial de `shot` en `campaign.js`).
+- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`), `lint`, `format`, `format:check`, `balance:quick`.
+- **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
+- **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
+- **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo, máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
+- **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild. `vercel.json` no tiene `ignoreCommand`: cada push a cualquier rama genera un preview.
+
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
 
 ## 6. Trabajo realizado
