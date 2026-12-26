@@ -275,3 +275,32 @@ export function repository(storage) {
     },
   };
 }
+
+// One slot per character. Filtering the copies first lets an owned character
+// still have an empty slot for a finish the player hasn't collected.
+export const albumFinish = (d) => exclusive(d.id) ? 4 : finish4(d);
+export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
+  const slots = new Map();
+  for (const id of group < 0 ? names.keys() : members(group)) {
+    if (kind >= 0 && exclusive(id) !== (kind === 4)) continue;
+    slots.set(id, { id, copies: [], latest: 0 });
+  }
+  for (const d of bag) {
+    const slot = slots.get(d.id);
+    if (!slot || (kind >= 0 && albumFinish(d) !== kind)) continue;
+    slot.copies.push(d);
+    slot.latest = Math.max(slot.latest, d.uid);
+  }
+  const rank = (d) => [1, 3, 2, 0, 4][albumFinish(d)];
+  for (const slot of slots.values()) {
+    slot.copies.sort((a, b) => rank(a) - rank(b) || b.uid - a.uid);
+  }
+  return [...slots.values()].sort((a, b) => {
+    if (!a.latest || !b.latest)
+      return Number(!!b.latest) - Number(!!a.latest) || a.id - b.id;
+    if (order === 1) return names[a.id].localeCompare(names[b.id], "es");
+    if (order === 2) return b.copies.length - a.copies.length || b.latest - a.latest;
+    if (order === 3) return albumFinish(a.copies[0]) - albumFinish(b.copies[0]) || a.id - b.id;
+    return b.latest - a.latest;
+  });
+}
