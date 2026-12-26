@@ -639,7 +639,7 @@ test("sin volteo, la lectura dice qué cambiar", () => {
   // Gallo: the charge a shot carried, gone off or wasted.
   assert.match(
     describe({ t: 0.75, p: 0.7, touched: false, charge: "perdida" }),
-    /no tocó la torre · carga ⚡ perdida$/,
+    /no tocó la torre · carga perdida$/,
   );
 });
 
@@ -1461,7 +1461,7 @@ test("Canal 99: en el repaso, las Chicas se pasan el poder y Gallo carga todos l
   assert.deepEqual(girls, [0, 0, 2, 2, 0, 0]);
   assert.equal(tv.host(m).name, "Tito");
   assert.equal(tv.gravity(onAir("tito")), 1);
-  // Gallo: no button; every shot, yours and his, goes out charged ⚡1.
+  // Gallo: no button; every shot, yours and his, goes out charged1.
   const g = find(["chicas", "gallo"]);
   g.canal.tito.manga = 1;
   for (const who of [0, 1]) {
@@ -2096,7 +2096,7 @@ test("Canal 99: Gallo explica por qué no se puede cargar y no carga en espejo",
   m.turn = 0;
   assert.equal(tv.chargeBlock(m), null);
   m.canal.charge = [tv.CHARGE, 0];
-  assert.match(tv.chargeBlock(m), /al máximo ⚡ 2\/2/);
+  assert.match(tv.chargeBlock(m), /al máximo 2\/2/);
   m.canal.charge = [0, 0];
   m.canal.shots = [tv.SIDE - 1, 0];
   assert.match(tv.chargeBlock(m), /no te queda un tiro para soltar/);

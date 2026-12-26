@@ -59,6 +59,6 @@ export function describe({
       "sin volteo" +
       (!plain && (who === "TÚ" || !who) ? ": " + tip(lever ?? 9, t, p) : "");
   // Ultra Gallo Z: the charge this shot carried, gone off or wasted.
-  if (charge) result += " · carga ⚡ " + charge;
+  if (charge) result += " · carga " + charge;
   return parts.join(" · ") + " · " + result;
 }

@@ -778,6 +778,7 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
+  await page.locator("#ad .sponsor-art").evaluate((img) => img.decode());
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.canal.ad, kept);
@@ -812,10 +813,11 @@ try {
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await page.getByText(/^Cargar ⚡/).tap();
+  await page.locator("#stack .bolt").waitFor();
+  await page.getByRole("button", { name: /^Cargar/ }).tap();
   assert.equal((await read()).active.canal.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
-  assert.match(await page.locator("output").innerText(), /TÚ 0 ⚡1\/2/);
+  assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
   assert.equal(await page.locator("#read").innerText(), "");
   assert.ok(
@@ -1225,6 +1227,8 @@ try {
   // Fase 69: the end of the show, with its lights.
   assert.ok(await page.locator("section.envivo").isVisible());
   assert.equal(await page.locator(".guia .done").count(), 2);
+  assert.equal(await page.locator(".guia .done em").count(), 0);
+  assert.equal(await page.locator(".guia .now").count(), 0);
   assert.match(await page.locator("section").innerText(), /uno de ellos/);
   // Fase 67: the slot does not outlive the schedule, and it says so.
   assert.match(
