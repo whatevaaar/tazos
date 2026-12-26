@@ -565,8 +565,8 @@ try {
     0,
     "la revancha sigue en curso",
   );
-  await tap("Jugar");
-  await tap("Canal 99");
+  assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
+  await page.locator(".channel button").tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, ep.table);
   assert.equal((await read()).canal.parked, null);
