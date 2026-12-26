@@ -687,8 +687,13 @@ function walls() {
     c.restore();
     if (!far) return;
     // The label sits on the face of the wall, clear of the nav above it.
+    // Fase 68: on short phones the wall sits behind the nav row (the lower
+    // third, the sponsor): the label then reads just under that row.
     const x = (foot[0][0] + foot[1][0]) / 2,
-      y = (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6;
+      y = Math.max(
+        (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6,
+        roof() + 20,
+      );
     c.save();
     c.font = "15px Anton, sans-serif";
     c.textAlign = "center";
@@ -1006,6 +1011,20 @@ const roof = () =>
 function unblock(l, r, t, b) {
   const el = $("#say");
   if (el.hidden) return;
+  // Fase 68: on the air the line is a lower third with a fixed place; if
+  // the pin ever reaches it, it narrows to the left of the label, or steps
+  // off the air early, but never moves.
+  if (match?.canal) {
+    fitSay();
+    const s = el.getBoundingClientRect(),
+      o = cv.getBoundingClientRect();
+    [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
+    if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
+    const room = l - s.left - 8;
+    if (room >= 120) el.style.maxWidth = room + "px";
+    else el.hidden = true;
+    return;
+  }
   el.style.top = el.style.maxWidth = "";
   const s = el.getBoundingClientRect(),
     o = cv.getBoundingClientRect();
@@ -1044,10 +1063,12 @@ function turno() {
               : "Mesa nueva"
           : c.duel
             ? // Short, so the header still fits at 390 px (fase 65).
-              "Desempate · " + (!match.turn ? "tú" : named(1))
+              "Desempate · " + (!match.turn ? "tú" : "rival")
             : mine
               ? "Tu turno"
-              : "Turno de " + named(1);
+              : // Fase 68: the rival is named once, in the score, where
+                // their side lights up on their turn.
+                "Su turno";
 }
 // Ultra Gallo Z's charge, the same everywhere: ⚡ stored/most.
 const charged = (i) => match.canal.charge[i] + "/" + tv.CHARGE;
@@ -1068,16 +1089,24 @@ function status() {
         '<span class="' +
         (match.turn === i ? "on" : "") +
         '">' +
-        // Fase 67: the girls' tiebreak is the team's, not whoever rules;
-        // while Vicky offers a repeat, the side is hers.
-        (i && c?.duel && c.ep === "chicas"
-          ? tv.team(c.ep)
-          : i && offering
-            ? tv.girls[1].name
-            : named(i)
-        ).toUpperCase() +
+        // Fase 68: the girls' side is the team's; whoever rules is named
+        // once, in the chip with her power. Where the chip gives way (short
+        // phones), the score names her instead (CSS swaps the two).
+        (i && c?.ep === "chicas"
+          ? '<span class="team">' +
+            tv.team(c.ep).toUpperCase() +
+            '</span><span class="girl">' +
+            (c.winner != null || c.duel
+              ? tv.team(c.ep)
+              : tv.girls[offering ? 1 : tv.girl(match)].name
+            ).toUpperCase() +
+            "</span>"
+          : named(i).toUpperCase()) +
         " " +
         score(i) +
+        // Ultra Gallo Z: each side's charge sits by its own score, only
+        // while there is one (fase 68: the chip repeated both).
+        (c?.charge?.[i] ? " ⚡" + charged(i) : "") +
         "</span>";
     turno();
     if (!c) {
@@ -1096,24 +1125,14 @@ function status() {
       // Fase 67: short, so the chip keeps to one line at 390 px; the same
       // words as the Profesor's pin («COPIA EN 1 TURNO»).
       turns = (k) => "en " + k + (k > 1 ? " turnos" : " turno"),
+      // Fase 68: the chip is only for a power that changes from round to
+      // round (the girls). Gallo's charge is by the score, the Profesor's
+      // countdown on his pin, Rocco's double on the wall itself, and
+      // Pancho's cannon is the rule: the chip only repeated them.
       rule = [
         g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].tag : "",
         // Fase 65: who comes on next, and when.
         soon ? "sigue " + tv.girls[soon.girl].name + " " + turns(soon.in) : "",
-        // One notation for the charge, here and on the button: ⚡ n/2.
-        c.charge
-          ? "Carga ⚡ tú " + charged(0) + " · " + named(1) + " " + charged(1)
-          : "",
-        c.copies != null
-          ? "Copias " +
-            c.copies +
-            "/3" +
-            (over || c.duel || !tv.copying(match)
-              ? ""
-              : " · se copia " + turns(tv.roundIn(match)))
-          : "",
-        c.bonus ? "Rebote en la pared: doble" : "",
-        c.ep === "pancho" ? "Pancho tira con todo" : "",
       ].filter(Boolean);
     $("output").innerHTML =
       '<span class="marca">' +
@@ -1289,7 +1308,7 @@ const COACH = [
 ];
 // A lesson past the first one retires by itself after SHOWN throws it sat
 // over, learned or not (fase 63): in playtests the side-swipe tip still
-// covered the table several shows later. The "?" keeps every tip at hand.
+// covered the table several shows later. The pause keeps the rules at hand.
 const SHOWN = 3;
 // Canal 99 is the campaign, not the classroom: once Calentar was played or
 // a show was won, it teaches nothing over the table.
@@ -1321,22 +1340,6 @@ function coach() {
   $("#read").hidden = !!drag;
   el.textContent = msg || "";
 }
-// The "?" on the air: the format and the show's rule, in the strip under
-// the nav, never over the pile. It closes with a throw or another tap.
-function tip(open = $("#tip").hidden) {
-  const el = $("#tip"),
-    c = match?.canal;
-  el.hidden = !open || !c;
-  $("#help").setAttribute("aria-expanded", String(!el.hidden));
-  if (el.hidden) return;
-  const ep = c.ep;
-  el.innerHTML =
-    "<span><b>Cómo se gana</b>" +
-    tv.format(ep) +
-    "</span><span><b>La regla</b>" +
-    tv.shows[ep].rule +
-    "</span>";
-}
 let lastShot = null;
 // Names what the shot did so the next one can be different on purpose.
 function readout(flipped) {
@@ -1344,8 +1347,13 @@ function readout(flipped) {
   const o = lastShot;
   if (!o.who && !match?.duo)
     learn({ touched: !!lastHit, flipped, side: o.side, turned: o.turned });
+  // Fase 68: on the air only your own shot is read, without «TÚ», and the
+  // line goes away by itself; the rival's shot is told by the score and
+  // the host's bubble. Calentar and the street keep the full read.
+  const air = !!match?.canal;
+  if (air && o.who) return;
   const [line, hint] = describe({
-    who: match ? named(o.who).toUpperCase() : "",
+    who: match && !air ? named(o.who).toUpperCase() : "",
     lever: lastLever,
     t: o.tilt,
     p: o.p,
@@ -1363,6 +1371,21 @@ function readout(flipped) {
     em = document.createElement("em");
   em.textContent = hint ?? "";
   el.replaceChildren(line, ...(hint ? [em] : []));
+  if (air) fade(el);
+}
+// Fase 68: what a shot or a power did, on the air, is said for a moment
+// near where you look and then leaves the table clean.
+const EPHEMERAL = 2600,
+  fading = new WeakMap();
+function fade(el, ms = EPHEMERAL) {
+  clearTimeout(fading.get(el));
+  const text = el.textContent;
+  fading.set(
+    el,
+    setTimeout(() => {
+      if (match?.canal && el.textContent === text) el.textContent = "";
+    }, ms),
+  );
 }
 let challenge = null,
   down = new Set();
@@ -1484,7 +1507,6 @@ const WIND = 320;
 function launch(x, z, p, a, tilt) {
   if (shot || windup) return;
   $("#stack").hidden = $("#ad").hidden = true;
-  if (match?.canal) tip(false);
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
@@ -1677,13 +1699,11 @@ Promise.all([
         }),
     );
     buttons[0].click();
-    $("#mute").onclick = () => sfx(!!state.quiet);
     if (state.quiet) sfx(false);
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
     $("#ad").onclick = offerAd;
-    $("#help").onclick = () => tip();
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -1723,6 +1743,10 @@ Promise.all([
           4;
       if (notice.textContent && need > base) reading.style.bottom = need + "px";
     }).observe(notice);
+    // Fase 68: on the air every notice on the line below is ephemeral.
+    new MutationObserver(() => {
+      if (match?.canal && notice.textContent) fade(notice);
+    }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     window.onresize = () => {
       cancel();
@@ -2074,23 +2098,54 @@ let hush;
 function say(event) {
   if (match?.duo) return;
   const el = $("#say");
-  el.textContent =
-    foe().name +
-    ": " +
-    (match?.canal
-      ? tv.say(match, event)
-      : line(
-          match?.rival ?? state.foe ?? "lola",
-          event,
-          Math.random,
-          !!match?.real,
-        ));
+  if (match?.canal) {
+    // Fase 68: on the air the host speaks in a lower third, always in the
+    // same place (left of the nav row, under the menu), with the show's
+    // tazo as its portrait. The score already names the rival.
+    const cara = document.createElement("i"),
+      words = document.createElement("span");
+    cara.className = "cara";
+    cara.style.backgroundImage =
+      "url(" + url({ id: tv.shows[match.canal.ep].id, k: 0 }) + ")";
+    words.textContent = tv.say(match, event);
+    el.replaceChildren(cara, words);
+  } else
+    el.textContent =
+      foe().name +
+      ": " +
+      line(
+        match?.rival ?? state.foe ?? "lola",
+        event,
+        Math.random,
+        !!match?.real,
+      );
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
+  // Replays the entrance of the lower third.
+  el.classList.remove("in");
+  void el.offsetWidth;
+  el.classList.add("in");
+  fitSay();
   if (match?.canal?.ep === "profesor") render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
+}
+// Fase 68: the lower third never runs under the action buttons on its
+// right (Cargar, the sponsor), whichever of them are showing.
+function fitSay() {
+  const el = $("#say");
+  if (!match?.canal || el.hidden) return;
+  el.style.maxWidth = "";
+  // Its resting place, not where its entrance slide has it right now.
+  const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
+    right = [$("#stack"), $("#ad")]
+      .filter((b) => !b.hidden && b.getClientRects().length)
+      .map((b) => b.getBoundingClientRect().left);
+  const edge = right.length
+    ? Math.min(...right) - 14
+    : $("header").getBoundingClientRect().right;
+  el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
 let match, timer;
 const panel = $("section");
@@ -2103,7 +2158,7 @@ function screen(title, body, actions) {
   $("#piles").hidden = true;
   $("#coach").hidden = true;
   $("#ask").hidden = true;
-  $("#flash").hidden = $("#tip").hidden = true;
+  $("#flash").hidden = true;
   asking = offering = false;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
@@ -2439,9 +2494,9 @@ function home() {
   if (location.hash === "#practica") location.hash = "";
   const how = installable();
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
-  $("#help").hidden = $("#turno").hidden = true;
+  $("#turno").hidden = true;
   $("main").classList.remove("onair");
-  tip(false);
+  $("nav").prepend($("#home"));
   match = state.active;
   if (match) {
     board();
@@ -2625,17 +2680,18 @@ function setHaptics(value) {
   haptics.configure(state.haptics);
   save();
 }
-// Sound on or off, remembered between visits; the table's chip follows.
+// Sound on or off, remembered between visits. Fase 68: it lives in the
+// menus (Ajustes and the pause), not as a chip over the table.
 function sfx(on) {
   setSound(on);
   state.quiet = !on;
   save();
-  $("#mute").textContent = on ? "SFX" : "OFF";
-  $("#mute").setAttribute(
-    "aria-label",
-    on ? "Silenciar sonido" : "Activar sonido",
-  );
 }
+const soundRow = (back) => [
+  "Sonido: " + (state.quiet ? "no" : "sí"),
+  () => (sfx(!!state.quiet), back()),
+  "small",
+];
 // Safari has no install dialog: show the taps it takes.
 const share =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3174,8 +3230,11 @@ function board() {
   // Canal 99 is seen through an old TV set; everything else is the street.
   $("#tv").hidden = !match?.canal;
   $("main").classList.toggle("onair", !!match?.canal);
-  $("#help").hidden = $("#turno").hidden = !match?.canal;
-  tip(false);
+  $("#turno").hidden = !match?.canal;
+  // Fase 68: on the air the menu is a compact button that opens the header
+  // row, on the same line as the turn sign; off the air it stays in the nav.
+  if (match?.canal) $("header").prepend($("#home"));
+  else $("nav").prepend($("#home"));
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
@@ -3209,9 +3268,8 @@ function turnReady() {
   // out when charging cannot pay off (a tap says why), instead of vanishing.
   const power = match.canal?.ep === "gallo" && !match.turn && !match.canal.duel,
     block = power && tv.chargeBlock(match);
-  $("#stack").textContent = power
-    ? "Cargar ⚡ " + charged(0)
-    : "Proponer torre";
+  // Fase 68: what you have stored shows by your score, not here too.
+  $("#stack").textContent = power ? "Cargar ⚡" : "Proponer torre";
   $("#stack").classList.toggle("off", !!block);
   $("#stack").setAttribute("aria-disabled", String(!!block));
   $("#stack").hidden =
@@ -3221,11 +3279,16 @@ function turnReady() {
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
-  $("p").textContent = match.duo
-    ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
-    : match.turn
-      ? foe().name + " prepara el tiro… · toca para acelerar"
-      : "Tu turno · Desliza hacia arriba";
+  // Fase 68: on the air the sign already says whose turn it is; the line
+  // is only for what just happened.
+  $("p").textContent = match.canal
+    ? ""
+    : match.duo
+      ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
+      : match.turn
+        ? foe().name + " prepara el tiro… · toca para acelerar"
+        : "Tu turno · Desliza hacia arriba";
+  fitSay();
   if (!cpuTurn()) hurry = false;
   coach();
   if (cpuTurn()) {
@@ -3438,22 +3501,9 @@ function onAir(who, n, flown) {
     else if (n && m.canal.capped)
       // Fase 67: whose +2 it was.
       $("p").textContent =
-        named(who) +
-        " " +
-        plus +
-        " · ¡Racha de " +
-        tv.RUN +
-        "! · " +
-        (who ? "te toca" : "le toca a " + named(1));
-    // Súper Pancho (fase 65): his cannon is the rule, so the line says what
-    // it left you to choose from.
-    const loose = who && m.canal.ep === "pancho" ? alone() : 0;
-    if (loose && m.turn !== who)
-      $("p").textContent =
-        "¡Con todo! Dejó " +
-        loose +
-        (loose > 1 ? " sueltos" : " suelto") +
-        " · Tu turno";
+        named(who) + " " + plus + " · ¡Racha de " + tv.RUN + "!";
+    // Fase 68: Pancho's «Dejó 3 sueltos · Tu turno» pointed at what to
+    // throw at next; the table shows it and the choice is yours.
     return;
   }
   if (next === "end") {
@@ -3540,11 +3590,6 @@ function uncovered() {
       : [i];
   });
 }
-// Tazos lying on their own: on the floor, nothing on top, nothing under.
-function alone() {
-  const open = uncovered();
-  return open.filter((i) => game.pieces[i].translation().y < 0.2).length;
-}
 // Profesor Desastre: the copy appears in free room inside the circle, or the
 // attempt is cancelled. Either way the table is saved and rebuilt.
 function copy(m, n, who) {
@@ -3582,16 +3627,13 @@ function powerUp() {
   feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
-  // The read line was about the shot before: it says what just happened.
-  $("#read").textContent =
-    named(who).toUpperCase() +
-    (who ? " · cargó ⚡ " : " · cargaste ⚡ ") +
-    charged(who) +
-    (who ? " · su" : " · tu") +
-    " próximo tiro la suelta";
-  // Fase 67: the read line already says «cargaste ⚡ 1/2»; the line below
-  // only says what comes next (it repeated the charge).
+  // Fase 68: the charge shows by the score (⚡ 1/2); the read of the shot
+  // before is cleared instead of telling it a third time.
+  $("#read").textContent = "";
   turnReady();
+  // The rival's tazo leaves its hand on the screen too (it stayed drawn
+  // over your turn until the next frame was asked for).
+  render();
 }
 // Commercials (fase 64). The sponsor you hold sits in the nav, always in
 // the same place: it pulses when you can use it, greys out when you cannot
@@ -3675,13 +3717,8 @@ function adBreak() {
       tv.showing(t).name +
       '</small><div class="ads">' +
       picks.map(card).join("") +
-      '</div><small class="pick">' +
-      (held
-        ? "Traes " +
-          held.name +
-          ". Toca un producto para cambiarlo, o quédate con el tuyo."
-        : "Toca el producto que te quieras llevar. Lo usas una vez, en tu turno.") +
-      "</small>",
+      // Fase 68: the buttons below already say what to do.
+      "</div>",
     [
       ["Toca un producto", () => chosen && keep(), "gold"],
       [
@@ -3857,13 +3894,10 @@ function tvGuide() {
     '<small class="sabado">TeleTazos ★ Sábado 1999</small>' +
       lenti(null, "spin") +
       schedule(t ?? soon) +
-      "<small>" +
+      // Fase 68: the revancha is offered when it happens, on the result.
       (!t
-        ? "Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres."
-        : tv.retry(t)
-          ? "Cada programa tiene su revancha: si pierdes, repites con la misma pila y abres tú."
-          : "Ya usaste la revancha de este programa: otra derrota y se corta la señal.") +
-      "</small>",
+        ? "<small>Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres.</small>"
+        : ""),
     [
       [
         t ? "Seguir viendo" : "Sintonizar",
@@ -3882,8 +3916,18 @@ function tvGuide() {
   lentis();
 }
 // The cortinilla: who, their line and the one rule. One tap and you throw.
+// Fase 68: how the campaign is played (six shots, streaks, most flips) is
+// told on the account's first cortinilla and then lives in the pause; Tito's
+// own rule already says his format.
 function bumper() {
-  const show = tv.showing(state.canal.tour);
+  const show = tv.showing(state.canal.tour),
+    c = state.canal,
+    ep = c.tour.eps[c.tour.at],
+    teach = ep !== "tito" && !c.told && !c.aired && !c.wins;
+  if (teach) {
+    c.told = true;
+    save();
+  }
   screen(
     show.name,
     '<small class="sabado">' +
@@ -3897,8 +3941,9 @@ function bumper() {
       "”</small>" +
       '<div class="regla"><b>La regla</b><small>' +
       show.rule +
-      '</small><b class="como">Cómo se gana</b><small>' +
-      tv.format(state.canal.tour.eps[state.canal.tour.at]) +
+      (teach
+        ? '</small><b class="como">Cómo se gana</b><small>' + tv.format(ep)
+        : "") +
       "</small></div>",
     [["¡A jugar!", onAirStart, "gold"]],
   );
@@ -4022,11 +4067,12 @@ function aired(m, outcome, quit = false, silent = false) {
           tv.ads[m.back].name +
           " no se llegó a usar: lo conservas.</small>"
         : "") +
-      // Fase 67: the slot does not outlive its schedule.
+      // Fase 67: the slot does not outlive its schedule (fase 68: said
+      // short).
       (m.lost
         ? '<small class="kept">📺 ' +
           tv.ads[m.lost].name +
-          " se quedó sin usar: los comerciales solo valen en su programación.</small>"
+          " se quedó sin usar.</small>"
         : "");
   // Beating Tito wins the whole schedule: that is said first, with the
   // guide all ticked, and only then comes the bag (fase 63).
@@ -4034,11 +4080,10 @@ function aired(m, outcome, quit = false, silent = false) {
     const eps = tv.canalOf(state).prize?.eps;
     screen(
       "¡Ganaste el sábado!",
-      '<small class="sabado">Programación completa · Canal 99</small>' +
-        score +
+      score +
         quote +
         (eps ? schedule({ eps, at: eps.length }) : "") +
-        "<small>Ganaste los cinco programas. Tu premio: el lenticular de uno de ellos, que no sale en sobres.</small>",
+        "<small>Tu premio: el lenticular de uno de ellos.</small>",
       [["Abrir tu premio", prize, "gold"]],
     );
     if (!silent) feel("victory");
@@ -4059,9 +4104,8 @@ function aired(m, outcome, quit = false, silent = false) {
   if (outcome === "rematch") {
     screen(
       quit ? "Te rendiste" : early ? closing(m).title : "Perdiste",
-      score +
-        quote +
-        "<small>Este programa tiene revancha: la misma pila, y esta vez abres tú.</small>",
+      // Fase 68: the Revancha button is the offer; no line explains it.
+      score + quote,
       [
         ["Revancha", bumper, "gold"],
         ["Salir · tu programación se guarda", home, "small"],
@@ -4070,17 +4114,10 @@ function aired(m, outcome, quit = false, silent = false) {
     if (!silent) feel("defeat");
     return;
   }
-  screen(
-    "Se cortó la señal",
-    lenti(null, "off") +
-      score +
-      quote +
-      "<small>Dos derrotas en el mismo programa: esta programación terminó sin premio.</small>",
-    [
-      ["Sintonizar otra vez", tvGuide, "gold"],
-      ["Menú principal", home],
-    ],
-  );
+  screen("Se cortó la señal", lenti(null, "off") + score + quote, [
+    ["Sintonizar otra vez", tvGuide, "gold"],
+    ["Menú principal", home],
+  ]);
   if (!silent) feel("defeat");
 }
 // The prize bag: the tazo was decided when Tito lost; opening only shows it.
@@ -4319,6 +4356,7 @@ function menu() {
       },
       "gold",
     ],
+    soundRow(menu),
     [
       match.real ? "Abandonar y ceder los restantes" : "Abandonar",
       () => {
@@ -4340,12 +4378,14 @@ function menu() {
 // throwing it away. Canal 99 picks it up again.
 function pause() {
   const show = tv.showing(state.canal.tour);
+  // Fase 68: the one place for help on the air (the «?» and the SFX chip
+  // used to sit over the table): the show's rule, then how it is won.
   screen(
     "Pausa",
-    '<div class="regla"><b>Cómo se gana</b><small>' +
-      tv.format(match.canal.ep) +
-      '</small></div><div class="regla"><b>La regla</b><small>' +
+    '<div class="regla"><b>La regla</b><small>' +
       show.rule +
+      '</small><b class="como">Cómo se gana</b><small>' +
+      tv.format(match.canal.ep) +
       "</small></div>",
     [
       [
@@ -4356,6 +4396,7 @@ function pause() {
         },
         "gold",
       ],
+      soundRow(pause),
       [
         "Salir y seguir después",
         () => {

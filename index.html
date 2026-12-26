@@ -614,13 +614,21 @@
       }
       /* Foil: a rainbow tint and a bright edge in overlay, so darks stay dark
          and the art keeps its contrast while the colours move. */
-      .face.foil:before, .front.foil:before {
+      .face.foil:before,
+      .front.foil:before {
         content: "";
         position: absolute;
         inset: 0;
         z-index: 1;
         border-radius: 50%;
-        background: conic-gradient(#71ffef, #ff73e2, #ffef77, #74faff, #bf8cff, #71ffef);
+        background: conic-gradient(
+          #71ffef,
+          #ff73e2,
+          #ffef77,
+          #74faff,
+          #bf8cff,
+          #71ffef
+        );
         mask: radial-gradient(closest-side, transparent 89%, black 91%);
         pointer-events: none;
       }
@@ -762,7 +770,8 @@
         );
         z-index: 1;
       }
-      .face.k2:before, .hero-win .front.metal:before {
+      .face.k2:before,
+      .hero-win .front.metal:before {
         mask: radial-gradient(closest-side, transparent 84%, black 86%);
         pointer-events: none;
       }
@@ -1672,10 +1681,6 @@
         text-transform: uppercase;
         letter-spacing: 0.6px;
         font-size: 14px;
-      }
-      #mute {
-        font-size: 13px !important;
-        font-weight: 800 !important;
       }
       header button:active,
       nav button:active,
@@ -2728,12 +2733,12 @@
         text-overflow: ellipsis;
       }
       /* Short phones: the nav sits right under the header, so the rule chip
-         gives way (the "?" still has it) and the turn never gets cut. */
+         gives way (the pause still has the rule) and the turn never gets cut. */
       #turno {
         flex-shrink: 0;
       }
-      /* The score gives way before the sound and reset buttons ever leave
-         the screen (fase 65: SFX was cut off in a tiebreak at 390 px). */
+      /* The score gives way before a header button ever leaves the screen
+         (fase 65: SFX, now in the menus, was cut off in a tiebreak). */
       main.onair output {
         min-width: 0;
         overflow: hidden;
@@ -2761,6 +2766,27 @@
           display: block;
         }
       }
+      /* Fase 68: the girl who rules is named once: in the chip, or in the
+         score where the chip gives way. */
+      main.onair output .girl {
+        display: none;
+      }
+      @media (max-height: 749px) {
+        main.onair output .girl {
+          display: inline;
+        }
+        main.onair output .team {
+          display: none;
+        }
+      }
+      @media (max-width: 340px) and (min-height: 720px) {
+        main.onair output .girl {
+          display: none;
+        }
+        main.onair output .team {
+          display: inline;
+        }
+      }
       @media (max-height: 640px), (max-width: 340px) {
         main.onair output .marca {
           font-size: 15px;
@@ -2773,48 +2799,120 @@
           max-width: none;
         }
       }
-      #help {
-        margin-left: 8px;
-        margin-right: auto;
-        font-size: 18px !important;
-        padding: 0;
+      /* Fase 68 · composition on the air. Two rows on the same 5% margins:
+         row 1 (header) is [menu] [turn sign] ··· [score], all 46 px tall
+         and centred on one line; row 2 (nav, at 13%) is [lower third] ···
+         [Cargar] [sponsor]. Left edges and right edges line up. */
+      main.onair header {
+        gap: 10px;
       }
-      /* Help on demand, in the strip under the nav: the pile stays in view. */
-      #tip {
+      main.onair output {
+        margin-right: 0;
+      }
+      main.onair #turno {
+        display: inline-flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 46px;
+        padding: 0 12px;
+      }
+      main.onair nav {
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      main.onair #home {
+        position: relative;
+        flex-shrink: 0;
+        width: 46px;
+        padding: 0;
+        font-size: 0;
+        background: var(--paper);
+      }
+      /* Three ink bars: the menu as a glyph, same box as every button. */
+      main.onair #home::before {
+        content: "";
         position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 50%;
+        height: 3px;
+        margin-top: -1.5px;
+        border-radius: 2px;
+        background: var(--ink);
+        box-shadow:
+          0 -7px 0 var(--ink),
+          0 7px 0 var(--ink);
+      }
+      /* The host speaks in a lower third: the show's tazo as the portrait,
+         paper and ink like the turn sign, always in the same place (row 2,
+         left), never over the pile, the pin or the line under your tazo. */
+      main.onair #say {
+        top: 13%;
         left: 5%;
-        right: 5%;
-        top: calc(13% + 56px);
-        z-index: 3;
-        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-sizing: border-box;
+        min-height: 46px;
+        max-width: 60%;
+        padding: 4px 12px 4px 4px;
         background: var(--paper);
         color: var(--ink);
         border: 3px solid var(--ink);
         border-radius: 10px;
-        box-shadow: 4px 4px 0 var(--chili);
+        box-shadow: 3px 3px 0 var(--chili);
         font:
-          600 14px/1.3 "Barlow Condensed",
+          700 15px/1.15 "Barlow Condensed",
           sans-serif;
-        pointer-events: none;
       }
-      #tip b {
-        display: block;
-        color: var(--chili);
-        -webkit-text-stroke: 0;
-        text-shadow: none;
-        transform: none;
-        font:
-          15px/1.2 Anton,
-          sans-serif;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
+      main.onair #say .cara {
+        flex-shrink: 0;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 2px solid var(--ink);
+        background: center / cover;
       }
-      #tip span {
-        display: block;
-        margin: 0 0 6px;
+      main.onair #say span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
       }
-      #tip span:last-child {
-        margin: 0;
+      main.onair #say.in {
+        animation: tercio 0.22s ease-out;
+      }
+      @keyframes tercio {
+        from {
+          opacity: 0;
+          transform: translateX(-14px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main.onair #say.in {
+          animation: none;
+        }
+      }
+      @media (max-height: 640px), (max-width: 340px) {
+        main.onair #say {
+          font-size: 14px;
+        }
+      }
+      /* Narrow phones put the header on 3% margins: both rows follow. */
+      @media (max-width: 380px), (max-height: 540px) {
+        main.onair nav {
+          left: 3%;
+          width: 94%;
+        }
+        main.onair #say {
+          left: 3%;
+        }
+      }
+      /* Fase 68: on the air the score names both sides; the piles do not
+         label them again (yours is by your thumb, theirs up top). The help
+         and the sound live in the pause. */
+      main.onair #piles > div > span {
+        display: none;
       }
       /* A manga closing on Tito's show: one big card, then the table. */
       #flash {
@@ -3094,17 +3192,6 @@
     </div>
     <header>
       <b>TAZOS</b><span id="turno" hidden></span><output></output
-      ><button
-        id="mute"
-        aria-label="Silenciar sonido"
-        style="
-          font:
-            bold 12px &quot;Barlow Condensed&quot;,
-            sans-serif;
-          margin-right: 5px;
-        "
-      >
-        SFX</button
       ><button id="reset" aria-label="Reiniciar torre">↻</button>
     </header>
     <p>Gira arriba · Lanza desde abajo</p>
@@ -3113,8 +3200,6 @@
     </footer>
     <nav>
       <button id="home">Menú</button
-      ><button hidden id="help" aria-label="Ayuda" aria-expanded="false">
-        ?</button
       ><button hidden id="stack">Proponer torre</button
       ><button hidden id="ad"></button>
     </nav>
@@ -3126,7 +3211,6 @@
       ><button class="no">Así se queda</button>
     </div>
     <div id="say" hidden></div>
-    <div id="tip" hidden></div>
     <div id="flash" hidden role="status" aria-live="polite"></div>
     <div id="fx" hidden></div>
     <div id="piles" hidden>
