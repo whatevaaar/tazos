@@ -656,6 +656,12 @@ try {
     "la revancha sigue en curso",
   );
   assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
+  // One datum, one place: the show already says who you play against.
+  assert.doesNotMatch(await page.locator(".channel").innerText(), /Contra/);
+  assert.equal(
+    (await page.locator(".channel").innerText()).match(/Pancho/g).length,
+    1,
+  );
   await page.locator(".channel button").tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, ep.table);

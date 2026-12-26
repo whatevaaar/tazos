@@ -2541,10 +2541,9 @@ function home() {
     ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
     <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
       <small class="pendiente">${show
-        ? (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
+        ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
           show.hour + " " + show.name
         : "Ver programación"}</small>
-      ${tour ? `<em>Contra ${tv.team(tour.eps[tour.at])}</em>` : ""}
     </span><i aria-hidden="true">›</i></button>`;
   channel.firstElementChild.onclick = canal;
   panel.insertBefore(channel, panel.querySelector("button"));

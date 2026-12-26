@@ -6,11 +6,15 @@
 
 - Repositorio: https://github.com/whatevaaar/tazos
 - Producción: https://tazos-sooty.vercel.app/
-- Último PR integrado: https://github.com/whatevaaar/tazos/pull/93 (fase 67: pulido del playtest final). Antes, #92 (fase 66: premio de lo jugado y `npm run campaign`), #82 (fases 62–65) y #91 (fix de Rapier).
-- En revisión: fase 68 (`fase-68-ui-limpia`), base `main`: limpieza de la UI de la partida en campaña tras el feedback del dueño. Regla: **un dato, un lugar**. Ver «UI limpia (fase 68)» en §6.
+- Últimos PR integrados:
+  - https://github.com/whatevaaar/tazos/pull/96 (fase 68: UI limpia en campaña, un dato, un lugar; menú ☰ en el encabezado y diálogos en tercio inferior). Ver «UI limpia (fase 68)» en §6.
+  - #95 (álbum/colección): el álbum abre en «Mis tazos», agrupa copias por personaje, filtra por familia y acabado (`albumSlots` / `albumFinish` en `collection.js`), ordena, distingue tazos en relieve de huecos de cartón numerados, recuerda filtros y posición y señala las copias nuevas. Los exclusivos de Canal 99 tienen su propio filtro de acabado.
+  - #94 (inicio animado): el inicio destaca tu lanzador (nombre, acabado, «Cambiar lanzador»), anima metal y sobre (con movimiento opcional), lleva una tarjeta de acceso directo a Canal 99 que retoma la programación o el programa a medias, y un dock con Álbum (barra de colección) y Sobre.
+  - Antes: #93 (fase 67), #92 (fase 66), #82 (fases 62–65) y #91 (fix de Rapier).
+- En revisión: `fix-home-canal`, base `main`: la tarjeta de Canal 99 del inicio dice una sola vez qué programa retomas (ver «Tarjeta de Canal 99 en el inicio» en §6).
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-25.
+- Actualizado: 2026-12-26.
 
 ## 2. Visión de producto
 
@@ -326,6 +330,8 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
     - Rocco: a 320×568 la pared del fondo queda detrás de la fila 2, así que «REBOTA AQUÍ: VALE DOBLE» se dibuja justo debajo de esa fila (`roof() + 20`).
     - Fix: cuando Gallo cargaba, su tazo se quedaba dibujado en su mano durante tu turno (faltaba un `render()` en `powerUp`).
   - Pruebas: `mobile.js` ya no busca el «?», `#tip` ni el SFX; en su lugar comprueba que no existen, que en la mesa de Pancho el nombre del rival aparece **una vez**, que la línea de abajo se vacía sola, que la pausa trae la regla, «Cómo se gana» y el sonido (y que lo guarda), que la cortinilla de la revancha ya no trae el formato, que resultado y corte de señal no explican la revancha y que la carga de Gallo sale junto al marcador sin etiqueta ni lectura, y que al aire Menú está en la fila del letrero (centrados) y el tercio inferior está en su lugar fijo, alineado con Menú y sin llegar a los botones de acción. Las esperas de «Tu turno» leen `#turno` en lugar de `p`.
+
+- Tarjeta de Canal 99 en el inicio (fix tras #94, misma regla de un dato, un lugar). Con un programa a medias decía «A medio programa: 10:00 Ultra Gallo Z» y debajo «Contra Gallo»: se quitó el «Contra …» (el programa ya dice contra quién, y su tazo va de retrato). Con una programación en curso decía «Canal 99 te espera: …» bajo el encabezado «CANAL 99 · PROGRAMA 3/5»: ahora «Sigue: 09:00 Rocco de Barrio Bestial». Sin programación (o después de ganar el sábado) queda «CANAL 99 · CAMPAÑA / Ver programación». La flecha «›» se veía como una coma (la fuente del botón): ahora va en Arial, centrada. Resto del inicio revisado sin cambios: el lanzador se nombra una vez y el álbum muestra su conteo con su barra.
 
 Pendiente, en orden sugerido:
 
