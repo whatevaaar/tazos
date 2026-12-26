@@ -516,17 +516,43 @@ try {
   // keeps them (fase 63: it used to show a Pancho / Tito placeholder).
   const guide = await page.locator(".guia li span").allInnerTexts();
   assert.equal(guide.length, 5);
+  await page.evaluate(() => (window.hapticCalls.length = 0));
   await tap("Sintonizar");
   assert.deepEqual(
     (await read()).canal.tour.eps.map((ep) => shows[ep].name),
     guide,
   );
-  assert.equal(await page.locator("section h1").innerText(), "Súper Pancho");
+  // The name is the same text; its lettering is the show's (fase 70).
+  assert.equal(await page.locator("section h1").textContent(), "Súper Pancho");
   // The account's first cortinilla says how a show is won, once (fase 68).
   assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
   assert.equal((await read()).canal.told, true);
+  // Fase 70: Pancho's own cortinilla, still in the channel's frame, with
+  // its one haptic (impact-jumbo, a menu haptic).
+  assert.equal(
+    await page.locator("section").getAttribute("class"),
+    "cortinilla c-pancho",
+  );
+  assert.ok(await page.locator("section .tele .live").isVisible());
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls.some((p) => JSON.stringify(p) === "[33]"),
+    ),
+    "la cortinilla de Pancho vibra una vez",
+  );
+  // One tap skips it, at once: the entrance is still playing.
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
+  // Its own cut to the table, which takes no touch and goes away by itself.
+  assert.equal(await page.locator("#corte").getAttribute("class"), "c-pancho");
+  assert.equal(
+    await page
+      .locator("#corte")
+      .evaluate((el) => getComputedStyle(el).pointerEvents),
+    "none",
+  );
+  await page.locator("#corte").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("section").getAttribute("class"), "");
   const ep = (await read()).active;
   assert.equal(ep.canal.ep, "pancho");
   // On the air: the table is seen through the TV frame.
@@ -633,7 +659,16 @@ try {
     await page.locator("section").innerText(),
     /tiene revancha/,
   );
+  // Without motion the cortinilla keeps its dress but nothing moves, and the
+  // cut is a plain fade (fase 70).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Revancha");
+  assert.equal(
+    await page
+      .locator("section h1")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "none",
+  );
   // Fase 68: the format was told once; this cortinilla only has the rule.
   assert.doesNotMatch(
     await page.locator(".regla").innerText(),
@@ -642,6 +677,13 @@ try {
   assert.match(await page.locator(".regla").innerText(), /con todo/);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
+  assert.equal(
+    await page
+      .locator("#corte")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "c-funde",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // The revancha is the same pile, and you open it.
   assert.deepEqual((await read()).active.table, ep.table);
   assert.equal((await read()).active.turn, 0);

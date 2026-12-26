@@ -31,6 +31,9 @@ Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
 - Tras fases 62–65: la Dinamita vibra una vez al estallar la mecha; el rebote
   de Rocco, al contar; Relámpago, con el turno de regalo; cada manga de Tito
   que cierra reutiliza victoria/derrota/empate. Sin patrones nuevos.
+- Fase 70: cada cortinilla de programa emite un solo pulso de menú
+  (`ui: true`) al abrirse, con un patrón existente distinto por programa
+  (`cortinillas.js`); el corte a la mesa no vibra. Sin patrones nuevos.
 - Resultados diferidos conservan la supresión del replay. El ajuste de menús
   controla selección/inspección, no las recompensas físicas o el combate.
   El driver web recibe pulsos cortos (duración aproximada, sin amplitud).

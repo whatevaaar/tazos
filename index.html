@@ -132,11 +132,14 @@
       }
     }
     #tv .live,
-    #tv .bug {
+    #tv .bug,
+    .tele .live,
+    .tele .bug {
       position: absolute;
       right: 4%;
     }
-    #tv .live {
+    #tv .live,
+    .tele .live {
       bottom: calc(4.5% + env(safe-area-inset-bottom));
       padding: 2px 8px 2px 18px;
       border-radius: 4px;
@@ -148,7 +151,8 @@
       letter-spacing: 1.5px;
       text-transform: uppercase;
     }
-    #tv .live::before {
+    #tv .live::before,
+    .tele .live::before {
       content: "";
       position: absolute;
       left: 7px;
@@ -165,7 +169,8 @@
         opacity: 0;
       }
     }
-    #tv .bug {
+    #tv .bug,
+    .tele .bug {
       bottom: calc(4.5% + 24px + env(safe-area-inset-bottom));
       color: #ffffffb0;
       font:
@@ -3203,6 +3208,974 @@
         #grid.album button:enabled:active .face { transform: rotate(-6deg) scale(.94); }
       }
 
+      /* Fase 70 · Cortinillas por programa. Same text, same tap; each show
+         dresses it (cortinillas.js): its floor behind the set, its lettering
+         and palette, a motif, an entrance under 0.8 s and its own cut to the
+         table. The channel stays: scan lines, the tube's dark edge, EN VIVO
+         and the 99. Only transform, opacity and clip-path move. */
+      section.cortinilla {
+        isolation: isolate;
+        background:
+          var(--tint),
+          var(--piso, none) center / cover,
+          #07091d;
+      }
+      section.cortinilla > :not(.tele) {
+        position: relative;
+        z-index: 1;
+      }
+      section.cortinilla h1 span {
+        display: inline-block;
+      }
+      section.cortinilla .sabado {
+        text-shadow:
+          0 1px 0 #000,
+          0 0 6px #000;
+      }
+      section.cortinilla .quote {
+        color: #fff4dc !important;
+        text-shadow:
+          0 1px 2px #000,
+          0 0 8px #000c;
+      }
+      section.cortinilla .lenti {
+        box-shadow:
+          0 0 0 3px var(--ink),
+          0 0 26px var(--glow),
+          6px 8px 0 var(--ink);
+      }
+      section.cortinilla .regla {
+        box-shadow: 4px 4px 0 var(--a);
+      }
+      section.cortinilla .regla b {
+        color: var(--rb, var(--chili));
+      }
+      section.cortinilla .quote,
+      section.cortinilla .regla {
+        animation: c-sube 0.3s 0.25s ease-out backwards;
+      }
+      @keyframes c-sube {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+      .tele {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .tele::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          to bottom,
+          #0000 0 2px,
+          #00000030 2px 3px
+        );
+        box-shadow: inset 0 0 70px 18px #000c;
+      }
+      .tele .motivo,
+      .tele .motivo2 {
+        position: absolute;
+        inset: 0;
+      }
+      .tele .live,
+      .tele .bug {
+        position: absolute;
+        z-index: 1;
+        right: 4%;
+      }
+      .tele .live {
+        top: calc(8px + env(safe-area-inset-top));
+        bottom: auto;
+      }
+      .tele .bug {
+        top: calc(6px + env(safe-area-inset-top));
+        bottom: auto;
+        right: auto;
+        left: 4%;
+        font-size: 24px;
+      }
+      #corte {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      #corte::before,
+      #corte::after {
+        content: "";
+        position: absolute;
+      }
+
+      /* Súper Pancho: a comic page. Red and yellow over his blue sky, a
+         burst behind him; the title blows up and shakes, he flies in. */
+      section.c-pancho {
+        --a: #e0262b;
+        --rb: #c41a1f;
+        --glow: #ffd400aa;
+        --tint:
+          radial-gradient(circle at 50% 40%, #ffd40040, #0000 42%),
+          linear-gradient(#9a1014d0, #3a0508f0);
+      }
+      .c-pancho .motivo {
+        background: repeating-conic-gradient(
+          from 4deg at 50% 40%,
+          #ffd40026 0 7deg,
+          #0000 7deg 16deg
+        );
+        animation: c-rayos 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+      }
+      .c-pancho .motivo2 {
+        background: radial-gradient(circle, #1d4fc480 1.8px, #0000 2.3px) 0 0 /
+          9px 9px;
+        -webkit-mask: linear-gradient(#0000 55%, #000);
+        mask: linear-gradient(#0000 55%, #000);
+      }
+      section.c-pancho h1 {
+        color: #ffd400;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        -webkit-text-stroke: 2.5px var(--ink);
+        text-shadow:
+          4px 4px 0 #1d4fc4,
+          7px 8px 0 var(--ink);
+        transform: rotate(-6deg) skew(-10deg);
+        animation: c-boom 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+      }
+      section.c-pancho .lenti {
+        animation:
+          c-vuelo 0.55s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards,
+          tele 2.8s ease-in-out 0.65s infinite alternate;
+      }
+      @keyframes c-rayos {
+        from {
+          opacity: 0;
+          transform: scale(0.2) rotate(-40deg);
+        }
+      }
+      @keyframes c-boom {
+        0% {
+          opacity: 0;
+          transform: scale(0.2) rotate(-25deg);
+        }
+        55% {
+          opacity: 1;
+          transform: scale(1.18) rotate(-3deg) skew(-10deg);
+        }
+        72% {
+          transform: translate(-5px, 3px) rotate(-9deg) skew(-10deg);
+        }
+        86% {
+          transform: translate(4px, -2px) rotate(-5deg) skew(-10deg);
+        }
+      }
+      @keyframes c-vuelo {
+        from {
+          transform: translateX(-150vw) rotate(-30deg);
+        }
+      }
+      #corte.c-pancho {
+        inset: -100%;
+        background: repeating-conic-gradient(
+          #ffd400 0 9deg,
+          #e0262b 9deg 18deg
+        );
+        -webkit-mask: radial-gradient(circle, #0000 0 3%, #000 3.3%);
+        mask: radial-gradient(circle, #0000 0 3%, #000 3.3%);
+        animation: c-pum 0.42s ease-in forwards;
+      }
+      @keyframes c-pum {
+        to {
+          transform: scale(14) rotate(30deg);
+        }
+      }
+
+      /* Mugre y Pelusa: the screen split in two, his green tiles against
+         her pink fluff. Each name comes from its side and they bump. */
+      section.c-mugre {
+        --a: #8fd12f;
+        --rb: #b0287a;
+        --glow: #ff8fc8aa;
+        --tint: linear-gradient(#2a1450b8, #160a2ce8);
+      }
+      .c-mugre .motivo::before,
+      .c-mugre .motivo::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 50%;
+      }
+      .c-mugre .motivo::before {
+        left: 0;
+        background: linear-gradient(#a6d93a4d, #a6d93a1a);
+        animation: c-izq 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+      }
+      .c-mugre .motivo::after {
+        right: 0;
+        background: linear-gradient(#ff8fc84d, #ff8fc81a);
+        animation: c-der 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+      }
+      .c-mugre .motivo2 {
+        left: calc(50% - 7px);
+        right: auto;
+        width: 16px;
+        background: #16130f;
+        clip-path: polygon(
+          40% 0,
+          100% 8%,
+          30% 18%,
+          90% 30%,
+          20% 42%,
+          85% 54%,
+          25% 66%,
+          95% 78%,
+          35% 90%,
+          75% 100%,
+          0 100%,
+          60% 90%,
+          0 78%,
+          65% 66%,
+          0 54%,
+          55% 42%,
+          0 30%,
+          60% 18%,
+          0 8%
+        );
+        opacity: 0.85;
+      }
+      section.c-mugre h1 {
+        transform: none;
+        text-shadow:
+          3px 4px 0 #5a2d91,
+          5px 7px 0 var(--ink);
+      }
+      section.c-mugre h1 span:first-child {
+        color: #b5e83a;
+        transform: rotate(-6deg);
+        animation: c-izq 0.5s 0.05s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+      }
+      section.c-mugre h1 span:nth-child(2) {
+        width: 1.4em;
+        line-height: 1.4em;
+        border-radius: 50%;
+        vertical-align: 0.3em;
+        background: var(--ink);
+        color: #fff4dc;
+        font-size: 0.45em;
+        -webkit-text-stroke: 0;
+        text-shadow: none;
+        box-shadow:
+          -3px 0 0 #b5e83a,
+          3px 0 0 #ff8fc8;
+        animation: c-pop 0.3s 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+      }
+      section.c-mugre h1 span:last-child {
+        color: #ff8fc8;
+        transform: rotate(4deg);
+        animation: c-der 0.5s 0.05s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+      }
+      section.c-mugre .lenti {
+        animation:
+          c-pelea 0.35s 0.4s steps(6) backwards,
+          tele 2.8s ease-in-out 0.75s infinite alternate;
+      }
+      @keyframes c-izq {
+        from {
+          transform: translateX(-110vw);
+        }
+      }
+      @keyframes c-der {
+        from {
+          transform: translateX(110vw);
+        }
+      }
+      @keyframes c-pop {
+        from {
+          opacity: 0;
+          transform: scale(0);
+        }
+      }
+      @keyframes c-pelea {
+        0% {
+          transform: translate(-6px, 2px) rotate(-4deg);
+        }
+        25% {
+          transform: translate(6px, -3px) rotate(5deg);
+        }
+        50% {
+          transform: translate(-4px, -2px) rotate(-3deg);
+        }
+        75% {
+          transform: translate(5px, 2px) rotate(3deg);
+        }
+      }
+      #corte.c-mugre::before,
+      #corte.c-mugre::after {
+        top: 0;
+        bottom: 0;
+        width: 54%;
+      }
+      #corte.c-mugre::before {
+        left: 0;
+        background:
+          radial-gradient(circle, #6d8f1f 2px, #0000 2.5px) 0 0 / 14px 14px,
+          #a6d93a;
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          88% 12%,
+          100% 25%,
+          88% 38%,
+          100% 50%,
+          88% 62%,
+          100% 75%,
+          88% 88%,
+          100% 100%,
+          0 100%
+        );
+        animation: c-sale-izq 0.4s ease-in forwards;
+      }
+      #corte.c-mugre::after {
+        right: 0;
+        background:
+          radial-gradient(circle, #ffffff80 3px, #0000 3.5px) 0 0 / 16px 16px,
+          #ff8fc8;
+        clip-path: polygon(
+          12% 0,
+          100% 0,
+          100% 100%,
+          12% 100%,
+          0 88%,
+          12% 75%,
+          0 62%,
+          12% 50%,
+          0 38%,
+          12% 25%,
+          0 12%
+        );
+        animation: c-sale-der 0.4s ease-in forwards;
+      }
+      @keyframes c-sale-izq {
+        to {
+          transform: translateX(-105%);
+        }
+      }
+      @keyframes c-sale-der {
+        to {
+          transform: translateX(105%);
+        }
+      }
+
+      /* Chicas del Apocalipsis: a magical-girl transformation. Lilac with
+         sparkles and the magic circle of their floor; a flash, the circle
+         turns, the tazo spins in and each word pops in its own colour. */
+      section.c-chicas {
+        --a: #ff5fa8;
+        --rb: #d61f7a;
+        --glow: #ffb3e0cc;
+        --tint:
+          radial-gradient(circle at 50% 40%, #ffffff30, #0000 40%),
+          linear-gradient(#4b2a8cc8, #1c0f40ec);
+      }
+      .c-chicas .motivo {
+        background:
+          radial-gradient(circle, #fff 1.2px, #0000 2px) 0 0 / 46px 52px,
+          radial-gradient(circle, #ffd34dcc 1.4px, #0000 2.2px) 23px 26px / 46px
+            52px,
+          radial-gradient(circle, #ff9fd0aa 1px, #0000 1.8px) 11px 40px / 34px
+            38px;
+        -webkit-mask: radial-gradient(circle at 50% 40%, #0000 18%, #000 40%);
+        mask: radial-gradient(circle at 50% 40%, #0000 18%, #000 40%);
+        animation: c-brillo 0.6s 0.1s ease-out backwards;
+      }
+      .c-chicas .motivo2 {
+        left: 50%;
+        top: 40%;
+        right: auto;
+        bottom: auto;
+        width: min(92vw, 52vh);
+        aspect-ratio: 1;
+        margin: calc(min(92vw, 52vh) / -2) 0 0 calc(min(92vw, 52vh) / -2);
+        border-radius: 50%;
+        border: 2px solid #ffd34d88;
+        outline: 1px dashed #ffffff77;
+        outline-offset: 10px;
+        background: radial-gradient(circle, #ffffff40, #0000 70%);
+        animation: c-circulo 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+      }
+      section.c-chicas h1 {
+        color: #ff5fa8;
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 800;
+        font-style: italic;
+        text-transform: uppercase;
+        font-size: min(14vw, 8.4vh, 80px);
+        line-height: 0.95;
+        -webkit-text-stroke: 6px #fff;
+        text-shadow:
+          3px 4px 0 #2b5fd9,
+          5px 7px 0 var(--ink);
+        transform: rotate(-4deg);
+      }
+      section.c-chicas h1 span {
+        animation: c-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+      }
+      section.c-chicas h1 span:nth-child(1) {
+        animation-delay: 0.15s;
+      }
+      section.c-chicas h1 span:nth-child(2) {
+        color: #6c9bff;
+        animation-delay: 0.25s;
+      }
+      section.c-chicas h1 span:nth-child(3) {
+        color: #ffc21a;
+        animation-delay: 0.35s;
+      }
+      section.c-chicas .lenti {
+        animation:
+          c-gira 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards,
+          tele 2.8s ease-in-out 0.7s infinite alternate;
+      }
+      @keyframes c-brillo {
+        from {
+          opacity: 0;
+          transform: scale(1.3);
+        }
+      }
+      @keyframes c-circulo {
+        from {
+          opacity: 0;
+          transform: scale(0.3) rotate(-160deg);
+        }
+      }
+      @keyframes c-gira {
+        from {
+          opacity: 0;
+          transform: perspective(600px) rotateY(-720deg) scale(0.3);
+        }
+      }
+      #corte.c-chicas {
+        background: radial-gradient(circle, #fff 0 20%, #ffd1ea 45%, #b58cf0);
+        animation: c-destello 0.45s ease-out forwards;
+      }
+      #corte.c-chicas::before,
+      #corte.c-chicas::after {
+        left: 50%;
+        top: 50%;
+        width: 60vmin;
+        height: 60vmin;
+        margin: -30vmin 0 0 -30vmin;
+        border-radius: 50%;
+        border: 8px solid #ff5fa8;
+        box-shadow:
+          0 0 0 8px #6c9bff,
+          0 0 0 16px #ffc21a;
+        animation: c-aro 0.45s ease-out forwards;
+      }
+      #corte.c-chicas::after {
+        animation-duration: 0.37s;
+        animation-delay: 0.08s;
+        opacity: 0;
+      }
+      @keyframes c-destello {
+        50% {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+      @keyframes c-aro {
+        from {
+          opacity: 1;
+          transform: scale(0.1);
+        }
+        to {
+          opacity: 0;
+          transform: scale(3);
+        }
+      }
+
+      /* Capitán Mandíbula: steel and sea. His plated floor under deep
+         water, waves rising; a riveted chrome title that drops and rocks
+         like a ship, the tazo splashes down. */
+      section.c-mandibula {
+        --a: #ffc21a;
+        --rb: #0b4f73;
+        --glow: #3fd0f0aa;
+        --tint: linear-gradient(#0b2a4ad0, #04121fee);
+      }
+      .c-mandibula .motivo,
+      .c-mandibula .motivo2 {
+        top: auto;
+        height: 24%;
+        background:
+          radial-gradient(
+              circle at 50% 100%,
+              #0d5f7c 17px,
+              #6fd8ef 17px 19px,
+              #0000 20px
+            )
+            0 0 / 44px 21px repeat-x,
+          linear-gradient(#0000 20px, #0d5f7c 20px);
+        opacity: 0.9;
+        animation: c-marea 0.7s cubic-bezier(0.2, 1.1, 0.4, 1) backwards;
+      }
+      .c-mandibula .motivo2 {
+        height: 14%;
+        background:
+          radial-gradient(
+              circle at 50% 100%,
+              #1aa3c2 17px,
+              #d8f8ff 17px 19px,
+              #0000 20px
+            )
+            22px 0 / 44px 21px repeat-x,
+          linear-gradient(#0000 20px, #1aa3c2 20px);
+        animation-delay: 0.1s;
+      }
+      section.c-mandibula h1 {
+        color: #e9eef2;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        -webkit-text-stroke: 2px var(--ink);
+        text-shadow:
+          0 -2px 0 #fff,
+          3px 4px 0 #e0262b,
+          5px 7px 0 var(--ink);
+        transform: rotate(-3deg);
+        animation: c-oleaje 0.8s ease-out backwards;
+      }
+      section.c-mandibula .lenti {
+        animation:
+          c-chapuzon 0.55s 0.15s cubic-bezier(0.3, 1.3, 0.5, 1) backwards,
+          tele 2.8s ease-in-out 0.7s infinite alternate;
+      }
+      section.c-mandibula .regla {
+        border-top: 8px solid;
+        border-image: repeating-linear-gradient(
+            -45deg,
+            #ffc21a 0 10px,
+            var(--ink) 10px 20px
+          )
+          8 0 0 0;
+      }
+      @keyframes c-marea {
+        from {
+          transform: translateY(100%);
+        }
+      }
+      @keyframes c-oleaje {
+        0% {
+          opacity: 0;
+          transform: translateY(-30vh) rotate(9deg);
+        }
+        45% {
+          opacity: 1;
+          transform: translateY(6px) rotate(-6deg);
+        }
+        65% {
+          transform: translateY(-3px) rotate(3deg);
+        }
+        85% {
+          transform: rotate(-4.5deg);
+        }
+      }
+      @keyframes c-chapuzon {
+        from {
+          opacity: 0;
+          transform: translateY(-55vh);
+        }
+        70% {
+          opacity: 1;
+          transform: translateY(6px) scale(1.06, 0.94);
+        }
+      }
+      #corte.c-mandibula {
+        bottom: 24px;
+        overflow: visible;
+        background: linear-gradient(#0b2a4a, #1590b0);
+        animation: c-ola 0.45s cubic-bezier(0.4, 0, 0.7, 1) forwards;
+      }
+      #corte.c-mandibula::after {
+        left: 0;
+        right: 0;
+        bottom: -24px;
+        height: 24px;
+        background: radial-gradient(circle at 50% 0, #1590b0 19px, #0000 20px) 0
+          0 / 48px 24px repeat-x;
+      }
+      @keyframes c-ola {
+        to {
+          transform: translateY(calc(-100% - 30px));
+        }
+      }
+
+      /* Rocco de Barrio Bestial: his grey concrete and graffiti. A caution
+         tape across, paint splats; the title is sprayed on left to right
+         and the tazo rolls in like a skate wheel, with an ollie. */
+      section.c-rocco {
+        --a: #8e44d9;
+        --rb: #7a2fc4;
+        --glow: #c6ff3d99;
+        --tint:
+          radial-gradient(circle at 12% 88%, #8e44d955, #0000 30%),
+          radial-gradient(circle at 92% 14%, #c6ff3d40, #0000 26%),
+          linear-gradient(#1b1c1fc0, #0b0b0dea);
+      }
+      .c-rocco .motivo {
+        top: auto;
+        bottom: 15%;
+        left: -10%;
+        right: -10%;
+        height: 20px;
+        background: repeating-linear-gradient(
+          45deg,
+          #ffd400 0 14px,
+          var(--ink) 14px 28px
+        );
+        box-shadow: 0 3px 0 #0008;
+        transform: rotate(-7deg);
+        opacity: 0.85;
+        animation: c-cinta 0.4s ease-out backwards;
+      }
+      section.c-rocco h1 {
+        color: #c6ff3d;
+        -webkit-text-stroke: 2.5px var(--ink);
+        text-shadow:
+          4px 5px 0 #8e44d9,
+          6px 8px 0 var(--ink),
+          0 0 18px #c6ff3d66;
+        transform: skew(-14deg) rotate(-7deg);
+        animation: c-spray 0.5s 0.05s steps(7) backwards;
+      }
+      section.c-rocco h1 span:first-child {
+        display: block;
+        font-size: 1.3em;
+        line-height: 0.95;
+      }
+      section.c-rocco h1 span:not(:first-child) {
+        font-size: 0.55em;
+        color: #fff4dc;
+        text-shadow:
+          3px 3px 0 #8e44d9,
+          4px 5px 0 var(--ink);
+      }
+      section.c-rocco .lenti {
+        animation:
+          c-rueda 0.7s cubic-bezier(0.25, 0.8, 0.35, 1) backwards,
+          tele 2.8s ease-in-out 0.75s infinite alternate;
+      }
+      @keyframes c-cinta {
+        from {
+          transform: translateX(110%) rotate(-7deg);
+        }
+      }
+      @keyframes c-spray {
+        from {
+          clip-path: inset(-20% 100% -20% -10%);
+        }
+        to {
+          clip-path: inset(-20% -10% -20% -10%);
+        }
+      }
+      @keyframes c-rueda {
+        0% {
+          transform: translateX(110vw) rotate(540deg);
+        }
+        70% {
+          transform: translateX(0) rotate(0);
+        }
+        85% {
+          transform: translateY(-18px) rotate(-8deg);
+        }
+      }
+      #corte.c-rocco {
+        left: -40%;
+        right: -40%;
+        background:
+          repeating-linear-gradient(45deg, #ffd400 0 12px, var(--ink) 12px 24px)
+            right / 26px 100% no-repeat,
+          linear-gradient(#1b1c1f99, #1b1c1f99),
+          var(--piso, none) center / cover,
+          #55585c;
+        transform: skewX(-14deg);
+        animation: c-patinada 0.42s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+      }
+      @keyframes c-patinada {
+        to {
+          transform: skewX(-14deg) translateX(-110%);
+        }
+      }
+
+      /* Profesor Desastre: a blueprint chalkboard. Grid paper, a compass
+         circle and a curve; the title is written in chalk letter by letter
+         and underlined, and the cut erases the board. */
+      section.c-profesor {
+        --a: #b6e34a;
+        --rb: #1f5fb8;
+        --glow: #b6e34a99;
+        --tint: linear-gradient(#0d2e66c8, #061637ee);
+      }
+      .c-profesor .motivo {
+        background:
+          linear-gradient(#eaf4ff1c 1px, #0000 1px) 0 0 / 22px 22px,
+          linear-gradient(90deg, #eaf4ff1c 1px, #0000 1px) 0 0 / 22px 22px;
+        animation: c-aparece 0.4s ease-out backwards;
+      }
+      .c-profesor .motivo2::before,
+      .c-profesor .motivo2::after {
+        content: "";
+        position: absolute;
+      }
+      .c-profesor .motivo2::before {
+        left: 50%;
+        top: 40%;
+        width: min(84vw, 46vh);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        border: 2px dashed #eaf4ff55;
+        animation: c-compas 0.6s ease-out backwards;
+      }
+      .c-profesor .motivo2::after {
+        left: 6%;
+        right: 6%;
+        top: 74%;
+        height: 18%;
+        border: 2px solid #b6e34a77;
+        border-top: 0;
+        border-radius: 0 0 50% 50% / 0 0 100% 100%;
+        animation: c-traza 0.5s 0.2s steps(8) backwards;
+      }
+      section.c-profesor h1 {
+        color: #f2f8ff;
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+        font-size: clamp(40px, 8.6vh, 78px);
+        -webkit-text-stroke: 0;
+        text-shadow:
+          0 0 1px #fff,
+          1px 1px 0 #ffffff40,
+          -1px 0 0 #ffffff30;
+        transform: rotate(-2deg);
+        animation: c-gis 0.6s steps(10) backwards;
+      }
+      section.c-profesor h1 span {
+        text-decoration: underline wavy #b6e34a 3px;
+        text-underline-offset: 10px;
+      }
+      section.c-profesor .lenti {
+        animation:
+          c-pop 0.4s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) backwards,
+          tele 2.8s ease-in-out 0.7s infinite alternate;
+      }
+      @keyframes c-aparece {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes c-compas {
+        from {
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(-180deg) scale(0.6);
+        }
+      }
+      @keyframes c-traza {
+        from {
+          clip-path: inset(0 100% 0 0);
+        }
+        to {
+          clip-path: inset(0 0 0 0);
+        }
+      }
+      @keyframes c-gis {
+        from {
+          clip-path: inset(-30% 100% -40% -5%);
+        }
+        to {
+          clip-path: inset(-30% -5% -40% -5%);
+        }
+      }
+      #corte.c-profesor {
+        right: -30px;
+        background:
+          linear-gradient(90deg, #f2f8ffcc, #f2f8ff22 18px, #0000 30px),
+          linear-gradient(#0d2e66aa, #0d2e66aa),
+          var(--piso, none) center / cover,
+          #0d2e66;
+        animation: c-borra 0.42s ease-in forwards;
+      }
+      @keyframes c-borra {
+        to {
+          transform: translateX(105%);
+        }
+      }
+
+      /* Ultra Gallo Z: anime. Speed lines on his burning crater, a flash,
+         lightning; the title slams in from the side and the tazo zooms in
+         powered up. The cut is a lightning strike. */
+      section.c-gallo {
+        --a: #ff7a1a;
+        --rb: #d8261f;
+        --glow: #ffd400cc;
+        --tint:
+          radial-gradient(circle at 50% 40%, #ffd40040, #0000 40%),
+          linear-gradient(#6a1606c8, #2a0702ee);
+      }
+      .c-gallo .motivo {
+        background: repeating-conic-gradient(
+          from 0deg at 50% 40%,
+          #fff3 0 1.4deg,
+          #0000 1.4deg 7deg
+        );
+        -webkit-mask: radial-gradient(circle at 50% 40%, #0000 22%, #000 46%);
+        mask: radial-gradient(circle at 50% 40%, #0000 22%, #000 46%);
+        animation: c-zoom 0.45s ease-out backwards;
+      }
+      .c-gallo .motivo2::before,
+      .c-gallo .motivo2::after {
+        content: "";
+        position: absolute;
+        width: 20vmin;
+        height: 34vmin;
+        background: #ffd400;
+        clip-path: polygon(
+          55% 0,
+          20% 50%,
+          48% 50%,
+          25% 100%,
+          85% 40%,
+          56% 40%,
+          80% 0
+        );
+        filter: drop-shadow(0 0 6px #fff8);
+        animation: c-rayo 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+      }
+      .c-gallo .motivo2::before {
+        left: 3%;
+        top: 34%;
+      }
+      .c-gallo .motivo2::after {
+        right: 3%;
+        top: 22%;
+        transform: scaleX(-1) rotate(-8deg);
+        animation-delay: 0.2s;
+      }
+      section.c-gallo h1 {
+        color: #ffd400;
+        text-transform: uppercase;
+        -webkit-text-stroke: 3px var(--ink);
+        text-shadow:
+          3px 4px 0 #d8261f,
+          6px 8px 0 var(--ink);
+        font-size: min(20vw, 10vh, 92px);
+        line-height: 0.9;
+        transform: skew(-18deg) rotate(-4deg);
+        animation: c-golpe 0.45s 0.08s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+      }
+      section.c-gallo h1 span:first-child {
+        display: block;
+        font-size: 0.55em;
+        letter-spacing: 6px;
+      }
+      section.c-gallo .lenti {
+        animation:
+          c-poder 0.5s 0.15s cubic-bezier(0.2, 1.2, 0.4, 1) backwards,
+          tele 2.8s ease-in-out 0.65s infinite alternate;
+      }
+      @keyframes c-zoom {
+        from {
+          opacity: 0;
+          transform: scale(2.2);
+        }
+      }
+      @keyframes c-rayo {
+        from {
+          opacity: 0;
+          scale: 0.2;
+        }
+      }
+      @keyframes c-golpe {
+        from {
+          opacity: 0;
+          transform: translateX(80vw) skew(-45deg);
+        }
+      }
+      @keyframes c-poder {
+        from {
+          opacity: 0;
+          transform: scale(2.6);
+        }
+        75% {
+          opacity: 1;
+          transform: scale(0.94) rotate(3deg);
+        }
+      }
+      #corte.c-gallo {
+        background: #fff6c8;
+        animation: c-relampago 0.38s ease-in forwards;
+      }
+      #corte.c-gallo::before {
+        left: 50%;
+        top: -5%;
+        width: 60%;
+        height: 110%;
+        margin-left: -30%;
+        background: #ffd400;
+        clip-path: polygon(
+          58% 0,
+          22% 52%,
+          46% 52%,
+          30% 100%,
+          80% 40%,
+          55% 40%,
+          78% 0
+        );
+      }
+      /* One flash, never a strobe. */
+      @keyframes c-relampago {
+        30% {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+
+      /* Without motion: the dress stays, nothing moves, and the cut is a
+         plain short fade. */
+      @media (prefers-reduced-motion: reduce) {
+        section.cortinilla *,
+        section.cortinilla *::before,
+        section.cortinilla *::after,
+        #corte::before,
+        #corte::after {
+          animation: none !important;
+        }
+        #corte,
+        #corte.c-pancho {
+          inset: 0;
+          -webkit-mask: none;
+          mask: none;
+          transform: none;
+          animation: c-funde 0.2s ease-out forwards !important;
+        }
+      }
+      @keyframes c-funde {
+        to {
+          opacity: 0;
+        }
+      }
     </style>
     <canvas></canvas>
     <div id="tv" hidden>
@@ -3231,6 +4204,7 @@
     <div id="say" hidden></div>
     <div id="flash" hidden role="status" aria-live="polite"></div>
     <div id="fx" hidden></div>
+    <div id="corte" hidden aria-hidden="true"></div>
     <div id="piles" hidden>
       <div class="me"></div>
       <div class="lola"></div>
