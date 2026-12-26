@@ -4439,11 +4439,18 @@ function tvGuide() {
     had = c.next,
     soon = t ? null : { eps: tv.preview(c), at: -1 };
   if (had !== c.next) save();
+  const listing = t ?? soon,
+    ep = listing.eps[Math.max(0, listing.at)],
+    show = tv.shows[ep];
   screen(
     "Canal 99",
-    '<small class="sabado">TeleTazos ★ Sábado 1999</small>' +
-      lenti(null, "spin") +
-      schedule(t ?? soon) +
+    `<div class="ident">
+       <div class="channel-title"><span>Hoy en</span></div>
+       ${lenti(null)}
+       <img class="promo" src="${flip(show.id)}" alt="" data-show="${ep}">
+       <div class="airdate">TeleTazos · Sábado 1999</div>
+     </div>` +
+      schedule(listing) +
       // Fase 68: the revancha is offered when it happens, on the result.
       (!t
         ? "<small>Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres.</small>"
@@ -4463,7 +4470,16 @@ function tvGuide() {
       ["Volver", modes, "small"],
     ],
   );
+  panel.className = "programacion";
+  panel.querySelector(".channel-title").append(panel.querySelector("h1"));
   lentis();
+  // The ident starts on entry. Nothing waits for the sound or the sweep.
+  sting([
+    { noise: true, f: 2450, d: 0.08, v: 0.035 },
+    { wave: "triangle", f: 392, to: 523, d: 0.13, v: 0.11 },
+    { wave: "triangle", f: 659, at: 0.09, d: 0.14, v: 0.09 },
+    { f: 988, at: 0.18, d: 0.23, v: 0.075 },
+  ]);
 }
 // The cortinilla: who, their line and the one rule. One tap and you throw.
 // Fase 68: how the campaign is played (six shots, streaks, most flips) is
