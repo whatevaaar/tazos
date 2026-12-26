@@ -925,13 +925,14 @@ test("Canal 99: seis tiros por lado, alternados, y gana quien volteó más", () 
   // You flip one and repeat: the repeat is free, your turn is still one.
   assert.equal(go(1), "go");
   assert.equal(m.turn, 0);
-  assert.deepEqual(tv.turnOf(m), { n: 1, free: true });
+  // The HUD says which free shot it is: EXTRA 1/2.
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
   assert.deepEqual(m.canal.shots, [1, 0]);
   // A miss passes the turn; the free shot spent nothing.
   assert.equal(go(0), "go");
   assert.equal(m.turn, 1);
   assert.deepEqual(m.canal.shots, [1, 0]);
-  assert.deepEqual(tv.turnOf(m), { n: 1, free: false });
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: false, extra: 0 });
   // Misses from here on: strictly one turn each, six a side.
   let next = "go";
   while (next === "go") {
@@ -957,8 +958,11 @@ test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los 
   // Three flips in a row: the third passes the turn anyway.
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 1);
+  assert.equal(tv.turnOf(m).extra, 1);
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 1);
+  // The HUD counts the streak: the last free shot is EXTRA 2/2.
+  assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: tv.RUN - 1 });
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 0);
   assert.ok(m.canal.capped);
@@ -1330,11 +1334,12 @@ test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo
   assert.equal(tv.award(s, 0), null, "sin programación no hay premio");
   const got = [];
   for (let i = 0; i < 3; i++) {
-    tv.tune(s, i);
+    const eps = tv.tune(s, i).eps;
     const p = tv.award(s, Date.UTC(2026, 11, 26, 18), () => 0);
     const d = s.bag.find((o) => o.uid === p.uid);
     got.push(d.id);
-    assert.deepEqual(p, { tour: i + 1, uid: d.uid, opened: false });
+    // The prize keeps the schedule it crowns, for the victory screen.
+    assert.deepEqual(p, { tour: i + 1, uid: d.uid, opened: false, eps });
     assert.equal(s.canal.tour, null);
     assert.match(provenance(d, rivals), /^Premio de Canal 99 · 26 dic/);
     // Asking again after the write returns the same prize, no second tazo.
@@ -1854,4 +1859,73 @@ test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async 
   // Later prizes come only from the eight.
   for (let i = 0; i < 20; i++)
     assert.ok(tv.SERIES.includes(tv.pick(s.canal, () => i / 20)));
+});
+
+// ——— Fase 63: HUD y claridad ———
+test("Canal 99: la guía muestra los cinco programas antes de sintonizar, y son los que salen", async () => {
+  const s = await freshState(),
+    c = tv.canalOf(s);
+  const seen = tv.preview(c, () => 0.25);
+  assert.equal(seen.length, 5);
+  assert.equal(seen[0], "pancho", "la primera programación abre con Pancho");
+  assert.equal(seen.at(-1), "tito");
+  // Opening the guide again shows the same draw until you tune in.
+  assert.deepEqual(
+    tv.preview(c, () => 0.9),
+    seen,
+  );
+  assert.deepEqual(tv.tune(s).eps, seen);
+  assert.equal(c.next, undefined, "sintonizar gasta el sorteo de la guía");
+  // In hour order, two from each block.
+  const hours = seen.map((ep) => tv.shows[ep].hour);
+  assert.deepEqual(hours, [...hours].sort());
+});
+
+test("Canal 99: dos programaciones seguidas nunca son idénticas", async () => {
+  const s = await freshState(),
+    c = tv.canalOf(s);
+  let last = tv.tune(s, 1).eps;
+  for (let seed = 2; seed < 400; seed++) {
+    c.tour = null;
+    const eps = tv.tune(s, seed).eps;
+    assert.notDeepEqual(eps, last, "semilla " + seed);
+    last = eps;
+  }
+});
+
+test("Canal 99: los equipos se nombran como equipo al terminar y en los resultados", () => {
+  assert.equal(tv.team("chicas"), "Las Chicas");
+  assert.equal(tv.team("mugre"), "Mugre y Pelusa");
+  assert.equal(tv.team("pancho"), "Pancho");
+  const m = onAir("chicas");
+  m.turn = 0;
+  // Play it out with misses: the turn count moves on to the next girl, but
+  // the side that won is the team, not her.
+  let next = "go";
+  while (next === "go") next = shoot(m, m.turn ? 1 : 0);
+  assert.equal(next, "end");
+  assert.equal(tv.host(m).name, "Las Chicas");
+  const g = onAir("mugre");
+  assert.match(tv.host(g).name, /^(Mugre|Pelusa)$/, "en juego, quien tira");
+});
+
+test("Canal 99: la cortinilla dice cómo se gana y Tito cuenta sus tiros por manga", () => {
+  assert.match(tv.format("pancho"), /6 tiros por lado/);
+  assert.match(tv.format("pancho"), /hasta 3 seguidos/);
+  assert.match(tv.format("pancho"), /Gana quien voltee más/);
+  assert.match(tv.format("tito"), /dos mangas/);
+  const m = onAir("tito");
+  assert.equal(tv.titoTurn(m), 1);
+  shoot(m, 0);
+  shoot(m, 0);
+  assert.equal(tv.titoTurn(m), 2);
+});
+
+test("Canal 99: ganar un programa queda contado (deja de enseñar a tirar)", async () => {
+  const s = await freshState();
+  tv.tune(s, 3);
+  assert.equal(s.canal.aired, undefined);
+  tv.advance(s);
+  tv.advance(s);
+  assert.equal(s.canal.aired, 2);
 });

@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members } from "./collection.js";
-import { episode, SIDE } from "./canal.js";
+import { episode, SIDE, shows } from "./canal.js";
 // Profesor Desastre on its last shot, three copies on the table, 0–0.
 const tied = () => {
   const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
@@ -12,6 +12,18 @@ const tied = () => {
   m.canal.copies = 3;
   m.table = m.table.map((d) => ({ ...d, mark: false }));
   for (const d of m.table.slice(0, 3)) m.table.push({ ...d, copy: true });
+  return m;
+};
+// Tito's last manga at 1–1, your last shot and 3–0 up: any throw wins it.
+const finale = () => {
+  const m = episode({ id: 96, seed: 5, eps: ["pancho", "tito"], at: 1 });
+  m.turn = 0;
+  Object.assign(m.canal.tito, {
+    manga: 2,
+    shots: [2, 3],
+    pts: [3, 0],
+    mangas: [1, 1],
+  });
   return m;
 };
 // Pancho, your turn, 4–0 with three tazos left: he can no longer catch up.
@@ -373,8 +385,10 @@ try {
   await touch("touchEnd");
   await page.waitForTimeout(900);
   assert.equal((await read()).active, null);
+  // Held well past the 900 ms the seal needs: on a busy CI runner the
+  // page timer can fire late, and 1.1 s let it flake (fase 62).
   await touch("touchStart", cx, cy);
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1700);
   await touch("touchEnd");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.real, true);
@@ -387,8 +401,18 @@ try {
   await tap("Menú principal");
   await tap("Jugar");
   await tap("Canal 99");
+  // The guide shows the five real shows before tuning in, and tuning in
+  // keeps them (fase 63: it used to show a Pancho / Tito placeholder).
+  const guide = await page.locator(".guia li span").allInnerTexts();
+  assert.equal(guide.length, 5);
   await tap("Sintonizar");
+  assert.deepEqual(
+    (await read()).canal.tour.eps.map((ep) => shows[ep].name),
+    guide,
+  );
   assert.equal(await page.locator("section h1").innerText(), "Súper Pancho");
+  // The cortinilla says how a show is won, not only its twist.
+  assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   const ep = (await read()).active;
@@ -401,6 +425,23 @@ try {
     await page.locator("output").innerText(),
     /PANCHO 0\s+TIRO 1\/6/,
   );
+  // Whose turn it is has its own place, where the corner logo was.
+  assert.ok(await page.locator("header b").isHidden());
+  assert.match(
+    await page.locator("#turno").innerText(),
+    /^(TU TURNO|TURNO DE PANCHO)$/i,
+  );
+  // Help on demand: the format and the rule, closed again with one tap.
+  await page.locator("#help").tap();
+  assert.match(await page.locator("#tip").innerText(), /Gana quien voltee más/);
+  await page.locator("#help").tap();
+  assert.ok(await page.locator("#tip").isHidden());
+  // The pause only opens between shots: wait for yours.
+  await page.waitForFunction(
+    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    null,
+    { timeout: 60000 },
+  );
   const owned = (await read()).bag.length;
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
@@ -412,6 +453,26 @@ try {
   assert.deepEqual((await read()).active.table, ep.table);
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
+  // Leaving for later keeps the show as it stood, apart from state.active,
+  // and spends nothing; Canal 99 picks it up again.
+  await page.locator("#home").tap();
+  await tap("Salir y seguir después");
+  assert.equal((await read()).active, null);
+  assert.deepEqual((await read()).canal.parked.table, ep.table);
+  assert.equal(
+    (await read()).canal.tour.again,
+    0,
+    "la revancha sigue en curso",
+  );
+  await tap("Jugar");
+  await tap("Canal 99");
+  await page.waitForSelector("footer[hidden]", { state: "attached" });
+  assert.deepEqual((await read()).active.table, ep.table);
+  assert.equal((await read()).canal.parked, null);
+  assert.match(
+    await page.locator("p").innerText(),
+    /De vuelta en Súper Pancho/,
+  );
   await page.locator("#home").tap();
   await page.getByText(/^Rendirse/).tap();
   await page.getByText("Se cortó la señal").waitFor();
@@ -538,6 +599,36 @@ try {
   );
   assert.equal((await read()).canal.tour.at, 1);
   await page.screenshot({ path: "cierre.png" });
+  // Beating Tito wins the schedule: that screen comes before the bag, and
+  // Tito's HUD counts the shots of the manga.
+  await page.evaluate((m) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = { id: 96, seed: 5, eps: ["pancho", "tito"], at: 1 };
+    s.active = m;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, finale());
+  await page.reload();
+  await page.waitForFunction(
+    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    null,
+    { timeout: 15000 },
+  );
+  // Canal 99 teaches nothing over the table once a show was won.
+  assert.ok(await page.locator("#coach").isHidden());
+  assert.match(
+    await page.locator("output").innerText(),
+    /MANGA 3\/3 · 1–1 · TIRO 3\/3/,
+  );
+  await touch("touchStart", vw / 2, vh * 0.74);
+  await touch("touchMove", vw * 0.72, vh * 0.62);
+  await touch("touchMove", vw * 0.9, vh * 0.5);
+  await touch("touchEnd");
+  await page.getByText("¡Ganaste el sábado!").waitFor({ timeout: 30000 });
+  assert.equal(await page.locator(".guia .done").count(), 2);
+  await tap("Abrir tu premio");
+  await page.getByText("¡Tu premio!").waitFor();
+  await tap("Saltar");
+  assert.equal((await read()).canal.prize.opened, true);
   // A prize decided but never opened waits in its bag, even after a reload.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));

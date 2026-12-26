@@ -657,6 +657,21 @@ function render() {
   if (drag && hand) gauge();
   if (target) guide();
 }
+// Canal 99 (fase 63): whose turn it is never shares a line with what a
+// power, a sponsor or Tito says; it sits where the corner logo was.
+function turno() {
+  const el = $("#turno"),
+    c = match?.canal;
+  el.hidden = !c;
+  if (!c) return;
+  const mine = !match.turn;
+  el.classList.toggle("mine", mine && c.winner == null);
+  el.textContent =
+    c.winner != null
+      ? "Fin del programa"
+      : (c.duel ? "Desempate · " : "") +
+        (mine ? "Tu turno" : "Turno de " + named(1));
+}
 function status() {
   if (match) {
     // One scoreboard: both counts, whose turn it is, and what is left.
@@ -678,42 +693,57 @@ function status() {
         " " +
         score(i) +
         "</span>";
+    turno();
+    if (!c) {
+      $("output").innerHTML =
+        side(0) + " · " + side(1) + "<br>EN LA MESA " + match.table.length;
+      piles();
+      return;
+    }
     // Canal 99 counts what decides the episode: shots left, the manga, or
-    // the tiebreak.
+    // the tiebreak. The score reads first; the rule in play sits apart.
+    const over = c.winner != null,
+      next = tv.turnOf(match),
+      g = over ? -1 : tv.girl(match),
+      rule = [
+        g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].note : "",
+        c.charge
+          ? "Carga ⚡ tú " + c.charge[0] + " · " + named(1) + " " + c.charge[1]
+          : "",
+        c.copies != null ? "Copias " + c.copies + "/3" : "",
+        c.bonus ? "Rebote ×2" : "",
+      ].filter(Boolean);
     $("output").innerHTML =
+      '<span class="marca">' +
       side(0) +
       " · " +
       side(1) +
-      "<br>" +
-      (!c
-        ? "EN LA MESA " + match.table.length
-        : c.duel
-          ? "DESEMPATE · UN TIRO CADA QUIEN"
-          : c.tied
-            ? "DESEMPATE " + tv.tally(match).tb.join("–")
-            : t
-              ? "MANGA " +
-                (t.manga + 1) +
-                "/3 · " +
-                t.mangas[0] +
-                "–" +
-                t.mangas[1]
+      '</span><br><span class="cuenta">' +
+      (c.duel
+        ? "DESEMPATE · UN TIRO CADA QUIEN"
+        : c.tied
+          ? "DESEMPATE " + tv.tally(match).tb.join("–")
+          : t
+            ? "MANGA " +
+              (t.manga + 1) +
+              "/3 · " +
+              t.mangas[0] +
+              "–" +
+              t.mangas[1] +
+              (over ? "" : " · TIRO " + tv.titoTurn(match) + "/" + tv.PER_MANGA)
+            : over
+              ? "FINAL"
               : "TIRO " +
-                tv.turnOf(match).n +
+                next.n +
                 "/" +
                 tv.SIDE +
-                (tv.turnOf(match).free ? " · EXTRA" : "") +
-                (c.copies != null ? " · COPIAS " + c.copies + "/3" : "") +
-                (tv.girl(match) >= 0
-                  ? "<br>" +
-                    tv.girls[tv.girl(match)].name.toUpperCase() +
-                    ": " +
-                    tv.girls[tv.girl(match)].note.toUpperCase()
-                  : "") +
-                (c.charge
-                  ? "<br>CARGA ⚡ " + c.charge[0] + " · " + c.charge[1]
-                  : "") +
-                (c.bonus ? " · REBOTE ×2" : ""));
+                (next.free
+                  ? " · EXTRA " + next.extra + "/" + (tv.RUN - 1)
+                  : "")) +
+      "</span>" +
+      (rule.length && !c.duel
+        ? '<br><span class="activa">' + rule.join(" · ") + "</span>"
+        : "");
     piles();
     return;
   }
@@ -842,21 +872,55 @@ const COACH = [
     done: (o) => o.side || o.turned,
   },
 ];
+// A lesson past the first one retires by itself after SHOWN throws it sat
+// over, learned or not (fase 63): in playtests the side-swipe tip still
+// covered the table several shows later. The "?" keeps every tip at hand.
+const SHOWN = 3;
+// Canal 99 is the campaign, not the classroom: once Calentar was played or
+// a show was won, it teaches nothing over the table.
+const schooled = () =>
+  !!match?.canal &&
+  (!!state.warmed ||
+    !!state.canal?.aired ||
+    !!state.canal?.wins ||
+    !!state.canal?.tour?.at);
 function learn(outcome) {
   const step = state.coach ?? 0;
-  if (step >= COACH.length || !COACH[step].done(outcome)) return;
+  if (step >= COACH.length || schooled()) return;
+  if (!COACH[step].done(outcome)) {
+    if (!step) return;
+    state.seen = (state.seen ?? 0) + 1;
+    if (state.seen < SHOWN) return save();
+  }
   state.coach = step + 1;
+  state.seen = 0;
   save();
   coach();
 }
 function coach() {
   const el = $("#coach"),
-    msg = COACH[state.coach ?? 0]?.msg;
+    msg = schooled() ? null : COACH[state.coach ?? 0]?.msg;
   // Lessons are for your own throws; a friend's turn on the same phone gets none.
   el.hidden =
     !msg || !panel.hidden || !!shot || !!drag || cpuTurn() || !!match?.duo;
   $("#read").hidden = !!drag;
   el.textContent = msg || "";
+}
+// The "?" on the air: the format and the show's rule, in the strip under
+// the nav, never over the pile. It closes with a throw or another tap.
+function tip(open = $("#tip").hidden) {
+  const el = $("#tip"),
+    c = match?.canal;
+  el.hidden = !open || !c;
+  $("#help").setAttribute("aria-expanded", String(!el.hidden));
+  if (el.hidden) return;
+  const ep = c.ep;
+  el.innerHTML =
+    "<span><b>Cómo se gana</b>" +
+    tv.format(ep) +
+    "</span><span><b>La regla</b>" +
+    tv.shows[ep].rule +
+    "</span>";
 }
 let lastShot = null;
 // Names what the shot did so the next one can be different on purpose.
@@ -998,6 +1062,7 @@ const WIND = 320;
 function launch(x, z, p, a, tilt) {
   if (shot || windup) return;
   $("#stack").hidden = $("#ad").hidden = true;
+  if (match?.canal) tip(false);
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
@@ -1182,6 +1247,7 @@ Promise.all([
     $("#home").onclick = menu;
     $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
     $("#ad").onclick = offerAd;
+    $("#help").onclick = () => tip();
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -1521,6 +1587,7 @@ function screen(title, body, actions) {
   $("#piles").hidden = true;
   $("#coach").hidden = true;
   $("#ask").hidden = true;
+  $("#flash").hidden = $("#tip").hidden = true;
   asking = false;
   panel.scrollTop = 0;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
@@ -1831,6 +1898,9 @@ function home() {
   if (location.hash === "#practica") location.hash = "";
   const how = installable();
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
+  $("#help").hidden = $("#turno").hidden = true;
+  $("main").classList.remove("onair");
+  tip(false);
   match = state.active;
   if (match) {
     board();
@@ -1936,7 +2006,10 @@ function modes() {
   ]);
   const notes = [
     t
-      ? "Sigues en: " + tv.showing(t).hour + " " + tv.showing(t).name
+      ? (state.canal.parked ? "A medio programa: " : "Sigues en: ") +
+        tv.showing(t).hour +
+        " " +
+        tv.showing(t).name
       : "Un canal que ayer no existía · su premio no sale en sobres",
     "Práctica: nadie se queda con nada",
     "Lo que volteas es tuyo. Lo que te voltean, no",
@@ -2522,6 +2595,9 @@ function board() {
   $("footer").hidden = !!match;
   // Canal 99 is seen through an old TV set; everything else is the street.
   $("#tv").hidden = !match?.canal;
+  $("main").classList.toggle("onair", !!match?.canal);
+  $("#help").hidden = $("#turno").hidden = !match?.canal;
+  tip(false);
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
@@ -2711,7 +2787,12 @@ function onAir(who, n, flown) {
     $("p").textContent = "Videoclub Rebobín: tiro rebobinado · repites";
     return;
   }
-  const next = tv.resolve(m, who, n),
+  const was = m.canal.tito && {
+      manga: m.canal.tito.manga,
+      mine: m.canal.tito.mangas[0],
+      duel: !!m.canal.duel,
+    },
+    next = tv.resolve(m, who, n),
     wait = 300 + 180 * flown + 900;
   status();
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
@@ -2770,6 +2851,16 @@ function onAir(who, n, flown) {
   save();
   // Tito: a manga nobody could turn around closes before its last shot.
   if (m.canal.early != null) $("p").textContent = closing(m).line;
+  // Tito: every manga that closes says so, big, before the next one.
+  const t = m.canal.tito;
+  if (t && t.manga !== was.manga)
+    flash(
+      t.mangas[0] > was.mine ? "¡Manga para ti!" : "Manga para Tito",
+      "Mangas " + t.mangas[0] + "–" + t.mangas[1],
+      wait + 500,
+    );
+  else if (t && m.canal.duel && !was.duel)
+    flash("Manga empatada", "Desempate · un tiro cada quien", wait + 500);
   airTimer = setTimeout(() => {
     airing = false;
     if (match !== m) return;
@@ -2923,6 +3014,15 @@ function offerVicky(m) {
     turnReady();
   };
 }
+// One big card over the table for a moment: a manga that closes.
+let flashTimer;
+function flash(title, note, ms) {
+  const el = $("#flash");
+  el.innerHTML = title + "<small>" + note + "</small>";
+  el.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => (el.hidden = true), ms);
+}
 function onAirNote(m) {
   const c = m.canal,
     t = c.tito;
@@ -2955,7 +3055,7 @@ const lentis = () =>
     .querySelectorAll(".lenti")
     .forEach((l) => (l.onclick = () => l.classList.toggle("flip")));
 function schedule(t) {
-  const eps = t?.eps ?? tv.TOUR,
+  const eps = t.eps,
     at = t ? t.at : -1;
   return (
     '<ol class="guia">' +
@@ -2982,6 +3082,16 @@ function canal() {
   const c = tv.canalOf(state);
   // A prize decided but never opened is still waiting in its bag.
   if (c.prize && !c.prize.opened) return prize();
+  // A show left for later picks up where it stood.
+  if (c.parked && c.tour) {
+    state.active = match = c.parked;
+    c.parked = null;
+    save();
+    board();
+    $("p").textContent = "De vuelta en " + tv.shows[match.canal.ep].name;
+    return;
+  }
+  c.parked = null;
   tvGuide();
 }
 function tvGuide() {
@@ -2990,12 +3100,18 @@ function tvGuide() {
     save();
     return farewell();
   }
-  const t = tv.canalOf(state).tour;
+  const c = tv.canalOf(state),
+    t = c.tour,
+    // Before tuning in, the guide already shows the five shows you will get:
+    // the draw happens here and Sintonizar keeps it.
+    had = c.next,
+    soon = t ? null : { eps: tv.preview(c), at: -1 };
+  if (had !== c.next) save();
   screen(
     "Canal 99",
     '<small class="sabado">TeleTazos ★ Sábado 1999</small>' +
       lenti(null, "spin") +
-      schedule(t) +
+      schedule(t ?? soon) +
       "<small>" +
       (!t
         ? "Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres."
@@ -3008,7 +3124,7 @@ function tvGuide() {
         t ? "Seguir viendo" : "Sintonizar",
         () => {
           if (!tv.canalOf(state).tour) {
-            tv.tune(state, Math.floor(Math.random() * 2 ** 31));
+            tv.tune(state);
             save();
           }
           nextUp();
@@ -3036,6 +3152,8 @@ function bumper() {
       "”</small>" +
       '<div class="regla"><b>La regla</b><small>' +
       show.rule +
+      '</small><b class="como">Cómo se gana</b><small>' +
+      tv.format(state.canal.tour.eps[state.canal.tour.at]) +
       "</small></div>",
     [["¡A jugar!", onAirStart, "gold"]],
   );
@@ -3056,7 +3174,9 @@ function onAirStart() {
 function closing(m) {
   const c = m.canal,
     mine = c.early === 0,
-    host = tv.shows[c.ep].host;
+    // Teams win and lose as a team: never Lola or Mugre alone.
+    host = tv.team(c.ep),
+    many = !!tv.shows[c.ep].team;
   if (c.tito) {
     const [a, b] = c.tito.mangas;
     return c.winner == null
@@ -3079,17 +3199,24 @@ function closing(m) {
   return mine
     ? {
         title: "¡Ya es tuyo!",
-        line: "¡Ya es tuyo! A " + host + " ya no le alcanzan los tazos",
+        line:
+          "¡Ya es tuyo! A " +
+          host +
+          (many ? " ya no les" : " ya no le") +
+          " alcanzan los tazos",
       }
     : {
         title: "¡Ya no te alcanzan!",
-        line: "¡Ya no te alcanzan! " + host + " ya ganó",
+        line:
+          "¡Ya no te alcanzan! " + host + (many ? " ya ganaron" : " ya ganó"),
       };
 }
 // The end of a show, already settled in the save.
 function aired(m, outcome, quit = false) {
   const c = m.canal,
     show = tv.shows[c.ep],
+    // The other side by its team name: Las Chicas, Mugre y Pelusa.
+    host = tv.team(c.ep),
     won = outcome === "next" || outcome === "prize",
     // The score as it stood; a tiebreak is told apart, never added in.
     {
@@ -3098,8 +3225,7 @@ function aired(m, outcome, quit = false) {
       mangas,
     } = tv.tally(m),
     early = !quit && c.early != null && c.winner != null,
-    said =
-      (mangas ? "Mangas · " : "") + "Tú " + a + " · " + show.host + " " + b,
+    said = (mangas ? "Mangas · " : "") + "Tú " + a + " · " + host + " " + b,
     score =
       '<div class="marcador" role="img" aria-label="' +
       said +
@@ -3107,7 +3233,7 @@ function aired(m, outcome, quit = false) {
       '"><span>Tú<b>' +
       a +
       "</b></span><i>–</i><span>" +
-      show.host +
+      host +
       "<b>" +
       b +
       "</b></span>" +
@@ -3120,17 +3246,34 @@ function aired(m, outcome, quit = false) {
       (early && !mangas
         ? "<small>" +
           (won
-            ? "A " + show.host + " ya no le alcanzaban los tazos de la mesa."
+            ? "A " +
+              host +
+              (show.team ? " ya no les" : " ya no le") +
+              " alcanzaban los tazos de la mesa."
             : "Ya no te alcanzaban los tazos de la mesa.") +
           "</small>"
         : ""),
     quote =
       '<small class="quote">' +
-      show.host +
+      host +
       ": “" +
       tv.say(m, won ? "lose" : "win") +
       "”</small>";
-  if (outcome === "prize") return prize();
+  // Beating Tito wins the whole schedule: that is said first, with the
+  // guide all ticked, and only then comes the bag (fase 63).
+  if (outcome === "prize") {
+    const eps = tv.canalOf(state).prize?.eps;
+    screen(
+      "¡Ganaste el sábado!",
+      '<small class="sabado">Programación completa · Canal 99</small>' +
+        score +
+        quote +
+        (eps ? schedule({ eps, at: eps.length }) : "") +
+        "<small>Ganaste los cinco programas. Tu premio: un tazo lenticular que no sale en sobres.</small>",
+      [["Abrir tu premio", prize, "gold"]],
+    );
+    return;
+  }
   if (outcome === "next") {
     screen(
       early ? closing(m).title : "¡Ganaste!",
@@ -3412,30 +3555,51 @@ function menu() {
     ],
   ]);
 }
-// Canal 99: leaving a show is losing it; the schedule itself is kept.
+// Canal 99: giving up a show is losing it. Leaving it for later is not
+// (fase 63): the show waits, exactly as it stood, in state.canal.parked,
+// apart from state.active so another mode can be played meanwhile without
+// throwing it away. Canal 99 picks it up again.
 function pause() {
-  screen("Pausa", "<small>" + tv.showing(state.canal.tour).rule + "</small>", [
+  const show = tv.showing(state.canal.tour);
+  screen(
+    "Pausa",
+    '<div class="regla"><b>Cómo se gana</b><small>' +
+      tv.format(match.canal.ep) +
+      '</small></div><div class="regla"><b>La regla</b><small>' +
+      show.rule +
+      "</small></div>",
     [
-      "Continuar",
-      () => {
-        panel.hidden = true;
-        turnReady();
-      },
-      "gold",
+      [
+        "Continuar",
+        () => {
+          panel.hidden = true;
+          turnReady();
+        },
+        "gold",
+      ],
+      [
+        "Salir y seguir después",
+        () => {
+          tv.canalOf(state).parked = match;
+          state.active = match = null;
+          save();
+          home();
+        },
+      ],
+      [
+        tv.retry(state.canal.tour)
+          ? "Rendirse · gastas la revancha"
+          : "Rendirse · se corta la señal",
+        () => {
+          const m = match;
+          state.active = match = null;
+          const outcome = tv.lose(state);
+          save();
+          aired(m, outcome, true);
+        },
+      ],
     ],
-    [
-      tv.retry(state.canal.tour)
-        ? "Rendirse · gastas la revancha"
-        : "Rendirse · se corta la señal",
-      () => {
-        const m = match;
-        state.active = match = null;
-        const outcome = tv.lose(state);
-        save();
-        aired(m, outcome, true);
-      },
-    ],
-  ]);
+  );
 }
 function propose() {
   if (!match || match.turn || shot) return;

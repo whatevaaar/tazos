@@ -30,13 +30,14 @@ export function spent(m) {
 }
 // Turns a side still has, not counting a free shot it is on.
 export const left = (m, i) => SIDE - spent(m)[i];
-// Which turn of SIDE the side to throw is on, and whether this shot is a
-// free one earned by a flip.
+// Which turn of SIDE the side to throw is on, whether this shot is a free
+// one earned by a flip, and which of the RUN - 1 free ones it is.
 export function turnOf(m) {
   const free = !!m.canal.free;
   return {
     n: Math.min(SIDE, spent(m)[m.turn] + (free ? 0 : 1)),
     free,
+    extra: free ? Math.min(RUN - 1, m.canal.run ?? 1) : 0,
   };
 }
 // Lenticular on the table: how far take B has slid over take A, in LENS
@@ -61,7 +62,6 @@ export const GROUPS = [
   ["pancho", "mugre", "chicas"],
   ["mandibula", "rocco", "profesor", "gallo"],
 ];
-export const TOUR = ["pancho", "tito"];
 // Styles are tuned on the real physics (`npm run balance`, «Canal 99»): a
 // player who aims at the lip but is unsure of force and tilt wins about half
 // of each episode, a bit more in the morning block, a bit less against Tito.
@@ -95,6 +95,7 @@ export const shows = {
     hour: "07:30",
     name: "Mugre y Pelusa",
     host: "Mugre",
+    team: "Mugre y Pelusa",
     // They share the score and take turns, even when the side repeats.
     hosts: ["Mugre", "Pelusa"],
     quote: "¡Era mi turno, animal!",
@@ -117,6 +118,7 @@ export const shows = {
     hour: "08:00",
     name: "Chicas del Apocalipsis",
     host: "Lola",
+    team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
     rule: "Cada dos rondas cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
     discs: 7,
@@ -259,10 +261,12 @@ export const stream = (box) => () => draw(box);
 export const canalOf = (s) =>
   (s.canal ??= { tours: 0, wins: 0, found: [], tour: null, prize: null });
 
-// A new schedule. The seed fixes every pile and every volado in it.
-export function tune(s, seed) {
-  const c = canalOf(s),
-    box = { s: seed | 0 },
+// The five shows a seed puts on the air, without tuning in: the guide shows
+// them before you press Sintonizar. Only 12 schedules can open an account
+// (Pancho first) and 18 come after, so two in a row were often the same
+// (fase 63): a draw that repeats the last schedule draws again.
+export function lineup(c, seed) {
+  const box = { s: seed | 0 },
     // The very first schedule opens with Pancho, the friendliest show.
     keep = c.tours === 0 ? "pancho" : null,
     two = (group) => {
@@ -274,18 +278,59 @@ export function tune(s, seed) {
       }
       return out;
     },
-    eps = GROUPS.flatMap(two).sort((a, b) =>
-      shows[a].hour.localeCompare(shows[b].hour),
-    );
+    once = () =>
+      [...GROUPS.flatMap(two), "tito"].sort((a, b) =>
+        shows[a].hour.localeCompare(shows[b].hour),
+      );
+  let eps = once();
+  for (let k = 0; k < 8 && eps.join() === c.last?.join(); k++) eps = once();
+  return eps;
+}
+// The seed the guide is showing, drawn when you open the channel and kept
+// until you tune in, so the guide and the schedule you get are the same.
+export function preview(c, r = Math.random) {
+  c.next ??= Math.floor(r() * 2 ** 31);
+  return lineup(c, c.next);
+}
+// A new schedule. The seed fixes every pile and every volado in it.
+// Without a guide draw (a direct call) the seed is drawn here.
+export function tune(
+  s,
+  seed = canalOf(s).next ?? Math.floor(Math.random() * 2 ** 31),
+) {
+  const c = canalOf(s),
+    eps = lineup(c, seed);
   c.tours++;
+  c.last = eps;
+  delete c.next;
   c.tour = {
     id: c.tours,
     seed: seed | 0,
-    eps: [...eps, "tito"],
+    eps,
     at: 0,
   };
   return c.tour;
 }
+// A show's side in words: the team on team shows, otherwise the host.
+export const team = (ep) => shows[ep].team ?? shows[ep].host;
+// How every show is won, for the cortinilla: the format, not the twist.
+export function format(ep) {
+  if (ep === "tito")
+    return (
+      "Gana dos mangas y se acaba. Cada manga: " +
+      PER_MANGA +
+      " tiros por lado, uno y uno, sin repetir."
+    );
+  return (
+    SIDE +
+    " tiros por lado. Si volteas, repites, hasta " +
+    RUN +
+    " seguidos. Gana quien voltee más."
+  );
+}
+// Tito's HUD: which shot of the manga the side to throw is on.
+export const titoTurn = (m) =>
+  Math.min(PER_MANGA, m.canal.tito.shots[m.turn] + 1);
 export const showing = (t) => shows[t.eps[t.at]];
 // Borrowed tazos: nothing on this table belongs to anyone.
 export function pile(seed, n) {
@@ -685,9 +730,13 @@ export function host(m) {
   const show = shows[m.canal.ep],
     zapping = m.canal.tito?.manga === 1 && !m.canal.duel;
   return {
+    // Once it is over the side is the team: the girl who would rule next
+    // never threw in this show.
     name:
-      show.hosts?.[m.canal.mp] ??
-      (m.canal.ep === "chicas" ? girls[girl(m)].name : show.host),
+      m.canal.winner != null
+        ? team(m.canal.ep)
+        : (show.hosts?.[m.canal.mp] ??
+          (m.canal.ep === "chicas" ? girls[girl(m)].name : show.host)),
     launcher: { id: show.id, k: 0 },
     ...(zapping ? shows.pancho.style : show.style),
   };
@@ -846,7 +895,10 @@ export function rewindAd(m) {
 
 // After a won episode: the next show, or null once Tito is beaten.
 export function advance(s) {
-  const t = canalOf(s).tour;
+  const c = canalOf(s),
+    t = c.tour;
+  // Shows won, ever: Canal 99 stops teaching the throw after the first.
+  c.aired = (c.aired ?? 0) + 1;
   t.at++;
   return t.at < t.eps.length ? showing(t) : null;
 }
@@ -903,7 +955,7 @@ export function award(s, now, r = Math.random) {
   if (!c.found.includes(id)) c.found.push(id);
   c.wins++;
   memento(s, now);
-  c.prize = { tour: t.id, uid: d.uid, opened: false };
+  c.prize = { tour: t.id, uid: d.uid, opened: false, eps: t.eps };
   c.tour = null;
   return c.prize;
 }
