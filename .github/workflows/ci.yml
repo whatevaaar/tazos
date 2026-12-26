@@ -25,6 +25,7 @@ jobs:
       - name: Verify masks and collect generator coverage
         run: |
           python -m pip install --only-binary :all: --require-hashes -r tools/requirements-masks-ci.txt
+          grep -m1 "model name" /proc/cpuinfo
           python -m coverage run tools/masks.py --check --preview --export
           python -m coverage xml
       - uses: actions/upload-artifact@v4
