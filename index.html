@@ -3004,6 +3004,89 @@
           animation: none;
         }
       }
+      /* Album controls stay above the scrolling page of punched slots. */
+      .album-tools { flex: none; color: var(--paper); }
+      .album-tools .totals { margin: 0 0 9px; font: 600 16px "Barlow Condensed", sans-serif; }
+      .album-tools .tabs button { min-height: 44px; font-size: 16px; }
+      .album-tools button[aria-pressed=true] {
+        background: var(--sun);
+        box-shadow: 2px 3px var(--chili);
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+        margin-top: 9px;
+      }
+      .filters select {
+        width: 100%;
+        min-height: 44px;
+        font: 600 clamp(14px, 4vw, 17px) "Barlow Condensed", sans-serif;
+        background: #112e2c;
+        color: var(--paper);
+        border: 1px solid #fff4d566;
+        border-radius: 8px;
+        padding-left: 4px;
+      }
+      .meter { display: flex; align-items: center; gap: 9px; margin: 5px 0; }
+      .meter progress { flex: 1; height: 9px; accent-color: var(--sun); }
+      #grid.album {
+        flex: 1;
+        gap: 10px;
+        padding: 5px 6px 12px 2px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #grid.album > small { grid-column: 1 / -1; align-self: center; }
+      #grid.album button {
+        position: relative;
+        border-radius: 13px;
+        padding: 14px 3px 9px;
+        background: radial-gradient(ellipse at 50% 25%, #fffef0, var(--paper) 76%);
+      }
+      #grid.album .token { margin: 0 0 3px; font-size: clamp(14px, 4vw, 19px); }
+      #grid.album .face, #grid.album .socket {
+        display: grid;
+        place-items: center;
+        width: min(29vw, 15vh, 144px);
+        aspect-ratio: 1;
+        margin: 5px auto 10px;
+        border-radius: 50%;
+      }
+      #grid.album .face { box-shadow: 0 0 0 2px var(--ink), 2px 5px var(--ink), 2px 9px 7px #25110355; }
+      #grid.album .finish { font: 800 14px "Barlow Condensed", sans-serif; color: #703719; }
+      .album .new-copy, .album .count {
+        position: absolute;
+        top: 3px;
+        z-index: 1;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 1px 6px;
+        border-radius: 6px;
+      }
+      .album .new-copy {
+        left: -3px;
+        rotate: -7deg;
+        background: #b6221c;
+        color: white;
+        text-transform: uppercase;
+      }
+      #grid.album .missing {
+        background: repeating-linear-gradient(35deg,#ffffff06 0 1px,transparent 1px 4px), #534d40;
+        border: 2px dashed #d9c8a077;
+        color: #eddfbf;
+        opacity: 1;
+        box-shadow: none;
+      }
+      #grid.album .socket {
+        background: #25241f;
+        color: #b6ab92;
+        font: 24px Anton, sans-serif;
+        box-shadow: inset 2px 6px 10px #000b, 0 2px #fff3;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #grid.album button:enabled:active .face { transform: rotate(-6deg) scale(.94); }
+      }
+
     </style>
     <canvas></canvas>
     <div id="tv" hidden>
