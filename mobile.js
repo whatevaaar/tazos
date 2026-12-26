@@ -778,6 +778,7 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
+  await page.locator("#ad .sponsor-art").evaluate((img) => img.decode());
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.canal.ad, kept);
@@ -812,10 +813,11 @@ try {
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await page.getByText(/^Cargar ⚡/).tap();
+  await page.locator("#stack .bolt").waitFor();
+  await page.getByRole("button", { name: /^Cargar/ }).tap();
   assert.equal((await read()).active.canal.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
-  assert.match(await page.locator("output").innerText(), /TÚ 0 ⚡1\/2/);
+  assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
   assert.equal(await page.locator("#read").innerText(), "");
   assert.ok(
@@ -1211,6 +1213,37 @@ try {
     await page.locator("#home").tap();
     await page.getByText(/^Rendirse/).tap();
     await page.waitForTimeout(400);
+    // Fase 71: the revancha is a new review. Its cortinilla lists the new
+    // mangas 1 and 2 (Fin de transmisión stays), the match carries them and
+    // a reload mid-revancha keeps them.
+    const rerun = plan({ ...review, again: review.at });
+    assert.notDeepEqual(rerun.slice(0, 2), rules.slice(0, 2));
+    assert.equal(rerun[2], rules[2]);
+    await tap("Revancha");
+    await page.getByText("¡Que empiece el show!").waitFor();
+    assert.deepEqual(
+      await page
+        .locator(".repaso li span")
+        .evaluateAll((li) => li.map((e) => e.firstChild.textContent)),
+      rerun.map((r) => repaso[r].name),
+    );
+    await tap("¡Que empiece el show!");
+    await page.waitForSelector("#flash.manga:not([hidden])");
+    assert.match(
+      await page.locator("#flash").innerText(),
+      new RegExp(repaso[rerun[0]].name, "i"),
+    );
+    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    await page.reload();
+    await page.waitForFunction(
+      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      null,
+      { timeout: 15000 },
+    );
+    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    await page.locator("#home").tap();
+    await page.getByText(/^Rendirse/).tap();
+    await page.waitForTimeout(400);
   }
   // Beating Tito wins the schedule: that screen comes before the bag, and
   // Tito's HUD counts the shots of the manga.
@@ -1247,6 +1280,8 @@ try {
   // Fase 69: the end of the show, with its lights.
   assert.ok(await page.locator("section.envivo").isVisible());
   assert.equal(await page.locator(".guia .done").count(), 2);
+  assert.equal(await page.locator(".guia .done em").count(), 0);
+  assert.equal(await page.locator(".guia .now").count(), 0);
   assert.match(await page.locator("section").innerText(), /uno de ellos/);
   // Fase 67: the slot does not outlive the schedule, and it says so.
   assert.match(

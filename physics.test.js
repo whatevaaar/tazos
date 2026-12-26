@@ -639,7 +639,7 @@ test("sin volteo, la lectura dice qué cambiar", () => {
   // Gallo: the charge a shot carried, gone off or wasted.
   assert.match(
     describe({ t: 0.75, p: 0.7, touched: false, charge: "perdida" }),
-    /no tocó la torre · carga ⚡ perdida$/,
+    /no tocó la torre · carga perdida$/,
   );
 });
 
@@ -1274,19 +1274,105 @@ test("Canal 99: el repaso de Tito sale de la semilla y de los programas que juga
     assert.ok(lineup.includes(p[0]) && lineup.includes(p[1]), lineup + " " + p);
     assert.ok(p.slice(0, 2).every((ep) => tv.repaso[ep] && ep !== "profesor"));
   }
-  // The episode carries it, and a revancha replays the same three rules.
+  // The episode carries it; a revancha carries its own (fase 71).
   const t = saturday(41, eps),
     m = tv.episode(t);
   assert.deepEqual(m.canal.tito.plan, tv.plan(t));
   assert.deepEqual(
     tv.episode({ ...t, again: t.at }).canal.tito.plan,
-    tv.plan(t),
+    tv.plan({ ...t, again: t.at }),
   );
   assert.equal(tv.rule(m), m.canal.tito.plan[0]);
   m.canal.tito.manga = 2;
   assert.equal(tv.rule(m), tv.FIN);
   // Other shows keep their own rule.
   assert.equal(tv.rule(onAir("rocco")), "rocco");
+});
+
+// Fase 71: losing to Tito and taking the revancha draws a new review.
+test("Canal 99: la revancha de Tito sortea un repaso nuevo", () => {
+  const eps = ["pancho", "chicas", "rocco", "gallo", "tito"];
+  const seen = new Set();
+  for (let seed = 1; seed < 300; seed++) {
+    const t = saturday(seed, eps),
+      first = tv.plan(t),
+      rerun = tv.plan({ ...t, again: t.at });
+    // Both blocks aired two shows of the review: the revancha plays the
+    // other one in each, and Fin de transmisión still closes.
+    assert.notEqual(rerun[0], first[0]);
+    assert.notEqual(rerun[1], first[1]);
+    assert.ok(["pancho", "chicas"].includes(rerun[0]), rerun.join());
+    assert.ok(["rocco", "gallo"].includes(rerun[1]), rerun.join());
+    assert.equal(rerun[2], tv.FIN);
+    // Seeded: the same revancha every time.
+    assert.deepEqual(tv.plan({ ...t, again: t.at }), rerun);
+    // A revancha spent on an earlier show does not change Tito's.
+    assert.deepEqual(tv.plan({ ...t, again: 1 }), first);
+    seen.add(rerun.join());
+  }
+  assert.equal(seen.size, 4);
+  // With Profesor on the air his block has one show for the review: the
+  // revancha repeats it; the morning still changes.
+  for (let seed = 1; seed < 100; seed++) {
+    const t = saturday(seed, ["mugre", "chicas", "profesor", "gallo", "tito"]),
+      rerun = tv.plan({ ...t, again: t.at });
+    assert.equal(rerun[1], "gallo");
+    assert.notEqual(rerun[0], tv.plan(t)[0]);
+  }
+  // Every real schedule: new mangas when the pool allows, never Profesor
+  // nor a show that did not air, Fin de transmisión last.
+  for (let seed = 1; seed < 400; seed++) {
+    const lineup = tv.lineup({ tours: seed % 3 }, seed),
+      t = saturday(seed, lineup),
+      first = tv.plan(t),
+      rerun = tv.plan({ ...t, again: t.at });
+    tv.GROUPS.forEach((group, i) => {
+      const pool = group.filter((ep) => tv.repaso[ep] && lineup.includes(ep));
+      assert.ok(pool.includes(rerun[i]), lineup + " " + rerun);
+      if (pool.length > 1) assert.notEqual(rerun[i], first[i]);
+    });
+    assert.equal(rerun[2], tv.FIN);
+  }
+  // A Tito alone draws from the whole block and still avoids the first.
+  const alone = { id: 1, seed: 9, eps: ["tito"], at: 0 },
+    p = tv.plan(alone),
+    q = tv.plan({ ...alone, again: 0 });
+  assert.notEqual(q[0], p[0]);
+  assert.notEqual(q[1], p[1]);
+  assert.notEqual(q[1], "profesor");
+  // The revancha's match carries it, and it survives a save round trip:
+  // a reload mid-revancha never draws again.
+  const t = { ...saturday(41, eps), again: 4 },
+    m = tv.episode(t),
+    s = JSON.parse(
+      JSON.stringify({ canal: { tour: t, parked: null }, active: m }),
+    );
+  assert.deepEqual(m.canal.tito.plan, tv.plan(t));
+  assert.equal(tv.upgrade(s), false);
+  assert.deepEqual(s.active.canal.tito.plan, tv.plan(t));
+  assert.equal(tv.rule(s.active), tv.plan(t)[0]);
+});
+
+test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", () => {
+  const eps = ["mugre", "chicas", "mandibula", "rocco", "tito"],
+    t = { ...saturday(77, eps), again: 4 },
+    first = tv.plan({ ...t, again: undefined }),
+    // As fase 69 saved it: the revancha replayed the first review.
+    m = tv.episode(t);
+  m.canal.tito.plan = first.slice();
+  Object.assign(m.canal.tito, { manga: 1, pts: [1, 0], mangas: [1, 0] });
+  const s = JSON.parse(
+    JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
+  );
+  // Nothing to migrate: the match in progress keeps its rules.
+  assert.equal(tv.upgrade(s), false);
+  assert.deepEqual(s.canal.parked.canal.tito.plan, first);
+  assert.equal(tv.rule(s.canal.parked), first[1]);
+  // A revancha saved before fase 69 (no review at all) gets the new one.
+  delete s.canal.parked.canal.tito.plan;
+  assert.equal(tv.upgrade(s), true);
+  assert.deepEqual(s.canal.parked.canal.tito.plan, tv.plan(t));
+  assert.notDeepEqual(tv.plan(t).slice(0, 2), first.slice(0, 2));
 });
 
 test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
@@ -1375,7 +1461,7 @@ test("Canal 99: en el repaso, las Chicas se pasan el poder y Gallo carga todos l
   assert.deepEqual(girls, [0, 0, 2, 2, 0, 0]);
   assert.equal(tv.host(m).name, "Tito");
   assert.equal(tv.gravity(onAir("tito")), 1);
-  // Gallo: no button; every shot, yours and his, goes out charged ⚡1.
+  // Gallo: no button; every shot, yours and his, goes out charged1.
   const g = find(["chicas", "gallo"]);
   g.canal.tito.manga = 1;
   for (const who of [0, 1]) {
@@ -2010,7 +2096,7 @@ test("Canal 99: Gallo explica por qué no se puede cargar y no carga en espejo",
   m.turn = 0;
   assert.equal(tv.chargeBlock(m), null);
   m.canal.charge = [tv.CHARGE, 0];
-  assert.match(tv.chargeBlock(m), /al máximo ⚡ 2\/2/);
+  assert.match(tv.chargeBlock(m), /al máximo 2\/2/);
   m.canal.charge = [0, 0];
   m.canal.shots = [tv.SIDE - 1, 0];
   assert.match(tv.chargeBlock(m), /no te queda un tiro para soltar/);

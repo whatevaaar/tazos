@@ -812,17 +812,12 @@
         position: relative;
       }
       #grid .selected:before {
-        content: "✓";
-        border-radius: 50%;
-        width: 20px;
-        background: #ffd34d;
-        color: #132520;
-        font:
-          bold 15px/20px "Barlow Condensed",
-          sans-serif;
+        content: "";
         position: absolute;
-        top: 3px;
-        right: 3px;
+        inset: 2px;
+        border: 2px solid var(--ink);
+        border-radius: inherit;
+        pointer-events: none;
         z-index: 2;
       }
       .actions {
@@ -2777,6 +2772,33 @@
           opacity: 0;
         }
       }
+      .ink-icon, .sponsor-art {
+        width: 1.15em;
+        height: 1.15em;
+        vertical-align: -0.2em;
+        object-fit: contain;
+        margin-right: 0.18em;
+        pointer-events: none;
+      }
+      .sponsor-art {
+        width: 1.65em;
+        height: 1.65em;
+        vertical-align: middle;
+      }
+      #ad.on span {
+        text-transform: uppercase;
+      }
+      #ad.on span::before, .guia .now em::before {
+        content: "";
+        display: inline-block;
+        width: 0.55em;
+        height: 0.55em;
+        margin: 0 0.25em;
+        border-radius: 50%;
+        background: #ff284f;
+        box-shadow: 0 0 0 1px #07091d;
+        vertical-align: 0.08em;
+      }
       #ad.on {
         opacity: 1;
         background: #ffd34d;
@@ -3567,6 +3589,19 @@
           sans-serif;
         letter-spacing: 2px;
         text-transform: uppercase;
+      }
+      #fx.vhs, #fx.rayo {
+        grid-auto-flow: column;
+        justify-content: center;
+        gap: 0.15em;
+      }
+      #fx.vhs::before {
+        content: "";
+        width: 1.2em;
+        height: 0.8em;
+        background: currentColor;
+        clip-path: polygon(0 50%,50% 0,50% 50%,100% 0,100% 100%,50% 50%,50% 100%);
+        filter: drop-shadow(2px 0 #05d9e8);
       }
       #fx.vhs {
         color: #f4f4f4;
