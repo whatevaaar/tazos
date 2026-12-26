@@ -212,7 +212,9 @@ import {
   setSound,
   applause,
   hiss,
+  sting,
 } from "./effects.js";
+import { tema } from "./cortinillas.js";
 import { createHaptics } from "./haptics.js";
 import { webDriver } from "./haptic-drivers.js";
 import {
@@ -2247,7 +2249,11 @@ function screen(title, body, actions) {
   $("#flash").hidden = true;
   asking = offering = false;
   panel.scrollTop = 0;
-  panel.classList.remove("envivo");
+  // A cortinilla's dress (fase 70, and Tito's envivo) never carries over
+  // to the next screen.
+  panel.className = "";
+  panel.style.removeProperty("--piso");
+  $("#corte").hidden = true;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
   if ($("#grid") || $(".hero-win") || $(".ritual")) {
@@ -4336,6 +4342,48 @@ function bumper() {
     [["¡A jugar!", onAirStart, "gold"]],
   );
   lentis();
+  dress(ep);
+}
+// Fase 70: each show dresses its cortinilla (cortinillas.js and the
+// `section.c-<ep>` looks in index.html): its floor behind the set, the
+// title word by word for its lettering, its motif, the channel's frame, a
+// sting and one haptic. The text is the same. A show without a theme (Tito,
+// for now) keeps the plain cortinilla.
+function dress(ep) {
+  const t = tema(ep),
+    h = panel.querySelector("h1");
+  if (!t) return;
+  panel.className = "cortinilla c-" + ep;
+  if (floors[ep])
+    panel.style.setProperty("--piso", "url(" + floors[ep].src + ")");
+  h.innerHTML = h.textContent
+    .split(" ")
+    .map((w) => "<span>" + w + "</span>")
+    .join(" ");
+  panel.insertAdjacentHTML(
+    "afterbegin",
+    '<div class="tele" aria-hidden="true"><i class="motivo"></i><i class="motivo2"></i><span class="live">En vivo</span><span class="bug">99</span></div>',
+  );
+  sting(t.sting);
+  feel(t.feel, { ui: true });
+}
+// The show's own cut from its cortinilla to the table: over everything for
+// under half a second, and it never takes a touch.
+let corteTimer;
+function corte(ep) {
+  const t = tema(ep),
+    el = $("#corte");
+  clearTimeout(corteTimer);
+  el.hidden = true;
+  // The cortinilla underneath is gone; so is its dress.
+  panel.className = "";
+  panel.style.removeProperty("--piso");
+  if (!t) return;
+  el.className = "c-" + ep;
+  if (floors[ep]) el.style.setProperty("--piso", "url(" + floors[ep].src + ")");
+  void el.offsetWidth;
+  el.hidden = false;
+  corteTimer = setTimeout(() => (el.hidden = true), t.corte);
 }
 // Fase 69: Tito's cortinilla is a live show. The host of the channel
 // presents the best of your Saturday: the studio lights up, the audience
@@ -4392,6 +4440,7 @@ function onAirStart() {
   state.active = match = tv.episode(state.canal.tour);
   save();
   board();
+  corte(match.canal.ep);
   if (match.canal.tito) announce(match);
   $("p").textContent = match.canal.tito
     ? onAirNote(match)

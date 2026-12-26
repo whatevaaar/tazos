@@ -36,6 +36,9 @@ Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
   `flip` (solo al ocurrir entre tiros, nunca al recargar). Los golpes del
   lanzador metálico de Tito ya salen como `impact-metal` por su tipo físico.
   El público y la victoria suenan, pero no agregan pulsos. Sin patrones nuevos.
+- Fase 70: cada cortinilla de programa emite un solo pulso de menú
+  (`ui: true`) al abrirse, con un patrón existente distinto por programa
+  (`cortinillas.js`); el corte a la mesa no vibra. Sin patrones nuevos.
 - Resultados diferidos conservan la supresión del replay. El ajuste de menús
   controla selección/inspección, no las recompensas físicas o el combate.
   El driver web recibe pulsos cortos (duración aproximada, sin amplitud).
