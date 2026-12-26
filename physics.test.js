@@ -1375,6 +1375,105 @@ test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", 
   assert.notDeepEqual(tv.plan(t).slice(0, 2), first.slice(0, 2));
 });
 
+// Fase 73: the revancha (Tito's above all) is a new match: its own pile and
+// its own host draws, from a seed of its own, fixed and kept in the match.
+test("Canal 99: la revancha trae pila y azar del anfitrión nuevos", () => {
+  const eps = ["pancho", "chicas", "rocco", "gallo", "tito"],
+    head = (m, n = 12) => Array.from({ length: n }, () => tv.draw(m.canal.box));
+  let pileDiff = 0;
+  for (let seed = 1; seed < 200; seed++) {
+    const t = saturday(seed, eps),
+      first = tv.episode(t),
+      rerun = tv.episode({ ...t, again: t.at });
+    // The first try is exactly what it always was (pre-fase-73 formula).
+    const old = (t.seed + 7919 * (t.at + 1)) | 0;
+    assert.equal(first.canal.seed, old);
+    assert.equal(tv.seedOf(t), old);
+    assert.deepEqual(first.table, tv.dress("tito", old, first.canal.tito.plan[0]));
+    assert.deepEqual(first.canal.box, { s: (old ^ 0x5bd1e995) + 0x6d2b79f5 | 0 });
+    // The revancha: another seed, another host stream, same size of pile.
+    assert.notEqual(rerun.canal.seed, first.canal.seed);
+    assert.notDeepEqual(head(rerun), head(first));
+    assert.equal(rerun.table.length, first.table.length);
+    if (JSON.stringify(rerun.table.map((d) => [d.id, d.k])) !==
+      JSON.stringify(first.table.map((d) => [d.id, d.k]))) pileDiff++;
+    // Same schedule, same revancha: pile, plan and stream.
+    const twice = tv.episode({ ...t, again: t.at });
+    assert.deepEqual(twice.table, rerun.table);
+    assert.deepEqual(twice.canal.tito.plan, rerun.canal.tito.plan);
+    assert.deepEqual(head(twice), head(tv.episode({ ...t, again: t.at })));
+    // A revancha spent on an earlier show leaves Tito's first try alone.
+    assert.deepEqual(tv.episode({ ...t, again: 1 }).table, first.table);
+    assert.equal(tv.episode({ ...t, again: 1 }).canal.seed, old);
+    // Tito: same difficulty, only the dice change.
+    assert.equal(rerun.turn, 0);
+    assert.equal(tv.host(rerun).aim, tv.host(first).aim);
+    assert.deepEqual(tv.host(rerun).launcher, tv.host(first).launcher);
+  }
+  assert.equal(pileDiff, 199, "cada revancha trae otra pila");
+  // Every show shares the path: Pancho's revancha is new too.
+  const p = { id: 1, seed: 5, eps: ["pancho", "mugre", "tito"], at: 0 };
+  assert.notDeepEqual(
+    tv.episode({ ...p, again: 0 }).table,
+    tv.episode(p).table,
+  );
+  // A refill (a new manga, a tiebreak) rebuilds the revancha's pile, not
+  // the first try's.
+  const t = { ...saturday(41, eps), again: 4 },
+    m = tv.episode(t);
+  assert.deepEqual(tv.refill(m), m.table);
+});
+
+test("Canal 99: recargar a media revancha no vuelve a sortear", () => {
+  const eps = ["mugre", "chicas", "mandibula", "rocco", "tito"],
+    t = { ...saturday(58, eps), again: 4 },
+    m = tv.episode(t);
+  // Halfway: a few host draws spent, manga 2 on the table.
+  for (let k = 0; k < 5; k++) tv.draw(m.canal.box);
+  Object.assign(m.canal.tito, { manga: 1, pts: [0, 1], mangas: [1, 0] });
+  for (const where of ["active", "parked"]) {
+    const s = JSON.parse(
+        JSON.stringify({
+          canal: { tour: t, parked: where === "parked" ? m : null },
+          active: where === "active" ? m : null,
+        }),
+      ),
+      back = s[where] ?? s.canal.parked;
+    assert.equal(tv.upgrade(s), false);
+    assert.equal(back.canal.seed, m.canal.seed);
+    assert.deepEqual(back.canal.box, m.canal.box);
+    assert.deepEqual(tv.refill(back), tv.refill(m));
+    assert.equal(tv.draw(back.canal.box), tv.draw({ ...m.canal.box }));
+  }
+});
+
+test("Canal 99: una revancha guardada en las fases 69–72 sigue con su pila", () => {
+  const eps = ["pancho", "mugre", "rocco", "gallo", "tito"],
+    t = { ...saturday(90, eps), again: 4 },
+    // As fases 69–72 saved it: the first try's seed and stream.
+    old = (t.seed + 7919 * (t.at + 1)) | 0,
+    m = tv.episode(t);
+  m.canal.seed = old;
+  m.canal.box = { s: 12345 };
+  m.table = tv.dress("tito", old, m.canal.tito.plan[0]);
+  Object.assign(m.canal.tito, { manga: 1, pts: [1, 1], mangas: [0, 1] });
+  const s = JSON.parse(
+    JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
+  );
+  // Nothing to migrate and nothing breaks: the match finishes on its own
+  // seed; only a new revancha gets the new one.
+  assert.equal(tv.upgrade(s), false);
+  const back = s.canal.parked;
+  assert.equal(back.canal.seed, old);
+  assert.deepEqual(tv.refill(back), tv.dress("tito", old, tv.rule(back)));
+  assert.equal(typeof tv.draw(back.canal.box), "number");
+  // Older still (fase 69 without a plan): it gets one and keeps its seed.
+  delete back.canal.tito.plan;
+  assert.equal(tv.upgrade(s), true);
+  assert.equal(back.canal.seed, old);
+  assert.equal(tv.refill(back).length, back.table.length);
+});
+
 test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
   const find = (want) => {
     for (let seed = 1; ; seed++) {
@@ -1589,8 +1688,9 @@ test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta 
   const t = tv.tune(s, 3);
   assert.equal(t.id, 1);
   assert.equal(tv.showing(t).name, "Súper Pancho");
-  // The revancha: the same pile, and you open it even if the rival won
-  // the volado. Only that show; the next ones toss again.
+  // The revancha: a new pile (fase 73: not a rerun of the one that beat
+  // you), and you open it even if the rival won the volado. Only that show;
+  // the next ones toss again.
   t.seed = Array.from({ length: 50 }, (_, i) => i).find(
     (seed) => tv.episode({ ...t, seed }).turn === 1,
   );
@@ -1598,7 +1698,8 @@ test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta 
   assert.equal(tv.lose(s), "rematch");
   assert.equal(s.canal.tour, t);
   const again = tv.episode(t);
-  assert.deepEqual(again.table, lost.table);
+  assert.notDeepEqual(again.table, lost.table);
+  assert.deepEqual(tv.episode(t).table, again.table);
   assert.equal(again.turn, 0);
   assert.equal(again.first, 0);
   t.at = 1;
