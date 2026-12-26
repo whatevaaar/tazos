@@ -7,7 +7,7 @@
 - Repositorio: https://github.com/whatevaaar/tazos
 - Producción: https://tazos-sooty.vercel.app/
 - Últimos PR integrados:
-  - #100 (dos Lolas: la chica de la gravedad se llama Itzel), #101 (diálogo del Profesor), #99 (maestrías, logros y ediciones), #98 (prettier sobre game.js) y #97 (la tarjeta de Canal 99 del inicio dice una vez qué programa retomas).
+  - #104 (vuelve la espera de 24 h del sobre gratis), #100 (dos Lolas: la chica de la gravedad se llama Itzel), #101 (diálogo del Profesor), #99 (maestrías, logros y ediciones), #98 (prettier sobre game.js) y #97 (la tarjeta de Canal 99 del inicio dice una vez qué programa retomas).
   - https://github.com/whatevaaar/tazos/pull/96 (fase 68: UI limpia en campaña, un dato, un lugar; menú ☰ en el encabezado y diálogos en tercio inferior). Ver «UI limpia (fase 68)» en §6.
   - #95 (álbum/colección): el álbum abre en «Mis tazos», agrupa copias por personaje, filtra por familia y acabado (`albumSlots` / `albumFinish` en `collection.js`), ordena, distingue tazos en relieve de huecos de cartón numerados, recuerda filtros y posición y señala las copias nuevas. Los exclusivos de Canal 99 tienen su propio filtro de acabado.
   - #94 (inicio animado): el inicio destaca tu lanzador (nombre, acabado, «Cambiar lanzador»), anima metal y sobre (con movimiento opcional), lleva una tarjeta de acceso directo a Canal 99 que retoma la programación o el programa a medias, y un dock con Álbum (barra de colección) y Sobre.
@@ -101,7 +101,7 @@ Las rarezas existen internamente. Preferimos que se descubran orgánicamente, si
 
 El Yeti holográfico debe ser excepcionalmente raro.
 
-Hay sobres gratuitos de tres tazos cada 24 horas. El cooldown está desactivado deliberadamente durante las pruebas.
+Hay sobres gratuitos de tres tazos cada 24 horas. `?prueba` en la URL se salta la espera para pruebas y playtesting.
 
 Por ahora no queremos niveles, experiencia, monedas ni progresión artificial.
 
@@ -226,7 +226,7 @@ La última entrega reunió 12 commits mediante PRs apilados y un único merge a 
 
 La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
 
-Hay 140 pruebas automatizadas (lógica, físicas, acabados, hápticos y maestrías), además del recorrido de Playwright, el harness de balance (`npm run balance`) y la simulación de campañas (`npm run campaign`).
+Hay 150 pruebas automatizadas (lógica, físicas, acabados, hápticos, maestrías y sobres), además del recorrido de Playwright, el harness de balance (`npm run balance`) y la simulación de campañas (`npm run campaign`).
 
 ### Canal 99 · TeleTazos (fases 54–69)
 
@@ -341,6 +341,13 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
   - Arte: ninguna imagen de `assets/canal99` (tazo y lenticular de las Chicas, escenario y piso `chicas`, conmemorativo) tiene el nombre escrito: solo «Chicas del Apocalipsis». No queda pendiente de arte.
   - Prueba nueva: ninguna chica se llama como un rival de la calle o un anfitrión ni comparte su inicial, y la de la calle sigue siendo Lola. Las pruebas de las Chicas dicen Itzel. Balance igual que main.
   - Verificado jugando en Playwright a 390×844 (y 390×700 y 320×720 para la etiqueta y el marcador): cortinilla («Itzel: “¡Por el poder…”» y la regla), etiqueta con Itzel, tiro de Itzel con su bocadillo, desempate y resultado.
+
+- Vuelve la espera de 24 h del sobre gratis (decisión del dueño: «ya es momento de reintroducir el timer»). Historia: la espera real llegó en la fase 11 (57ce40d, con `?prueba` para saltarla) y el PR #44 (746a3ec, 2026-12-24, «Sobres sin espera durante pruebas») la apagó para todos con `PLAYTEST = true` en `game.js`, pensado para ponerse en `false` al lanzar. Nunca se apagó: desde entonces todos abrían sobres sin límite. La razón (probar sin esperar) sigue, pero ya la cubre `?prueba`, que no cambia.
+  - Duración: **un sobre de tres tazos cada 24 h** (§4, README y fase 11). No se acumulan: tras varios días sin abrir espera uno. La economía nueva no lo toca: los premios de Canal 99 nunca salen en sobres, y los sobres de logros (#99, `mastery.packs`) son aparte, no gastan el del día ni lo esperan.
+  - Reglas (`collection.js`): `pack` solo entrega si `packWait` es 0 y entonces guarda `last` (hora de apertura). El sobre se confirma y se guarda al abrirse, antes de rasgarlo, así que recargar no lo devuelve; un intento rechazado no mueve `last`. Si el reloj del teléfono retrocede (`last` en el futuro), `packClock` lleva `last` a ahora: la espera nunca pasa de 24 h y nadie queda bloqueado hasta que el reloj alcance. Un `last` dañado (no numérico) cuenta como sobre disponible. Antes de abrir se relee `last` del guardado, por si otra pestaña ya abrió el del día. Adelantar el reloj sí da el sobre antes (no hay servidor); al regresarlo, espera un día.
+  - Migración: `state.timer = 1` marca los guardados con espera. Un guardado sin `timer` (del playtest) llega con `last = null`, o sea con su sobre listo al actualizar, aunque hubiera abierto uno hace un minuto. Sin cambiar `version`.
+  - UI, un dato, un lugar: en el inicio el botón del dock dice «Sobre · ¡Gratis!» con borde y brillo dorado (igual que antes) y en espera «Sobre · en 5 h 12 min», con el sobre atenuado y el tiempo legible (`aria-label` «Siguiente sobre en 5 h 12 min»). El álbum tiene su propio botón junto a «Menú principal»: «Abrir sobre» en dorado o «Sobre en 5 h 12 min» en gris. La cuenta se actualiza sola cada 15 s y, al cumplirse, el botón se vuelve el sobre sin recargar (`countdown` en `game.js`). Redondea hacia arriba: «24 h», «23 h 59 min», «1 min», nunca «0 min» (`waitLabel`).
+  - Pruebas: `packs.test.js` (disponible, en espera, cumplido, reloj hacia atrás, guardado dañado, `?prueba`, migración, recarga, sobres de logros y el texto). `mobile.js` agrega un recorrido sin `?prueba` con reloj falso: sobre listo, abrirlo, recargar con el sobre sellado, «en 24 h» en el inicio y el álbum, «en 5 h 12 min», la cuenta que se vuelve sobre, reloj un año atrás y un guardado del playtest. Balance igual que main.
 
 - Tito jefe final (fase 69). Diagnóstico aprobado por el dueño: Tito era «un programa más con tres mangas»; el aprendiz le ganaba ~69% al primer intento (de los más altos) y en el playtest final anotó 1 punto en 18 tiros. Tres cambios, sin tocar el punto 4 («cambiar de canal» si vas ganando), que quedó fuera de alcance.
   - **El repaso de tu sábado.** Tito, el anfitrión del canal, presenta «lo mejor del sábado»: la manga 1 juega la regla de uno de los dos programas de la mañana que te tocaron, la manga 2 la de uno de los dos del segundo bloque y la 3 siempre es Fin de transmisión. `tv.plan(t)` lo sortea con la semilla de la programación (las cuatro combinaciones salen parejas en 4000 sorteos) y `tv.episode` lo guarda en `canal.tito.plan`; la revancha repite el mismo repaso. `tv.rule(m)` da la regla en la mesa (la del programa, o la de la manga en Tito) y la usan `dress`/`refill`, `spots`, `walled`, `touch`, `arm`, `girl`, `nextGirl`, `reach` y `host`. Adaptaciones al formato de manga (3 tiros por lado, uno y uno, pila que se rellena, mejor de 3):

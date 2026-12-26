@@ -2266,6 +2266,9 @@ function screen(title, body, actions) {
 import {
   repository,
   pack,
+  packClock,
+  packWait,
+  waitLabel,
   names,
   materials,
   families,
@@ -2716,7 +2719,7 @@ function home() {
       ["Álbum", owned().size + "/" + names.length, () => collection()],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", openPack, "ready"],
+        : ["Sobre", "¡Gratis!", () => openPack(), "ready"],
     ];
   dock.className = "dock";
   for (const [name, note, fn, cls] of spots) {
@@ -2731,6 +2734,12 @@ function home() {
     b.onclick = fn;
     dock.append(b);
   }
+  const free = dock.lastElementChild;
+  countdown(free, (left) => {
+    free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
+    free.className = left ? "later" : "ready";
+    free.onclick = left ? () => {} : () => openPack();
+  });
   const achievements = document.createElement("button"),
     p = progress(state);
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
@@ -2873,21 +2882,44 @@ function steps() {
     [["Listo", home, "gold"]],
   );
 }
-// Playtest: packs without the 24 h wait for everyone. Set to false at launch;
-// ?prueba keeps skipping the wait after that.
-const PLAYTEST = true;
-const testing = PLAYTEST || new URLSearchParams(location.search).has("prueba");
+// One free pack every 24 h. ?prueba skips the wait (tests and playtests).
+const testing = new URLSearchParams(location.search).has("prueba");
+// "5 h 12 min" until the next free pack, or "" when one is waiting.
 function wait() {
-  const left = (state.last ?? -Infinity) + 86400000 - Date.now();
-  if (testing || left <= 0) return "";
-  const total = Math.ceil(left / 60000),
-    h = Math.floor(total / 60),
-    m = total % 60;
-  return h ? h + " h " + m + " min" : m + " min";
+  if (testing) return "";
+  if (packClock(state, Date.now())) save();
+  return waitLabel(packWait(state, Date.now()));
+}
+// The free pack's button, wherever it is, sets itself from the wait now and
+// keeps counting down: when the day is up it becomes the pack, no reload.
+let packTick;
+function countdown(b, show) {
+  const set = () => {
+    const left = wait();
+    show(left);
+    b.setAttribute(
+      "aria-label",
+      left ? "Siguiente sobre en " + left : "Sobre gratis",
+    );
+    return left;
+  };
+  clearInterval(packTick);
+  if (set())
+    packTick = setInterval(() => {
+      if (!b.isConnected || !set()) clearInterval(packTick);
+    }, 15000);
+}
+// Another tab may have opened today's pack since this one loaded.
+function lastPack() {
+  try {
+    const saved = store?.read().last;
+    if (saved != null && saved > (state.last ?? -Infinity)) state.last = saved;
+  } catch {}
 }
 let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
 function openPack(bonus = false) {
+  if (bonus !== true) lastPack();
   const have = owned(),
     pieces =
       bonus === true
@@ -3169,8 +3201,17 @@ function collection(scroll = 0) {
       <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
       ${have.length}/${slots.length}</div>
     </div><div id="grid" class="album"></div>`,
-    [["Menú principal", home]],
+    [
+      ["Sobre", () => {}],
+      ["Menú principal", home],
+    ],
   );
+  const free = $(".actions button");
+  countdown(free, (left) => {
+    free.textContent = left ? "Sobre en " + left : "Abrir sobre";
+    free.className = left ? "later" : "gold";
+    free.onclick = left ? () => {} : () => openPack();
+  });
   function change(key, value) {
     album[key] = Number(value);
     collection();
