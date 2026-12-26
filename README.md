@@ -43,12 +43,12 @@ El juego incluye el atlas generado en `masks.js`. Compilar y jugar no requiere P
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r tools/requirements-masks.txt
-npm run masks -- --preview revision.png
+npm run masks -- --preview
 npm run build
 ```
 
-En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Puedes indicar una copia local con `--model ruta/u2netp.onnx`. Lee los recortes de `art.txt` y `atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que el resultado coincide byte a byte en el mismo entorno usa `npm run masks -- --check`.
+En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Para trabajar sin conexión, coloca el modelo verificado en `~/.cache/tazos/u2netp.onnx`. Lee los recortes de `art.txt` y `atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que el resultado coincide byte a byte en el mismo entorno usa `npm run masks -- --check`.
 
-En la vista de revisión, el azul marca el área que recibe el acabado. La detección combina saliencia, segmentación por color y una estimación de la zona del nombre. Revisa en particular alas, tentáculos y letras que salgan de la franja inferior.
+En la vista de revisión `revision.png`, el azul marca el área que recibe el acabado. La detección combina saliencia, segmentación por color y una estimación de la zona del nombre. Revisa en particular alas, tentáculos y letras que salgan de la franja inferior.
 
-Para corregir una máscara, usa `npm run masks -- --export borradores` con un directorio nuevo. Retoca solo el PNG de 320 × 320 que lo necesite. Blanco conserva la impresión, negro expone el material y gris mezcla ambos. Guarda la corrección en `assets/masks/<id>.png` y regenera. El generador respeta las correcciones y nunca sobrescribe los originales.
+Para corregir una máscara, usa `npm run masks -- --export` sin que exista todavía la carpeta `borradores/`. Retoca solo el PNG de 320 × 320 que lo necesite. Blanco conserva la impresión, negro expone el material y gris mezcla ambos. Guarda la corrección en `assets/masks/<id>.png` y regenera. El generador respeta las correcciones y nunca sobrescribe los originales.

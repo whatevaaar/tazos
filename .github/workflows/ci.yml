@@ -18,7 +18,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run balance
-      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info physics.test.js
+      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info physics.test.js finishes.test.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify masks and collect generator coverage
+        run: |
+          python -m pip install -r tools/requirements-masks.txt coverage==7.10.7
+          python -m coverage run tools/masks.py --check --preview --export
+          python -m coverage xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

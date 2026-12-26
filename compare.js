@@ -4,7 +4,7 @@ import { CY } from "./camera.js";
 import { PACKED, names } from "./collection.js";
 
 // Open Tazos.html#acabados. Use real game materials and the same projection.
-export function compare(artwork, reverse) {
+export function compare(artwork, reverse, render = discs) {
   const root = document.createElement("div");
   root.style.cssText =
     "position:fixed;inset:0;z-index:99999;background:#172331;color:#fff7dc;overflow:auto;font:18px sans-serif;text-align:center;touch-action:pan-y";
@@ -80,7 +80,7 @@ export function compare(artwork, reverse) {
     ctx.font = "bold 15px sans-serif";
     ctx.fillStyle = "#fff7dc";
     if (
-      !discs(ctx, items, w, h, unit, w / (2 * unit), 0, 0, artwork, reverse)
+      !render(ctx, items, w, h, unit, w / (2 * unit), 0, 0, artwork, reverse)
     ) {
       ctx.fillText("Esta vista requiere WebGL 2", w / 2, 50);
       return;

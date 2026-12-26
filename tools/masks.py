@@ -84,32 +84,34 @@ def refine(image, saliency):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--model", type=Path, default=Path.home() / ".cache/tazos/u2netp.onnx"
-    )
-    parser.add_argument("--preview", type=Path)
+    parser.add_argument("--preview", action="store_true", help="Write revision.png")
     parser.add_argument("--check", action="store_true")
     parser.add_argument(
-        "--export", type=Path, help="New directory for editable 320 px PNG masks"
+        "--export",
+        action="store_true",
+        help="Create borradores/ with editable PNG masks",
     )
     args = parser.parse_args()
+    model = Path.home() / ".cache/tazos/u2netp.onnx"
+    export = ROOT / "borradores"
+    preview_path = ROOT / "revision.png"
     if args.export:
-        args.export.mkdir(parents=True, exist_ok=False)
-    if not args.model.exists():
+        export.mkdir(exist_ok=False)
+    if args.preview and preview_path.is_symlink():
+        raise ValueError("Refusing to replace a symlink")
+    if not model.exists():
         with urllib.request.urlopen(URL, timeout=60) as response:
             data = response.read()
         if hashlib.sha256(data).hexdigest() != SHA:
             raise ValueError("Unexpected model download")
-        args.model.parent.mkdir(exist_ok=True, parents=True)
-        args.model.write_bytes(data)
-    if hashlib.sha256(args.model.read_bytes()).hexdigest() != SHA:
+        model.parent.mkdir(exist_ok=True, parents=True)
+        model.write_bytes(data)
+    if hashlib.sha256(model.read_bytes()).hexdigest() != SHA:
         raise ValueError("Unexpected U2NetP weights")
     cv.setNumThreads(1)
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
-    net = ort.InferenceSession(
-        str(args.model), opts, providers=["CPUExecutionProvider"]
-    )
+    net = ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
     images = list(sources())
     rows = (len(images) + COLS - 1) // COLS
     atlas = np.zeros((SIZE * rows, SIZE * COLS), np.uint8)
@@ -125,7 +127,7 @@ def main():
         else:
             mask = refine(image, segment(net, image))
         if args.export:
-            path = args.export / f"{i}.png"
+            path = export / f"{i}.png"
             if not cv.imwrite(str(path), np.rint(mask * 255).astype(np.uint8)):
                 raise IOError(path)
         y, x = i // COLS * SIZE, i % COLS * SIZE
@@ -147,8 +149,8 @@ def main():
             0.5,
             (255, 255, 255),
         )
-    if args.preview and not cv.imwrite(str(args.preview), preview):
-        raise IOError(args.preview)
+    if args.preview and not cv.imwrite(str(preview_path), preview):
+        raise IOError(preview_path)
     ok, encoded = cv.imencode(".webp", atlas, [cv.IMWRITE_WEBP_QUALITY, 80])
     if not ok:
         raise ValueError("WebP encoding failed")

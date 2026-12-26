@@ -8,3 +8,6 @@ lcov.info
 
 .venv/
 __pycache__/
+/borradores/
+.coverage
+/coverage.xml
