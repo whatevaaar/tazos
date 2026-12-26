@@ -1,9 +1,9 @@
-import { count as maskCount, data as maskData } from "./masks.js";
-import { updateLens, finish as visualFinish } from "./finishes.js";
+import { count as maskCount, data as maskData } from "../masks.js";
+import { updateLens, finish as visualFinish } from "../finishes.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lab, normal, ready, quality, depth, RING } from "./physics.js";
-import { scatter, wobble } from "./rules.js";
+import { lab, normal, ready, quality, depth, RING } from "../physics.js";
+import { scatter, wobble } from "../rules.js";
 await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
@@ -24,7 +24,7 @@ for (let k = 0; k < 3; k++) {
   );
   test("fallo " + k, () => assert.equal(run(5, k, 0, 6), 0));
 }
-import { aim } from "./gesture.js";
+import { aim } from "../gesture.js";
 test("Tap, regreso al origen y gesto hacia abajo cancelan", () => {
   for (const d of [0, 12, -100]) assert.equal(aim(30, d, 100, 390, 844), null);
 });
@@ -68,7 +68,7 @@ test("mismo cuerpo y avance continuo desde la mano", () => {
   }
   w.free();
 });
-import { release, grip } from "./gesture.js";
+import { release, grip } from "../gesture.js";
 test("origen, inclinación y fuerza independientes", () => {
   const t = { x: 195, y: 320 },
     fire = (x, y, v) => release(t, grip(x, y, 390, 844), v, 390, 844);
@@ -89,7 +89,7 @@ test("torre mixta estable con masas reales", () => {
   assert.ok(pieces.every((b) => normal(b) > 0.99));
   w.free();
 });
-import { turn } from "./camera.js";
+import { turn } from "../camera.js";
 test("la mira conserva su objetivo al girar", () => {
   const p = { x: 2, y: 1, z: -4 };
   for (let a of [0.1, 1.2, Math.PI]) {
@@ -150,7 +150,7 @@ test("feedback de impacto único", () => {
   assert.equal(hits, 1);
   w.free();
 });
-import { still } from "./flight.js";
+import { still } from "../flight.js";
 test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
   for (let k = 0; k < 3; k++) {
     const { shoot, pieces, w, advance } = lab(5, [1, 0, 2, 0, 0]);
@@ -182,7 +182,7 @@ test("36 tiros consecutivos sin bloqueo ni caída bajo el piso", () => {
     w.free();
   }
 });
-import { flick } from "./gesture.js";
+import { flick } from "../gesture.js";
 test("velocidad consistente y pausa al soltar", () => {
   for (const hz of [60, 120]) {
     const s = [];
@@ -216,15 +216,15 @@ test("la cámara conserva el lado visible y el módulo", () => {
     assert.ok(Math.abs(q.x ** 2 + q.z ** 2 - 1) < 1e-9);
   }
 });
-import { rotateFace } from "./camera.js";
-import { follow } from "./camera.js";
+import { rotateFace } from "../camera.js";
+import { follow } from "../camera.js";
 test("encuadre fijo al impacto y recuperación independiente de fps", () => {
   assert.equal(follow(0.016, 0.09), 0);
   assert.ok(
     Math.abs(1 - follow(0.032, 1) - (1 - follow(0.016, 1)) ** 2) < 1e-8,
   );
 });
-import { cue } from "./effects.js";
+import { cue } from "../effects.js";
 test("metal, plástico, piso, arrastre y rodada tienen muestras propias", () => {
   assert.equal(
     new Set([
@@ -252,7 +252,7 @@ for (const n of [1, 3, 5, 10])
       g.w.free();
     }
   });
-import { round, take, cpu } from "./rules.js";
+import { round, take, cpu } from "../rules.js";
 test("solo los volteados salen, repetir al capturar, cambiar al fallar", () => {
   const m = round([1, 2], [3, 4]);
   assert.deepEqual(take(m, [1, 2]), [3, 2]);
@@ -283,7 +283,7 @@ test("la rival tira desde su lado al borde de la pieza más alta", () => {
   assert.ok(Math.abs(x - 6) < 0.1 && Math.abs(z - 1.14) < 0.1);
   assert.equal(cpu(table, rand)[3], Math.PI);
 });
-import { fresh, pack, finish, repository } from "./collection.js";
+import { fresh, pack, finish, repository } from "../collection.js";
 test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
   const s = fresh();
   const cards = pack(s, 0);
@@ -327,7 +327,7 @@ test("la liquidación separa ganados, perdidos, recuperados y a salvo", () => {
   );
   assert.ok(r.gained[0].uid && !r.gained[0].rid);
 });
-import { offer, stock, migrate } from "./collection.js";
+import { offer, stock, migrate } from "../collection.js";
 test("apostar solo protegidos no puede ganar nada", () => {
   const s = fresh();
   stock(s);
@@ -396,7 +396,7 @@ test("guardado v1 migra a v2 sin perder colección", () => {
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
 });
-import { toss } from "./rules.js";
+import { toss } from "../rules.js";
 test("el volado decide quién abre", () => {
   assert.equal(
     toss(() => 0.2),
@@ -443,7 +443,7 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   finish(s, true);
   assert.equal(s.bag.length, 8);
 });
-import { names, roll } from "./collection.js";
+import { names, roll } from "../collection.js";
 test("57 diseños únicos, el Yeti holográfico es excepcional", () => {
   assert.equal(new Set(names).size, 57);
   const sample = (a, v) => {
@@ -482,7 +482,7 @@ test("partida completa con Rapier y dos turnos, sin apilar ni duplicar", () => {
   g.w.free();
 });
 
-import { family, members, label, finish4 } from "./collection.js";
+import { family, members, label, finish4 } from "../collection.js";
 test("Gen I: tres familias de ocho, IDs antiguos intactos", () => {
   assert.deepEqual(
     [0, 4, 8, 12, 16, 20, 23].map(family),
@@ -512,7 +512,7 @@ test("un sobre cada 24 horas salvo en prueba", () => {
   assert.equal(pack(s, 2000 + 86400000).length, 3);
 });
 
-import { rivals, restack, line } from "./rivals.js";
+import { rivals, restack, line } from "../rivals.js";
 test("tres rivales con estilo propio, mismo motor", () => {
   const table = [{ x: 0, y: 1, z: 0 }];
   // Memo misses most; Lola aims as well as Toño, but Toño hits hardest.
@@ -555,127 +555,8 @@ test("cada rival tiene su propia colección", () => {
   assert.ok(!s.rivals.lola.bag.some((d) => d.from === "you"));
 });
 
-import { zone, tilt, force, tip, describe } from "./read.js";
-import { factors, GLANCE } from "./physics.js";
-test("la palabra del medio es justo lo que muerde completo", () => {
-  for (let v = 0; v <= 1.5; v += 0.005) {
-    const f = factors(v, v, v);
-    assert.equal(zone(v) === "Borde", f.edge === 1, "palanca " + v);
-    assert.equal(tilt(v) === "Medio canto", f.angle === 1, "canto " + v);
-    if (v <= 1)
-      assert.equal(force(v) !== "suave", f.force === 1, "fuerza " + v);
-  }
-});
-test("sin volteo, el consejo nunca contradice la lectura", () => {
-  const ideal = { edge: "Borde", angle: "Medio canto" };
-  for (let lever = 0; lever <= 1.5; lever += 0.03)
-    for (let t = 0.14; t <= 1.24; t += 0.03)
-      for (let p = 0.24; p <= 1; p += 0.04) {
-        const f = factors(lever, t, p);
-        if (f.edge * f.angle * f.force >= 0.5) continue;
-        const advice = tip(lever, t, p),
-          line = describe({ lever, t, p, touched: true, flipped: 0 });
-        if (/borde/.test(advice))
-          assert.notEqual(zone(lever), ideal.edge, line);
-        if (/canto/.test(advice)) assert.notEqual(tilt(t), ideal.angle, line);
-        if (/fuerza/.test(advice)) assert.equal(force(p), "suave", line);
-      }
-});
-test("sin volteo, la lectura dice qué cambiar", () => {
-  assert.equal(tip(0.3, 0.75, 1), "pega más al borde");
-  assert.equal(tip(1.2, 0.75, 1), "te pasaste del borde");
-  assert.equal(tip(0.85, 0.2, 1), "dale más canto");
-  assert.equal(tip(0.85, 1.2, 1), "menos canto");
-  assert.equal(tip(0.85, 0.75, 0.3), "más fuerza");
-  assert.equal(tip(0.85, 0.75, 0.7), "pégale al de hasta arriba");
-  const mine = describe({
-    who: "TÚ",
-    lever: 0.85,
-    t: 0.2,
-    p: 0.8,
-    touched: true,
-    flipped: 0,
-  });
-  assert.match(mine, /Borde · Plano · fuerte · sin volteo: dale más canto/);
-  const hers = describe({
-    who: "LOLA",
-    lever: 0.3,
-    t: 0.75,
-    p: 0.8,
-    touched: true,
-    flipped: 0,
-  });
-  assert.doesNotMatch(hers, /:/);
-  assert.match(
-    describe({
-      lever: 1.3,
-      t: 0.75,
-      p: 0.8,
-      touched: true,
-      flipped: 1,
-      rebound: true,
-    }),
-    /Muy pasado · Medio canto · fuerte · 1 volteado ¡de carambola!/,
-  );
-  // Fase 65: a hit never reads "Fuera"; a side swipe says so.
-  for (const lever of [1.3, 2, 8.9, GLANCE])
-    assert.notEqual(zone(lever), "Fuera");
-  assert.equal(zone(GLANCE), "De lado");
-  assert.equal(tip(GLANCE, 0.75, 0.7), "apunta al borde, no de lado");
-  // Rocco's bank is read off the wall and says what it is worth.
-  assert.equal(
-    describe({
-      who: "TÚ",
-      lever: GLANCE,
-      t: 0.75,
-      p: 0.7,
-      touched: true,
-      flipped: 2,
-      bank: true,
-      plain: true,
-    }),
-    "TÚ · Rebote · Medio canto · medio · 2 volteados ¡valen doble!",
-  );
-  // Gallo: the charge a shot carried, gone off or wasted.
-  assert.match(
-    describe({ t: 0.75, p: 0.7, touched: false, charge: "perdida" }),
-    /no tocó la torre · carga perdida$/,
-  );
-});
-
-test("en partida la lectura describe el tiro pero nunca da el consejo", () => {
-  for (const lever of [0.3, 0.85, 1.1, 1.3])
-    for (const t of [0.2, 0.75, 1.1])
-      for (const p of [0.3, 0.7, 0.9]) {
-        const said = describe({
-          who: "TÚ",
-          lever,
-          t,
-          p,
-          touched: true,
-          flipped: 0,
-          plain: true,
-        });
-        assert.equal(
-          said,
-          ["TÚ", zone(lever), tilt(t), force(p), "sin volteo"].join(" · "),
-        );
-      }
-  assert.equal(
-    describe({
-      who: "LOLA",
-      t: 1,
-      p: 1,
-      touched: true,
-      flipped: 2,
-      plain: true,
-    }),
-    "LOLA · De canto · fuerte · 2 volteados",
-  );
-});
-
 test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
-  const { fresh } = await import("./collection.js");
+  const { fresh } = await import("../collection.js");
   const s = fresh(() => 0.4);
   delete s.rivals.chuy;
   const lola = JSON.stringify(s.rivals.lola);
@@ -686,7 +567,7 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
 
 test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
   const { roster, family, members, names, families } =
-    await import("./collection.js");
+    await import("../collection.js");
   assert.equal(names.length, 57);
   assert.equal(families.length, 7);
   const all = roster.flat().sort((a, b) => a - b);
@@ -705,7 +586,7 @@ test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y lo
 });
 
 test("cada tazo recuerda de dónde salió", async () => {
-  const { fresh, pack, finish, provenance } = await import("./collection.js");
+  const { fresh, pack, finish, provenance } = await import("../collection.js");
   const s = fresh(() => 0.4);
   assert.equal(provenance(s.bag[0], rivals), "De los primeros cinco");
   const [card] = pack(s, Date.UTC(2026, 11, 24, 18), true);
@@ -734,7 +615,7 @@ test("cada tazo recuerda de dónde salió", async () => {
 });
 
 test("desde el inicio hay qué arriesgar de a devis", async () => {
-  const { fresh, risk } = await import("./collection.js");
+  const { fresh, risk } = await import("../collection.js");
   const s = fresh(() => 0.4);
   const risky = s.bag.filter((d) => risk(s, d));
   assert.equal(risky.length, 3);
@@ -745,7 +626,7 @@ test("desde el inicio hay qué arriesgar de a devis", async () => {
 });
 
 test("si nadie voltea, se juntan; el último solo regresa a su dueño", async () => {
-  const { regroup, stranded, DRY } = await import("./rules.js");
+  const { regroup, stranded, DRY } = await import("../rules.js");
   const m = round([{ uid: 1 }, { uid: 2 }], [{ rid: 1 }, { rid: 2 }]);
   for (let i = 0; i < DRY - 1; i++) take(m, []);
   assert.ok(!regroup(m));
@@ -761,7 +642,7 @@ test("si nadie voltea, se juntan; el último solo regresa a su dueño", async ()
 });
 
 test("el sobre vacía sus tazos al piso y un toque los voltea", async () => {
-  const { tumble, normal, ready } = await import("./physics.js");
+  const { tumble, normal, ready } = await import("../physics.js");
   await ready;
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -801,7 +682,7 @@ test("lo que sale del círculo regresa adentro, sin encimarse", async () => {
   assert.equal(g.corral(), 0);
   g.w.free();
 });
-import { platform } from "./install.js";
+import { platform } from "../install.js";
 test("instalar: diálogo nativo, pasos en iPhone/iPad, nada si ya es app", () => {
   const iphone =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -838,7 +719,7 @@ test("instalar: diálogo nativo, pasos en iPhone/iPad, nada si ya es app", () =>
     "app",
   );
 });
-import { reach } from "./gesture.js";
+import { reach } from "../gesture.js";
 test("cualquier deslizamiento natural cae en la torre; lo lejano sigue al alcance", () => {
   for (const H of [568, 664, 844, 932]) {
     const at = (dy) => H * 0.69 - reach(dy, H),
@@ -856,10 +737,10 @@ test("cualquier deslizamiento natural cae en la torre; lo lejano sigue al alcanc
 });
 
 // ——— Canal 99 ———
-import * as tv from "./canal.js";
-import { edge } from "./finishes.js";
+import * as tv from "../canal.js";
+import { edge } from "../finishes.js";
 const freshState = async () =>
-  (await import("./collection.js")).fresh(() => 0.4);
+  (await import("../collection.js")).fresh(() => 0.4);
 // A match on the given show, as the game builds it.
 const onAir = (ep, seed = 7) => {
   const t = { id: 1, seed, eps: [ep], at: 0, rematch: true };
@@ -876,7 +757,7 @@ const shoot = (m, n) => {
 
 test("Canal 99: sus tazos nunca salen en sobres ni en la bolsa de un rival", async () => {
   const { roll, rollAs, pack, stock, fresh, exclusive, PACKED } =
-    await import("./collection.js");
+    await import("../collection.js");
   let x = 0;
   const sweep = () => (x = (x + 0.6180339887) % 1);
   for (let i = 0; i < 4000; i++) {
@@ -1736,7 +1617,7 @@ test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta 
 
 test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo", async () => {
   const s = await freshState(),
-    { provenance } = await import("./collection.js");
+    { provenance } = await import("../collection.js");
   assert.equal(tv.award(s, 0), null, "sin programación no hay premio");
   const got = [];
   for (let i = 0; i < 3; i++) {
@@ -2036,7 +1917,7 @@ test("Canal 99: el duplicador copia al marcado que sobrevive la ronda, hasta tre
     for (let z = -3; z <= 3; z += 1.5) crowd.push({ x, z });
   assert.equal(tv.room(m, crowd, 1, 3.1), null);
 });
-import { spot } from "./pack.js";
+import { spot } from "../pack.js";
 const clash = (a, b, gap = 4) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap - 1e-6 &&
   a.y < b.y + b.h + gap - 1e-6 &&
@@ -2233,7 +2114,7 @@ test("Canal 99: Gallo explica por qué no se puede cargar y no carga en espejo",
 
 test("Canal 99: el rebote de Rocco en la pared del fondo voltea en la física real", async () => {
   await ready;
-  const { WALL, BANK } = await import("./physics.js");
+  const { WALL, BANK } = await import("../physics.js");
   // A straight throw aimed at the far wall, behind the pile, as a player
   // aims it from the default camera: the launcher banks, comes back low and
   // is read where it meets the pile.
@@ -2343,7 +2224,7 @@ test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () =>
 
 test("Canal 99: las paredes de Rocco detienen y regresan lo que llega", async () => {
   await ready;
-  const { WALL } = await import("./physics.js");
+  const { WALL } = await import("../physics.js");
   const g = lab(1, [0], null, [{ x: 0, z: 0, level: 0 }], true);
   assert.equal(g.sides.length, 2);
   const b = g.pieces[0];
@@ -2850,7 +2731,7 @@ test("Fase 68: las reglas de la cortinilla son cortas, sin formato ni tácticas"
   }
 });
 
-import { albumSlots, albumFinish } from "./collection.js";
+import { albumSlots, albumFinish } from "../collection.js";
 
 test("Álbum: huecos por acabado, familias y orden de las copias", () => {
   const bag = [

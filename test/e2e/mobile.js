@@ -1,8 +1,9 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { family, members, finish4, names } from "./collection.js";
-import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";
+import { family, members, finish4, names } from "../../collection.js";
+import { episode, lineup, plan, repaso, SIDE, shows } from "../../canal.js";
+import { draw } from "../../rng.js";
 // Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
@@ -74,7 +75,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
-    new URL("Tazos.html", import.meta.url).href + "?prueba#practica",
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba#practica",
   );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
@@ -151,16 +152,13 @@ try {
   // to rust" on every frame (CI flake of PR #82). The throw is pinned down:
   // fixed event times fix the flick, and a seeded Math.random fixes the hand
   // shake (rules.scatter) and the target, so it flips the Yeti every run.
-  await page.evaluate(() => {
-    let a = 7;
+  // The page gets rng.js's draw as source: page.evaluate can't import.
+  await page.evaluate((source) => {
+    const step = new Function(`return ${source}`)(),
+      box = { s: 7 };
     Math.unseeded = Math.random;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  });
+    Math.random = () => step(box);
+  }, draw.toString());
   await page.getByLabel("Reiniciar torre").tap();
   await page.getByText("Plástico").tap();
   await page.waitForTimeout(300);
@@ -1425,7 +1423,9 @@ try {
     isMobile: true,
   });
   intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba");
+  await intro.goto(
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba",
+  );
   await intro.getByText("Calentar · aprende a tirar").tap();
   await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
   assert.ok(await intro.locator("#coach").isHidden());
@@ -1456,7 +1456,7 @@ try {
     });
   timed.on("pageerror", (e) => errors.push(e.message));
   await timed.clock.install({ time: start });
-  await timed.goto(new URL("Tazos.html", import.meta.url).href);
+  await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
     // Rewrites the save against the page's (fake) clock, then reloads.

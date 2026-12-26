@@ -44,7 +44,7 @@ def fingerprint(paths):
 
 def sources():
     for name, count, step, inset in (("art", 3, 400, 5), ("atlas", 9, 320, 4)):
-        raw = base64.b64decode((ROOT / (name + ".txt")).read_text())
+        raw = base64.b64decode((ROOT / "assets" / (name + ".txt")).read_text())
         sheet = cv.imdecode(np.frombuffer(raw, np.uint8), cv.IMREAD_COLOR)
         for i in range(count):
             x, y = i % 3 * step + inset, i // 3 * step + inset
@@ -162,7 +162,7 @@ def main():
     rows = (len(images) + COLS - 1) // COLS
     atlas = np.zeros((SIZE * rows, SIZE * COLS), np.uint8)
     preview = np.zeros((*atlas.shape, 3), np.uint8)
-    inputs = [ROOT / "art.txt", ROOT / "atlas.txt", *fronts()]
+    inputs = [ROOT / "assets/art.txt", ROOT / "assets/atlas.txt", *fronts()]
     inputs += [Path(__file__).resolve(), ROOT / "tools/requirements-masks.txt"]
     for i, src in enumerate(images):
         image = cv.resize(src, (320, 320), interpolation=cv.INTER_AREA)

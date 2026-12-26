@@ -28,12 +28,17 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       # Unit tests, una sola vez y con cobertura (lcov.info para Sonar).
-      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js
+      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info test/*.test.js
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      # El recorrido móvil (la parte de navegador de npm test).
+      # Los recorridos en navegador (la parte de Playwright de npm test).
       - run: npm run test:e2e
-      - run: npm run balance
+      # En un PR, la muestra corta y determinista (~1 min); la corrida completa
+      # (20+ min) solo en push a main.
+      - if: github.event_name == 'pull_request'
+        run: npm run balance:quick
+      - if: github.event_name != 'pull_request'
+        run: npm run balance
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

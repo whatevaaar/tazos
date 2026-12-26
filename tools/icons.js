@@ -1,6 +1,9 @@
 // Genera los íconos de la PWA (icons/*.png). Correr con `npm run icons` si cambia el arte.
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+// Las rutas son de la raíz del repo, se corra desde donde se corra.
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const art = fs.readFileSync("assets/gen1/fronts/nessie.webp", "base64");
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,

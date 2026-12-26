@@ -8,11 +8,6 @@ import {
   edge,
 } from "./finishes.js";
 import { compare } from "./compare.js";
-// Static keys only: +100 foil, +1000 per mark, +10000 for take B.
-// 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
-// shield already broken (fase 65).
-const mark = (d) =>
-  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
 import {
   editions,
   quests,
@@ -22,6 +17,80 @@ import {
   bonusPack,
 } from "./mastery.js";
 import editionSheet from "./editions.webp";
+import {
+  impact,
+  cue,
+  sound,
+  unlock,
+  setSound,
+  applause,
+  rehearse,
+  hiss,
+  sting,
+} from "./effects.js";
+import { commercial, spots, tema } from "./cortinillas.js";
+import { createHaptics } from "./haptics.js";
+import { webDriver } from "./haptic-drivers.js";
+import {
+  levels,
+  preferences,
+  contactCue,
+  captureCue,
+  lensState,
+  resultCue,
+  girlCue,
+} from "./haptic-patterns.js";
+import { follow, turn, rotateFace, CY } from "./camera.js";
+import { still } from "./flight.js";
+import { pour, spot } from "./pack.js";
+import {
+  lab,
+  ready,
+  dt,
+  types,
+  normal,
+  TILT,
+  FORCE,
+  RING,
+  WALL,
+} from "./physics.js";
+import {
+  offer as installable,
+  prompt as installPrompt,
+  onChange as onInstall,
+} from "./install.js";
+import { flick, aim, grip, release } from "./gesture.js";
+import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
+import { rivals, line, restack } from "./rivals.js";
+import * as tv from "./canal.js";
+import {
+  repository,
+  pack,
+  packClock,
+  packWait,
+  waitLabel,
+  names,
+  materials,
+  families,
+  family,
+  albumSlots,
+  finish4,
+  label,
+  finish,
+  fresh,
+  offer,
+  stock,
+  risk,
+  roster,
+  provenance,
+  PACKED,
+  exclusive,
+} from "./collection.js";
+// Static keys only: +100 foil, +1000 per mark, +10000 for take B.
+// 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
+// shield already broken (fase 65).
+const mark = (d) =>
+  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
 const specialArt = new Image();
 specialArt.src = editionSheet;
 // Render-only keys. Storage, family and reverse keep the original character.
@@ -208,29 +277,6 @@ function reverse(key) {
     ? statik
     : backs[family(editions[(key % 100) - 80]?.id ?? key % 100)];
 }
-import {
-  impact,
-  cue,
-  sound,
-  unlock,
-  setSound,
-  applause,
-  rehearse,
-  hiss,
-  sting,
-} from "./effects.js";
-import { commercial, spots, tema } from "./cortinillas.js";
-import { createHaptics } from "./haptics.js";
-import { webDriver } from "./haptic-drivers.js";
-import {
-  levels,
-  preferences,
-  contactCue,
-  captureCue,
-  lensState,
-  resultCue,
-  girlCue,
-} from "./haptic-patterns.js";
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
   return !quiet && !document.hidden && haptics.play(event, options);
@@ -558,28 +604,9 @@ function effects() {
   }
   c.globalAlpha = 1;
 }
-import { follow, turn, rotateFace, CY } from "./camera.js";
 let yaw = 0,
   orbit = null;
-import { still } from "./flight.js";
-import { pour, spot } from "./pack.js";
 let held;
-import {
-  lab,
-  ready,
-  dt,
-  types,
-  normal,
-  TILT,
-  FORCE,
-  RING,
-  WALL,
-} from "./physics.js";
-import {
-  offer as installable,
-  prompt as installPrompt,
-  onChange as onInstall,
-} from "./install.js";
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   table = cv.getContext("2d"),
@@ -1503,9 +1530,13 @@ function land() {
 }
 // Calentar's target, drawn over the pieces so the tower never hides it.
 function target_() {
-  if (!match && !shot && challenge?.target >= 0) {
-    const b = game.pieces[challenge.target],
-      [x, y] = project(b.translation()),
+  // The target is an index into Calentar's tower (one is drawn at boot).
+  // Leaving a match for the menu clears `match` but keeps its world until
+  // the next reset(), with fewer pieces: any render() there (a resize, the
+  // lens loop) threw "reading 'translation'" (the mobile.js flake).
+  const b = !match && !shot && game.pieces[challenge?.target];
+  if (b) {
+    const [x, y] = project(b.translation()),
       r = S * types[b.kind][0];
     c.save();
     c.strokeStyle = "#ffd34d";
@@ -1932,7 +1963,6 @@ Promise.all([
     $("p").textContent = "No se pudo cargar el juego";
     console.error(e);
   });
-import { flick, aim, grip, release } from "./gesture.js";
 // Deuda F0: lastX/lastY se escriben y nunca se leen (ver PR de F0).
 // eslint-disable-next-line no-unused-vars
 let lastX,
@@ -2190,9 +2220,6 @@ function guide() {
   c.stroke();
   c.restore();
 }
-import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
-import { rivals, line, restack } from "./rivals.js";
-import * as tv from "./canal.js";
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
 const foe = () =>
@@ -2287,29 +2314,6 @@ function screen(title, body, actions) {
     actionsRoot.append(b);
   }
 }
-import {
-  repository,
-  pack,
-  packClock,
-  packWait,
-  waitLabel,
-  names,
-  materials,
-  families,
-  family,
-  albumSlots,
-  finish4,
-  label,
-  finish,
-  fresh,
-  offer,
-  stock,
-  risk,
-  roster,
-  provenance,
-  PACKED,
-  exclusive,
-} from "./collection.js";
 let state,
   store,
   warning = "";
