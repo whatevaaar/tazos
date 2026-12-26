@@ -491,22 +491,35 @@ try {
   await tap("Canal 99");
   await tap("Seguir viendo");
   await page.getByText("Corte comercial").waitFor();
-  assert.equal(await page.locator(".ads figure").count(), 2);
-  await page
-    .getByText(/^Me quedo con/)
-    .first()
-    .tap();
+  // Fase 64: the product itself is the button; one button below confirms.
+  assert.equal(await page.locator(".ads button.ad").count(), 2);
+  assert.ok(await page.locator("section button.gold").isDisabled());
+  const card = page.locator(".ads button.ad").first(),
+    kept = await card.getAttribute("data-ad");
+  await card.tap();
+  assert.equal(await card.getAttribute("aria-pressed"), "true");
+  assert.match(
+    await page.locator("section button.gold").innerText(),
+    /^Llevarme/i,
+  );
+  assert.equal((await read()).canal.tour.seen, undefined, "aún sin confirmar");
+  await page.locator("section button.gold").tap();
   assert.equal((await read()).canal.tour.seen, 1);
-  const kept = (await read()).canal.tour.ad;
-  assert.ok(kept);
+  assert.equal((await read()).canal.tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
+  assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.canal.ad, kept);
   assert.equal((await read()).canal.tour.ad, null);
-  assert.ok(await page.locator("#ad").isDisabled());
+  assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
+  assert.match(await page.locator("#ad").innerText(), /al aire/i);
+  // Tapping it again says what it waits for instead of doing nothing
+  // (aria-disabled still takes the tap; Playwright needs force for it).
+  await page.locator("#ad").tap({ force: true });
+  assert.match(await page.locator("p").innerText(), /al aire/);
   await page.screenshot({ path: "comercial.png" });
   // The farewell: all eight discovered, the channel says goodbye once and
   // the Elenco joins the album, safe for good.

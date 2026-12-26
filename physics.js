@@ -37,6 +37,11 @@ export function quality(lever, tilt, power) {
 }
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
+// Cereales Dinamita (Canal 99): the shot blows up on its first piece. That
+// piece flips however it was hit, and the slam reaches further down the
+// column, so the one under it flips too. Power is left alone: the shot goes
+// exactly as far as it was aimed.
+export const BLAST = { q: 0.62, depth: 0.85 };
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
 // walls: two low walls just outside the circle, far and near (Rocco's show).
 export const WALL = 3.7;
@@ -96,7 +101,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
     b.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
     return b;
   }
-  function shoot(type, x, z, p = 0.7, angle = 0, tilt, held) {
+  function shoot(type, x, z, p = 0.7, angle = 0, tilt, held, blast = false) {
     const a = tilt ?? 0.54;
     const speed = (20 + 26 * p) / types[type][1] ** 0.28;
     const dx = Math.sin(angle),
@@ -254,7 +259,9 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           (o) => o !== d && at(o).y > q.y + 0.05 && column(o),
         ),
         // A side swipe at a piece with weight on it only shoves it.
-        score = quality(off / r, a, p) * (covered || glance ? 0.2 : 1);
+        hit = quality(off / r, a, p) * (covered || glance ? 0.2 : 1),
+        score = blast ? Math.max(hit, BLAST.q) : hit,
+        fall = blast ? Math.max(depth(p), BLAST.depth) : depth(p);
       feedback?.("strike", score, glance ? 9 : off / r, d);
       done.add(d);
       kicks.push({ d, h, q: score, k: 0, at: age + 2 });
@@ -268,7 +275,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           kicks.push({
             d: o,
             h,
-            q: score * depth(p) ** (k + 1),
+            q: score * fall ** (k + 1),
             k: k + 1,
             at: age + 2 + 6 * (k + 1),
           });

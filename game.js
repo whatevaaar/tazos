@@ -156,6 +156,12 @@ function feedback(event, impulse, k, at) {
     tv.struck(match, game.pieces.indexOf(at));
   if (event === "hit" && match?.canal) {
     tv.touch(match);
+    // Cereales Dinamita goes off on the first piece it meets.
+    if (fuse) {
+      fuse = null;
+      sponsorMark("boom", at);
+      sound(cue("hit", 2), 0.9, 0.5);
+    }
     const blast = tv.blast(match);
     if (blast) {
       match.canal.armed = 0;
@@ -224,6 +230,106 @@ function celebrate(points) {
     setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * j), j * 180);
   });
   animate(now + 180 * points.length + 900);
+}
+// Canal 99 sponsors going off (fase 64), short and over the table: a fuse
+// trailing Dinamita's throw and its blast, Rayos X's gold ring where the
+// shot lands exactly, Pegatodo's gum on the tazo it holds.
+let fuse = null,
+  marks = [];
+const LIFE = { boom: 750, gold: 1100, gum: 1300 };
+function sponsorMark(kind, at) {
+  if (quiet) return;
+  const now = performance.now();
+  marks.push({ kind, at, t: now });
+  animate(now + LIFE[kind]);
+}
+function exact(o) {
+  sponsorMark("gold", { x: o.x, y: 0, z: o.z });
+  sound(4, 0.45, 2.4);
+}
+function sponsorFx() {
+  const now = performance.now();
+  if (fuse && shot?.isEnabled()) {
+    fuse.push(project(shot.translation()));
+    if (fuse.length > 16) fuse.shift();
+  }
+  if (fuse && !reduce.matches)
+    fuse.forEach(([x, y], i) => {
+      const k = (i + 1) / fuse.length;
+      c.globalAlpha = 0.8 * k;
+      c.fillStyle = k > 0.7 ? "#ffe066" : "#ff7a1a";
+      c.beginPath();
+      c.arc(x, y, S * (0.12 + 0.3 * k), 0, 7);
+      c.fill();
+    });
+  marks = marks.filter((m) => now - m.t < LIFE[m.kind]);
+  for (const m of marks) {
+    const k = (now - m.t) / LIFE[m.kind],
+      [x, y] = project(m.at),
+      label = { boom: "¡BOOM!", gold: "EXACTO", gum: "¡PEGADO!" }[m.kind];
+    c.save();
+    if (m.kind === "boom") {
+      for (const [col, f] of [
+        ["#ff3b1f", 1],
+        ["#ffb000", 0.65],
+      ]) {
+        c.globalAlpha = 1 - k;
+        c.strokeStyle = col;
+        c.lineWidth = 7 * (1 - k);
+        c.beginPath();
+        c.ellipse(
+          x,
+          y,
+          S * (0.6 + 2.6 * k * f),
+          S * (0.5 + 2 * k * f),
+          0,
+          0,
+          7,
+        );
+        c.stroke();
+      }
+    } else if (m.kind === "gold") {
+      c.globalAlpha = Math.min(1, 2.5 * (1 - k));
+      c.strokeStyle = "#ffc400";
+      c.shadowColor = "#ffe680";
+      c.shadowBlur = 12;
+      for (const f of [1, 1.35]) {
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.ellipse(x, y, S * 0.55 * f, S * 0.44 * f, 0, 0, 7);
+        c.stroke();
+      }
+    } else {
+      // Gum: a pink blob with strands stretching off it.
+      c.globalAlpha = Math.min(1, 3 * (1 - k));
+      c.fillStyle = "#ff6fb5";
+      c.strokeStyle = "#ff6fb5";
+      c.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * 7 + 0.4,
+          l = S * (0.5 + 0.5 * Math.sin(k * 3 + i));
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.7);
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(x, y, S * 0.42, S * 0.32, 0, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = Math.min(1, 3 * (1 - k));
+    c.font = Math.round(S * 0.5) + "px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 5;
+    c.shadowBlur = 0;
+    c.strokeStyle = "#17211e";
+    const ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
+    c.strokeText(label, x, ty);
+    c.fillStyle = { boom: "#ff7a1a", gold: "#ffc400", gum: "#ff8fc6" }[m.kind];
+    c.fillText(label, x, ty);
+    c.restore();
+  }
+  c.globalAlpha = 1;
 }
 let until = 0;
 function animate(t) {
@@ -654,6 +760,7 @@ function render() {
   if (lastHit) chalk(project(lastHit));
   target_();
   effects();
+  sponsorFx();
   if (drag && hand) gauge();
   if (target) guide();
 }
@@ -815,7 +922,9 @@ function fire(o) {
   kind = o.kind;
   const b = game.hold(o.kind, o.pos);
   b.setRotation(o.rot, true);
-  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b);
+  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b, !!o.blast);
+  // Cereales Dinamita: the lit fuse trails the throw until it goes off.
+  fuse = o.blast && !quiet ? [] : null;
   const q = shot.rotation(),
     cs = Math.cos(o.yaw / 2),
     sn = Math.sin(o.yaw / 2);
@@ -951,6 +1060,7 @@ let challenge = null,
 function land() {
   game.w.removeRigidBody(shot);
   shot = null;
+  fuse = null;
   fit();
   status();
   coach();
@@ -1079,10 +1189,9 @@ function launch(x, z, p, a, tilt) {
       hand ? Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12))) : 0,
     );
   // Canal 99 sponsors: Rayos X takes the shake out of your hand; Dinamita
-  // adds force after the shake, so the extra power costs no extra error.
+  // leaves the throw alone and blows up on the first piece it meets.
   const sponsor = match?.canal && !rival ? tv.boost(match) : null;
   if (!rival && sponsor !== "rayos") [x, z] = scatter(x, z, p);
-  if (sponsor === "dinamita") p = Math.min(tv.POWER, p * tv.POWER);
   const pt = turn({ x, z }, -yaw),
     angle = a + yaw,
     params = {
@@ -1102,6 +1211,7 @@ function launch(x, z, p, a, tilt) {
         z: pt.z + Math.cos(angle) * 15,
       },
       rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
+      blast: sponsor === "dinamita",
     };
   // The rival's tazo does not vanish: it is seen lifting to its throw first.
   if (
@@ -1153,7 +1263,8 @@ function launch(x, z, p, a, tilt) {
   if (match) {
     if (match.canal) {
       tv.arm(match);
-      if (!rival) tv.thrown(match);
+      // Spent on this throw; Rayos X shows where it lands, exactly.
+      if (!rival && tv.thrown(match) === "rayos") exact(params);
     }
     match.pending = params;
     save();
@@ -1532,6 +1643,27 @@ function guide() {
     7,
   );
   c.stroke();
+  // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
+  if (match?.canal && !cpuTurn() && tv.boost(match) === "rayos") {
+    c.strokeStyle = "#ffc400";
+    c.shadowColor = "#ffe680";
+    c.shadowBlur = 10;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(x, edge, r * 1.3, r * 1.05, 0, 0, 7);
+    c.stroke();
+    c.shadowBlur = 0;
+    c.font = Math.round(S * 0.42) + "px Anton, sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 4;
+    c.strokeStyle = "#17211e";
+    c.strokeText("EXACTO", x, edge - r * 1.3);
+    c.fillStyle = "#ffc400";
+    c.fillText("EXACTO", x, edge - r * 1.3);
+    c.strokeStyle = "#ffdf68";
+    c.shadowColor = "#161a13";
+    c.shadowBlur = 4;
+  }
   c.lineWidth = 4;
   c.beginPath();
   c.arc(x, edge, 4, 0, 7);
@@ -2678,6 +2810,8 @@ function settle() {
     if (stuck.back != null) {
       game.pieces[stuck.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
       glued = true;
+      sponsorMark("gum", game.pieces[stuck.back].translation());
+      sound(5, 0.55, 0.5);
     }
   }
   match.declined = false;
@@ -2776,7 +2910,6 @@ let glued = false,
 // outcome is saved before anything is shown, so a reload never loses a win.
 function onAir(who, n, flown) {
   const m = match,
-    fizz = tv.boost(m) === "refresco",
     stuck = glued;
   glued = false;
   // Videoclub Rebobín: a miss of yours is taken back, table and all.
@@ -2784,7 +2917,8 @@ function onAir(who, n, flown) {
     tv.rewindAd(m);
     save();
     board();
-    $("p").textContent = "Videoclub Rebobín: tiro rebobinado · repites";
+    adFx("vhs", "◀◀ REBOBINANDO");
+    $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
     return;
   }
   const was = m.canal.tito && {
@@ -2793,14 +2927,19 @@ function onAir(who, n, flown) {
       duel: !!m.canal.duel,
     },
     next = tv.resolve(m, who, n),
+    gift = !!m.canal.gift,
     wait = 300 + 180 * flown + 900;
   status();
+  // Refresco Relámpago: this turn was on the house.
+  if (gift) adFx("rayo", "⚡ TURNO DE REGALO");
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
   if (next === "go" && m.turn !== who && tv.canRewind(m, who))
     return who ? vicky(m, 1) : offerVicky(m);
-  if (next === "go" && fizz && !m.canal.ad) {
+  if (next === "go" && gift) {
     turnReady();
-    $("p").textContent = "Refresco Relámpago: fallaste, pero sigues tirando";
+    $("p").textContent =
+      "Refresco Relámpago: ese turno no se descontó" +
+      (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
     return;
   }
   if (next === "go" && stuck) {
@@ -2828,6 +2967,8 @@ function onAir(who, n, flown) {
   airing = true;
   if (next === "end") {
     state.active = null;
+    // A sponsor that never got to go off is kept for the next show.
+    m.back = tv.unspent(state, m);
     const outcome =
       m.canal.winner !== 0
         ? tv.lose(state)
@@ -2906,21 +3047,35 @@ function powerUp() {
     "/2 · " +
     $("p").textContent;
 }
-// Commercials. The sponsor you hold sits in the nav, usable on your turn;
-// once on, it says so until it fires.
+// Commercials (fase 64). The sponsor you hold sits in the nav, always in
+// the same place: it pulses when you can use it, greys out when you cannot
+// (a tap says why), and reads "al aire" once on, until it goes off.
 function sponsorButton() {
   const el = $("#ad"),
     t = state.canal?.tour,
     on = match?.canal?.ad;
   el.hidden = !match?.canal || cpuTurn() || !(on || t?.ad);
   if (el.hidden) return;
-  el.textContent = on ? tv.ads[on].short + " ✓" : "📺 " + tv.ads[t.ad].short;
+  const block = on ? null : tv.adBlock(match, t);
+  el.textContent = on
+    ? "✓ " + tv.ads[on].short + " al aire"
+    : "📺 " + tv.ads[t.ad].short;
   el.classList.toggle("on", !!on);
-  el.disabled = !!on || !tv.canAd(match, t);
+  el.classList.toggle("ready", !on && !block);
+  el.classList.toggle("off", !on && !!block);
+  el.setAttribute("aria-disabled", String(!!on || !!block));
 }
 function offerAd() {
   const t = state.canal?.tour;
-  if (!match?.canal || shot || airing || asking || !tv.canAd(match, t)) return;
+  if (!match?.canal || shot || airing || asking) return;
+  const on = match.canal.ad,
+    block = on ? null : tv.adBlock(match, t);
+  if (on || block) {
+    $("p").textContent = on
+      ? tv.ads[on].name + " al aire: " + tv.ads[on].on
+      : block;
+    return;
+  }
   asking = true;
   const ad = tv.ads[t.ad],
     el = $("#ask"),
@@ -2937,53 +3092,75 @@ function offerAd() {
     [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
     if (!use) return;
     tv.useAd(match, t);
+    save();
+    [0, 90].forEach((ms, i) =>
+      setTimeout(() => sound(4, 0.4, 1.2 + 0.4 * i), ms),
+    );
     turnReady();
-    $("p").textContent = ad.short + " al aire · " + $("p").textContent;
+    $("p").textContent = ad.short + " al aire: " + ad.on;
   };
 }
-// After a win before Tito: two sponsors, or skip. Picking never plays an ad.
+// After a win before Tito: two sponsors, or keep what you have. You pick by
+// tapping the product itself; one button below confirms it by name.
 function adBreak() {
   const t = state.canal.tour,
     picks = tv.offer(t),
+    held = t.ad && tv.ads[t.ad],
     card = (ad) =>
-      '<figure><img alt="" src="' +
+      '<button class="ad" data-ad="' +
+      ad +
+      '" aria-pressed="false"><img alt="" src="' +
       brands[ad] +
       '"><b>' +
       tv.ads[ad].name +
       "</b><small>" +
       tv.ads[ad].note +
-      "</small></figure>";
+      "</small><i>¡Elegido!</i></button>";
+  let chosen = null;
+  const keep = () => {
+    tv.tuneIn(t, chosen);
+    save();
+    bumper();
+  };
   screen(
     "Corte comercial",
     '<small class="sabado">Ya regresamos con ' +
       tv.showing(t).name +
       '</small><div class="ads">' +
       picks.map(card).join("") +
-      "</div><small>" +
-      (t.ad
-        ? "Ya traes " + tv.ads[t.ad].name + ": si eliges otro, lo cambias."
-        : "Llévate uno: lo usas cuando quieras, una vez, en tu turno.") +
+      '</div><small class="pick">' +
+      (held
+        ? "Traes " +
+          held.name +
+          ". Toca un producto para cambiarlo, o quédate con el tuyo."
+        : "Toca el producto que te quieras llevar. Lo usas una vez, en tu turno.") +
       "</small>",
     [
-      ...picks.map((ad) => [
-        "Me quedo con " + tv.ads[ad].short,
-        () => {
-          tv.tuneIn(t, ad);
-          save();
-          bumper();
-        },
-        "gold",
-      ]),
+      ["Toca un producto", () => chosen && keep(), "gold"],
       [
-        "Saltar comerciales",
-        () => {
-          tv.tuneIn(t);
-          save();
-          bumper();
-        },
+        held
+          ? "Me quedo con lo que traigo · " + held.short
+          : "Saltar comerciales",
+        () => ((chosen = null), keep()),
         "small",
       ],
     ],
+  );
+  const go = panel.querySelector("button.gold"),
+    cards = [...panel.querySelectorAll(".ads button")];
+  go.disabled = true;
+  cards.forEach(
+    (b) =>
+      (b.onclick = () => {
+        chosen = b.dataset.ad;
+        cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        go.disabled = false;
+        go.textContent =
+          "Llevarme " +
+          tv.ads[chosen].short +
+          (held ? " · dejo " + held.short : "");
+        sound(4, 0.35, 1.6);
+      }),
   );
 }
 const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
@@ -3022,6 +3199,25 @@ function flash(title, note, ms) {
   el.hidden = false;
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => (el.hidden = true), ms);
+}
+// A sponsor going off over the whole picture, under a second and never
+// blocking: Rebobín's tape rewinding, Relámpago's lightning.
+let fxTimer;
+function adFx(kind, text) {
+  const el = $("#fx");
+  el.className = kind;
+  el.textContent = text;
+  el.hidden = false;
+  if (kind === "vhs")
+    [0, 90, 180, 270].forEach((ms, i) =>
+      setTimeout(() => sound(6, 0.4, 2.6 - 0.3 * i), ms),
+    );
+  else
+    [0, 110].forEach((ms, i) =>
+      setTimeout(() => sound(4, 0.5, 2 + 0.4 * i), ms),
+    );
+  clearTimeout(fxTimer);
+  fxTimer = setTimeout(() => (el.hidden = true), 900);
 }
 function onAirNote(m) {
   const c = m.canal,
@@ -3258,7 +3454,13 @@ function aired(m, outcome, quit = false) {
       host +
       ": “" +
       tv.say(m, won ? "lose" : "win") +
-      "”</small>";
+      "”</small>" +
+      // Fase 64: an unused sponsor is never lost without a word.
+      (m.back && state.canal.tour
+        ? '<small class="kept">📺 ' +
+          tv.ads[m.back].name +
+          " no se llegó a usar: lo conservas.</small>"
+        : "");
   // Beating Tito wins the whole schedule: that is said first, with the
   // guide all ticked, and only then comes the bag (fase 63).
   if (outcome === "prize") {
@@ -3593,6 +3795,7 @@ function pause() {
         () => {
           const m = match;
           state.active = match = null;
+          m.back = tv.unspent(state, m);
           const outcome = tv.lose(state);
           save();
           aired(m, outcome, true);
