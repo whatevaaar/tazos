@@ -935,6 +935,15 @@
       .caption {
         margin-top: -2vh !important;
       }
+      /* Fase 67: a Canal 99 show waiting, said on the main menu. */
+      section small.pendiente {
+        align-self: center;
+        padding: 4px 12px;
+        border: 2px solid #ffd34d;
+        border-radius: 8px;
+        color: #ffd34d;
+        font-weight: 700;
+      }
       output .on {
         color: #ffd34d;
       }
@@ -2598,9 +2607,13 @@
       main.onair output .cuenta {
         font-size: 14px;
       }
+      /* Fase 67: one line, on its own row under the header and as wide as
+         it, instead of wrapping into two or three beside the score and
+         pushing the header down (Gallo, Chicas, Profesor at 390 px). */
       main.onair output .activa {
-        display: inline-block;
-        margin-top: 4px;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
         padding: 2px 7px;
         border: 2px solid var(--ink);
         border-radius: 6px;
@@ -2608,9 +2621,12 @@
         color: var(--chili);
         text-shadow: none;
         font-size: 13px;
-        white-space: normal;
-        max-width: 190px;
-        text-align: right;
+        line-height: 1.25;
+        white-space: nowrap;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       /* Short phones: the nav sits right under the header, so the rule chip
          gives way (the "?" still has it) and the turn never gets cut. */
@@ -2626,10 +2642,27 @@
       main.onair header button {
         flex-shrink: 0;
       }
-      @media (max-height: 640px), (max-width: 340px) {
+      /* Fase 67: on one line the chip fits a narrow phone too (320 px). It
+         sits between the header and the nav, so it gives way when they are
+         closer than its height (13% − 3% of the height − 47 px of header):
+         under 750 px of height, 720 px on narrow phones with the small chip. */
+      @media (max-height: 749px) {
         main.onair output .activa {
           display: none;
         }
+      }
+      @media (max-width: 340px) {
+        main.onair output .activa {
+          font-size: 12px;
+          padding: 1px 5px;
+        }
+      }
+      @media (max-width: 340px) and (min-height: 720px) {
+        main.onair output .activa {
+          display: block;
+        }
+      }
+      @media (max-height: 640px), (max-width: 340px) {
         main.onair output .marca {
           font-size: 15px;
         }

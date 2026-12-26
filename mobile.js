@@ -35,6 +35,14 @@ const finale = () => {
   });
   return m;
 };
+// Tito's first manga, your last shot of it and 3–0 up: any throw wins it,
+// and the second manga opens with you.
+const manga = () => {
+  const m = episode({ id: 95, seed: 5, eps: ["pancho", "tito"], at: 1 });
+  m.turn = 0;
+  Object.assign(m.canal.tito, { manga: 0, shots: [2, 3], pts: [3, 0] });
+  return m;
+};
 // Pancho, your turn, 4–0 with three tazos left: he can no longer catch up.
 const settled = () => {
   const m = episode({ id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 });
@@ -546,6 +554,11 @@ try {
   await page.locator("#home").tap();
   await tap("Salir y seguir después");
   assert.equal((await read()).active, null);
+  // Fase 67: the main menu says a show is waiting, not only Jugar.
+  assert.match(
+    await page.locator("small.pendiente").innerText(),
+    /A medio programa: 07:00 Súper Pancho/,
+  );
   assert.deepEqual((await read()).canal.parked.table, ep.table);
   assert.equal(
     (await read()).canal.tour.again,
@@ -734,11 +747,67 @@ try {
   );
   assert.equal((await read()).canal.tour.at, 1);
   await page.screenshot({ path: "cierre.png" });
+  // Fase 67: a manga that closes on Tito's show. Under its card the sign
+  // does not say «Tu turno» while the new pile comes (the throw was ignored
+  // without a word), the card tells the manga's score, and once the sign
+  // says «Tu turno» the throw is taken.
+  await page.evaluate((m) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal.tour = { id: 95, seed: 5, eps: ["pancho", "tito"], at: 1 };
+    s.active = m;
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, manga());
+  await page.reload();
+  await page.waitForFunction(
+    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    null,
+    { timeout: 15000 },
+  );
+  await touch("touchStart", vw / 2, vh * 0.74);
+  await touch("touchMove", vw * 0.72, vh * 0.62);
+  await touch("touchMove", vw * 0.9, vh * 0.5);
+  await touch("touchEnd");
+  await page.waitForSelector("#flash:not([hidden])", { timeout: 30000 });
+  assert.match(await page.locator("#flash").innerText(), /MANGA PARA TI/i);
+  assert.match(
+    await page.locator("#flash").innerText(),
+    /\d+–0 · MANGAS 1–0/i,
+    "la tarjeta dice cómo quedó la manga",
+  );
+  assert.doesNotMatch(await page.locator("#turno").innerText(), /TU TURNO/i);
+  await page.screenshot({ path: "manga.png" });
+  await page.waitForFunction(
+    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    null,
+    { timeout: 15000 },
+  );
+  assert.equal((await read()).active.canal.tito.manga, 1);
+  await touch("touchStart", vw / 2, vh * 0.74);
+  await touch("touchMove", vw * 0.72, vh * 0.62);
+  await touch("touchMove", vw * 0.9, vh * 0.5);
+  await touch("touchEnd");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.tito
+        ?.shots[0] === 1,
+    null,
+    { timeout: 30000 },
+  );
+  await page.locator("#home").tap();
+  await page.getByText(/^Rendirse/).tap();
+  await page.waitForTimeout(400);
   // Beating Tito wins the schedule: that screen comes before the bag, and
   // Tito's HUD counts the shots of the manga.
   await page.evaluate((m) => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = { id: 96, seed: 5, eps: ["pancho", "tito"], at: 1 };
+    // Fase 67: a sponsor still in the slot when the schedule ends.
+    s.canal.tour = {
+      id: 96,
+      seed: 5,
+      eps: ["pancho", "tito"],
+      at: 1,
+      ad: "rayos",
+    };
     s.active = m;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   }, finale());
@@ -761,6 +830,11 @@ try {
   await page.getByText("¡Ganaste el sábado!").waitFor({ timeout: 30000 });
   assert.equal(await page.locator(".guia .done").count(), 2);
   assert.match(await page.locator("section").innerText(), /uno de ellos/);
+  // Fase 67: the slot does not outlive the schedule, and it says so.
+  assert.match(
+    await page.locator("section").innerText(),
+    /Rayos X se quedó sin usar/,
+  );
   await page.screenshot({ path: "sabado.png" });
   await tap("Abrir tu premio");
   await page.getByText("¡Tu premio!").waitFor();
