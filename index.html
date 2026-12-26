@@ -187,6 +187,184 @@
         animation: none;
       }
     }
+    /* Fase 69: El Show de Tito is a studio set. Two beams from the rigs at
+       the top corners sway over the table and a row of bulbs chases along
+       the top; light only, faint, under every control. */
+    #tv .luces,
+    #tv .apagon {
+      display: none;
+      position: absolute;
+      inset: 0;
+    }
+    #tv.tito .luces {
+      display: block;
+      background: radial-gradient(circle, #ffe7a0 0 2.5px, #ffe7a000 3.5px) 0
+        3px / 22px 10px repeat-x;
+      animation: marquesina 0.9s steps(2) infinite;
+    }
+    #tv .luces::before,
+    #tv .luces::after {
+      content: "";
+      position: absolute;
+      top: -6%;
+      width: 80%;
+      height: 95%;
+      background: conic-gradient(
+        from 158deg at 50% 0%,
+        #0000 0deg,
+        #fff3c81c 16deg,
+        #fff3c80a 30deg,
+        #0000 44deg
+      );
+      mix-blend-mode: screen;
+      transform-origin: 50% 0;
+      animation: foco 7s ease-in-out infinite alternate;
+    }
+    #tv .luces::before {
+      left: -38%;
+    }
+    #tv .luces::after {
+      right: -38%;
+      animation-delay: -3.5s;
+      animation-direction: alternate-reverse;
+    }
+    @keyframes foco {
+      from {
+        transform: rotate(-22deg);
+      }
+      to {
+        transform: rotate(22deg);
+      }
+    }
+    @keyframes marquesina {
+      to {
+        background-position-x: 11px;
+      }
+    }
+    /* The studio audience after every shot on Tito's show: a few bars that
+       light up and one word, for a moment in the place of the EN VIVO badge
+       (clear of the read of the shot and of your pile). No number. */
+    #tv:has(#rating:not([hidden])) .live {
+      visibility: hidden;
+    }
+    #rating {
+      position: absolute;
+      right: 4%;
+      bottom: calc(4.5% + env(safe-area-inset-bottom));
+      transform-origin: 100% 100%;
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      padding: 3px 8px;
+      border: 2px solid #ffd34d;
+      border-radius: 6px;
+      background: #16130fd9;
+      animation: aplauso 0.25s ease-out;
+    }
+    #rating i {
+      width: 6px;
+      height: 7px;
+      border-radius: 1px;
+      background: #4b4a43;
+    }
+    #rating i:nth-child(2) {
+      height: 11px;
+    }
+    #rating i:nth-child(3) {
+      height: 15px;
+    }
+    #rating i:nth-child(4) {
+      height: 19px;
+    }
+    #rating[data-level="0"] i:nth-child(1),
+    #rating[data-level="1"] i:nth-child(-n + 2),
+    #rating[data-level="2"] i:nth-child(-n + 3),
+    #rating[data-level="3"] i {
+      background: #ffd34d;
+      box-shadow: 0 0 6px #ffd34daa;
+    }
+    #rating[data-level="0"] i:nth-child(1) {
+      background: #b9b2a0;
+      box-shadow: none;
+    }
+    #rating b {
+      margin-left: 6px;
+      color: #fff;
+      font:
+        800 14px/1 "Barlow Condensed",
+        sans-serif;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    @keyframes aplauso {
+      from {
+        transform: scale(0.7);
+        opacity: 0;
+      }
+    }
+    /* Fin de transmisión: the picture closes in from the edges behind static,
+       a bit more between shots. game.js sets the frame (--l, --r, --t, --b)
+       so that it always stops short of the tazos, your hand and the rival's;
+       it only presses. */
+    #tv.fin .apagon {
+      display: block;
+    }
+    #tv .apagon::before {
+      content: "";
+      position: absolute;
+      left: var(--l, 0);
+      right: var(--r, 0);
+      top: var(--t, 0);
+      bottom: var(--b, 0);
+      border-radius: calc(16px + 70px * var(--k, 0));
+      box-shadow:
+        0 0 0 100vmax rgb(3 5 5 / calc(0.4 + 0.42 * var(--k, 0))),
+        inset 0 0 26px 8px #000b;
+      transition: all 0.6s ease-out;
+    }
+    #tv .apagon::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      padding: var(--t, 0) var(--r, 0) var(--b, 0) var(--l, 0);
+      background: var(--estatica) 0 0 / 96px;
+      opacity: calc(0.2 + 0.4 * var(--k, 0));
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      transition:
+        padding 0.6s ease-out,
+        opacity 0.6s;
+      animation: nieve 0.24s steps(3) infinite;
+    }
+    #tv.apuntando .apagon::before,
+    #tv.apuntando .apagon::after {
+      transition: none;
+    }
+    @keyframes nieve {
+      33% {
+        background-position: 37px 61px;
+      }
+      66% {
+        background-position: -53px 19px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #tv.tito .luces,
+      #tv .luces::before,
+      #tv .luces::after,
+      #tv .apagon::after,
+      #rating {
+        animation: none;
+      }
+      #tv .apagon::before,
+      #tv .apagon::after {
+        transition: none;
+      }
+    }
     header,
     footer {
       position: absolute;
@@ -471,25 +649,101 @@
         }
       }
     }
-  section:has(.masteries) {display:flex;flex-direction:column}
-      section:has(.masteries) h1 {margin:8px auto 12px;font-size:clamp(32px,5.4vh,50px)}
-      section:has(.masteries) > button {flex-shrink:0;margin:6px auto;font-size:19px}
-      .masteries .feat b {font:20px Anton,sans-serif;color:inherit}
-      .masteries .face {margin:0}
-      .dock .new-feats {border-color:#ffd34d;color:#ffd34d}
-      .masteries b {text-shadow:none;-webkit-text-stroke:0}
-      .masteries {min-height:0;overflow-y:auto;color:#fff5dc;text-align:left;padding:4px 6px 18px;font:600 18px "Barlow Condensed",sans-serif}
-      .masteries h2,.masteries .feat-count,.masteries aside {color:#ffd34d;margin:12px 0 6px}
-      .masteries small,.masteries p {display:block;position:static;color:inherit;margin:0;font:inherit;font-size:16px;text-align:left}
-      .masteries article {background:#0003;border-radius:14px;margin:12px 0;padding:8px}
-      .masteries article button {display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0;padding:6px;opacity:1}
-      .masteries article button:disabled {cursor:default;filter:saturate(.65)}
-      .masteries .face {width:66px;height:66px;flex:none}
-      .feat {padding:7px;border-bottom:1px solid #fff3}
-      .feat strong {float:right}
-      .feat.earned {color:#ffd34d}
-      .dock button {min-width:0}
-    </style>
+    section:has(.masteries) {
+      display: flex;
+      flex-direction: column;
+    }
+    section:has(.masteries) h1 {
+      margin: 8px auto 12px;
+      font-size: clamp(32px, 5.4vh, 50px);
+    }
+    section:has(.masteries) > button {
+      flex-shrink: 0;
+      margin: 6px auto;
+      font-size: 19px;
+    }
+    .masteries .feat b {
+      font:
+        20px Anton,
+        sans-serif;
+      color: inherit;
+    }
+    .masteries .face {
+      margin: 0;
+    }
+    .dock .new-feats {
+      border-color: #ffd34d;
+      color: #ffd34d;
+    }
+    .masteries b {
+      text-shadow: none;
+      -webkit-text-stroke: 0;
+    }
+    .masteries {
+      min-height: 0;
+      overflow-y: auto;
+      color: #fff5dc;
+      text-align: left;
+      padding: 4px 6px 18px;
+      font:
+        600 18px "Barlow Condensed",
+        sans-serif;
+    }
+    .masteries h2,
+    .masteries .feat-count,
+    .masteries aside {
+      color: #ffd34d;
+      margin: 12px 0 6px;
+    }
+    .masteries small,
+    .masteries p {
+      display: block;
+      position: static;
+      color: inherit;
+      margin: 0;
+      font: inherit;
+      font-size: 16px;
+      text-align: left;
+    }
+    .masteries article {
+      background: #0003;
+      border-radius: 14px;
+      margin: 12px 0;
+      padding: 8px;
+    }
+    .masteries article button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      margin: 0;
+      padding: 6px;
+      opacity: 1;
+    }
+    .masteries article button:disabled {
+      cursor: default;
+      filter: saturate(0.65);
+    }
+    .masteries .face {
+      width: 66px;
+      height: 66px;
+      flex: none;
+    }
+    .feat {
+      padding: 7px;
+      border-bottom: 1px solid #fff3;
+    }
+    .feat strong {
+      float: right;
+    }
+    .feat.earned {
+      color: #ffd34d;
+    }
+    .dock button {
+      min-width: 0;
+    }
+  </style>
   <div id="boot" role="status" aria-live="polite">
     <div class="toss">
       <div class="disc">
@@ -2066,7 +2320,9 @@
         font-size: min(9vh, 19vw);
         margin: 1.5vh auto;
       }
-      section:has(> .dock) > .grow { flex: 1; }
+      section:has(> .dock) > .grow {
+        flex: 1;
+      }
       section:has(> .dock) .hero {
         position: relative;
         isolation: isolate;
@@ -2078,7 +2334,11 @@
         content: "";
         position: absolute;
         inset: -15% -5% 0;
-        background: repeating-conic-gradient(at 50% 40%, #ffd34d22 0deg 9deg, transparent 9deg 24deg);
+        background: repeating-conic-gradient(
+          at 50% 40%,
+          #ffd34d22 0deg 9deg,
+          transparent 9deg 24deg
+        );
         mask-image: radial-gradient(ellipse, black 20%, transparent 72%);
         z-index: -1;
       }
@@ -2087,8 +2347,12 @@
         width: min(40%, 22vh);
         margin: 0 -4%;
       }
-      .hero .face:nth-child(2) { transform: translateY(-5%) scale(1.27); }
-      .hero .face:nth-child(3) { transform: rotate(13deg); }
+      .hero .face:nth-child(2) {
+        transform: translateY(-5%) scale(1.27);
+      }
+      .hero .face:nth-child(3) {
+        transform: rotate(13deg);
+      }
       section .hero small.caption {
         flex: 0 0 100%;
         margin: min(5vh, 10vw) auto 0 !important;
@@ -2097,9 +2361,13 @@
       }
       .caption strong {
         display: block;
-        font: clamp(20px, 3vh, 30px)/1.3 Anton, sans-serif;
+        font:
+          clamp(20px, 3vh, 30px)/1.3 Anton,
+          sans-serif;
       }
-      .caption u { color: var(--sun); }
+      .caption u {
+        color: var(--sun);
+      }
       .channel button {
         display: flex;
         align-items: center;
@@ -2110,14 +2378,22 @@
         border: 2px solid #fff4d544;
         border-radius: 12px;
         color: var(--sun);
-        font: 800 14px "Barlow Condensed", sans-serif;
+        font:
+          800 14px "Barlow Condensed",
+          sans-serif;
         padding: 9px 14px;
         margin: 0 auto 6px;
         box-shadow: none;
       }
-      .channel .face { width: 46px; margin: 0; flex: none; }
+      .channel .face {
+        width: 46px;
+        margin: 0;
+        flex: none;
+      }
       .channel b {
-        font: italic 30px Anton, sans-serif;
+        font:
+          italic 30px Anton,
+          sans-serif;
         background: var(--sun);
         color: var(--ink);
         border-radius: 7px;
@@ -2132,7 +2408,13 @@
         margin: 0;
         font-size: 17px;
       }
-      .channel button > i:last-child { margin-left: auto; font: 30px/1 Arial, sans-serif; font-style: normal; }
+      .channel button > i:last-child {
+        margin-left: auto;
+        font:
+          30px/1 Arial,
+          sans-serif;
+        font-style: normal;
+      }
       .dock button svg {
         width: clamp(32px, 6vh, 58px);
         rotate: -9deg;
@@ -2148,31 +2430,70 @@
           content: "";
           position: absolute;
           inset: 0;
-          background: linear-gradient(115deg, transparent 36%, #fff8 50%, transparent 64%);
+          background: linear-gradient(
+            115deg,
+            transparent 36%,
+            #fff8 50%,
+            transparent 64%
+          );
           animation: metalSweep 6s infinite;
         }
-        .hero .face { animation: hoverDisc 3.6s ease-in-out infinite alternate; }
-        .hero .face:nth-child(2) { animation-delay: -2s; }
-        .hero .face:nth-child(3) { animation-delay: -4s; }
-        .dock .ready svg { animation: shakePack 4s infinite; }
+        .hero .face {
+          animation: hoverDisc 3.6s ease-in-out infinite alternate;
+        }
+        .hero .face:nth-child(2) {
+          animation-delay: -2s;
+        }
+        .hero .face:nth-child(3) {
+          animation-delay: -4s;
+        }
+        .dock .ready svg {
+          animation: shakePack 4s infinite;
+        }
       }
       @keyframes metalSweep {
-        0%, 65% { transform: translateX(-110%); }
-        92%, 100% { transform: translateX(110%); }
+        0%,
+        65% {
+          transform: translateX(-110%);
+        }
+        92%,
+        100% {
+          transform: translateX(110%);
+        }
       }
       @keyframes hoverDisc {
-        to { translate: 0 -4%; rotate: 3deg; }
+        to {
+          translate: 0 -4%;
+          rotate: 3deg;
+        }
       }
       @keyframes shakePack {
-        0%, 12%, 100% { rotate: -9deg; }
-        3%, 9% { rotate: 6deg; }
-        6% { rotate: -16deg; }
+        0%,
+        12%,
+        100% {
+          rotate: -9deg;
+        }
+        3%,
+        9% {
+          rotate: 6deg;
+        }
+        6% {
+          rotate: -16deg;
+        }
       }
       @media (max-height: 700px) {
-        section:has(> .dock) .hero .face { width: min(38%, 17vh); }
-        section:has(> .dock) .hero { margin: 2vh auto 1vh; }
-        section:has(> .dock) .dock { margin-top: 6px; }
-        .dock button svg { width: 26px; }
+        section:has(> .dock) .hero .face {
+          width: min(38%, 17vh);
+        }
+        section:has(> .dock) .hero {
+          margin: 2vh auto 1vh;
+        }
+        section:has(> .dock) .dock {
+          margin-top: 6px;
+        }
+        .dock button svg {
+          width: 26px;
+        }
       }
       .hero {
         cursor: pointer;
@@ -2988,6 +3309,145 @@
           animation: none;
         }
       }
+      /* Fase 69: a manga of the review opens with its card: the number big,
+         the show it comes from and its rule under it, on two short lines. */
+      #flash.manga {
+        white-space: normal;
+        width: max-content;
+        max-width: 84vw;
+        background: #07091d;
+        color: #ffd34d;
+        border-color: #67eeff;
+        box-shadow:
+          5px 5px 0 var(--ink),
+          0 0 24px #129fff88;
+      }
+      #flash.manga small {
+        color: #c3e9f0;
+        font-size: 16px;
+        line-height: 1.3;
+      }
+      /* Fase 69: Tito's cortinilla is a live show: a spot on Tito, a ring of
+         chasing bulbs around him and two beams over the panel. */
+      section.envivo {
+        background:
+          conic-gradient(
+            from 160deg at 12% -4%,
+            #0000 0deg,
+            #fff3c824 14deg,
+            #0000 30deg
+          ),
+          conic-gradient(
+            from 170deg at 88% -4%,
+            #0000 0deg,
+            #67eeff20 14deg,
+            #0000 30deg
+          ),
+          radial-gradient(at 50% 26%, #ffd34d38, #0000 45%),
+          radial-gradient(at 40% 15%, #3b2f5c, #0d1818 80%);
+      }
+      section.envivo .foco {
+        position: relative;
+        width: max-content;
+        margin: 0 auto;
+        padding: 9px;
+        border-radius: 50%;
+      }
+      section.envivo .foco .lenti {
+        margin: 0;
+      }
+      /* The entrance: Tito drops into the spot with a bounce. */
+      @media (prefers-reduced-motion: no-preference) {
+        section.envivo .foco {
+          animation: entrada 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+        }
+        section.envivo .repaso li {
+          animation: entrada-li 0.35s ease-out both;
+        }
+        section.envivo .repaso li:nth-child(2) {
+          animation-delay: 0.15s;
+        }
+        section.envivo .repaso li:nth-child(3) {
+          animation-delay: 0.3s;
+        }
+      }
+      @keyframes entrada {
+        from {
+          transform: translateY(-40vh) scale(0.4) rotate(-25deg);
+          opacity: 0;
+        }
+      }
+      @keyframes entrada-li {
+        from {
+          transform: translateX(-24px);
+          opacity: 0;
+        }
+      }
+      section.envivo .foco::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: repeating-conic-gradient(
+          #ffe7a0 0 5deg,
+          #ffe7a000 5deg 15deg
+        );
+        -webkit-mask: radial-gradient(
+          circle,
+          #0000 62%,
+          #000 64% 70%,
+          #0000 72%
+        );
+        mask: radial-gradient(circle, #0000 62%, #000 64% 70%, #0000 72%);
+        filter: drop-shadow(0 0 4px #ffd34d);
+        animation: bombillas 1s steps(2) infinite;
+      }
+      @keyframes bombillas {
+        to {
+          transform: rotate(10deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        section.envivo .foco::before {
+          animation: none;
+        }
+      }
+      /* Tito's three mangas: number, the show it comes from, its rule. */
+      .repaso {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 6px 0 0;
+        border-top: 2px dashed #16130f55;
+        text-align: left;
+      }
+      .repaso li {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        padding: 2px 0;
+        color: var(--ink);
+        font:
+          700 15px/1.25 "Barlow Condensed",
+          sans-serif;
+      }
+      .repaso b {
+        display: inline !important;
+        flex: none;
+        width: 1.2em;
+        font-size: 16px !important;
+      }
+      .repaso em {
+        display: block;
+        font-style: normal;
+        font-weight: 500;
+        color: #4b4a43;
+      }
+      .repaso .now {
+        color: var(--chili);
+      }
+      .repaso .done {
+        opacity: 0.55;
+      }
       /* Commercials (fase 64). The sponsor in the nav: pulses when it can be
          used, greys out when it cannot (a tap says why), gold once on air. */
       #ad.ready {
@@ -3136,10 +3596,21 @@
         }
       }
       /* Album controls stay above the scrolling page of punched slots. */
-      .album-tools { flex: none; color: var(--paper); }
-      .album-tools .totals { margin: 0 0 9px; font: 600 16px "Barlow Condensed", sans-serif; }
-      .album-tools .tabs button { min-height: 44px; font-size: 16px; }
-      .album-tools button[aria-pressed=true] {
+      .album-tools {
+        flex: none;
+        color: var(--paper);
+      }
+      .album-tools .totals {
+        margin: 0 0 9px;
+        font:
+          600 16px "Barlow Condensed",
+          sans-serif;
+      }
+      .album-tools .tabs button {
+        min-height: 44px;
+        font-size: 16px;
+      }
+      .album-tools button[aria-pressed="true"] {
         background: var(--sun);
         box-shadow: 2px 3px var(--chili);
       }
@@ -3152,30 +3623,52 @@
       .filters select {
         width: 100%;
         min-height: 44px;
-        font: 600 clamp(14px, 4vw, 17px) "Barlow Condensed", sans-serif;
+        font:
+          600 clamp(14px, 4vw, 17px) "Barlow Condensed",
+          sans-serif;
         background: #112e2c;
         color: var(--paper);
         border: 1px solid #fff4d566;
         border-radius: 8px;
         padding-left: 4px;
       }
-      .meter { display: flex; align-items: center; gap: 9px; margin: 5px 0; }
-      .meter progress { flex: 1; height: 9px; accent-color: var(--sun); }
+      .meter {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 5px 0;
+      }
+      .meter progress {
+        flex: 1;
+        height: 9px;
+        accent-color: var(--sun);
+      }
       #grid.album {
         flex: 1;
         gap: 10px;
         padding: 5px 6px 12px 2px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      #grid.album > small { grid-column: 1 / -1; align-self: center; }
+      #grid.album > small {
+        grid-column: 1 / -1;
+        align-self: center;
+      }
       #grid.album button {
         position: relative;
         border-radius: 13px;
         padding: 14px 3px 9px;
-        background: radial-gradient(ellipse at 50% 25%, #fffef0, var(--paper) 76%);
+        background: radial-gradient(
+          ellipse at 50% 25%,
+          #fffef0,
+          var(--paper) 76%
+        );
       }
-      #grid.album .token { margin: 0 0 3px; font-size: clamp(14px, 4vw, 19px); }
-      #grid.album .face, #grid.album .socket {
+      #grid.album .token {
+        margin: 0 0 3px;
+        font-size: clamp(14px, 4vw, 19px);
+      }
+      #grid.album .face,
+      #grid.album .socket {
         display: grid;
         place-items: center;
         width: min(29vw, 15vh, 144px);
@@ -3183,9 +3676,20 @@
         margin: 5px auto 10px;
         border-radius: 50%;
       }
-      #grid.album .face { box-shadow: 0 0 0 2px var(--ink), 2px 5px var(--ink), 2px 9px 7px #25110355; }
-      #grid.album .finish { font: 800 14px "Barlow Condensed", sans-serif; color: #703719; }
-      .album .new-copy, .album .count {
+      #grid.album .face {
+        box-shadow:
+          0 0 0 2px var(--ink),
+          2px 5px var(--ink),
+          2px 9px 7px #25110355;
+      }
+      #grid.album .finish {
+        font:
+          800 14px "Barlow Condensed",
+          sans-serif;
+        color: #703719;
+      }
+      .album .new-copy,
+      .album .count {
         position: absolute;
         top: 3px;
         z-index: 1;
@@ -3202,7 +3706,13 @@
         text-transform: uppercase;
       }
       #grid.album .missing {
-        background: repeating-linear-gradient(35deg,#ffffff06 0 1px,transparent 1px 4px), #534d40;
+        background:
+          repeating-linear-gradient(
+            35deg,
+            #ffffff06 0 1px,
+            transparent 1px 4px
+          ),
+          #534d40;
         border: 2px dashed #d9c8a077;
         color: #eddfbf;
         opacity: 1;
@@ -3211,11 +3721,17 @@
       #grid.album .socket {
         background: #25241f;
         color: #b6ab92;
-        font: 24px Anton, sans-serif;
-        box-shadow: inset 2px 6px 10px #000b, 0 2px #fff3;
+        font:
+          24px Anton,
+          sans-serif;
+        box-shadow:
+          inset 2px 6px 10px #000b,
+          0 2px #fff3;
       }
       @media (prefers-reduced-motion: no-preference) {
-        #grid.album button:enabled:active .face { transform: rotate(-6deg) scale(.94); }
+        #grid.album button:enabled:active .face {
+          transform: rotate(-6deg) scale(0.94);
+        }
       }
 
       /* Fase 70 · Cortinillas por programa. Same text, same tap; each show
@@ -4189,7 +4705,11 @@
     </style>
     <canvas></canvas>
     <div id="tv" hidden>
-      <span class="live">En vivo</span><span class="bug">99</span>
+      <i class="luces"></i><i class="apagon"></i
+      ><span class="live">En vivo</span><span class="bug">99</span
+      ><span id="rating" hidden role="status" aria-label="El público"
+        ><i></i><i></i><i></i><i></i><b></b
+      ></span>
     </div>
     <header>
       <b>TAZOS</b><span id="turno" hidden></span><output></output
