@@ -29,7 +29,7 @@ export function createHaptics(driver, now = () => performance.now()) {
     },
     stop,
     play(event, { strength = 1, ui = false } = {}) {
-      const spec = patterns[event];
+      const spec = Object.hasOwn(patterns, event) ? patterns[event] : null;
       if (
         !spec ||
         !driver.available ||

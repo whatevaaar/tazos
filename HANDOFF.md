@@ -406,11 +406,13 @@ Evita caer en un ciclo interminable de refinamiento de físicas mientras descuid
 Primero entrega tu diagnóstico y propuesta. Espera mi aprobación antes de implementar.
 
 
-## Hápticos (en revisión · fases 1–2)
+## Hápticos (en revisión · fases 1–3)
 
 - Servicio de presentación `haptics.js`, catálogo `haptic-patterns.js`, driver web/no-op.
 - Ajustes persistentes independientes del sonido y movimiento reducido; sin
   dependencia nativa ni cambio a la física. Ver [ADR 0002](docs/adr/0002-haptics.md).
 - Combate: agarre, liberación válida, impacto por impulso/material, fallo en piso, una caída secundaria y capturas agrupadas; también en Calentar.
-- Pendiente: Canal 99/UI y calibración en teléfonos reales.
+- Canal 99: carga/descarga, escudo, pared, duplicación, cambios de Chicas, rebobinado, patrocinadores y resultados; las señales nacen en efectos confirmados, no en el bucle del motor.
+- UI: selección de apuestas y álbum, lenticular con histéresis al arrastrar, sobres/premios. Recompensas y final de partidas no vibran al resolver un tiro pendiente recargado.
+- Pendiente: calibración en teléfonos reales y CI de los PR apilados.
   Safari iOS no expone Vibration API; Capacitor se evaluará por separado.
