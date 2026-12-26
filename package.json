@@ -8,7 +8,9 @@
     "masks": "python3 tools/masks.py",
     "icons": "node icons.js",
     "balance": "node balance.js",
-    "campaign": "node campaign.js"
+    "campaign": "node campaign.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [],
   "author": "",
