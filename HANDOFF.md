@@ -445,3 +445,20 @@ Evita caer en un ciclo interminable de refinamiento de físicas mientras descuid
 
 Primero entrega tu diagnóstico y propuesta. Espera mi aprobación antes de implementar.
 
+
+## Hápticos (en revisión · fases 1–3)
+
+- Servicio de presentación `haptics.js`, catálogo `haptic-patterns.js`, driver web/no-op.
+- Ajustes persistentes independientes del sonido y movimiento reducido; sin
+  dependencia nativa ni cambio a la física. Ver [ADR 0002](docs/adr/0002-haptics.md).
+- Combate: agarre, liberación válida, impacto por impulso/material, fallo en piso, una caída secundaria y capturas agrupadas; también en Calentar.
+- Canal 99: carga/descarga, escudo, pared, duplicación, cambios de Chicas, rebobinado, patrocinadores y resultados; las señales nacen en efectos confirmados, no en el bucle del motor.
+- UI: selección de apuestas y álbum, lenticular con histéresis al arrastrar, sobres/premios. Recompensas y final de partidas no vibran al resolver un tiro pendiente recargado.
+- Integrado con la ronda Canal 99 de main (fases 62–65): Dinamita vibra al
+  estallar la mecha (primer contacto), no en cada golpe del tiro; Rocco vibra en
+  el rebote que cuenta (el mismo que dibuja la marca); Relámpago vibra con el
+  turno de regalo (`canal.gift`); Rebobín con el efecto VHS; cada manga de Tito
+  que cierra vibra como un resultado (ganada/perdida/empatada). El cierre
+  anticipado usa los mismos pulsos de victoria/derrota de la pantalla final.
+- Pendiente: calibración en teléfonos reales.
+  Safari iOS no expone Vibration API; Capacitor se evaluará por separado.
