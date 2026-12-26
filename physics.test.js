@@ -2436,3 +2436,31 @@ test("Fase 67: Lola, Vicky y Nina hablan cada una con su voz", () => {
   // Each girl has a short tag for the rule chip.
   assert.ok(tv.girls.every((g) => g.tag && g.tag.length <= 16));
 });
+
+import { albumSlots, albumFinish } from "./collection.js";
+
+test("Álbum: huecos por acabado, familias y orden de las copias", () => {
+  const bag = [
+    { id: 0, uid: 1, k: 0 },
+    { id: 0, uid: 2, k: 2 },
+    { id: 0, uid: 3, k: 0, holo: true },
+    { id: 1, uid: 4, k: 1 },
+    { id: 48, uid: 5, k: 0 },
+    { id: 0, uid: 6, k: 2 },
+  ];
+  assert.deepEqual(bag.map(albumFinish), [0, 3, 1, 2, 4, 3]);
+  const all = albumSlots(bag);
+  assert.equal(all.length, 57);
+  assert.deepEqual(all.slice(0, 4).map(s => s.id), [0, 48, 1, 2]);
+  assert.deepEqual(all[0].copies.map(d => d.uid), [6, 2, 1, 3]);
+  const metal = albumSlots(bag, { kind: 3 });
+  assert.equal(metal.length, 48);
+  assert.equal(metal[0].copies.length, 2);
+  assert.ok(metal.slice(1).every(s => !s.copies.length));
+  assert.equal(albumSlots(bag, { kind: 4 }).length, 9);
+  assert.deepEqual(albumSlots(bag, { group: 0, kind: 4 }), []);
+  assert.equal(albumSlots(bag, { group: 0, order: 1 })[0].id, 1);
+  assert.equal(albumSlots(bag, { order: 2 })[0].id, 0);
+  assert.deepEqual(albumSlots(bag, { order: 3 }).slice(0, 3).map(s => s.id), [1, 0, 48]);
+  assert.deepEqual(bag.map(d => d.uid), [1, 2, 3, 4, 5, 6]);
+});

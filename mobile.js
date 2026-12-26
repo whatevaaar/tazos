@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { family, members } from "./collection.js";
+import { family, members, finish4, names } from "./collection.js";
 import { episode, lineup, SIDE, shows } from "./canal.js";
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
 // to a minute for "Tu turno" when the volado gave Pancho the first throw,
@@ -344,12 +344,21 @@ try {
   await page.screenshot({ path: "sobre.png" });
   await tap("Ver álbum");
   await page.screenshot({ path: "album.png" });
-  const newest = (await read()).bag.at(-1),
-    f = family(newest.id),
-    slot = members(f).indexOf(newest.id);
-  await page.locator(".tab").nth(f).tap();
-  assert.equal(await page.locator("#grid button").count(), 8);
-  await page.locator("#grid button").nth(slot).tap();
+  const bag = (await read()).bag,
+    newest = bag.at(-1),
+    f = family(newest.id);
+  assert.equal(await page.locator("#grid button").count(), new Set(bag.map(d => d.id)).size);
+  assert.equal(await page.locator("#grid .missing").count(), 0);
+  assert.ok(await page.locator("#grid .new-copy").count());
+  await page.locator('[data-view="1"]').tap();
+  assert.equal(await page.locator("#grid button").count(), names.length);
+  await page.locator('[data-key="group"]').selectOption(String(f));
+  assert.equal(await page.locator("#grid button").count(), members(f).length);
+  await page.locator('[data-view="2"]').tap();
+  assert.equal(await page.locator("#grid button:enabled").count(), 0);
+  await page.locator('[data-view="0"]').tap();
+  await page.locator('[data-key="kind"]').selectOption(String(finish4(newest)));
+  await page.locator(`#grid [data-id="${newest.id}"]`).tap();
   // Vitrina: the newest copy carries its story; pick it and throw with it.
   await page
     .locator(".copies button", { hasText: "Salió en un sobre" })
@@ -363,7 +372,10 @@ try {
   await page.screenshot({ path: "inspeccion.png" });
   await tap("Lanzar con este");
   await tap("Volver al álbum");
+  assert.equal(await page.locator('[data-key="kind"]').inputValue(), String(finish4(newest)));
+  assert.equal(await page.locator('[data-key="group"]').inputValue(), String(f));
   const chosen = await read();
+  assert.ok(chosen.albumSeen.includes(newest.uid));
   assert.equal(chosen.bag.find((d) => d.uid === chosen.launcher).id, newest.id);
   await tap("Menú principal");
   await tap("Jugar");
