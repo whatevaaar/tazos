@@ -226,9 +226,15 @@ export const shows = {
     name: "El Show de Tito",
     host: "Tito",
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
-    rule: "Al mejor de tres mangas, tres tiros por lado y sin repetir. En la primera, Tito copia tu último tiro.",
+    rule: "Lo mejor del sábado, al mejor de tres mangas: las dos primeras traen la regla de un programa que jugaste.",
     discs: 7,
-    style: { aim: 0.7, power: [0.55, 0.72], tilt: [0.45, 1] },
+    // Fase 69: the final boss throws the heaviest launcher there is, metal
+    // (types[2] in physics.js: the radius of a plastic one, 2.5 times its
+    // mass, little bounce), with the steadiest hand on the channel.
+    // Aim 0.7 -> 0.55 with it: the aprendiz beat him ~69% at the first try
+    // (fase 66); now about half (`npm run campaign`).
+    launcher: 2,
+    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],
@@ -241,12 +247,82 @@ export const shows = {
     },
   },
 };
-// Tito's three mangas, in order.
-export const mangas = [
-  { name: "Repetición", note: "Tito copia tu tiro" },
-  { name: "Zapping", note: "Tito tira como Pancho" },
-  { name: "Fin de transmisión", note: "sin trucos" },
-];
+// Fase 69: Tito's show is the review of your Saturday. Manga 1 plays the rule
+// of one morning show you played, manga 2 the rule of one show of the second
+// block, and the last one is always Fin de transmisión. Each rule is fitted
+// to Tito's manga (three shots a side, one and one, a pile that refills,
+// best of three):
+// - pancho: Tito throws with everything (Pancho's power and wild angle, his
+//   own aim).
+// - mugre: the two towers. Tito is one host, so nobody takes turns.
+// - chicas: Lola and Nina hand the power over every round (one shot each):
+//   Lola, Nina, Lola. Vicky is left out: taking a shot back would undo the
+//   one and one, and a manga could never close early under her.
+// - mandibula: three tazos with a steel shield, on every fresh pile.
+// - rocco: the wall at the back; a bank shot counts double.
+// - gallo: no button to charge (with three shots, charging would eat a
+//   third of the manga): every shot, yours and his, goes out charged ⚡1.
+// - Profesor is left out: his copy needs a round of two changes of turn and
+//   a table that lasts, while Tito's pile refills as soon as it is empty and
+//   each manga has only three rounds (the copy would rarely land, and the
+//   early close would have to count copies per pile). He is never the only
+//   show of his block (two of four are drawn), so manga 2 always has a rule.
+// Before (fases 59-68) the mangas were Repetición (Tito copied your own last
+// throw, mirrored: a boss exactly as good as you), Zapping (now the Pancho
+// manga) and Fin de transmisión, the same three every Saturday.
+export const FIN = "fin";
+export const repaso = {
+  pancho: { name: "Súper Pancho", note: "Tito tira con todo" },
+  mugre: { name: "Mugre y Pelusa", note: "dos torres" },
+  chicas: { name: "Las Chicas", note: "Lola y Nina se pasan el poder" },
+  mandibula: { name: "Capitán Mandíbula", note: "tres tazos con escudo" },
+  rocco: { name: "Rocco", note: "de rebote vale doble" },
+  gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados ⚡" },
+  [FIN]: { name: "Fin de transmisión", note: "la tele se va apagando" },
+};
+// The three rules, from the schedule's seed and the shows it put on the air.
+// A schedule always airs two shows of each block, so there is always one;
+// a Tito alone (a direct call, the tests) draws from the whole block.
+export function plan(t) {
+  const box = { s: Math.imul(t.seed | 0, 0x2f6b) ^ 0x7177a5 };
+  return [
+    ...GROUPS.map((group) => {
+      const pool = group.filter((ep) => repaso[ep]),
+        aired = pool.filter((ep) => t.eps?.includes(ep)),
+        from = aired.length ? aired : pool;
+      return from[Math.floor(draw(box) * from.length)];
+    }),
+    FIN,
+  ];
+}
+// The rule on the table now: the show's own, or the one of Tito's manga.
+export function rule(m) {
+  const c = m?.canal;
+  if (!c) return null;
+  return c.tito ? (c.tito.plan?.[c.tito.manga] ?? FIN) : c.ep;
+}
+// Rocco's walls stand on his show and on a Tito manga with his rule.
+export const walled = (m) => !!shows[rule(m)]?.walls;
+// What a shot of n flips is worth: double off Rocco's wall on his manga of
+// Tito's show (his own show keeps the doubles apart, in canal.bonus).
+export const worth = (m, n) =>
+  m.canal.tito && rule(m) === "rocco" && m.canal.bank ? 2 * n : n;
+// Saves from before fase 69: a Tito match in progress had no plan. It gets
+// the one its schedule draws now; the manga on the table goes on, with the
+// new rule from its next pile.
+export function upgrade(s) {
+  const t = s?.canal?.tour;
+  let changed = false;
+  for (const m of [s?.active, s?.canal?.parked]) {
+    const tito = m?.canal?.tito;
+    if (!tito || tito.plan) continue;
+    tito.plan = plan(
+      t && t.id === m.canal.tour ? t : { seed: m.canal.seed, eps: [] },
+    );
+    changed = true;
+  }
+  return changed;
+}
 
 // Seeded randomness whose cursor lives in the saved match (mulberry32), so a
 // reload or a revancha replays the same choices.
@@ -353,10 +429,12 @@ export function episode(t) {
     box = { s: seed ^ 0x5bd1e995 },
     coin = draw(box),
     // Tito always lets you open; the rest is a volado.
-    first = ep === "tito" || t.again === t.at ? 0 : coin < 0.5 ? 0 : 1;
+    first = ep === "tito" || t.again === t.at ? 0 : coin < 0.5 ? 0 : 1,
+    // Tito's review of the Saturday: the same three rules on a revancha.
+    review = ep === "tito" ? plan(t) : null;
   return {
     real: false,
-    table: dress(ep, seed),
+    table: dress(ep, seed, review?.[0] ?? ep),
     won: [[], []],
     turn: first,
     first,
@@ -376,15 +454,25 @@ export function episode(t) {
       ...(ep === "rocco" ? { bonus: [0, 0] } : {}),
       ...(ep === "gallo" ? { charge: [0, 0], armed: 0 } : {}),
       ...(ep === "tito"
-        ? { tito: { manga: 0, shots: [0, 0], pts: [0, 0], mangas: [0, 0] } }
+        ? {
+            tito: {
+              manga: 0,
+              shots: [0, 0],
+              pts: [0, 0],
+              mangas: [0, 0],
+              plan: review,
+            },
+          }
         : {}),
     },
   };
 }
 // The show's pile with its marks: two towers, shields or the first target.
-// Seeded, so a refill or a tiebreak gets the identical pile.
-export function dress(ep, seed) {
+// Seeded, so a refill or a tiebreak gets the identical pile. as: the rule
+// that marks it, when it is not the show's own (a manga of Tito's).
+export function dress(ep, seed, as = ep) {
   const show = shows[ep],
+    twist = shows[as] ?? {},
     table = pile(seed, show.discs),
     box = { s: seed ^ 0x2545f491 },
     some = (n) => {
@@ -394,19 +482,20 @@ export function dress(ep, seed) {
         () => idx.splice(Math.floor(draw(box) * idx.length), 1)[0],
       );
     };
-  if (ep === "mugre")
+  if (as === "mugre")
     table.forEach((d, i) => (d.tower = i < show.discs / 2 ? 0 : 1));
-  for (const i of some(show.shields ?? 0)) table[i].shield = true;
+  for (const i of some(twist.shields ?? 0)) table[i].shield = true;
   // Profesor's first target is the top of the tower: in sight and in reach
   // (fase 65: a random one was often buried in the pile).
-  if (show.copies) table[table.length - 1].mark = true;
+  if (twist.copies) table[table.length - 1].mark = true;
   return table;
 }
-// A fresh pile identical to the one the episode started with.
-export const refill = (m) => dress(m.canal.ep, m.canal.seed);
+// A fresh pile identical to the one the episode started with (on Tito's
+// show, marked by the rule of the manga it is for).
+export const refill = (m) => dress(m.canal.ep, m.canal.seed, rule(m));
 // Where a fresh pile stands: one tower in the middle, or Mugre's two.
 export function spots(m) {
-  if (m.canal?.ep !== "mugre") return undefined;
+  if (rule(m) !== "mugre") return undefined;
   const level = [0, 0];
   return m.table.map((d) => ({
     x: d.tower ? 1.5 : -1.5,
@@ -424,6 +513,12 @@ export function resolve(m, who, n, open) {
   // The side this shot hands the match (or Tito's manga) to before its
   // last shot, if it does.
   c.early = null;
+  if (c.tito) {
+    // Fase 69: Rocco's manga doubles a bank shot; Gallo's charge is spent.
+    n = worth(m, n);
+    c.bank = c.touched = false;
+    c.armed = 0;
+  }
   if (c.duel) {
     c.duel.got[who] = n;
     // The tiebreak is shown apart from the score it broke.
@@ -519,7 +614,12 @@ export function reach(m, i) {
   const c = m.canal,
     shots = throws(m, i);
   if (shots <= 0) return 0;
-  if (c.tito) return shots * Math.max(m.table.length, shows.tito.discs);
+  if (c.tito)
+    return (
+      shots *
+      Math.max(m.table.length, shows.tito.discs) *
+      (rule(m) === "rocco" ? 2 : 1)
+    );
   const copies =
     c.copies != null ? Math.max(0, shows.profesor.copies - c.copies) : 0;
   return (m.table.length + copies) * (c.bonus ? 2 : 1);
@@ -668,13 +768,27 @@ export const girls = [
 ];
 export const WINDOW = 2;
 const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
-export const girl = (m) =>
-  m.canal.ep === "chicas" ? girlAt(m.canal.turns) : -1;
+// Fase 69: on Tito's manga with their rule, Lola and Nina take a round each
+// (one shot a side), Lola again on the third; Vicky stays home.
+const ROUNDS = [0, 2, 0];
+const titoRound = (t) => Math.floor((t.shots[0] + t.shots[1]) / 2);
+export function girl(m) {
+  const c = m.canal;
+  if (rule(m) !== "chicas") return -1;
+  if (c.tito) return ROUNDS[Math.min(ROUNDS.length - 1, titoRound(c.tito))];
+  return girlAt(c.turns);
+}
 // The girl who comes on next and in how many changes of turn (1: when this
 // turn ends). null on the last round or on any other show.
 export function nextGirl(m) {
   const c = m.canal;
-  if (c.ep !== "chicas" || c.duel) return null;
+  if (rule(m) !== "chicas" || c.duel) return null;
+  if (c.tito) {
+    const k = c.tito.shots[0] + c.tito.shots[1],
+      r = Math.floor(k / 2);
+    if (r >= ROUNDS.length - 1) return null;
+    return { girl: ROUNDS[r + 1], in: 2 - (k % 2) };
+  }
   const w = Math.floor(c.turns / WINDOW);
   if (w >= Math.floor((2 * SIDE - 1) / WINDOW)) return null;
   return { girl: (w + 1) % 3, in: WINDOW - (c.turns % WINDOW) };
@@ -723,7 +837,7 @@ export function bank(m) {
   if (!m.canal.touched) m.canal.bank = true;
 }
 export function touch(m) {
-  if (m.canal.ep === "rocco") m.canal.touched = true;
+  if (rule(m) === "rocco") m.canal.touched = true;
 }
 
 // Ultra Gallo Z: give up the shot you are on to store power, two levels at
@@ -762,6 +876,11 @@ export function charge(m) {
 // The next shot takes all of it, hit or miss.
 export function arm(m) {
   const c = m.canal;
+  // Fase 69: on Gallo's manga of Tito's show, every shot goes out charged.
+  if (c.tito) {
+    c.armed = rule(m) === "gallo" ? 1 : 0;
+    return;
+  }
   if (c.ep !== "gallo") return;
   c.armed = c.duel ? 0 : c.charge[m.turn];
   c.charge[m.turn] = 0;
@@ -827,7 +946,12 @@ function decide(m, w) {
 // The host as the rest of the game sees a rival.
 export function host(m) {
   const show = shows[m.canal.ep],
-    zapping = m.canal.tito?.manga === 1 && !m.canal.duel;
+    // Fase 69: Pancho's manga of Tito's show: Pancho's power and wild
+    // angle, with Tito's own steady aim.
+    style =
+      m.canal.tito && rule(m) === "pancho"
+        ? { ...shows.pancho.style, aim: show.style.aim }
+        : show.style;
   return {
     // Once it is over the side is the team: the girl who would rule next
     // never threw in this show.
@@ -836,35 +960,25 @@ export function host(m) {
         ? team(m.canal.ep)
         : (show.hosts?.[m.canal.mp] ??
           (m.canal.ep === "chicas" ? girls[girl(m)].name : show.host)),
-    launcher: { id: show.id, k: 0 },
-    ...(zapping ? shows.pancho.style : show.style),
+    launcher: { id: show.id, k: show.launcher ?? 0 },
+    ...style,
   };
 }
 // Your throw as you meant it, before your hand's error: the world point, the
-// world angle, power and tilt. Tito copies this; the side feeds his remarks.
+// world angle, power and tilt. It feeds Tito's remarks (fase 69: he no
+// longer copies it).
 export function remember(m, x, z, p, a, tilt, yaw, side) {
   const c = m.canal,
     w = turn({ x, y: 0, z }, -yaw);
   c.gesture = { x: w.x, z: w.z, angle: a + yaw, p, tilt };
   c.sides = [...c.sides.slice(-2), side];
 }
-// The same throw from across the circle: mirrored through the centre, in the
-// thrower's frame at the current camera yaw. It meets today's table.
-export function mirror(g, yaw) {
-  const l = turn({ x: -g.x, y: 0, z: -g.z }, yaw);
-  return [l.x, l.z, g.p, g.angle + Math.PI - yaw, g.tilt];
-}
-// The host's throw: Tito's repetición copies you; anyone else throws like a
-// rival, Pancho with a wild angle on top.
+// The host's throw, like a rival's; Pancho (and Tito on Pancho's manga)
+// with a wild angle on top.
 export function hostThrow(m, coords, yaw) {
   const c = m.canal,
     r = stream(c.box),
     style = host(m);
-  if (c.tito?.manga === 0 && !c.duel && c.gesture) {
-    const [x, z, p, a, tilt] = mirror(c.gesture, yaw);
-    // He copies the gesture; his hand still shakes like anyone's.
-    return [x + (r() - 0.5) * 0.3, z + (r() - 0.5) * 0.3, p, a, tilt];
-  }
   // Mugre and Pelusa each go for their own tower while it lasts.
   let aim = coords;
   if (c.mp != null) {
@@ -989,8 +1103,9 @@ export function adBlock(m, t) {
     return "Última manga de Tito: aquí no hay comerciales";
   if (!fits(t.ad, c.ep))
     return ads[t.ad].short + " no sale en este programa: " + why[c.ep];
-  // Dinamita does not stack with Gallo's charge.
-  if (t.ad === "dinamita" && c.charge?.[0])
+  // Dinamita does not stack with Gallo's charge (on his manga of Tito's
+  // show, every shot is charged).
+  if (t.ad === "dinamita" && (c.charge?.[0] || rule(m) === "gallo"))
     return "Dinamita no se junta con la carga de Gallo";
   if (m.turn !== 0) return "Espera tu turno";
   return null;

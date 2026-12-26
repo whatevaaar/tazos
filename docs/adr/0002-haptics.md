@@ -31,6 +31,11 @@ Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
 - Tras fases 62–65: la Dinamita vibra una vez al estallar la mecha; el rebote
   de Rocco, al contar; Relámpago, con el turno de regalo; cada manga de Tito
   que cierra reutiliza victoria/derrota/empate. Sin patrones nuevos.
+- Fase 69 (Tito jefe final): la entrada en vivo usa `reveal`; cada manga
+  que se anuncia, `ad-ready`; cada caída de señal en Fin de transmisión,
+  `flip` (solo al ocurrir entre tiros, nunca al recargar). Los golpes del
+  lanzador metálico de Tito ya salen como `impact-metal` por su tipo físico.
+  El público y la victoria suenan, pero no agregan pulsos. Sin patrones nuevos.
 - Resultados diferidos conservan la supresión del replay. El ajuste de menús
   controla selección/inspección, no las recompensas físicas o el combate.
   El driver web recibe pulsos cortos (duración aproximada, sin amplitud).

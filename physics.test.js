@@ -1240,30 +1240,214 @@ test("Canal 99: detrás de manga, abre el que va abajo", () => {
   assert.deepEqual(m.canal.tito.mangas, [0, 0]);
 });
 
-test("Canal 99: Tito copia tu gesto desde el otro lado; si no, tira como anfitrión", () => {
-  const m = onAir("tito"),
-    coords = m.table.map((_, i) => ({ x: 0, y: 0.1 + i * 0.18, z: 0, r: 1 }));
-  for (const yaw of [0, 0.7, -2]) {
-    tv.remember(m, 0.4, -0.3, 0.66, 0.1, 0.8, yaw, 1);
-    const [x, z, p, a, tilt] = tv.mirror(m.canal.gesture, yaw);
-    // The mirrored world point is the reflection of yours through the centre.
-    const you = turn({ x: 0.4, y: 0, z: -0.3 }, -yaw),
-      him = turn({ x, y: 0, z }, -yaw);
-    assert.ok(Math.abs(him.x + you.x) < 1e-9 && Math.abs(him.z + you.z) < 1e-9);
-    assert.ok(Math.abs(a + yaw - (0.1 + yaw + Math.PI)) < 1e-9);
-    assert.deepEqual([p, tilt], [0.66, 0.8]);
-    const thrown = tv.hostThrow(m, coords, yaw);
-    assert.ok(
-      Math.abs(thrown[0] - x) <= 0.15 && Math.abs(thrown[1] - z) <= 0.15,
-    );
+// Fase 69: Tito's show is the review of your Saturday.
+const saturday = (seed, eps) => ({ id: 3, seed, eps, at: eps.length - 1 });
+test("Canal 99: el repaso de Tito sale de la semilla y de los programas que jugaste", () => {
+  const eps = ["pancho", "chicas", "rocco", "gallo", "tito"];
+  const seen = new Set();
+  for (let seed = 1; seed < 300; seed++) {
+    const p = tv.plan(saturday(seed, eps));
+    // Manga 1 from the morning shows you played, manga 2 from the second
+    // block, and the last one always Fin de transmisión.
+    assert.equal(p.length, tv.MANGAS);
+    assert.ok(["pancho", "chicas"].includes(p[0]), p.join());
+    assert.ok(["rocco", "gallo"].includes(p[1]), p.join());
+    assert.equal(p[2], tv.FIN);
+    // The same seed always draws the same review.
+    assert.deepEqual(tv.plan(saturday(seed, eps)), p);
+    seen.add(p.join());
   }
-  // Zapping: Tito throws with Pancho's power.
-  m.canal.tito.manga = 1;
-  assert.deepEqual(tv.host(m).power, tv.shows.pancho.style.power);
-  assert.ok(tv.hostThrow(m, coords, 0)[2] >= 0.94);
-  // Fin de transmisión: his own hand again, from across the circle.
+  assert.equal(seen.size, 4, "salen las cuatro combinaciones");
+  // Profesor is never a manga: with him on the air, the other show of his
+  // block is (every schedule airs two of four).
+  for (let seed = 1; seed < 100; seed++)
+    assert.equal(
+      tv.plan(
+        saturday(seed, ["mugre", "chicas", "profesor", "gallo", "tito"]),
+      )[1],
+      "gallo",
+    );
+  // Every real schedule has a rule for both mangas, from what it aired.
+  for (let seed = 1; seed < 400; seed++) {
+    const lineup = tv.lineup({ tours: seed % 3 }, seed),
+      p = tv.plan(saturday(seed, lineup));
+    assert.ok(lineup.includes(p[0]) && lineup.includes(p[1]), lineup + " " + p);
+    assert.ok(p.slice(0, 2).every((ep) => tv.repaso[ep] && ep !== "profesor"));
+  }
+  // The episode carries it, and a revancha replays the same three rules.
+  const t = saturday(41, eps),
+    m = tv.episode(t);
+  assert.deepEqual(m.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(
+    tv.episode({ ...t, again: t.at }).canal.tito.plan,
+    tv.plan(t),
+  );
+  assert.equal(tv.rule(m), m.canal.tito.plan[0]);
   m.canal.tito.manga = 2;
-  assert.deepEqual(tv.host(m).power, tv.shows.tito.style.power);
+  assert.equal(tv.rule(m), tv.FIN);
+  // Other shows keep their own rule.
+  assert.equal(tv.rule(onAir("rocco")), "rocco");
+});
+
+test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
+  const find = (want) => {
+    for (let seed = 1; ; seed++) {
+      const t = saturday(seed, [
+        "pancho",
+        "mugre",
+        "mandibula",
+        "rocco",
+        "tito",
+      ]);
+      if (tv.plan(t)[0] === want[0] && tv.plan(t)[1] === want[1])
+        return tv.episode(t);
+    }
+  };
+  // Mugre y Pelusa: the two towers, on every fresh pile; Tito is one host.
+  const mugre = find(["mugre", "rocco"]);
+  assert.deepEqual(
+    mugre.table.map((d) => d.tower),
+    [0, 0, 0, 0, 1, 1, 1],
+  );
+  assert.equal(tv.spots(mugre).filter((p) => p.x < 0).length, 4);
+  assert.equal(tv.host(mugre).name, "Tito");
+  // Rocco: the walls stand, a bank shot counts double and the early close
+  // counts every shot doubled.
+  mugre.canal.tito.manga = 1;
+  mugre.table = tv.refill(mugre);
+  assert.ok(tv.walled(mugre) && !tv.walled(onAir("pancho")));
+  assert.ok(mugre.table.every((d) => d.tower == null));
+  mugre.turn = 0;
+  tv.bank(mugre);
+  tv.touch(mugre);
+  take(mugre, [0, 1]);
+  assert.equal(tv.resolve(mugre, 0, 2), "go");
+  assert.deepEqual(mugre.canal.tito.pts, [4, 0], "de rebote vale doble");
+  assert.equal(tv.reach(mugre, 1), 3 * tv.shows.tito.discs * 2);
+  // A shot that touched a tazo before the wall is not a bank.
+  tv.touch(mugre);
+  tv.bank(mugre);
+  take(mugre, [0]);
+  tv.resolve(mugre, 1, 1);
+  assert.deepEqual(mugre.canal.tito.pts, [4, 1]);
+  // Capitán Mandíbula: three shields, again on a refill.
+  const jaw = find(["pancho", "mandibula"]);
+  jaw.canal.tito.manga = 1;
+  jaw.table = tv.refill(jaw);
+  assert.equal(jaw.table.filter((d) => d.shield).length, 3);
+  // Súper Pancho: Tito throws with everything, with his own steady aim.
+  const p = find(["pancho", "mandibula"]);
+  assert.deepEqual(tv.host(p).power, tv.shows.pancho.style.power);
+  assert.equal(tv.host(p).aim, tv.shows.tito.style.aim);
+  const coords = p.table.map((_, i) => ({
+    x: 0,
+    y: 0.1 + i * 0.18,
+    z: 0,
+    r: 1,
+  }));
+  assert.ok(tv.hostThrow(p, coords, 0)[2] >= 0.94);
+  // Fin de transmisión: his own hand, and nothing on the table.
+  p.canal.tito.manga = 2;
+  p.table = tv.refill(p);
+  assert.deepEqual(tv.host(p).power, tv.shows.tito.style.power);
+  assert.ok(p.table.every((d) => !d.shield && d.tower == null && !d.mark));
+  assert.ok(!tv.walled(p));
+});
+
+test("Canal 99: en el repaso, las Chicas se pasan el poder y Gallo carga todos los tiros", () => {
+  const find = (want) => {
+    for (let seed = 1; ; seed++) {
+      const t = saturday(seed, ["pancho", "chicas", "rocco", "gallo", "tito"]);
+      if (tv.plan(t)[0] === want[0] && tv.plan(t)[1] === want[1])
+        return tv.episode(t);
+    }
+  };
+  const m = find(["chicas", "gallo"]);
+  // Lola, Nina, Lola: one round (a shot a side) each; Vicky stays home, so
+  // the manga can still close early.
+  const girls = [];
+  for (let i = 0; i < 6; i++) {
+    girls.push(tv.girl(m));
+    if (i === 0) assert.deepEqual(tv.nextGirl(m), { girl: 2, in: 2 });
+    if (i === 1) assert.deepEqual(tv.nextGirl(m), { girl: 2, in: 1 });
+    shoot(m, 0);
+  }
+  assert.deepEqual(girls, [0, 0, 2, 2, 0, 0]);
+  assert.equal(tv.host(m).name, "Tito");
+  assert.equal(tv.gravity(onAir("tito")), 1);
+  // Gallo: no button; every shot, yours and his, goes out charged ⚡1.
+  const g = find(["chicas", "gallo"]);
+  g.canal.tito.manga = 1;
+  for (const who of [0, 1]) {
+    g.turn = who;
+    tv.arm(g);
+    assert.equal(g.canal.armed, 1);
+    assert.deepEqual(tv.blast(g), { r: 1.7, s: 5 });
+    tv.resolve(g, who, 0);
+    assert.equal(g.canal.armed, 0);
+  }
+  // Dinamita does not stack with it.
+  g.turn = 0;
+  assert.match(tv.adBlock(g, { ad: "dinamita" }), /Gallo/);
+  // Off his manga, no charge.
+  g.canal.tito.manga = 2;
+  tv.arm(g);
+  assert.equal(g.canal.armed, 0);
+});
+
+test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso", () => {
+  const eps = ["mugre", "chicas", "mandibula", "rocco", "tito"],
+    t = { ...saturday(77, eps) },
+    m = tv.episode(t);
+  // As fase 68 saved it: no plan, mid manga 2.
+  delete m.canal.tito.plan;
+  Object.assign(m.canal.tito, {
+    manga: 1,
+    shots: [1, 1],
+    pts: [1, 0],
+    mangas: [1, 0],
+  });
+  const s = { canal: { tour: t, parked: null }, active: m },
+    stored = JSON.parse(JSON.stringify(s));
+  assert.equal(tv.upgrade(stored), true);
+  assert.deepEqual(stored.active.canal.tito.plan, tv.plan(t));
+  // The manga keeps its count; the next pile already has the new rule.
+  assert.deepEqual(stored.active.canal.tito.pts, [1, 0]);
+  assert.equal(tv.rule(stored.active), tv.plan(t)[1]);
+  // Already upgraded: nothing changes.
+  assert.equal(tv.upgrade(stored), false);
+  // Parked ones too (Salir y seguir después), and a parked match from a
+  // schedule that is gone still gets a review from its own seed.
+  const parked = {
+    canal: { tour: null, parked: JSON.parse(JSON.stringify(m)) },
+  };
+  delete parked.canal.parked.canal.tito.plan;
+  assert.equal(tv.upgrade(parked), true);
+  assert.equal(parked.canal.parked.canal.tito.plan.length, 3);
+  // A save round trip keeps the plan and the rule.
+  const again = JSON.parse(JSON.stringify(stored));
+  assert.equal(tv.rule(again.active), tv.rule(stored.active));
+  assert.equal(tv.upgrade({}), false);
+});
+
+test("Canal 99: Tito tira con lanzador metálico y la mejor puntería del canal", () => {
+  const m = onAir("tito");
+  assert.deepEqual(tv.host(m).launcher, { id: 55, k: 2 });
+  for (const ep in tv.shows)
+    if (ep !== "tito") {
+      assert.ok(tv.shows.tito.style.aim < tv.shows[ep].style.aim, ep);
+      assert.equal(tv.host(onAir(ep)).launcher.k, 0, ep);
+    }
+  // He no longer copies you: his throw is his own.
+  const coords = m.table.map((_, i) => ({
+    x: 0,
+    y: 0.1 + i * 0.18,
+    z: 0,
+    r: 1,
+  }));
+  tv.remember(m, 2.5, 2.5, 0.66, 0.1, 0.8, 0, 1);
+  const thrown = tv.hostThrow(m, coords, 0);
+  assert.ok(Math.hypot(thrown[0], thrown[1]) < 2.4);
   // Pancho never eases off and his angle wanders.
   const p = onAir("pancho"),
     angles = Array.from({ length: 40 }, () => tv.hostThrow(p, coords, 0));
@@ -2461,16 +2645,30 @@ test("Álbum: huecos por acabado, familias y orden de las copias", () => {
   assert.deepEqual(bag.map(albumFinish), [0, 3, 1, 2, 4, 3]);
   const all = albumSlots(bag);
   assert.equal(all.length, 57);
-  assert.deepEqual(all.slice(0, 4).map(s => s.id), [0, 48, 1, 2]);
-  assert.deepEqual(all[0].copies.map(d => d.uid), [6, 2, 1, 3]);
+  assert.deepEqual(
+    all.slice(0, 4).map((s) => s.id),
+    [0, 48, 1, 2],
+  );
+  assert.deepEqual(
+    all[0].copies.map((d) => d.uid),
+    [6, 2, 1, 3],
+  );
   const metal = albumSlots(bag, { kind: 3 });
   assert.equal(metal.length, 48);
   assert.equal(metal[0].copies.length, 2);
-  assert.ok(metal.slice(1).every(s => !s.copies.length));
+  assert.ok(metal.slice(1).every((s) => !s.copies.length));
   assert.equal(albumSlots(bag, { kind: 4 }).length, 9);
   assert.deepEqual(albumSlots(bag, { group: 0, kind: 4 }), []);
   assert.equal(albumSlots(bag, { group: 0, order: 1 })[0].id, 1);
   assert.equal(albumSlots(bag, { order: 2 })[0].id, 0);
-  assert.deepEqual(albumSlots(bag, { order: 3 }).slice(0, 3).map(s => s.id), [1, 0, 48]);
-  assert.deepEqual(bag.map(d => d.uid), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(
+    albumSlots(bag, { order: 3 })
+      .slice(0, 3)
+      .map((s) => s.id),
+    [1, 0, 48],
+  );
+  assert.deepEqual(
+    bag.map((d) => d.uid),
+    [1, 2, 3, 4, 5, 6],
+  );
 });

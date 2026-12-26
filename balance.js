@@ -157,7 +157,7 @@ for (const ep in shows) {
     s[3] += (rand() - 0.5) * (st.spread ?? 0);
     return s;
   };
-  kinds["tv:" + ep] = 0;
+  kinds["tv:" + ep] = shows[ep].launcher ?? 0;
 }
 // A Canal 99 episode in its plain form: a pile of nine, SIDE turns a side,
 // alternated; a flip earns a free shot, up to RUN in a row; an empty table
@@ -640,6 +640,18 @@ if (
     PROFILES.map((who) => who + " " + pct(sat[who])).join(" · ") +
       " · meta " +
       CAMPAIGN.map(pct).join("–"),
+  );
+  // Fase 69: Tito is the final boss. The aprendiz beat him ~69% at the first
+  // try, as much as any other show; now about half, and less than any other.
+  const others = Object.entries(sat.first).filter(([ep]) => ep !== "tito"),
+    easiest = Math.min(...others.map(([, v]) => v));
+  check(
+    "Canal 99: Tito es el jefe final",
+    sat.first.tito <= 0.6 && sat.first.tito < easiest,
+    "el aprendiz le gana a la primera " +
+      pct(sat.first.tito) +
+      " · al más difícil de los demás " +
+      pct(easiest),
   );
   check(
     "Canal 99: más puntería, más programaciones",
