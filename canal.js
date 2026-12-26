@@ -1046,31 +1046,31 @@ export const ads = {
   dinamita: {
     name: "Cereales Dinamita",
     short: "Dinamita",
-    note: "Tu próximo tiro estalla al pegar: el primer tazo que toque voltea seguro.",
+    note: "Tu próximo tiro voltea el primer tazo que toque.",
     on: "estalla en tu próximo tiro",
   },
   pegatodo: {
     name: "Chicles Pegatodo",
     short: "Pegatodo",
-    note: "El próximo tazo que voltee el rival se queda pegado y no cuenta.",
+    note: "El próximo tazo que voltee tu rival no cuenta.",
     on: "espera el próximo volteo del rival",
   },
   refresco: {
     name: "Refresco Relámpago",
     short: "Relámpago",
-    note: "Tu próximo turno va de regalo: ese tiro no se descuenta de tus 6.",
+    note: "¡Tu próximo turno es gratis!",
     on: "tu próximo turno no se descuenta",
   },
   rayos: {
     name: "Lentes Rayos X",
     short: "Rayos X",
-    note: "Tu próximo tiro cae justo en el aro dorado, sin temblor.",
+    note: "Tu próximo tiro cae justo en el aro dorado.",
     on: "tu próximo tiro va exacto",
   },
   rebobin: {
     name: "Videoclub Rebobín",
     short: "Rebobín",
-    note: "Si fallas, la cinta se rebobina: la mesa vuelve como estaba y repites.",
+    note: "Si fallas, se rebobina la jugada y repites.",
     on: "espera tu próximo fallo",
   },
 };
