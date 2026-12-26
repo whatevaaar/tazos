@@ -67,10 +67,13 @@ try {
   );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
-  const touch = (type, x, y) =>
+  // `at` (seconds since the epoch) fixes the event times, and with them the
+  // flick speed, for a throw that has to land the same on any runner.
+  const touch = (type, x, y, at) =>
     session.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      ...(at && { timestamp: at }),
     });
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
@@ -130,6 +133,35 @@ try {
     document.querySelector("output").innerText.includes("TIROS 2"),
   );
   await page.screenshot({ path: "scatter.png" });
+  // Calentar: a flipped target shows its face for 1.4 s; a new tower in the
+  // meantime used to free the bodies under it and throw "null pointer passed
+  // to rust" on every frame (CI flake of PR #82). The throw is pinned down:
+  // fixed event times fix the flick, and a seeded Math.random fixes the hand
+  // shake (rules.scatter) and the target, so it flips the Yeti every run.
+  await page.evaluate(() => {
+    let a = 7;
+    Math.unseeded = Math.random;
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
+  await page.getByLabel("Reiniciar torre").tap();
+  await page.getByText("Plástico").tap();
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(
+    () => (performance.timeOrigin + performance.now()) / 1000,
+  );
+  await touch("touchStart", 195, 660, at);
+  await touch("touchMove", 180, 470, at + 0.01);
+  await touch("touchEnd", 0, 0, at + 0.02);
+  await page.getByText("¡Volteaste a Yeti!").waitFor({ timeout: 30000 });
+  await page.getByLabel("Reiniciar torre").tap();
+  await page.evaluate(() => (Math.random = Math.unseeded));
+  await page.waitForTimeout(1500);
+  assert.deepEqual(errors, [], "la cara revelada no lee una torre liberada");
   for (const [width, height] of [
     [320, 568],
     [430, 932],
