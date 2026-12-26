@@ -267,7 +267,17 @@ try {
   assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
   await tap("Logros");
   assert.equal(await page.locator(".feat").count(), 21);
-  assert.equal(await page.locator("[data-ed]:disabled").count(), 4);
+  assert.equal(await page.locator(".feat:visible").count(), 6);
+  await page.locator('[data-goal="1"]').tap();
+  assert.equal(await page.locator(".feat:visible").count(), 3);
+  await page.locator('[data-goal="2"]').tap();
+  assert.equal(await page.locator(".route").count(), 4);
+  const route = page.locator(".route summary").first();
+  await route.tap();
+  assert.equal(await page.locator(".feat:visible").count(), 3);
+  await route.tap();
+  assert.equal(await page.locator(".feat:visible").count(), 0);
+  await page.locator('[data-goal="0"]').tap();
   assert.ok(await page.locator(".masteries").evaluate(el =>
     el.getBoundingClientRect().top >= document.querySelector("section h1").getBoundingClientRect().bottom - 12 &&
     el.scrollHeight > el.clientHeight));
@@ -969,8 +979,13 @@ try {
     await page.locator("section").innerText(),
     /Rayos X se quedó sin usar/,
   );
+  const notice = page.locator(".unlock-notice");
+  assert.equal(await notice.count(), 1);
+  assert.match(await notice.innerText(), /desbloqueado/i);
+  assert.ok(await notice.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: "sabado.png" });
   await tap("Abrir tu premio");
+  assert.equal(await notice.count(), 0);
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
   assert.equal((await read()).canal.prize.opened, true);

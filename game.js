@@ -2543,54 +2543,136 @@ function warm() {
 }
 function masteryPage() {
   const p = progress(state),
-    a = p.stats,
-    count = Object.keys(p.earned).length;
-  const recent = p.news.splice(0);
+    a = p.stats;
+  const recent = new Set(p.news.splice(0));
   save();
-  function rows(group) {
-    return quests
-      .filter((q) => q[5] === group)
-      .map(([key, title, detail, metric, goal]) => {
-        const done = p.earned[key];
-        return `<div class="feat ${done ? "earned" : ""}">
-        <b>${done ? "★ " : ""}${title}</b><strong>${Math.min(a[metric] ?? 0, goal)}/${goal}</strong>
-        <small>${detail}</small></div>`;
-      })
-      .join("");
-  }
+  const channel = new Set(["show", "final", "perfect"]);
+  const group = ([key, , , , , i]) =>
+    i != null ? 2 : channel.has(key) ? 1 : 0;
+  const groups = ["Calle", "Canal 99", "Maestrías"].map((label, i) => ({
+    label,
+    list: quests.filter((q) => group(q) === i),
+  }));
+  const done = (list) => list.filter(([key]) => p.earned[key]).length;
+  const count = done(quests);
+  const isNew = ([, title, , , , i]) =>
+    recent.has(i == null ? title : editions[i].material + " · " + title);
+  const remaining = 3 - (count % 3);
+  const next = Math.floor(count / 3) % 2 ? "metálico" : "holográfico";
   const actions = [["Menú principal", home]];
   if (p.packs.length)
     actions.unshift([
       "Abrir sobre · " +
         (p.packs[0] === 1 ? "Holográfico" : "Metálico") +
-        " garantizado",
+        (p.packs.length > 1 ? " (1/" + p.packs.length + ")" : ""),
       () => openPack(true),
       "gold",
     ]);
+  function rows(list) {
+    return [...list]
+      .sort(
+        (x, y) =>
+          Number(isNew(y)) - Number(isNew(x)) ||
+          Number(!!p.earned[x[0]]) - Number(!!p.earned[y[0]]),
+      )
+      .map((q) => {
+        const [key, title, detail, metric, goal] = q,
+          earned = p.earned[key],
+          value = Math.min(a[metric] ?? 0, goal);
+        return `<div class="feat ${earned ? "earned" : ""}">
+        <span aria-hidden="true">${earned ? "★" : "☆"}</span>
+        <div><strong>${title}</strong>${isNew(q) ? "<em>Nuevo</em>" : ""}<small>${detail}</small>
+        ${!earned && goal > 1 ? `<progress aria-label="${title}" value="${value}" max="${goal}"></progress>` : ""}</div>
+        <span>${earned ? "Listo" : value + "/" + goal}</span></div>`;
+      })
+      .join("");
+  }
+  const stats = (pairs) =>
+    `<div class="records">${pairs.map(([key, label]) => `<div><strong>${a[key] ?? 0}</strong>${label}</div>`).join("")}</div>`;
+  function routes(list) {
+    return (
+      `<small>Juega en calle contra la CPU. Completa tres metas con cada acabado para ganar su edición protegida.</small>` +
+      editions
+        .map((e, i) => {
+          const copy = state.bag.find((d) => d.edition === i),
+            goals = list.filter((q) => q[5] === i);
+          return `<details class="route"><summary>${face({ ...e, edition: i })}
+      <span><strong>${e.material}</strong>${goals.some(isNew) ? "<em>Nuevo</em>" : ""}<small>${e.name}</small></span>
+      <span>${done(goals)}/3</span></summary>
+      ${rows(goals)}${copy ? `<button data-ed="${i}">Ver edición en el álbum</button>` : ""}</details>`;
+        })
+        .join("")
+    );
+  }
   screen(
     "Logros",
-    `<div class="masteries">
-    ${recent.length ? "<aside>¡Nuevos! " + recent.join(" · ") + "</aside>" : ""}
-    <div class="feat-count">${count}/${quests.length} logros · ${p.packs.length === 1 ? "1 sobre pendiente" : p.packs.length + " sobres pendientes"}</div>
-    <small>Cada 3 logros ganas un sobre. Alternan holográfico y metálico garantizados.</small>
-    <h2>Récords de calle</h2>
-    <p>${a.best ?? 0} de un tiro · ${a.run ?? 0} victorias seguidas · ${a.wins ?? 0} ganadas</p>
-    <h2>Maestrías</h2><small>Cumple las tres metas con el mismo acabado contra la CPU en calle. La edición que ganes queda protegida.</small>
-    ${editions
-      .map((e, i) => {
-        const copy = state.bag.find((d) => d.edition === i);
-        return `<article><button data-ed="${i}" ${copy ? "" : "disabled"}>
-        ${face({ ...e, edition: i })}<span>${e.material}<small>${e.name} · ${copy ? "Ver tazo" : "Por conseguir"}</small></span></button>
-        ${rows(i)}</article>`;
-      })
-      .join("")}
-    <h2>Calle y Canal 99</h2>${rows()}
-    </div>`,
+    `<div class="goal-meter">
+    <strong>${count} / ${quests.length}</strong>
+    <progress aria-label="Logros completados" value="${count}" max="${quests.length}"></progress>
+    <small>${count === quests.length ? "¡Conseguiste todos los logros!" : `Falta${remaining === 1 ? "" : "n"} ${remaining} logro${remaining === 1 ? "" : "s"} para un sobre con ${next} garantizado`}</small>
+    </div><div class="goal-tabs">${groups.map(({ label, list }, i) => `<button data-goal="${i}">${label}${list.some(isNew) ? " •" : ""}<span>${done(list)}/${list.length}</span></button>`).join("")}</div>
+    <div class="masteries">${groups
+      .map(
+        ({ label, list }, i) =>
+          `<div aria-label="${label}" role="region" hidden>${
+            i === 2
+              ? routes(list)
+              : stats(
+                  i === 0
+                    ? [
+                        ["wins", "Victorias"],
+                        ["run", "Mejor racha"],
+                        ["best", "De un tiro"],
+                      ]
+                    : [
+                        ["shows", "Programas"],
+                        ["tours", "Campañas"],
+                        ["perfect", "Sin revancha"],
+                      ],
+                ) + rows(list)
+          }</div>`,
+      )
+      .join("")}</div>`,
     actions,
+  );
+  const tabs = [...panel.querySelectorAll("[data-goal]")],
+    body = $(".masteries");
+  function select(i) {
+    tabs.forEach((b, j) => {
+      b.setAttribute("aria-pressed", String(i === j));
+      body.children[j].hidden = i !== j;
+    });
+    body.scrollTop = 0;
+  }
+  tabs.forEach((b, i) => (b.onclick = () => select(i)));
+  select(
+    Math.max(
+      0,
+      groups.findIndex((g) => g.list.some(isNew)),
+    ),
   );
   for (const b of panel.querySelectorAll("[data-ed]"))
     b.onclick = () =>
       inspect(state.bag.find((d) => d.edition === Number(b.dataset.ed)));
+}
+
+// Keep the announcement inside the result screen. It leaves with the result,
+// so a quick rematch never gets an overlay or a stale timer.
+function announceUnlocks(m) {
+  if (!m.unlocks?.length) return;
+  const notice = document.createElement("div");
+  notice.className = "unlock-notice";
+  notice.setAttribute("role", "status");
+  notice.setAttribute("aria-atomic", "true");
+  panel.querySelector("h1").after(notice);
+  const rewards = m.unlocks.filter((name) => name.startsWith("★ "));
+  const goals = m.unlocks.filter((name) => !name.startsWith("★ "));
+  const title =
+    goals.length === 1
+      ? "Logro desbloqueado"
+      : goals.length + " logros desbloqueados";
+  notice.innerHTML = `<span aria-hidden="true">★</span><div><small>${title}</small><strong>${goals[0]}${goals.length > 1 ? " · +" + (goals.length - 1) : ""}</strong>
+    ${rewards.map((name) => `<small>Edición · ${name.slice(2)}</small>`).join("")}</div>`;
 }
 
 function home() {
@@ -4236,6 +4318,7 @@ function aired(m, outcome, quit = false, silent = false) {
         "<small>Tu premio: el lenticular de uno de ellos.</small>",
       [["Abrir tu premio", prize, "gold"]],
     );
+    announceUnlocks(m);
     if (!silent) feel("victory");
     return;
   }
@@ -4248,6 +4331,7 @@ function aired(m, outcome, quit = false, silent = false) {
         ["Salir · tu programación se guarda", home, "small"],
       ],
     );
+    announceUnlocks(m);
     if (!silent) feel("victory");
     return;
   }
@@ -4483,12 +4567,6 @@ function results(m, r, owned, silent = false) {
       (m.record
         ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>"
         : "") +
-      (m.unlocks?.length
-        ? "<small>★ " +
-          m.unlocks.at(-1) +
-          (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : "") +
-          "</small>"
-        : "") +
       body +
       (gone || "") +
       (lead && !m.duo ? quote : ""),
@@ -4501,6 +4579,7 @@ function results(m, r, owned, silent = false) {
       ["Menú principal", home],
     ],
   );
+  announceUnlocks(m);
   piles();
   if (!silent) feel(m.quit ? "defeat" : resultCue(lead, m.duo));
 }
