@@ -127,6 +127,7 @@ try {
       { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
+    assert.ok(await lesson.isHidden(), "no hay consejos después del tiro");
     assert.equal(await page.locator("#read").count(), 0);
     console.log(await page.locator("output").innerText());
     await page.screenshot({ path: label + ".png" });
@@ -794,15 +795,28 @@ try {
   );
   await page.screenshot({ path: "programacion.png" });
   await tap("Seguir viendo");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Corte comercial").waitFor();
+  assert.equal(
+    await page.locator(".comerciales").evaluate((el) =>
+      el.getAnimations({ subtree: true }).length,
+    ),
+    0,
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // Fase 64: the product itself is the button; one button below confirms.
   assert.equal(await page.locator(".ads button.ad").count(), 2);
   assert.ok(await page.locator("section button.gold").isDisabled());
   const card = page.locator(".ads button.ad").first(),
     kept = await card.getAttribute("data-ad");
+  const secondAd = page.locator(".ads button.ad").last();
+  await secondAd.tap();
+  const backdrop = page.locator(".spot-set");
+  assert.equal(await backdrop.getAttribute("data-ad"), await secondAd.getAttribute("data-ad"));
   await card.tap();
+  assert.equal(await backdrop.getAttribute("data-ad"), kept);
+  assert.equal(await secondAd.getAttribute("aria-pressed"), "false");
   assert.equal(await card.getAttribute("aria-pressed"), "true");
+  await page.screenshot({ path: "patrocinador.png" });
   assert.match(
     await page.locator("section button.gold").innerText(),
     /^Llevarme/i,
@@ -810,6 +824,7 @@ try {
   assert.equal((await read()).canal.tour.seen, undefined, "aún sin confirmar");
   await page.locator("section button.gold").tap();
   assert.equal((await read()).canal.tour.seen, 1);
+  assert.equal(await page.locator("#corte").getAttribute("class"), "regreso");
   assert.equal((await read()).canal.tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
@@ -1386,6 +1401,27 @@ try {
   assert.equal(new Set(prints).size, 2, "Cristal y Cromo son distintos");
   assert.deepEqual(errors, []);
   await page.close();
+  // A new player can opt out before the very first throw.
+  const intro = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  intro.on("pageerror", (e) => errors.push(e.message));
+  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba#practica");
+  await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
+  assert.ok(await intro.locator("#coach").isHidden());
+  await intro.reload();
+  await intro.waitForSelector("[aria-pressed=true]");
+  assert.ok(await intro.locator("#coach").isHidden(), "se recuerda al recargar");
+  await intro.locator("#home").tap();
+  await intro.locator(".gear").tap();
+  await intro.getByText("Tutorial: no", { exact: true }).tap();
+  await intro.getByText("Volver", { exact: true }).tap();
+  await intro.getByText("Calentar · aprende a tirar").tap();
+  await intro.locator("#tip-next").tap();
+  assert.equal(await intro.locator("#coach").getAttribute("data-step"), "1");
+  await intro.close();
   // The free pack's 24 h wait, without ?prueba, on a fake clock so the
   // countdown can be run forward.
   const start = Date.UTC(2026, 11, 26, 18),
