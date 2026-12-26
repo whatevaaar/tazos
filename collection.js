@@ -97,11 +97,14 @@ export function label(bag, d) {
   return twins.some((o) => o !== d && finish4(o) === finish4(d)) ? "repe" : "";
 }
 export const materials = ["Plástico", "Jumbo", "Metálico"];
-const DAY = 86400000;
+// One free pack a day. `last` is when the latest one was opened; with no
+// `last` there is one waiting. `timer` marks saves made with the wait on.
+export const DAY = 86400000;
 const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
 export const fresh = (rand = Math.random) => ({
   version: 2,
+  timer: 1,
   next: 9,
   launcher: 1,
   bag: [
@@ -145,8 +148,28 @@ export function rollAs(k, holo, rand = Math.random) {
   }
   return { id, k, holo: !!holo };
 }
+// A clock that went back (the last pack opened "in the future") restarts the
+// wait from now: never more than a day, instead of locking the pack until the
+// clock catches up. Returns whether it moved `last`, so the caller can save.
+export function packClock(s, now) {
+  if (!Number.isFinite(s.last) || s.last <= now) return false;
+  s.last = now;
+  return true;
+}
+// Milliseconds until the next free pack: 0 when one is waiting, never > DAY.
+export const packWait = (s, now) =>
+  Number.isFinite(s.last) ? Math.max(0, Math.min(DAY, s.last + DAY - now)) : 0;
+// "5 h 12 min", "24 h", "3 min"; "" for no wait. Rounds up: never "0 min".
+export function waitLabel(ms) {
+  if (ms <= 0) return "";
+  const total = Math.ceil(ms / 60000),
+    h = Math.floor(total / 60),
+    m = total % 60;
+  return h && m ? h + " h " + m + " min" : h ? h + " h" : m + " min";
+}
 export function pack(s, now, instant = false) {
-  if (!instant && s.last != null && now - s.last < DAY) return [];
+  packClock(s, now);
+  if (!instant && packWait(s, now) > 0) return [];
   s.last = now;
   const cards = Array.from({ length: 3 }, () => ({
     ...roll(),
@@ -261,6 +284,12 @@ export function migrate(data, rand = Math.random) {
       );
   }
   if (data.version !== 2) throw Error("Versión desconocida");
+  // The 24 h wait came back after a playtest without it (PR #44): saves from
+  // then arrive with their pack waiting, so nobody loses one on updating.
+  if (!data.timer) {
+    data.timer = 1;
+    data.last = null;
+  }
   // Rivals added later arrive with their own bag; nobody else's changes.
   for (const [who, bag] of Object.entries(crew(rand))) data.rivals[who] ??= bag;
   return data;

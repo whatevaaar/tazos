@@ -996,6 +996,80 @@ try {
   assert.equal(await page.locator(".vitrina .lent").count(), 1);
   assert.match(await page.locator(".copies").innerText(), /Lenticular/);
   assert.deepEqual(errors, []);
+  await page.close();
+  // The free pack's 24 h wait, without ?prueba, on a fake clock so the
+  // countdown can be run forward.
+  const start = Date.UTC(2026, 11, 26, 18),
+    timed = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+  timed.on("pageerror", (e) => errors.push(e.message));
+  await timed.clock.install({ time: start });
+  await timed.goto(new URL("Tazos.html", import.meta.url).href);
+  const saved = () =>
+      timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
+    // Rewrites the save against the page's (fake) clock, then reloads.
+    edit = async (body) => {
+      await timed.evaluate((body) => {
+        const s = JSON.parse(localStorage.getItem("tazos.v1"));
+        new Function("s", "now", body)(s, Date.now());
+        localStorage.setItem("tazos.v1", JSON.stringify(s));
+      }, body);
+      await timed.reload();
+      await timed.locator(".dock").waitFor();
+    },
+    free = timed.locator(".dock button").nth(1);
+  // A new player has one waiting: a clear signal.
+  await free.waitFor();
+  assert.equal(await free.getAttribute("class"), "ready");
+  assert.match(await free.innerText(), /¡Gratis!/);
+  await free.tap();
+  await timed.locator(".packet").waitFor();
+  assert.ok((await saved()).last - start < 60000);
+  // Reloading while the pack is still sealed does not give it back.
+  await timed.reload();
+  await timed.locator(".dock").waitFor();
+  assert.equal(await free.getAttribute("class"), "later");
+  assert.match(await free.innerText(), /en 24 h/);
+  assert.equal(
+    await free.getAttribute("aria-label"),
+    "Siguiente sobre en 24 h",
+  );
+  await free.tap();
+  assert.equal(await timed.locator(".packet").count(), 0);
+  // The album says it in its own action bar, once.
+  await timed.locator(".dock button").first().tap();
+  const albumPack = timed.locator(".actions button").first();
+  assert.equal(await albumPack.innerText(), "Sobre en 24 h");
+  assert.equal(await albumPack.getAttribute("class"), "later");
+  // 5 h 12 min left, and the countdown turns into the pack when it ends.
+  await edit("s.last = now - 86400000 + (5 * 60 + 12) * 60000");
+  assert.match(await free.innerText(), /en 5 h 12 min/);
+  await edit("s.last = now - 86400000 + 60000");
+  assert.match(await free.innerText(), /en 1 min/);
+  await timed.clock.runFor(61000);
+  assert.equal(await free.getAttribute("class"), "ready");
+  // A clock set back a year waits a day at most, not a year.
+  await edit("s.last = now + 365 * 86400000");
+  assert.match(await free.innerText(), /en 24 h/);
+  assert.ok(
+    await timed.evaluate(
+      () => JSON.parse(localStorage.getItem("tazos.v1")).last <= Date.now(),
+    ),
+  );
+  // A save from the playtest without the wait updates with its pack ready.
+  await edit("delete s.timer; s.last = now - 3600000");
+  assert.equal(await free.getAttribute("class"), "ready");
+  // The album opens it too.
+  await timed.locator(".dock button").first().tap();
+  assert.equal(await albumPack.innerText(), "Abrir sobre");
+  await albumPack.tap();
+  await timed.locator(".packet").waitFor();
+  assert.equal((await saved()).timer, 1);
+  assert.ok((await saved()).last >= start);
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }
