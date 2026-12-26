@@ -1372,21 +1372,69 @@ test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo
     // Asking again after the write returns the same prize, no second tazo.
     assert.equal(tv.award(s, 0), p);
   }
-  // The first three wins never repeat a design while new ones remain.
+  // Never a design twice while the shows played still hold a new one, and
+  // always one of those shows (fase 66).
   assert.equal(new Set(got).size, 3);
   assert.deepEqual(s.canal.found, got);
   assert.equal(s.canal.wins, 3);
-  // After that, any of the eight, repeats included.
-  const c = { ...s.canal };
+});
+
+test("Canal 99: el premio sale de los programas jugados y prefiere lo nuevo siempre (fase 66)", async () => {
+  const eps = ["pancho", "chicas", "rocco", "gallo", "tito"],
+    ids = eps.map((ep) => tv.shows[ep].id);
+  // Many wins in: a new design among the shows played still comes first.
+  const c = { wins: 40, found: [48, 52] };
+  for (let i = 0; i < 20; i++) {
+    const id = tv.pick(c, () => i / 20, eps);
+    assert.ok(ids.includes(id), "solo de lo que se jugó: " + id);
+    assert.ok(![48, 52].includes(id), "prefiere lo no descubierto: " + id);
+  }
+  // A design that did not air never comes out, found or not.
   assert.equal(
-    tv.pick(c, () => 0),
-    tv.SERIES[0],
-  );
-  assert.equal(
-    tv.pick({ wins: 0, found: [...tv.SERIES] }, () => 0.99),
+    tv.pick({ wins: 0, found: [] }, () => 0.99, eps),
     55,
   );
-  assert.ok(tv.SERIES.includes(tv.pick({ wins: 0, found: [] }, Math.random)));
+  // With all the shows played found, any of them, repeats included.
+  const all = { wins: 9, found: [...ids] },
+    seen = new Set(
+      Array.from({ length: 50 }, (_, i) => tv.pick(all, () => i / 50, eps)),
+    );
+  assert.deepEqual([...seen].sort(), [...ids].sort());
+  // Through award(): the schedule it crowns decides, on a real account.
+  const s = await freshState();
+  for (let k = 0; k < 12; k++) {
+    const t = tv.tune(s, 100 + k),
+      p = tv.award(s, 0, () => (k * 0.37) % 1),
+      d = s.bag.find((o) => o.uid === p.uid);
+    assert.ok(
+      t.eps.some((ep) => tv.shows[ep].id === d.id),
+      t.eps + " → " + d.id,
+    );
+  }
+});
+
+test("Canal 99: los ocho diseños se pueden ganar (cada programa sale en alguna programación)", () => {
+  const aired = new Set();
+  for (let seed = 0; seed < 200; seed++)
+    for (const tours of [0, 3])
+      for (const ep of tv.lineup({ tours, last: null }, seed))
+        aired.add(tv.shows[ep].id);
+  assert.deepEqual([...aired].sort(), [...tv.SERIES].sort());
+  // Winning every schedule, the eight come in the fewest wins possible: one
+  // new design per win while the lineups allow it, and the farewell after.
+  const s = { bag: [], next: 1, canal: tv.canalOf({}) };
+  let n = 0;
+  while (s.canal.found.length < 8 && n < 60) {
+    n++;
+    tv.tune(s, 7 * n);
+    tv.award(s, 0, () => 0.5);
+  }
+  assert.ok(n <= 20, n + " programaciones");
+  assert.equal(new Set(s.canal.found).size, 8);
+  assert.ok(
+    s.bag.some((d) => d.id === tv.MEMENTO),
+    "despedida",
+  );
 });
 
 test("Canal 99: dos programas de cada bloque, por hora, y Tito al cierre", async () => {
@@ -2192,9 +2240,13 @@ test("Dinamita: con la misma puntería, el tiro que estalla voltea más", () => 
     plain = flips(false),
     boom = flips(true),
     sum = (l) => l.reduce((a, b) => a + b, 0);
-  assert.ok(sum(boom) >= sum(plain) + shots.length, plain + " / " + boom);
-  // Every shot that touches the tower flips at least two with it.
-  boom.forEach((n, i) => assert.ok(n >= 2 || plain[i] === 0, i + ": " + n));
+  // Fase 66: the first piece it touches flips, the one under no longer
+  // does. A shot that would flip nothing flips one; a good one is no better.
+  boom.forEach((n, i) => assert.ok(n >= plain[i], i + ": " + n));
+  const blanks = plain.filter((n) => !n).length,
+    saved = boom.filter((n, i) => n && !plain[i]).length;
+  assert.ok(saved >= blanks - 2, plain + " / " + boom);
+  assert.ok(sum(boom) <= sum(plain) + blanks + 2, plain + " / " + boom);
 });
 
 test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async () => {

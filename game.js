@@ -3927,7 +3927,7 @@ function aired(m, outcome, quit = false, silent = false) {
         score +
         quote +
         (eps ? schedule({ eps, at: eps.length }) : "") +
-        "<small>Ganaste los cinco programas. Tu premio: un tazo lenticular que no sale en sobres.</small>",
+        "<small>Ganaste los cinco programas. Tu premio: el lenticular de uno de ellos, que no sale en sobres.</small>",
       [["Abrir tu premio", prize, "gold"]],
     );
     if (!silent) feel("victory");

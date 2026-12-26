@@ -8,7 +8,8 @@
     "build": "node build.js",
     "masks": "python3 tools/masks.py",
     "icons": "node icons.js",
-    "balance": "node balance.js"
+    "balance": "node balance.js",
+    "campaign": "node campaign.js"
   },
   "keywords": [],
   "author": "",
