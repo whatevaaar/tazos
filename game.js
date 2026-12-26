@@ -2443,8 +2443,8 @@ function home() {
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
-    face = (d) => token(d).match(/<i .*?<\/i>/)[0],
     tour = state.canal?.tour,
+    show = tour && tv.showing(tour),
     sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
   screen(
     "TAZOS",
@@ -2454,23 +2454,12 @@ function home() {
       face({ id: sides[0], k: 0 }) +
       face(mine ?? { id: 0, k: 0 }) +
       face({ id: sides[1], k: 0 }) +
-      "</div>" +
       (mine
-        ? '<small class="caption">Lanzas con ' +
-          title(mine) +
-          " · <u>cambiar</u></small>"
+        ? `<small class="caption"><strong>${names[mine.id]}</strong>
+            ${finishName(mine)} · <u>Cambiar lanzador</u></small>`
         : "") +
-      '<div class="grow"></div>' +
-      // Fase 67: a show left halfway (or a schedule on the go) is said here
-      // too, not only once you are inside Jugar.
-      (tour
-        ? '<small class="pendiente">📺 ' +
-          (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
-          tv.showing(tour).hour +
-          " " +
-          tv.showing(tour).name +
-          "</small>"
-        : ""),
+      "</div>" +
+      '<div class="grow"></div>',
     [
       // First time here, the warm-up leads: it is where the throw is taught.
       // After that it waits with the other ways to play.
@@ -2482,6 +2471,19 @@ function home() {
   hero.onclick = () => (mine ? inspect(mine) : collection());
   hero.onkeydown = (e) =>
     (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
+  const channel = document.createElement("div");
+  channel.className = "channel";
+  channel.innerHTML = `<button>
+    ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
+    <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
+      <small class="pendiente">${show
+        ? (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
+          show.hour + " " + show.name
+        : "Ver programación"}</small>
+      ${tour ? `<em>Contra ${tv.team(tour.eps[tour.at])}</em>` : ""}
+    </span><i aria-hidden="true">›</i></button>`;
+  channel.firstElementChild.onclick = canal;
+  panel.insertBefore(channel, panel.querySelector("button"));
   // Places to visit sit in a dock under the thumb. New ones join the dock
   // instead of pushing the column down.
   const dock = document.createElement("div"),
@@ -2496,7 +2498,12 @@ function home() {
   for (const [name, note, fn, cls] of spots) {
     const b = document.createElement("button");
     b.className = cls || "";
-    b.innerHTML = "<b>" + name + "</b><span>" + note + "</span>";
+    const icon = cls
+      ? '<path fill="#ed6743" d="M8 2h28v36H8z"/><path d="M8 7h28M8 33h28"/><circle cx="22" cy="20" r="9" fill="#ffd34d"/><path fill="#173735" d="M23 12l-6 9h5l-2 7 7-10h-5z"/>'
+      : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
+    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
+      <b>${name}</b><span>${note}</span>
+      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${names.length}"></progress>`}`;
     b.onclick = fn;
     dock.append(b);
   }

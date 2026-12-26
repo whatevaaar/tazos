@@ -208,7 +208,13 @@ try {
     );
   }
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.locator("#home").tap();
+  await page.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+  await page.locator("#home").click();
+  assert.deepEqual(errors, [], "abrir el inicio desde práctica");
+  await page.locator(".channel button").waitFor({ timeout: 5000 }).catch(async (error) => {
+    console.log(errors, page.url(), await page.locator("body").innerText());
+    throw error;
+  });
   await page.locator(".gear").tap();
   await page.getByText("Vibración: normal", { exact: true }).tap();
   await page.getByText("Vibración: intensa", { exact: true }).tap();
@@ -565,8 +571,8 @@ try {
     0,
     "la revancha sigue en curso",
   );
-  await tap("Jugar");
-  await tap("Canal 99");
+  assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
+  await page.locator(".channel button").tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, ep.table);
   assert.equal((await read()).canal.parked, null);
