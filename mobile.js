@@ -1,5 +1,4 @@
 import { chromium } from "playwright";
-import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members, finish4, names } from "./collection.js";
 import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";

@@ -1933,7 +1933,10 @@ Promise.all([
     console.error(e);
   });
 import { flick, aim, grip, release } from "./gesture.js";
+// Deuda F0: lastX/lastY se escriben y nunca se leen (ver PR de F0).
+// eslint-disable-next-line no-unused-vars
 let lastX,
+  // eslint-disable-next-line no-unused-vars
   lastY,
   hand,
   anchor,
@@ -3780,6 +3783,8 @@ function carryOn(n) {
 // ——— Canal 99 ———
 // Its own timer: opening the pause screen must not cancel a pile change.
 let glued = false,
+  // Deuda F0: el handle se guarda pero nadie lo cancela (ver PR de F0).
+  // eslint-disable-next-line no-unused-vars
   airTimer,
   airing = false,
   // Vicky is asking whether you repeat (fase 67: the sign and the chip are

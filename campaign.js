@@ -105,6 +105,8 @@ export function play(t, opts) {
     hand = hands[who],
     m = tv.episode(t);
   let g,
+    // Deuda F0: el null inicial nunca se lee (ver PR de F0).
+    // eslint-disable-next-line no-useless-assignment
     shot = null;
   const fb = (event, q, k, at) => {
     if (event === "strike") tv.struck(m, g.pieces.indexOf(at));

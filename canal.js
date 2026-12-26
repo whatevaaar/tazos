@@ -447,6 +447,8 @@ export function seedOf(t) {
 // host draws (fase 73), and you open it.
 export function episode(t) {
   const ep = t.eps[t.at],
+    // Deuda F0: `show` no se usa (ver PR de F0).
+    // eslint-disable-next-line no-unused-vars
     show = shows[ep],
     seed = seedOf(t),
     box = { s: seed ^ 0x5bd1e995 },
