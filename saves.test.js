@@ -27,19 +27,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { repository, fresh, migrate } from "./collection.js";
 import * as tv from "./canal.js";
+import { seeded } from "./rng.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
 const json = (name) => JSON.parse(raw(name));
 
-// mulberry32: migrate() y fresh() sortean las bolsas de los rivales con
+// mulberry32 (rng.js): migrate() y fresh() sortean las bolsas de los rivales con
 // Math.random; con la semilla fija el resultado es reproducible.
-const seeded = (s) => () => {
-  s = (s + 0x6d2b79f5) | 0;
-  let t = Math.imul(s ^ (s >>> 15), s | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 function withRandom(fn, seed = 99) {
   const real = Math.random;
   Math.random = seeded(seed);

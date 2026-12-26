@@ -16,18 +16,13 @@ import { lab, normal, ready, types, WALL, RING, BLAST } from "./physics.js";
 import { still } from "./flight.js";
 import { scatter, take } from "./rules.js";
 import * as tv from "./canal.js";
+import { seeded as rng } from "./rng.js";
 
 await ready;
 
 // The player's hands, as in balance.js (players.*), but returning what the
 // player meant before the shake: Lentes Rayos X takes only the shake out.
 // off/power/tilt for Rocco's bank are balance.js's banker.
-const rng = (s) => () => {
-  s = (s + 0x6d2b79f5) | 0;
-  let t = Math.imul(s ^ (s >>> 15), s | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const mix = ([a, b], r) => a + (b - a) * r();
 export const hands = {
   novato: {

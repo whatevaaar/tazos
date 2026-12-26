@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { episode } from "../canal.js";
 import { fresh } from "../collection.js";
+import { draw } from "../rng.js";
 
 const url = new URL("../Tazos.html", import.meta.url).href;
 const fixtures = new URL("../fixtures/saves/", import.meta.url);
@@ -28,16 +29,13 @@ const raw = (name) => fs.readFileSync(new URL(name, fixtures), "utf8");
 // hay guardado), Math.random con semilla y un registro de cada escritura
 // de tazos.v1. (Con una marca en sessionStorage, alguna recarga sobre
 // file:// volvía a sembrar el guardado inicial.)
-function prime({ save, seed }) {
+function prime({ save, seed, rng }) {
   window.__primed = localStorage.getItem("tazos.v1") == null;
   if (window.__primed) localStorage.setItem("tazos.v1", save);
-  let a = seed;
-  Math.random = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  // draw de rng.js, como texto: el init script no puede importar.
+  const step = new Function(`return ${rng}`)(),
+    box = { s: seed };
+  Math.random = () => step(box);
   window.__writes = [];
   const set = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
@@ -59,7 +57,7 @@ async function open(save, seed = 7) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(prime, { save, seed });
+  await page.addInitScript(prime, { save, seed, rng: draw.toString() });
   return { context, page, errors };
 }
 const stored = (page) => page.evaluate(() => localStorage.getItem("tazos.v1"));

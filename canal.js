@@ -4,6 +4,7 @@
 import { PACKED, roster } from "./collection.js";
 import { cpu } from "./rules.js";
 import { turn } from "./camera.js";
+import { draw, stream } from "./rng.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.
@@ -335,16 +336,9 @@ export function upgrade(s) {
   return changed;
 }
 
-// Seeded randomness whose cursor lives in the saved match (mulberry32), so a
+// Seeded randomness (rng.js) whose cursor lives in the saved match, so a
 // reload replays the same choices (a revancha has its own seed: seedOf).
-export function draw(box) {
-  box.s = (box.s + 0x6d2b79f5) | 0;
-  let t = box.s;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-export const stream = (box) => () => draw(box);
+export { draw, stream };
 
 export const canalOf = (s) =>
   (s.canal ??= { tours: 0, wins: 0, found: [], tour: null, prize: null });

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { family, members, finish4, names } from "./collection.js";
 import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";
+import { draw } from "./rng.js";
 // Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
@@ -151,16 +152,13 @@ try {
   // to rust" on every frame (CI flake of PR #82). The throw is pinned down:
   // fixed event times fix the flick, and a seeded Math.random fixes the hand
   // shake (rules.scatter) and the target, so it flips the Yeti every run.
-  await page.evaluate(() => {
-    let a = 7;
+  // The page gets rng.js's draw as source: page.evaluate can't import.
+  await page.evaluate((source) => {
+    const step = new Function(`return ${source}`)(),
+      box = { s: 7 };
     Math.unseeded = Math.random;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  });
+    Math.random = () => step(box);
+  }, draw.toString());
   await page.getByLabel("Reiniciar torre").tap();
   await page.getByText("Plástico").tap();
   await page.waitForTimeout(300);
