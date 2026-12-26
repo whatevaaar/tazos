@@ -1406,19 +1406,6 @@
           animation-delay: 0.36s;
         }
       }
-      #read {
-        position: absolute;
-        bottom: 17%;
-        width: 100%;
-        text-align: center;
-        font:
-          600 12px "Barlow Condensed",
-          sans-serif;
-        letter-spacing: 0.4px;
-        color: #ffe9a8;
-        text-shadow: 0 1px 3px #000;
-        pointer-events: none;
-      }
       #ask {
         position: absolute;
         left: 8%;
@@ -1461,29 +1448,42 @@
       }
       #coach {
         position: absolute;
-        left: 8%;
-        right: 8%;
-        bottom: 36%;
-        padding: 10px 14px;
-        background: #fff4d5;
-        color: #17211e;
-        border: 3px solid #17211e;
+        top: 59%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        max-width: 88%;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6px 12px 6px 7px;
+        color: var(--ink);
+        background: var(--paper);
+        border: 2px solid var(--ink);
         border-radius: 12px;
-        box-shadow: 4px 4px 0 #be5925;
-        font:
-          600 14px/1.35 "Barlow Condensed",
-          sans-serif;
-        text-align: center;
+        box-shadow: 3px 3px var(--ink);
+        font: 700 clamp(15px, 4vw, 18px)/1.12 "Barlow Condensed", sans-serif;
         pointer-events: none;
       }
-      #coach:after {
-        content: "";
-        position: absolute;
-        left: 50%;
-        bottom: -12px;
-        border: 9px solid transparent;
-        border-top-color: #17211e;
-        transform: translateX(-50%);
+      #coach svg {
+        flex: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: var(--sun);
+        stroke: currentColor;
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+      #coach path {
+        display: none;
+      }
+      #coach[data-step="0"] path:nth-child(1),
+      #coach[data-step="1"] path:nth-child(2),
+      #coach[data-step="2"] path:nth-child(3) {
+        display: block;
       }
       .tabs {
         display: grid;
@@ -2039,26 +2039,6 @@
           1px -1px 0 var(--ink),
           -1px 1px 0 var(--ink);
       }
-      #read {
-        font-weight: 700;
-        font-size: 14px;
-        color: var(--paper);
-        text-shadow:
-          2px 2px 0 var(--ink),
-          -1px -1px 0 var(--ink);
-      }
-      #read em {
-        display: block;
-        font-style: normal;
-        color: var(--sun);
-      }
-      @media (max-width: 360px) {
-        #read {
-          font-size: 12px;
-          bottom: 15.5%;
-        }
-      }
-      #coach,
       #say {
         font-family: "Barlow Condensed", sans-serif;
         font-weight: 600;
@@ -4994,8 +4974,14 @@
       ><button hidden id="stack">Proponer torre</button
       ><button hidden id="ad"></button>
     </nav>
-    <small id="read"></small>
-    <div id="coach" hidden></div>
+    <div id="coach" hidden>
+      <svg viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M14 22V6 M7 13L14 6L21 13" />
+        <path d="M7 13L14 6L21 13 M7 21L14 14L21 21" />
+        <path d="M4 20H16Q20 20 20 16V6 M15 11L20 6L25 11" />
+      </svg>
+      <span></span>
+    </div>
     <div id="ask" hidden>
       <span>Nadie voltea. ¿Juntamos la torre?</span
       ><button class="yes">Juntarla</button
