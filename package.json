@@ -2,7 +2,6 @@
   "name": "tazos",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "test": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js && node build.js && node mobile.js",
     "build": "node build.js",
@@ -19,9 +18,11 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
-    "three": "^0.180.0"
+    "prettier": "^3.10.3"
   }
 }
