@@ -54,6 +54,12 @@ try {
     hasTouch: true,
     isMobile: true,
   });
+  await page.addInitScript(() => {
+    window.hapticCalls = [];
+    Object.defineProperty(navigator, "vibrate", {
+      value: (pattern) => (window.hapticCalls.push(pattern), true),
+    });
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
@@ -76,6 +82,15 @@ try {
   await touch("touchEnd");
   await page.waitForTimeout(150);
   assert.match(await page.locator("output").innerText(), /TIROS 0/);
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls
+        .filter(Array.isArray)
+        .every((pulse) => pulse.length === 1 && pulse[0] === 9),
+    ),
+    "cancelar solo puede emitir el agarre, nunca el lanzamiento",
+  );
+
   await page.screenshot({ path: "start.png" });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   await page.locator("#mute").tap();
@@ -186,6 +201,25 @@ try {
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#home").tap();
+  await page.locator(".gear").tap();
+  await page.getByText("Vibración: normal", { exact: true }).tap();
+  await page.getByText("Vibración: intensa", { exact: true }).tap();
+  await page.getByText("Vibración: no", { exact: true }).tap();
+  await page.getByText("Vibración: suave", { exact: true }).tap();
+  await page.getByText("Vibración en menús: sí", { exact: true }).tap();
+  assert.deepEqual(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("tazos.v1")).haptics,
+    ),
+    { level: "normal", ui: false },
+  );
+  await page.reload();
+  await page.locator(".gear").tap();
+  assert.ok(
+    await page.getByText("Vibración en menús: no", { exact: true }).isVisible(),
+  );
+  await page.getByText("Vibración en menús: no", { exact: true }).tap();
+  await page.getByText("Volver", { exact: true }).tap();
   // First visit: the warm-up leads the menu.
   assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
   await page.getByText("Jugar", { exact: true }).tap();
@@ -378,6 +412,11 @@ try {
   await page.reload();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   await page.waitForTimeout(600);
+  assert.deepEqual(
+    await page.evaluate(() => window.hapticCalls.filter(Array.isArray)),
+    [],
+    "resolver el tiro pendiente al recargar no vibra",
+  );
   const after = (await read()).active;
   assert.ok(!after || !after.pending);
   assert.ok(
@@ -565,11 +604,45 @@ try {
   assert.equal((await read()).canal.tour.ad, null);
   assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
   assert.match(await page.locator("#ad").innerText(), /al aire/i);
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls.some(
+        (p) => JSON.stringify(p) === JSON.stringify([12, 28, 12]),
+      ),
+    ),
+    "patrocinador confirmado",
+  );
   // Tapping it again says what it waits for instead of doing nothing
   // (aria-disabled still takes the tap; Playwright needs force for it).
   await page.locator("#ad").tap({ force: true });
   assert.match(await page.locator("p").innerText(), /al aire/);
   await page.screenshot({ path: "comercial.png" });
+  // Gallo: el poder solo vibra cuando se carga, incluso con movimiento reducido.
+  const galloTour = { id: 100, seed: 5, eps: ["gallo", "tito"], at: 0 };
+  const gallo = episode(galloTour);
+  gallo.turn = 0;
+  await page.evaluate(
+    ({ m, tour }) => {
+      const s = JSON.parse(localStorage.getItem("tazos.v1"));
+      s.canal.tour = tour;
+      s.active = m;
+      localStorage.setItem("tazos.v1", JSON.stringify(s));
+    },
+    { m: gallo, tour: galloTour },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.getByText(/^Cargar ⚡/).tap();
+  assert.equal((await read()).active.canal.charge[0], 1);
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls.some(
+        (p) => JSON.stringify(p) === JSON.stringify([16, 30, 24]),
+      ),
+    ),
+    "carga real de Gallo",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // The farewell: all eight discovered, the channel says goodbye once and
   // the Elenco joins the album, safe for good.
   await page.evaluate(() => {
