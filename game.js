@@ -98,10 +98,15 @@ function reverse(key) {
 import { cue, sound, unlock, setSound } from "./effects.js";
 import { createHaptics } from "./haptics.js";
 import { webDriver } from "./haptic-drivers.js";
-import { levels, preferences } from "./haptic-patterns.js";
+import {
+  levels,
+  preferences,
+  contactCue,
+  captureCue,
+} from "./haptic-patterns.js";
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
-  if (!quiet && !document.hidden) haptics.play(event, options);
+  return !quiet && !document.hidden && haptics.play(event, options);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) haptics.stop();
@@ -118,7 +123,8 @@ let quiet = false,
   lastHit = null,
   lastLever = null,
   lastStruck = null,
-  slow = 0;
+  slow = 0,
+  landedHaptic = false;
 function feedback(event, impulse, k, at) {
   // The launcher's first contact, even while replaying a shot after a reload.
   if (event === "strike" && match?.canal)
@@ -140,6 +146,15 @@ function feedback(event, impulse, k, at) {
     }
   }
   if (quiet) return;
+  // Rapier calls this at 240 Hz. Only one incidental landing per shot,
+  // never the resting contact stream; the service also arbitrates pulses.
+  if (event !== "fall" || (!landedHaptic && !hurry)) {
+    const cue = contactCue(event, impulse, k, !!lastHit);
+    if (cue) {
+      if (event === "fall") landedHaptic = true;
+      feel(cue.event, { strength: cue.strength });
+    }
+  }
   if (event === "strike") {
     lastLever = k;
     lastStruck = at;
@@ -158,7 +173,6 @@ function feedback(event, impulse, k, at) {
     return;
   }
   sound(cue(event, k), 0.25 + 0.65 * strength, k === 1 ? 0.8 : 1);
-  if (event === "hit") feel("impact", { strength });
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
@@ -872,10 +886,10 @@ function land() {
   status();
   coach();
   if (match) return settle();
-  const flipped = game.pieces.filter((b) => normal(b) < 0);
-  celebrate(
-    flipped.filter((b) => !down.has(b)).map((b) => project(b.translation())),
-  );
+  const flipped = game.pieces.filter((b) => normal(b) < 0),
+    newly = flipped.filter((b) => !down.has(b));
+  celebrate(newly.map((b) => project(b.translation())));
+  feel(captureCue(newly.length));
   readout(flipped.length - (challenge?.before ?? 0));
   $("p").textContent = warmup(flipped);
 }
@@ -1064,6 +1078,7 @@ function launch(x, z, p, a, tilt) {
     turned: Math.abs(Math.sin(yaw / 2)) > 0.15,
   };
   lastHit = lastLever = lastStruck = null;
+  landedHaptic = false;
   down = new Set(game.pieces.filter((b) => normal(b) < 0));
   coach();
   if (match) {
@@ -1077,6 +1092,7 @@ function launch(x, z, p, a, tilt) {
   } else if (held) game.w.removeRigidBody(held);
   held = null;
   fire(params);
+  if (!rival) feel("release", { strength: Math.min(1, p) });
   count++;
   let last = performance.now(),
     acc = 0,
@@ -1227,6 +1243,7 @@ Promise.all([
       }
       unlock();
       drag = anchor = e;
+      feel("grip");
       coach();
       samples = [];
       flick(samples, e, H);
@@ -1323,6 +1340,7 @@ function update(e) {
     : "Desliza hacia arriba";
 }
 function cancel() {
+  if (drag && !shot) haptics.stop();
   orbit = null;
   drag = target = null;
   coach();
@@ -2649,7 +2667,7 @@ function settle() {
     );
   });
   const n = take(match, ids).length;
-  if (n) feel("capture");
+  feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
   readout(n);

@@ -49,6 +49,15 @@ try {
   await touch("touchEnd");
   await page.waitForTimeout(150);
   assert.match(await page.locator("output").innerText(), /TIROS 0/);
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls
+        .filter(Array.isArray)
+        .every((pulse) => pulse.length === 1 && pulse[0] === 9),
+    ),
+    "cancelar solo puede emitir el agarre, nunca el lanzamiento",
+  );
+
   await page.screenshot({ path: "start.png" });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   await page.locator("#mute").tap();
@@ -341,6 +350,11 @@ try {
   await page.reload();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   await page.waitForTimeout(600);
+  assert.deepEqual(
+    await page.evaluate(() => window.hapticCalls.filter(Array.isArray)),
+    [],
+    "resolver el tiro pendiente al recargar no vibra",
+  );
   const after = (await read()).active;
   assert.ok(!after || !after.pending);
   assert.ok(
