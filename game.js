@@ -402,7 +402,7 @@ function sponsorFx() {
         boom: "¡BOOM!",
         gold: "EXACTO",
         gum: "¡PEGADO!",
-        zap: "⚡ ¡DESCARGA!",
+        zap: "¡DESCARGA!",
         bank: "¡REBOTE!",
       }[m.kind];
     c.save();
@@ -1136,7 +1136,18 @@ function turno() {
                 // their side lights up on their turn.
                 "Su turno";
 }
-// Ultra Gallo Z's charge, the same everywhere: ⚡ stored/most.
+// Small, fixed artwork for the HUD. Keep names and counts as real text.
+const bolt = `<svg class="ink-icon bolt" viewBox="0 0 24 24" role="img" aria-label="Carga">
+  <path fill="#ffd34d" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="M11 1h11l-9 9h7L3 23l6-10H3Z"/>
+  <path fill="#fff8ce" d="M12 3h5l-8 7Z"/>
+</svg>`;
+const medal = `<svg class="ink-icon" viewBox="0 0 24 24" role="img" aria-label="Logro">
+  <path fill="#ffd34d" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="m12 1 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>
+  <path fill="#ff8744" d="m12 12 7-2-4 4 2 5-5-3Z"/>
+</svg>`;
+const sponsorArt = (id) =>
+  `<img class="sponsor-art" alt="" src="${brands[id]}">`;
+// Ultra Gallo Z's charge: stored/maximum.
 const charged = (i) => match.canal.charge[i] + "/" + tv.CHARGE;
 function status() {
   if (match) {
@@ -1172,7 +1183,7 @@ function status() {
         score(i) +
         // Ultra Gallo Z: each side's charge sits by its own score, only
         // while there is one (fase 68: the chip repeated both).
-        (c?.charge?.[i] ? " ⚡" + charged(i) : "") +
+        (c?.charge?.[i] ? " " + bolt + charged(i) : "") +
         "</span>";
     turno();
     if (!c) {
@@ -2413,7 +2424,7 @@ function fly(d, [x, y], size, who, delay) {
 function finishName(d) {
   if (d.edition != null)
     return (
-      "★ " + editions[d.edition].name + " · " + editions[d.edition].material
+      "Maestría · " + editions[d.edition].name + " · " + editions[d.edition].material
     );
   if (exclusive(d.id)) return "Lenticular";
   return d.holo ? "Holográfico" : materials[d.k];
@@ -2472,7 +2483,7 @@ function inspect(d, flipped = false, browse = null) {
             (o === d ? "on" : "") +
             '"><span class="fin">' +
             finishName(o) +
-            (o.uid === state.launcher ? " · ✓ Lanzador" : "") +
+            (o.uid === state.launcher ? " · Lanzador" : "") +
             '</span><span class="from">' +
             provenance(o, rivals) +
             "</span></button>",
@@ -2615,7 +2626,7 @@ function masteryPage() {
       .map(([key, title, detail, metric, goal]) => {
         const done = p.earned[key];
         return `<div class="feat ${done ? "earned" : ""}">
-        <b>${done ? "★ " : ""}${title}</b><strong>${Math.min(a[metric] ?? 0, goal)}/${goal}</strong>
+        <b>${done ? medal : ""}${title}</b><strong>${Math.min(a[metric] ?? 0, goal)}/${goal}</strong>
         <small>${detail}</small></div>`;
       })
       .join("");
@@ -3516,7 +3527,7 @@ function turnReady() {
   const power = match.canal?.ep === "gallo" && !match.turn && !match.canal.duel,
     block = power && tv.chargeBlock(match);
   // Fase 68: what you have stored shows by your score, not here too.
-  $("#stack").textContent = power ? "Cargar ⚡" : "Proponer torre";
+  $("#stack").innerHTML = power ? "Cargar " + bolt : "Proponer torre";
   $("#stack").classList.toggle("off", !!block);
   $("#stack").setAttribute("aria-disabled", String(!!block));
   $("#stack").hidden =
@@ -3697,7 +3708,7 @@ function onAir(who, n, flown) {
     save();
     board();
     feel("rewind");
-    adFx("vhs", "◀◀ REBOBINANDO");
+    adFx("vhs", "REBOBINANDO");
     $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
     return;
   }
@@ -3729,7 +3740,7 @@ function onAir(who, n, flown) {
   // Fase 69: Tito's studio audience reacts to every shot.
   if (m.canal.tito && !silent) cheer(worth);
   // Refresco Relámpago: this turn was on the house.
-  if (gift) adFx("rayo", "⚡ TURNO DE REGALO");
+  if (gift) adFx("rayo", "TURNO DE REGALO");
   if (gift) feel("lightning");
   else feel(girlCue(girl, tv.girl(m)));
   if (next === "go" && m.canal.spawn) return copy(m, n, who);
@@ -3893,7 +3904,7 @@ function powerUp() {
   feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
-  // Fase 68: the charge shows by the score (⚡ 1/2); the read of the shot
+  // Fase 68: the charge shows by the score (1/2); the read of the shot
   // before is cleared instead of telling it a third time.
   $("#read").textContent = "";
   turnReady();
@@ -3911,9 +3922,12 @@ function sponsorButton() {
   el.hidden = !match?.canal || cpuTurn() || !(on || t?.ad);
   if (el.hidden) return;
   const block = on ? null : tv.adBlock(match, t);
-  el.textContent = on
-    ? "✓ " + tv.ads[on].short + " al aire"
-    : "📺 " + tv.ads[t.ad].short;
+  const id = on || t.ad;
+  if (el.dataset.sponsor !== id) {
+    el.innerHTML = sponsorArt(id) + tv.ads[id].short + '<span> al aire</span>';
+    el.dataset.sponsor = id;
+  }
+  el.querySelector("span").hidden = !on;
   el.classList.toggle("on", !!on);
   el.classList.toggle("ready", !on && !block);
   el.classList.toggle("off", !on && !!block);
@@ -4059,7 +4073,9 @@ let fxTimer;
 function adFx(kind, text) {
   const el = $("#fx");
   el.className = kind;
-  el.textContent = text;
+  el.replaceChildren();
+  if (kind === "rayo") el.innerHTML = sponsorArt("refresco");
+  el.append(text);
   el.hidden = false;
   if (kind === "vhs")
     [0, 90, 180, 270].forEach((ms, i) =>
@@ -4244,9 +4260,9 @@ function schedule(t) {
           s.hour +
           "</b><span>" +
           s.name +
-          "</span><em>" +
-          (i < at ? "✓" : i === at ? "▶" : "") +
-          "</em></li>"
+          "</span>" +
+          (i === at ? "<em>AHORA</em>" : "") +
+          "</li>"
         );
       })
       .join("") +
@@ -4552,14 +4568,16 @@ function aired(m, outcome, quit = false, silent = false) {
       "”</small>" +
       // Fase 64: an unused sponsor is never lost without a word.
       (m.back && state.canal.tour
-        ? '<small class="kept">📺 ' +
+        ? '<small class="kept">' +
+          sponsorArt(m.back) +
           tv.ads[m.back].name +
           " no se llegó a usar: lo conservas.</small>"
         : "") +
       // Fase 67: the slot does not outlive its schedule (fase 68: said
       // short).
       (m.lost
-        ? '<small class="kept">📺 ' +
+        ? '<small class="kept">' +
+          sponsorArt(m.lost) +
           tv.ads[m.lost].name +
           " se quedó sin usar.</small>"
         : "");
@@ -4828,7 +4846,7 @@ function results(m, r, owned, silent = false) {
         ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>"
         : "") +
       (m.unlocks?.length
-        ? "<small>★ " +
+        ? "<small>" + medal +
           m.unlocks.at(-1) +
           (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : "") +
           "</small>"

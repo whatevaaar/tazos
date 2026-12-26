@@ -205,7 +205,7 @@ export const shows = {
     name: "Ultra Gallo Z",
     host: "Gallo",
     quote: "¡Todavía me queda el 97 % de mi poder!",
-    rule: "En vez de tirar puedes cargar ⚡, hasta dos veces. Tu siguiente tiro suelta la carga y los tazos cercanos salen volando.",
+    rule: "En vez de tirar puedes cargar, hasta dos veces. Tu siguiente tiro suelta la carga y los tazos cercanos salen volando.",
     discs: 7,
     style: { aim: 0.85, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
@@ -261,7 +261,7 @@ export const shows = {
 // - mandibula: three tazos with a steel shield, on every fresh pile.
 // - rocco: the wall at the back; a bank shot counts double.
 // - gallo: no button to charge (with three shots, charging would eat a
-//   third of the manga): every shot, yours and his, goes out charged ⚡1.
+//   third of the manga): every shot, yours and his, goes out charged1.
 // - Profesor is left out: his copy needs a round of two changes of turn and
 //   a table that lasts, while Tito's pile refills as soon as it is empty and
 //   each manga has only three rounds (the copy would rarely land, and the
@@ -277,7 +277,7 @@ export const repaso = {
   chicas: { name: "Las Chicas", note: "Itzel y Nina se pasan el poder" },
   mandibula: { name: "Capitán Mandíbula", note: "tres tazos con escudo" },
   rocco: { name: "Rocco", note: "de rebote vale doble" },
-  gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados ⚡" },
+  gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados" },
   [FIN]: { name: "Fin de transmisión", note: "la tele se va apagando" },
 };
 // The three rules, from the schedule's seed and the shows it put on the air.
@@ -854,7 +854,7 @@ export function chargeBlock(m) {
   if (c.duel) return "Desempate: aquí no se carga";
   if (c.charge[m.turn] >= CHARGE)
     return (
-      "Carga al máximo ⚡ " +
+      "Carga al máximo " +
       CHARGE +
       "/" +
       CHARGE +

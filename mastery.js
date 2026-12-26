@@ -106,7 +106,7 @@ export function settleProgress(s, m, outcome, now = Date.now()) {
       uid: s.next++,
       got: { how: "mastery", at: now },
     });
-    p.news.push("★ " + name);
+    p.news.push("Maestría · " + name);
   });
   m.unlocks = p.news.slice(before);
 }
