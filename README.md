@@ -35,6 +35,8 @@ El selector usa los ID del catálogo. Para los diseños 0–47, las dos muestras
 
 ## Máscaras de impresión
 
+Para altas y reemplazos, sigue el [ADR 0001 y su lista de verificación](docs/adr/0001-mascaras-de-impresion.md).
+
 El juego incluye el atlas generado en `masks.js`. Compilar y jugar no requiere Python ni acceso al modelo. Para regenerarlo al cambiar ilustraciones, usa Python 3.12 en la raíz del repositorio.
 
 ```sh
