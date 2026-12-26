@@ -21,4 +21,4 @@ coverage.xml
 # Generado por tools/masks.py: npm run masks lo verifica byte a byte.
 masks.js
 # Fixtures de las pruebas (guardados históricos, golden): son datos.
-fixtures/
+test/fixtures/

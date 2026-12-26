@@ -12,11 +12,11 @@
 // the player's hand (the same novato / aprendiz / experto as balance.js) and
 // the player's choices (below). The camera is fixed (yaw 0): the player
 // throws from +z, the hosts from -z, as in balance.js.
-import { lab, normal, ready, types, WALL, RING, BLAST } from "./physics.js";
-import { still } from "./flight.js";
-import { scatter, take } from "./rules.js";
-import * as tv from "./canal.js";
-import { seeded as rng } from "./rng.js";
+import { lab, normal, ready, types, WALL, RING, BLAST } from "../physics.js";
+import { still } from "../flight.js";
+import { scatter, take } from "../rules.js";
+import * as tv from "../canal.js";
+import { seeded as rng } from "../rng.js";
 
 await ready;
 

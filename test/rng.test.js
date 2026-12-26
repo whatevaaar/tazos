@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draw, stream, seeded } from "./rng.js";
+import { draw, stream, seeded } from "../rng.js";
 
 // Las copias que había antes de rng.js (canal.js, campaign.js y las pruebas),
 // tal cual: la secuencia unificada tiene que ser exactamente la misma.

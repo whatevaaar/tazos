@@ -21,8 +21,8 @@ import {
   launcherClip,
   onAir,
   bank,
-} from "../balance.js";
-import { slice, PROFILES } from "../campaign.js";
+} from "./balance.js";
+import { slice, PROFILES } from "./campaign.js";
 import { shows } from "../canal.js";
 
 const t0 = Date.now();

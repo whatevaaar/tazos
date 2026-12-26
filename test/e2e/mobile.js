@@ -1,9 +1,9 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { family, members, finish4, names } from "./collection.js";
-import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";
-import { draw } from "./rng.js";
+import { family, members, finish4, names } from "../../collection.js";
+import { episode, lineup, plan, repaso, SIDE, shows } from "../../canal.js";
+import { draw } from "../../rng.js";
 // Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
@@ -75,7 +75,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
-    new URL("Tazos.html", import.meta.url).href + "?prueba#practica",
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba#practica",
   );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
@@ -1423,7 +1423,9 @@ try {
     isMobile: true,
   });
   intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba");
+  await intro.goto(
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba",
+  );
   await intro.getByText("Calentar · aprende a tirar").tap();
   await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
   assert.ok(await intro.locator("#coach").isHidden());
@@ -1454,7 +1456,7 @@ try {
     });
   timed.on("pageerror", (e) => errors.push(e.message));
   await timed.clock.install({ time: start });
-  await timed.goto(new URL("Tazos.html", import.meta.url).href);
+  await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
     // Rewrites the save against the page's (fake) clock, then reloads.

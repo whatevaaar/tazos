@@ -12,15 +12,15 @@
 //    recargar (mismas posiciones, capturas y turno, bit a bit).
 // 3. Regresión del flake de mobile.js («reading 'translation'»).
 //
-// node e2e/caracterizacion.js (después de npm run build).
+// node test/e2e/caracterizacion.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { episode } from "../canal.js";
-import { fresh } from "../collection.js";
-import { draw } from "../rng.js";
+import { episode } from "../../canal.js";
+import { fresh } from "../../collection.js";
+import { draw } from "../../rng.js";
 
-const url = new URL("../Tazos.html", import.meta.url).href;
+const url = new URL("../../Tazos.html", import.meta.url).href;
 const fixtures = new URL("../fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, fixtures), "utf8");
 

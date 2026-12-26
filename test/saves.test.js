@@ -25,9 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { repository, fresh, migrate } from "./collection.js";
-import * as tv from "./canal.js";
-import { seeded } from "./rng.js";
+import { repository, fresh, migrate } from "../collection.js";
+import * as tv from "../canal.js";
+import { seeded } from "../rng.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
@@ -105,7 +105,7 @@ const load = (name, value = raw(name)) => {
 
 test("F1 · el espejo del arranque es idéntico a game.js", () => {
   const src = fs
-    .readFileSync(new URL("./game.js", import.meta.url), "utf8")
+    .readFileSync(new URL("../game.js", import.meta.url), "utf8")
     .replaceAll("\r\n", "\n");
   assert.ok(
     src.includes(BOOT),
