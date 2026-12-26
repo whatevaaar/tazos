@@ -36,40 +36,42 @@
       "seed": 11,
       "ep": "chicas",
       "who": "aprendiz",
-      "ad": "pegatodo",
+      "ad": "rayos",
       "first": 0,
-      "winner": 0,
+      "winner": 1,
       "shots": [
-        4,
-        4
+        9,
+        8
       ],
       "flips": [
-        4,
-        1
+        3,
+        4
       ],
-      "used": "pegatodo",
-      "adFlips": null,
+      "used": "rayos",
+      "adFlips": 0,
       "fired": true,
       "mangas": [],
       "won": [
         [
-          "7:0",
           "35:1",
-          "41:0",
+          "7:0",
           "41:0"
         ],
         [
-          "33:0"
+          "7:0",
+          "33:0",
+          "41:0",
+          "0:0"
         ]
       ],
-      "left": 2,
-      "state": "8f501f382e0a68f1"
+      "left": 0,
+      "state": "a52da57c59218c69"
     },
     {
       "seed": 11,
       "ep": "rocco",
       "who": "experto",
-      "ad": "rayos",
+      "ad": "refresco",
       "first": 1,
       "winner": 0,
       "shots": [
@@ -80,8 +82,8 @@
         4,
         0
       ],
-      "used": "rayos",
-      "adFlips": 1,
+      "used": "refresco",
+      "adFlips": null,
       "fired": true,
       "mangas": [],
       "won": [
@@ -94,59 +96,62 @@
         []
       ],
       "left": 3,
-      "state": "b4479a6655a5ce3c"
+      "state": "507b0d799fded5b2"
     },
     {
       "seed": 11,
       "ep": "profesor",
       "who": "novato",
-      "ad": "rebobin",
+      "ad": "pegatodo",
       "first": 1,
-      "winner": 0,
+      "winner": 1,
       "shots": [
-        8,
-        8
+        9,
+        9
       ],
       "flips": [
         3,
-        2
+        5
       ],
-      "used": "rebobin",
+      "used": "pegatodo",
       "adFlips": null,
       "fired": true,
       "mangas": [],
       "won": [
         [
-          "42:0",
-          "3:0",
-          "43:0"
+          "33:0",
+          "46:0",
+          "22:0"
         ],
         [
-          "46:0",
-          "22:0c"
+          "42:0",
+          "3:0",
+          "43:0",
+          "42:0",
+          "3:0"
         ]
       ],
       "left": 5,
-      "state": "44d1a344fad87a7a"
+      "state": "6e8463f3707829de"
     },
     {
       "seed": 11,
       "ep": "tito",
       "who": "aprendiz",
-      "ad": "refresco",
+      "ad": "rebobin",
       "first": 0,
       "winner": 0,
       "shots": [
-        6,
-        6
+        10,
+        10
       ],
       "flips": [
-        5,
-        1
+        6,
+        3
       ],
-      "used": null,
+      "used": "rebobin",
       "adFlips": null,
-      "fired": false,
+      "fired": true,
       "mangas": [
         {
           "rule": "mugre",
@@ -154,6 +159,10 @@
         },
         {
           "rule": "rocco",
+          "won": false
+        },
+        {
+          "rule": "fin",
           "won": true
         }
       ],
@@ -161,16 +170,19 @@
         [
           "25:0",
           "44:0",
-          "30:0",
+          "31:0",
+          "31:0",
           "36:0",
-          "31:0"
+          "30:0"
         ],
         [
-          "25:0"
+          "16:0",
+          "25:0",
+          "30:0"
         ]
       ],
-      "left": 3,
-      "state": "fdc4be46bfb29731"
+      "left": 4,
+      "state": "960fc6fa6b7b09a2"
     },
     {
       "seed": 44,
@@ -209,12 +221,80 @@
       "seed": 44,
       "ep": "chicas",
       "who": "novato",
+      "ad": "rayos",
+      "first": 0,
+      "winner": 1,
+      "shots": [
+        15,
+        14
+      ],
+      "flips": [
+        2,
+        3
+      ],
+      "used": "rayos",
+      "adFlips": 0,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "36:0",
+          "0:0"
+        ],
+        [
+          "43:0",
+          "1:0",
+          "44:0"
+        ]
+      ],
+      "left": 6,
+      "state": "901d8a4aaee39296"
+    },
+    {
+      "seed": 44,
+      "ep": "mandibula",
+      "who": "aprendiz",
+      "ad": "refresco",
+      "first": 0,
+      "winner": 0,
+      "shots": [
+        5,
+        5
+      ],
+      "flips": [
+        4,
+        3
+      ],
+      "used": "refresco",
+      "adFlips": null,
+      "fired": true,
+      "mangas": [],
+      "won": [
+        [
+          "5:0",
+          "38:0",
+          "1:0",
+          "8:0"
+        ],
+        [
+          "33:0",
+          "15:0",
+          "14:0"
+        ]
+      ],
+      "left": 0,
+      "state": "594720050149f14b"
+    },
+    {
+      "seed": 44,
+      "ep": "gallo",
+      "who": "experto",
       "ad": "pegatodo",
       "first": 0,
       "winner": 0,
       "shots": [
-        6,
-        4
+        3,
+        1
       ],
       "flips": [
         4,
@@ -227,95 +307,33 @@
       "won": [
         [
           "36:0",
-          "44:0",
-          "0:0",
-          "19:0"
-        ],
-        []
-      ],
-      "left": 3,
-      "state": "33493f8fc2bd00f9"
-    },
-    {
-      "seed": 44,
-      "ep": "mandibula",
-      "who": "aprendiz",
-      "ad": "rayos",
-      "first": 0,
-      "winner": 1,
-      "shots": [
-        7,
-        7
-      ],
-      "flips": [
-        1,
-        2
-      ],
-      "used": "rayos",
-      "adFlips": 0,
-      "fired": true,
-      "mangas": [],
-      "won": [
-        [
-          "1:0"
-        ],
-        [
-          "15:0",
-          "33:0"
-        ]
-      ],
-      "left": 4,
-      "state": "ecea45880d89f187"
-    },
-    {
-      "seed": 44,
-      "ep": "gallo",
-      "who": "experto",
-      "ad": "rebobin",
-      "first": 0,
-      "winner": 0,
-      "shots": [
-        3,
-        0
-      ],
-      "flips": [
-        4,
-        0
-      ],
-      "used": "rebobin",
-      "adFlips": null,
-      "fired": true,
-      "mangas": [],
-      "won": [
-        [
           "2:1",
-          "44:0",
-          "41:0",
-          "36:0"
+          "46:0",
+          "41:0"
         ],
         []
       ],
       "left": 3,
-      "state": "b13244923f4e5f2f"
+      "state": "35a11d6ce983593d"
     },
     {
       "seed": 44,
       "ep": "tito",
       "who": "novato",
-      "ad": "refresco",
+      "ad": "rebobin",
       "first": 0,
-      "winner": 0,
+      "winner": 1,
       "shots": [
-        6,
-        6
+        13,
+        12
       ],
       "flips": [
-        3,
-        1
+        2,
+        3
       ],
-      "used": null,
+      "used": "rebobin",
       "adFlips": null,
-      "fired": false,
+      "fired": true,
       "mangas": [
         {
           "rule": "pancho",
@@ -323,21 +341,26 @@
         },
         {
           "rule": "gallo",
-          "won": true
+          "won": false
+        },
+        {
+          "rule": "fin",
+          "won": false
         }
       ],
       "won": [
         [
-          "32:0",
-          "16:0",
+          "18:0",
           "38:0"
         ],
         [
-          "18:0"
+          "18:0",
+          "38:0",
+          "38:0"
         ]
       ],
       "left": 6,
-      "state": "e69c3dd1d9a918e1"
+      "state": "9472e266863d308c"
     }
   ],
   "saturdays": [

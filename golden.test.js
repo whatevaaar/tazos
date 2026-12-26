@@ -41,7 +41,7 @@ function matches() {
     const eps = tv.lineup({ tours: 1, last: null }, seed);
     for (let at = 0; at < eps.length; at++, n++) {
       const who = HANDS[n % 3],
-        t = { id: 1, seed, eps, at, ad: ADS[n % 5] },
+        t = { id: 1, seed, eps, at, ad: ADS[(n * 2) % 5] },
         ad = t.ad,
         m = play(t, { who, r: rng(seed * 31 + at), tour: t });
       out.push({
@@ -83,10 +83,15 @@ function saturdays() {
 
 test("F1 · golden: programas y sábados de campaign.js con semilla fija", () => {
   const now = { matches: matches(), saturdays: saturdays() };
-  // Los ocho programas, las tres manos y los cinco comerciales.
+  // Los ocho programas y los cinco comerciales al aire (cada uno en un
+  // programa donde puede salir: Refresco no sale con Tito).
   assert.deepEqual(
     [...new Set(now.matches.map((m) => m.ep))].sort(),
     Object.keys(tv.shows).sort(),
+  );
+  assert.deepEqual(
+    [...new Set(now.matches.map((m) => m.used))].sort(),
+    [...ADS].sort(),
   );
   if (process.env.UPDATE_GOLDEN) {
     fs.mkdirSync(new URL(".", file), { recursive: true });
