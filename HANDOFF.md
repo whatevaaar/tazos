@@ -9,7 +9,7 @@
 - Último PR integrado: https://github.com/whatevaaar/tazos/pull/81 (fase 61: rebalanceo de Canal 99, revancha por programa, comerciales, despedida y marco de tele)
 - En revisión: https://github.com/whatevaaar/tazos/pull/82 (fase 62, `fase-62-fin-justo`): seis tiros por lado, cierre anticipado, Tito al mejor de tres y desempate aparte en los resultados. Es la primera de cinco fases apiladas (62–66) que salen de los playtests del 25-dic-2026.
 - En revisión, apilada sobre la 62: https://github.com/whatevaaar/tazos/pull/84 (fase 63, `fase-63-hud`, base `fase-62-fin-justo`): HUD y claridad de Canal 99.
-- En revisión, apilada sobre la 63: fase 64, `fase-64-comerciales`, base `fase-63-hud`: comerciales (elegir tocando el producto, estados, Dinamita y Relámpago rediseñados, sorteo y efectos).
+- En revisión, apilada sobre la 63: https://github.com/whatevaaar/tazos/pull/85 (fase 64, `fase-64-comerciales`, base `fase-63-hud`: comerciales (elegir tocando el producto, estados, Dinamita y Relámpago rediseñados, sorteo y efectos)). Las tres ramas ya integran main con #83 (acabados) mediante merges.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - Actualizado: 2026-12-25.
