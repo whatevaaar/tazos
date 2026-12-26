@@ -7,7 +7,7 @@
 - Repositorio: https://github.com/whatevaaar/tazos
 - Producción: https://tazos-sooty.vercel.app/
 - Último PR integrado: https://github.com/whatevaaar/tazos/pull/82 (fases 62–65 de los playtests del 25-dic-2026, consolidadas: seis tiros por lado y cierre anticipado, HUD, comerciales, reglas legibles; incluye el fix de máscaras #89).
-- En revisión: fase 66, `fase-66-premio-balance`, base `main`: el premio sale de los programas jugados y balance de campaña con la simulación de sábados completos (`npm run campaign`).
+- En revisión: https://github.com/whatevaaar/tazos/pull/92 (fase 66, `fase-66-premio-balance`), base `main`: el premio sale de los programas jugados y balance de campaña con la simulación de sábados completos (`npm run campaign`).
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - Actualizado: 2026-12-25.
