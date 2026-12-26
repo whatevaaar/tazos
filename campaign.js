@@ -5,7 +5,7 @@
 //
 // What is real: the physics (lab, the same impulses and reads), every rule
 // (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
-// pull, Lola's gravity, Gallo's charge and blast, Rocco's walls and bank,
+// pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,
 // Profesor's marks and copies, Tito's mangas and his mirrored copy) and the
 // host throws (tv.hostThrow on the schedule's own seed). What is modelled:
 // the player's hand (the same novato / aprendiz / experto as balance.js) and

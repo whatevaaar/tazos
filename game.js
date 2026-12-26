@@ -1208,7 +1208,7 @@ function reset() {
   coach();
   render();
 }
-// A match's world: Canal 99 adds Rocco's walls and Lola's lighter gravity.
+// A match's world: Canal 99 adds Rocco's walls and Itzel's lighter gravity.
 function arena() {
   const g = lab(
     match.table.length,
@@ -4004,7 +4004,7 @@ function onAirStart() {
 function closing(m) {
   const c = m.canal,
     mine = c.early === 0,
-    // Teams win and lose as a team: never Lola or Mugre alone.
+    // Teams win and lose as a team: never Itzel or Mugre alone.
     host = tv.team(c.ep),
     many = !!tv.shows[c.ep].team;
   if (c.tito) {

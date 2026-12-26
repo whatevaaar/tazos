@@ -1752,7 +1752,7 @@ test("Canal 99: las Chicas rotan cada ronda y las tres salen dos veces", () => {
   assert.equal(tv.nextGirl(onAir("pancho")), null);
   at(0);
   assert.equal(tv.gravity(m), 0.75);
-  assert.equal(tv.host(m).name, "Lola");
+  assert.equal(tv.host(m).name, "Itzel");
   assert.equal(tv.pull(m, 1, 1), null);
   at(4);
   assert.equal(tv.gravity(m), 1);
@@ -2422,7 +2422,7 @@ test("Fase 67: el cierre anticipado sabe si fue por tiros", () => {
   assert.equal(tv.throws(m, 1), tv.SIDE - 3);
 });
 
-test("Fase 67: Lola, Vicky y Nina hablan cada una con su voz", () => {
+test("Fase 67: Itzel, Vicky y Nina hablan cada una con su voz", () => {
   const m = onAir("chicas"),
     said = [0, 2, 4].map((turns) => {
       m.canal.turns = turns;
@@ -2435,6 +2435,30 @@ test("Fase 67: Lola, Vicky y Nina hablan cada una con su voz", () => {
   assert.ok(tv.shows.chicas.lines.yours.includes(tv.say(m, "yours", () => 0)));
   // Each girl has a short tag for the rule chip.
   assert.ok(tv.girls.every((g) => g.tag && g.tag.length <= 16));
+});
+
+test("Las Chicas no se llaman como un rival de la calle ni otro anfitrión", () => {
+  // Playtest: the girl of gravity was also called Lola, like the street
+  // rival. The street keeps Lola; the girl is Itzel.
+  assert.equal(rivals.lola.name, "Lola");
+  assert.deepEqual(
+    tv.girls.map((g) => g.name),
+    ["Itzel", "Vicky", "Nina"],
+  );
+  assert.equal(tv.shows.chicas.host, "Itzel");
+  assert.match(tv.shows.chicas.rule, /Itzel baja la gravedad/);
+  const others = [
+    ...Object.values(rivals).map((r) => r.name),
+    ...Object.values(tv.shows).map((s) => s.host),
+    ...Object.values(tv.shows).flatMap((s) => s.hosts ?? []),
+    "Chuy",
+  ].filter((n) => n !== tv.shows.chicas.host);
+  for (const g of tv.girls) {
+    assert.ok(!others.includes(g.name), g.name);
+    // Nor an initial: a returning player tells them apart at a glance.
+    assert.ok(!others.some((n) => n[0] === g.name[0]), g.name);
+  }
+  assert.equal(new Set(tv.girls.map((g) => g.name[0])).size, 3);
 });
 
 test("Fase 68: las reglas de la cortinilla son cortas, sin formato ni tácticas", () => {
