@@ -1,4 +1,4 @@
-# HANDOFF — TAZOS
+﻿# HANDOFF — TAZOS
 
 > **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
 
@@ -8,7 +8,7 @@
 - Producción: https://tazos-sooty.vercel.app/
 - Último PR integrado: https://github.com/whatevaaar/tazos/pull/81 (fase 61: rebalanceo de Canal 99, revancha por programa, comerciales, despedida y marco de tele)
 - En revisión: https://github.com/whatevaaar/tazos/pull/82 (fase 62, `fase-62-fin-justo`): seis tiros por lado, cierre anticipado, Tito al mejor de tres y desempate aparte en los resultados. Es la primera de cinco fases apiladas (62–66) que salen de los playtests del 25-dic-2026.
-- En revisión, apilada sobre la 62: fase 63 (`fase-63-hud`, PR con base `fase-62-fin-justo`): HUD y claridad de Canal 99.
+- En revisión, apilada sobre la 62: https://github.com/whatevaaar/tazos/pull/84 (fase 63, `fase-63-hud`, base `fase-62-fin-justo`): HUD y claridad de Canal 99.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - Actualizado: 2026-12-25.
