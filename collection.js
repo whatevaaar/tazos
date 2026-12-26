@@ -308,7 +308,8 @@ export function repository(storage) {
 
 // One slot per character. Filtering the copies first lets an owned character
 // still have an empty slot for a finish the player hasn't collected.
-export const albumFinish = (d) => d.edition != null ? 5 : exclusive(d.id) ? 4 : finish4(d);
+export const albumFinish = (d) =>
+  d.edition != null ? 5 : exclusive(d.id) ? 4 : finish4(d);
 export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
   const slots = new Map();
   for (const id of group < 0 ? names.keys() : members(group)) {
@@ -330,8 +331,10 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
     if (!a.latest || !b.latest)
       return Number(!!b.latest) - Number(!!a.latest) || a.id - b.id;
     if (order === 1) return names[a.id].localeCompare(names[b.id], "es");
-    if (order === 2) return b.copies.length - a.copies.length || b.latest - a.latest;
-    if (order === 3) return albumFinish(a.copies[0]) - albumFinish(b.copies[0]) || a.id - b.id;
+    if (order === 2)
+      return b.copies.length - a.copies.length || b.latest - a.latest;
+    if (order === 3)
+      return albumFinish(a.copies[0]) - albumFinish(b.copies[0]) || a.id - b.id;
     return b.latest - a.latest;
   });
 }

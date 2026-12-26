@@ -1469,7 +1469,8 @@ function coach() {
   if (el.hidden) return;
   el.dataset.step = String(step);
   el.querySelector("span").textContent = lesson;
-  $("#tip-next").textContent = step === COACH.length - 1 ? "Listo" : "Siguiente";
+  $("#tip-next").textContent =
+    step === COACH.length - 1 ? "Listo" : "Siguiente";
 }
 // Notices about turns and powers expire on air.
 const EPHEMERAL = 2600,
@@ -2474,7 +2475,10 @@ function fly(d, [x, y], size, who, delay) {
 function finishName(d) {
   if (d.edition != null)
     return (
-      "Maestría · " + editions[d.edition].name + " · " + editions[d.edition].material
+      "Maestría · " +
+      editions[d.edition].name +
+      " · " +
+      editions[d.edition].material
     );
   if (exclusive(d.id)) return "Lenticular";
   return d.holo ? "Holográfico" : materials[d.k];
@@ -4007,7 +4011,7 @@ function sponsorButton() {
   const block = on ? null : tv.adBlock(match, t);
   const id = on || t.ad;
   if (el.dataset.sponsor !== id) {
-    el.innerHTML = sponsorArt(id) + tv.ads[id].short + '<span> al aire</span>';
+    el.innerHTML = sponsorArt(id) + tv.ads[id].short + "<span> al aire</span>";
     el.dataset.sponsor = id;
   }
   el.querySelector("span").hidden = !on;
@@ -4109,7 +4113,8 @@ function adBreak() {
       cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
       go.disabled = false;
       go.textContent =
-        "Llevarme " + tv.ads[chosen].short +
+        "Llevarme " +
+        tv.ads[chosen].short +
         (held ? " · dejo " + held.short : "");
       sting(spots[chosen]);
     };
@@ -4952,7 +4957,8 @@ function results(m, r, owned, silent = false) {
         ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>"
         : "") +
       (m.unlocks?.length
-        ? "<small>" + medal +
+        ? "<small>" +
+          medal +
           m.unlocks.at(-1) +
           (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : "") +
           "</small>"

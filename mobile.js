@@ -84,7 +84,10 @@ try {
       ...(at && { timestamp: at }),
     });
   const lesson = page.locator("#coach");
-  assert.equal(await lesson.locator("span").textContent(), "Desliza hacia arriba para tirar.");
+  assert.equal(
+    await lesson.locator("span").textContent(),
+    "Desliza hacia arriba para tirar.",
+  );
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
   await touch("touchMove", 220, 450);
@@ -786,20 +789,23 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Canal 99");
   assert.equal(await promo.getAttribute("data-show"), "rocco");
-  assert.equal(await page.locator(".guia .now span").textContent(), shows.rocco.name);
   assert.equal(
-    await page.locator(".programacion").evaluate((el) =>
-      el.getAnimations({ subtree: true }).length,
-    ),
+    await page.locator(".guia .now span").textContent(),
+    shows.rocco.name,
+  );
+  assert.equal(
+    await page
+      .locator(".programacion")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
   await page.screenshot({ path: "programacion.png" });
   await tap("Seguir viendo");
   await page.getByText("Corte comercial").waitFor();
   assert.equal(
-    await page.locator(".comerciales").evaluate((el) =>
-      el.getAnimations({ subtree: true }).length,
-    ),
+    await page
+      .locator(".comerciales")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -811,7 +817,10 @@ try {
   const secondAd = page.locator(".ads button.ad").last();
   await secondAd.tap();
   const backdrop = page.locator(".spot-set");
-  assert.equal(await backdrop.getAttribute("data-ad"), await secondAd.getAttribute("data-ad"));
+  assert.equal(
+    await backdrop.getAttribute("data-ad"),
+    await secondAd.getAttribute("data-ad"),
+  );
   await card.tap();
   assert.equal(await backdrop.getAttribute("data-ad"), kept);
   assert.equal(await secondAd.getAttribute("aria-pressed"), "false");
@@ -1364,7 +1373,12 @@ try {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
     const ids = [s.next, s.next + 1];
     for (const copy of [{ k: 2 }, { k: 0, holo: true }]) {
-      s.bag.push({ id: 0, ...copy, uid: s.next++, got: { how: "pack", at: 0 } });
+      s.bag.push({
+        id: 0,
+        ...copy,
+        uid: s.next++,
+        got: { how: "pack", at: 0 },
+      });
     }
     s.bag.push({ id: 55, k: 0, uid: s.next, got: { how: "canal", at: 0 } });
     s.canal.prize = { tour: 9, uid: s.next++, opened: false };
@@ -1386,8 +1400,7 @@ try {
   for (const uid of finishIds) {
     await page.locator(`.copies [data-uid="${uid}"]`).tap();
     const face = page.locator(".vitrina .front canvas");
-    const sample = () =>
-      face.evaluate((c) => c.toDataURL("image/png"));
+    const sample = () => face.evaluate((c) => c.toDataURL("image/png"));
     const before = await sample();
     await face.scrollIntoViewIfNeeded();
     const box = await face.boundingBox();
@@ -1416,7 +1429,10 @@ try {
   await intro.getByText("Jugar", { exact: true }).tap();
   await intro.getByText("Calentar", { exact: true }).tap();
   await intro.waitForSelector("footer:not([hidden])");
-  assert.ok(await intro.locator("#coach").isHidden(), "se recuerda al recargar");
+  assert.ok(
+    await intro.locator("#coach").isHidden(),
+    "se recuerda al recargar",
+  );
   await intro.reload();
   await intro.locator(".gear").tap();
   await intro.getByText("Tutorial: no", { exact: true }).tap();

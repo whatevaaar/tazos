@@ -877,11 +877,7 @@ export function chargeBlock(m) {
   if (c.duel) return "Desempate: aquí no se carga";
   if (c.charge[m.turn] >= CHARGE)
     return (
-      "Carga al máximo " +
-      CHARGE +
-      "/" +
-      CHARGE +
-      ": tu próximo tiro la suelta"
+      "Carga al máximo " + CHARGE + "/" + CHARGE + ": tu próximo tiro la suelta"
     );
   if (left(m, m.turn) - (c.free ? 0 : 1) < 1)
     return "Ya no te queda un tiro para soltar la carga";

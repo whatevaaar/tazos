@@ -1389,14 +1389,22 @@ test("Canal 99: la revancha trae pila y azar del anfitrión nuevos", () => {
     const old = (t.seed + 7919 * (t.at + 1)) | 0;
     assert.equal(first.canal.seed, old);
     assert.equal(tv.seedOf(t), old);
-    assert.deepEqual(first.table, tv.dress("tito", old, first.canal.tito.plan[0]));
-    assert.deepEqual(first.canal.box, { s: (old ^ 0x5bd1e995) + 0x6d2b79f5 | 0 });
+    assert.deepEqual(
+      first.table,
+      tv.dress("tito", old, first.canal.tito.plan[0]),
+    );
+    assert.deepEqual(first.canal.box, {
+      s: ((old ^ 0x5bd1e995) + 0x6d2b79f5) | 0,
+    });
     // The revancha: another seed, another host stream, same size of pile.
     assert.notEqual(rerun.canal.seed, first.canal.seed);
     assert.notDeepEqual(head(rerun), head(first));
     assert.equal(rerun.table.length, first.table.length);
-    if (JSON.stringify(rerun.table.map((d) => [d.id, d.k])) !==
-      JSON.stringify(first.table.map((d) => [d.id, d.k]))) pileDiff++;
+    if (
+      JSON.stringify(rerun.table.map((d) => [d.id, d.k])) !==
+      JSON.stringify(first.table.map((d) => [d.id, d.k]))
+    )
+      pileDiff++;
     // Same schedule, same revancha: pile, plan and stream.
     const twice = tv.episode({ ...t, again: t.at });
     assert.deepEqual(twice.table, rerun.table);
