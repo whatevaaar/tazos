@@ -704,8 +704,12 @@ try {
     "c-funde",
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  // The revancha is the same pile, and you open it.
-  assert.deepEqual((await read()).active.table, ep.table);
+  // Fase 73: the revancha is a new pile (its own seed, not a rerun of the
+  // one that beat you), and you open it.
+  const rematch = (await read()).active;
+  assert.notDeepEqual(rematch.table, ep.table);
+  assert.notEqual(rematch.canal.seed, ep.canal.seed);
+  assert.deepEqual(rematch.table, episode((await read()).canal.tour).table);
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   // Leaving for later keeps the show as it stood, apart from state.active,
@@ -718,7 +722,8 @@ try {
     await page.locator("small.pendiente").innerText(),
     /A medio programa: 07:00 Súper Pancho/,
   );
-  assert.deepEqual((await read()).canal.parked.table, ep.table);
+  assert.deepEqual((await read()).canal.parked.table, rematch.table);
+  assert.deepEqual((await read()).canal.parked.canal.seed, rematch.canal.seed);
   assert.equal(
     (await read()).canal.tour.again,
     0,
@@ -733,7 +738,7 @@ try {
   );
   await page.locator(".channel button").tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  assert.deepEqual((await read()).active.table, ep.table);
+  assert.deepEqual((await read()).active.table, rematch.table);
   assert.equal((await read()).canal.parked, null);
   assert.match(
     await page.locator("p").innerText(),
@@ -1234,6 +1239,11 @@ try {
       new RegExp(repaso[rerun[0]].name, "i"),
     );
     assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    // Fase 73: and its own pile and host draws, kept across a reload.
+    const rematch = (await read()).active,
+      firstTry = episode(review);
+    assert.notEqual(rematch.canal.seed, firstTry.canal.seed);
+    assert.notDeepEqual(rematch.table, firstTry.table);
     await page.reload();
     await page.waitForFunction(
       () => /Tu turno/i.test(document.querySelector("#turno").textContent),
@@ -1241,6 +1251,9 @@ try {
       { timeout: 15000 },
     );
     assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    assert.equal((await read()).active.canal.seed, rematch.canal.seed);
+    assert.deepEqual((await read()).active.canal.box, rematch.canal.box);
+    assert.deepEqual((await read()).active.table, rematch.table);
     await page.locator("#home").tap();
     await page.getByText(/^Rendirse/).tap();
     await page.waitForTimeout(400);

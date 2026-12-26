@@ -336,7 +336,7 @@ export function upgrade(s) {
 }
 
 // Seeded randomness whose cursor lives in the saved match (mulberry32), so a
-// reload or a revancha replays the same choices.
+// reload replays the same choices (a revancha has its own seed: seedOf).
 export function draw(box) {
   box.s = (box.s + 0x6d2b79f5) | 0;
   let t = box.s;
@@ -430,9 +430,21 @@ export function pile(seed, n) {
     play: true,
   }));
 }
-const seedOf = (t) => (t.seed + 7919 * (t.at + 1)) | 0;
-// The episode on now, as a match. A revancha rebuilds the same pile, but you
-// open it: replaying the rival's lead shot for shot would be a rerun.
+// The seed of the show on now: it fixes the pile and every draw of the host
+// (aim, shot choices, charges, volados). Fase 73: a revancha is a new match,
+// not a rerun. It used to rebuild the same pile and replay the same draws
+// that had already beaten you; now it has its own seed, mixed from the first
+// try's and just as fixed: the same schedule always gets the same revancha,
+// and the match keeps it (canal.seed, canal.box), so a reload or «Salir y
+// seguir después» never draws again. The first try's seed never changed.
+export function seedOf(t) {
+  const seed = (t.seed + 7919 * (t.at + 1)) | 0;
+  return t.again === t.at
+    ? Math.imul(seed ^ 0x3c6ef372, 0x2c1b3c6d) ^ 0x5bf0
+    : seed;
+}
+// The episode on now, as a match. A revancha has its own pile and its own
+// host draws (fase 73), and you open it.
 export function episode(t) {
   const ep = t.eps[t.at],
     show = shows[ep],
