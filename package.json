@@ -2,14 +2,19 @@
   "name": "tazos",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
-    "test": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js && node build.js && node mobile.js",
-    "build": "node build.js",
+    "test": "npm run test:unit && npm run build && npm run test:e2e",
+    "test:unit": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js",
+    "build": "node tools/build.js",
     "masks": "python3 tools/masks.py",
-    "icons": "node icons.js",
-    "balance": "node balance.js",
-    "campaign": "node campaign.js"
+    "icons": "node tools/icons.js",
+    "balance": "node tools/balance.js",
+    "balance:quick": "node tools/balance-quick.js",
+    "campaign": "node tools/campaign.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [],
   "author": "",
@@ -19,9 +24,14 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
-    "esbuild": "^0.28.2",
-    "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
     "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
   }
 }

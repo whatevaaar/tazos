@@ -1,0 +1,6 @@
+# Commits solo de formato: git blame los salta con
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub lo aplica solo).
+
+# Refactor F0: prettier --write sobre los 7 archivos que no pasaban
+c80929d59af6ca6536acd301a6afeee36387074a

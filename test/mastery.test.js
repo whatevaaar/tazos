@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, risk, albumSlots, finish4 } from "./collection.js";
+import { fresh, risk, albumSlots, finish4 } from "../collection.js";
 import {
   quests,
   editions,
@@ -8,7 +8,7 @@ import {
   settleProgress,
   bonusPack,
   progress,
-} from "./mastery.js";
+} from "../mastery.js";
 function match() {
   const m = { won: [Array(6).fill({ uid: 6 }), []], real: false };
   for (const n of [3, 2, 1]) recordShot(m, n);

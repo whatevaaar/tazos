@@ -1,8 +1,12 @@
 import { chromium } from "playwright";
-import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { family, members, finish4, names } from "./collection.js";
-import { episode, lineup, plan, repaso, SIDE, shows } from "./canal.js";
+import { mkdirSync } from "node:fs";
+import { family, members, finish4, names } from "../../collection.js";
+import { episode, lineup, plan, repaso, SIDE, shows } from "../../canal.js";
+import { draw } from "../../rng.js";
+// Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
+mkdirSync("artifacts", { recursive: true });
+const capture = (name) => "artifacts/" + name;
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
 // to a minute for "Tu turno" when the volado gave Pancho the first throw,
 // and his streak could even close the show first. Seeded, not lucky.
@@ -71,7 +75,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
-    new URL("Tazos.html", import.meta.url).href + "?prueba#practica",
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba#practica",
   );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
@@ -84,7 +88,10 @@ try {
       ...(at && { timestamp: at }),
     });
   const lesson = page.locator("#coach");
-  assert.equal(await lesson.locator("span").textContent(), "Desliza hacia arriba para tirar.");
+  assert.equal(
+    await lesson.locator("span").textContent(),
+    "Desliza hacia arriba para tirar.",
+  );
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
   await touch("touchMove", 220, 450);
@@ -102,7 +109,7 @@ try {
   );
 
   assert.ok(await lesson.isVisible(), "cancelar recupera la pista");
-  await page.screenshot({ path: "start.png" });
+  await page.screenshot({ path: capture("start.png") });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   // Fase 68: sound lives in the menus (Ajustes, the pause), not over the
   // table. Shot descriptions are absent in every mode.
@@ -116,11 +123,12 @@ try {
     await touch("touchStart", 195, 620);
     await touch("touchMove", 195, 451);
     assert.ok(await lesson.isHidden(), "sin pista al apuntar");
-    if (label === "Plástico") await page.screenshot({ path: "aim.png" });
+    if (label === "Plástico")
+      await page.screenshot({ path: capture("aim.png") });
     await touch("touchEnd");
     await page.waitForTimeout(80);
     assert.ok(await lesson.isHidden(), "sin pista durante el vuelo");
-    await page.screenshot({ path: "mid.png" });
+    await page.screenshot({ path: capture("mid.png") });
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
       null,
@@ -130,7 +138,7 @@ try {
     assert.ok(await lesson.isHidden(), "no hay consejos después del tiro");
     assert.equal(await page.locator("#read").count(), 0);
     console.log(await page.locator("output").innerText());
-    await page.screenshot({ path: label + ".png" });
+    await page.screenshot({ path: capture(label + ".png") });
   }
   await touch("touchStart", 195, 620);
   await touch("touchMove", 232, 434);
@@ -138,22 +146,19 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("output").innerText.includes("TIROS 2"),
   );
-  await page.screenshot({ path: "scatter.png" });
+  await page.screenshot({ path: capture("scatter.png") });
   // Calentar: a flipped target shows its face for 1.4 s; a new tower in the
   // meantime used to free the bodies under it and throw "null pointer passed
   // to rust" on every frame (CI flake of PR #82). The throw is pinned down:
   // fixed event times fix the flick, and a seeded Math.random fixes the hand
   // shake (rules.scatter) and the target, so it flips the Yeti every run.
-  await page.evaluate(() => {
-    let a = 7;
+  // The page gets rng.js's draw as source: page.evaluate can't import.
+  await page.evaluate((source) => {
+    const step = new Function(`return ${source}`)(),
+      box = { s: 7 };
     Math.unseeded = Math.random;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  });
+    Math.random = () => step(box);
+  }, draw.toString());
   await page.getByLabel("Reiniciar torre").tap();
   await page.getByText("Plástico").tap();
   await page.waitForTimeout(300);
@@ -188,7 +193,7 @@ try {
               document.querySelector("header b").getBoundingClientRect().right,
         ),
     );
-    await page.screenshot({ path: width + ".png" });
+    await page.screenshot({ path: capture(width + ".png") });
     assert.ok(
       await page.evaluate(() =>
         [...document.querySelectorAll("button:not([hidden])")]
@@ -242,7 +247,7 @@ try {
   await page.getByText("De a devis", { exact: true }).tap();
   // A real stake never starts filled in.
   assert.ok(await page.locator(".gold").isDisabled());
-  await page.screenshot({ path: "stakes.png" });
+  await page.screenshot({ path: capture("stakes.png") });
   // A first stake goes to Memo, the easiest, listed first.
   assert.equal(
     await page.locator(".foes button").first().getAttribute("data-who"),
@@ -358,9 +363,9 @@ try {
     "etiquetas del sobre visibles, sin encimarse ni scroll horizontal: " +
       JSON.stringify(spill),
   );
-  await page.screenshot({ path: "sobre.png" });
+  await page.screenshot({ path: capture("sobre.png") });
   await tap("Ver álbum");
-  await page.screenshot({ path: "album.png" });
+  await page.screenshot({ path: capture("album.png") });
   const bag = (await read()).bag,
     newest = bag.at(-1),
     f = family(newest.id);
@@ -389,7 +394,7 @@ try {
     (await page.locator(".vitrina .disc").evaluate((e) => e.offsetWidth)) >=
       0.28 * 568,
   );
-  await page.screenshot({ path: "inspeccion.png" });
+  await page.screenshot({ path: capture("inspeccion.png") });
   await tap("Lanzar con este");
   await tap("Volver al álbum");
   assert.equal(
@@ -428,7 +433,7 @@ try {
     null,
     { timeout: 35000 },
   );
-  await page.screenshot({ path: "partida.png" });
+  await page.screenshot({ path: capture("partida.png") });
   // A reload in mid-flight resolves the committed shot instead of undoing it.
   // A dry spell may stop to ask about a new tower; keep the table as it is.
   const myTurn = async () => {
@@ -474,7 +479,7 @@ try {
   assert.ok(
     !after || after.turn === 1 || JSON.stringify(after.positions) !== before,
   );
-  await page.screenshot({ path: "recarga.png" });
+  await page.screenshot({ path: capture("recarga.png") });
   await myTurn();
   if (!(await read()).active) {
     // "Otra" goes straight back to the table with the same stake.
@@ -528,7 +533,7 @@ try {
   await tap("Abandonar y ceder los restantes");
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
-  await page.screenshot({ path: "abandono.png" });
+  await page.screenshot({ path: capture("abandono.png") });
   // Canal 99: borrowed tazos, one revancha per show, then the signal cuts.
   await tap("Menú principal");
   // The guide's draw is fixed to a schedule you open: no volado to wait on.
@@ -786,20 +791,23 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Canal 99");
   assert.equal(await promo.getAttribute("data-show"), "rocco");
-  assert.equal(await page.locator(".guia .now span").textContent(), shows.rocco.name);
   assert.equal(
-    await page.locator(".programacion").evaluate((el) =>
-      el.getAnimations({ subtree: true }).length,
-    ),
+    await page.locator(".guia .now span").textContent(),
+    shows.rocco.name,
+  );
+  assert.equal(
+    await page
+      .locator(".programacion")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
-  await page.screenshot({ path: "programacion.png" });
+  await page.screenshot({ path: capture("programacion.png") });
   await tap("Seguir viendo");
   await page.getByText("Corte comercial").waitFor();
   assert.equal(
-    await page.locator(".comerciales").evaluate((el) =>
-      el.getAnimations({ subtree: true }).length,
-    ),
+    await page
+      .locator(".comerciales")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -811,12 +819,15 @@ try {
   const secondAd = page.locator(".ads button.ad").last();
   await secondAd.tap();
   const backdrop = page.locator(".spot-set");
-  assert.equal(await backdrop.getAttribute("data-ad"), await secondAd.getAttribute("data-ad"));
+  assert.equal(
+    await backdrop.getAttribute("data-ad"),
+    await secondAd.getAttribute("data-ad"),
+  );
   await card.tap();
   assert.equal(await backdrop.getAttribute("data-ad"), kept);
   assert.equal(await secondAd.getAttribute("aria-pressed"), "false");
   assert.equal(await card.getAttribute("aria-pressed"), "true");
-  await page.screenshot({ path: "patrocinador.png" });
+  await page.screenshot({ path: capture("patrocinador.png") });
   assert.match(
     await page.locator("section button.gold").innerText(),
     /^Llevarme/i,
@@ -849,7 +860,7 @@ try {
   // (aria-disabled still takes the tap; Playwright needs force for it).
   await page.locator("#ad").tap({ force: true });
   assert.match(await page.locator("p").innerText(), /al aire/);
-  await page.screenshot({ path: "comercial.png" });
+  await page.screenshot({ path: capture("comercial.png") });
   // Gallo: el poder solo vibra cuando se carga, incluso con movimiento reducido.
   const galloTour = { id: 100, seed: 5, eps: ["gallo", "tito"], at: 0 };
   const gallo = episode(galloTour);
@@ -899,7 +910,7 @@ try {
   const elenco = (await read()).bag.filter((d) => d.id === 56);
   assert.equal(elenco.length, 1);
   assert.ok(elenco[0].safe);
-  await page.screenshot({ path: "despedida.png" });
+  await page.screenshot({ path: capture("despedida.png") });
   await tap("Sintonizar otra programación");
   assert.equal(await page.locator("section h1").innerText(), "Canal 99");
   // Profesor redraws the board when he speaks. Replay a first throw
@@ -1005,7 +1016,7 @@ try {
     "Tú 4 · Pancho 0",
   );
   assert.equal((await read()).canal.tour.at, 1);
-  await page.screenshot({ path: "cierre.png" });
+  await page.screenshot({ path: capture("cierre.png") });
   // Fase 67: a manga that closes on Tito's show. Under its card the sign
   // does not say «Tu turno» while the new pile comes (the throw was ignored
   // without a word), the card tells the manga's score, and once the sign
@@ -1034,7 +1045,7 @@ try {
     "la tarjeta dice cómo quedó la manga",
   );
   assert.doesNotMatch(await page.locator("#turno").innerText(), /TU TURNO/i);
-  await page.screenshot({ path: "manga.png" });
+  await page.screenshot({ path: capture("manga.png") });
   await page.waitForFunction(
     () => /Tu turno/i.test(document.querySelector("#turno").textContent),
     null,
@@ -1086,7 +1097,7 @@ try {
       rules.map((r) => repaso[r].name),
     );
     assert.match(await page.locator("section").innerText(), /EN VIVO/i);
-    await page.screenshot({ path: "tito-show.png" });
+    await page.screenshot({ path: capture("tito-show.png") });
     await tap("¡Que empiece el show!");
     await page.waitForSelector("#flash.manga:not([hidden])");
     assert.match(await page.locator("#flash").innerText(), /MANGA 1/i);
@@ -1108,7 +1119,7 @@ try {
     await page.waitForSelector("#rating:not([hidden])", { timeout: 30000 });
     // The audience has no number: the score is the score.
     assert.doesNotMatch(await page.locator("#rating").innerText(), /\d/);
-    await page.screenshot({ path: "tito-publico.png" });
+    await page.screenshot({ path: capture("tito-publico.png") });
     // Salir y seguir después keeps the review as it stood.
     await page.waitForFunction(
       () => /Tu turno/i.test(document.querySelector("#turno").textContent),
@@ -1197,7 +1208,7 @@ try {
       sizes.push(f.l + f.r + f.t + f.b);
     }
     assert.ok(sizes[1] > sizes[0], "se apaga más entre tiros: " + sizes);
-    await page.screenshot({ path: "tito-fin.png" });
+    await page.screenshot({ path: capture("tito-fin.png") });
     // Without motion the static stands still.
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(
@@ -1348,7 +1359,7 @@ try {
     await page.locator("section").innerText(),
     /Rayos X se quedó sin usar/,
   );
-  await page.screenshot({ path: "sabado.png" });
+  await page.screenshot({ path: capture("sabado.png") });
   await tap("Abrir tu premio");
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
@@ -1364,7 +1375,12 @@ try {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
     const ids = [s.next, s.next + 1];
     for (const copy of [{ k: 2 }, { k: 0, holo: true }]) {
-      s.bag.push({ id: 0, ...copy, uid: s.next++, got: { how: "pack", at: 0 } });
+      s.bag.push({
+        id: 0,
+        ...copy,
+        uid: s.next++,
+        got: { how: "pack", at: 0 },
+      });
     }
     s.bag.push({ id: 55, k: 0, uid: s.next, got: { how: "canal", at: 0 } });
     s.canal.prize = { tour: 9, uid: s.next++, opened: false };
@@ -1386,8 +1402,7 @@ try {
   for (const uid of finishIds) {
     await page.locator(`.copies [data-uid="${uid}"]`).tap();
     const face = page.locator(".vitrina .front canvas");
-    const sample = () =>
-      face.evaluate((c) => c.toDataURL("image/png"));
+    const sample = () => face.evaluate((c) => c.toDataURL("image/png"));
     const before = await sample();
     await face.scrollIntoViewIfNeeded();
     const box = await face.boundingBox();
@@ -1408,7 +1423,9 @@ try {
     isMobile: true,
   });
   intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba");
+  await intro.goto(
+    new URL("../../Tazos.html", import.meta.url).href + "?prueba",
+  );
   await intro.getByText("Calentar · aprende a tirar").tap();
   await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
   assert.ok(await intro.locator("#coach").isHidden());
@@ -1416,7 +1433,10 @@ try {
   await intro.getByText("Jugar", { exact: true }).tap();
   await intro.getByText("Calentar", { exact: true }).tap();
   await intro.waitForSelector("footer:not([hidden])");
-  assert.ok(await intro.locator("#coach").isHidden(), "se recuerda al recargar");
+  assert.ok(
+    await intro.locator("#coach").isHidden(),
+    "se recuerda al recargar",
+  );
   await intro.reload();
   await intro.locator(".gear").tap();
   await intro.getByText("Tutorial: no", { exact: true }).tap();
@@ -1436,7 +1456,7 @@ try {
     });
   timed.on("pageerror", (e) => errors.push(e.message));
   await timed.clock.install({ time: start });
-  await timed.goto(new URL("Tazos.html", import.meta.url).href);
+  await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
     // Rewrites the save against the page's (fake) clock, then reloads.

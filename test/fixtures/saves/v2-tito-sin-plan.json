@@ -1,0 +1,394 @@
+{
+  "version": 2,
+  "timer": 1,
+  "next": 9,
+  "launcher": 1,
+  "bag": [
+    {
+      "id": 0,
+      "k": 0,
+      "uid": 1,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 2,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 3,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 4,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 9,
+      "k": 0,
+      "uid": 5,
+      "safe": true,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 6,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 7,
+      "got": {
+        "how": "inicial"
+      }
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 8,
+      "got": {
+        "how": "inicial"
+      }
+    }
+  ],
+  "rivals": {
+    "lola": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 33,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 29,
+          "k": 2,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 28,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 43,
+          "k": 1,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 37,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 0,
+          "k": 0,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 43,
+          "k": 1,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 36,
+          "k": 0,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "tono": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 0,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 13,
+          "k": 1,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 22,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 3,
+          "k": 0,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 19,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 18,
+          "k": 1,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 41,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 24,
+          "k": 0,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "memo": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 6,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 15,
+          "k": 0,
+          "holo": false,
+          "rid": 2
+        },
+        {
+          "id": 0,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 16,
+          "k": 0,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 8,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 47,
+          "k": 2,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 16,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 31,
+          "k": 2,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    },
+    "chuy": {
+      "next": 9,
+      "bag": [
+        {
+          "id": 3,
+          "k": 0,
+          "holo": false,
+          "rid": 1
+        },
+        {
+          "id": 12,
+          "k": 0,
+          "holo": true,
+          "rid": 2
+        },
+        {
+          "id": 35,
+          "k": 0,
+          "holo": false,
+          "rid": 3
+        },
+        {
+          "id": 25,
+          "k": 0,
+          "holo": false,
+          "rid": 4
+        },
+        {
+          "id": 27,
+          "k": 0,
+          "holo": false,
+          "rid": 5
+        },
+        {
+          "id": 25,
+          "k": 1,
+          "holo": false,
+          "rid": 6
+        },
+        {
+          "id": 14,
+          "k": 0,
+          "holo": false,
+          "rid": 7
+        },
+        {
+          "id": 12,
+          "k": 0,
+          "holo": false,
+          "rid": 8
+        }
+      ]
+    }
+  },
+  "albumSeen": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "canal": {
+    "tours": 1,
+    "wins": 0,
+    "found": [],
+    "tour": {
+      "id": 1,
+      "seed": 424242,
+      "eps": [
+        "pancho",
+        "chicas",
+        "rocco",
+        "gallo",
+        "tito"
+      ],
+      "at": 4
+    },
+    "prize": null
+  },
+  "active": {
+    "real": false,
+    "table": [
+      {
+        "id": 21,
+        "k": 0,
+        "play": true
+      },
+      {
+        "id": 4,
+        "k": 0,
+        "play": true
+      },
+      {
+        "id": 36,
+        "k": 0,
+        "play": true
+      },
+      {
+        "id": 40,
+        "k": 0,
+        "play": true
+      },
+      {
+        "id": 2,
+        "k": 0,
+        "play": true
+      },
+      {
+        "id": 7,
+        "k": 1,
+        "play": true
+      },
+      {
+        "id": 36,
+        "k": 1,
+        "play": true
+      }
+    ],
+    "won": [
+      [],
+      []
+    ],
+    "turn": 0,
+    "first": 0,
+    "canal": {
+      "ep": "tito",
+      "tour": 1,
+      "seed": 463837,
+      "box": {
+        "s": -922586051
+      },
+      "shots": [
+        0,
+        0
+      ],
+      "duel": null,
+      "sides": [],
+      "tito": {
+        "manga": 0,
+        "shots": [
+          0,
+          0
+        ],
+        "pts": [
+          0,
+          0
+        ],
+        "mangas": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

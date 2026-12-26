@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "next": 9,
+  "launcher": 1,
+  "bag": [
+    {
+      "id": 0,
+      "k": 0,
+      "uid": 1,
+      "safe": true
+    },
+    {
+      "id": 1,
+      "k": 0,
+      "uid": 2,
+      "safe": true
+    },
+    {
+      "id": 2,
+      "k": 0,
+      "uid": 3,
+      "safe": true
+    },
+    {
+      "id": 4,
+      "k": 0,
+      "uid": 4,
+      "safe": true
+    },
+    {
+      "id": 9,
+      "k": 0,
+      "uid": 5,
+      "safe": true
+    },
+    {
+      "id": 7,
+      "k": 1,
+      "holo": false,
+      "uid": 6
+    },
+    {
+      "id": 3,
+      "k": 0,
+      "holo": true,
+      "uid": 7
+    },
+    {
+      "id": 11,
+      "k": 2,
+      "holo": false,
+      "uid": 8
+    }
+  ],
+  "last": 1797789600000,
+  "active": {
+    "real": false,
+    "table": [
+      {
+        "id": 7,
+        "k": 1,
+        "uid": 6,
+        "holo": false
+      },
+      {
+        "id": 30,
+        "k": 2,
+        "holo": false
+      },
+      {
+        "id": 3,
+        "k": 0,
+        "uid": 7,
+        "holo": true
+      },
+      {
+        "id": 25,
+        "k": 0,
+        "holo": false
+      },
+      {
+        "id": 11,
+        "k": 2,
+        "uid": 8,
+        "holo": false
+      },
+      {
+        "id": 13,
+        "k": 0,
+        "holo": false
+      }
+    ],
+    "won": [
+      [],
+      []
+    ],
+    "turn": 0
+  }
+}

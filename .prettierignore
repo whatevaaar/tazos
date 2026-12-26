@@ -1,0 +1,24 @@
+# Solo se formatea código (JS, JSON de configuración, YAML del CI).
+# index.html no: su CSS y su texto van tal cual dentro de Tazos.html, y
+# reformatearlo cambiaría el build. Los .md y los datos tampoco.
+node_modules/
+dist/
+artifacts/
+coverage/
+.venv/
+borradores/
+assets/
+Tazos.html
+index.html
+*.md
+*.txt
+*.png
+*.webp
+clips.json
+package-lock.json
+lcov.info
+coverage.xml
+# Generado por tools/masks.py: npm run masks lo verifica byte a byte.
+masks.js
+# Fixtures de las pruebas (guardados históricos, golden): son datos.
+test/fixtures/
