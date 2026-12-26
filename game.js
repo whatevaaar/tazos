@@ -2321,11 +2321,18 @@ function inspect(d, flipped = false, browse = null) {
     copies = state.bag
       .filter((o) => o.id === id)
       .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
-    shelf = browse ? browse.items.map((o) => o.id) : roster.flat().filter((n) => owned().has(n)),
+    shelf = browse
+      ? browse.items.map((o) => o.id)
+      : roster.flat().filter((n) => owned().has(n)),
     at = shelf.indexOf(id),
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
-      inspect(browse?.items.find((o) => o.id === next) ?? state.bag.find((o) => o.id === next), false, browse);
+      inspect(
+        browse?.items.find((o) => o.id === next) ??
+          state.bag.find((o) => o.id === next),
+        false,
+        browse,
+      );
       feel("select", { ui: true });
     };
   screen(
@@ -2540,10 +2547,14 @@ function home() {
   channel.innerHTML = `<button>
     ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
     <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
-      <small class="pendiente">${show
-        ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
-          show.hour + " " + show.name
-        : "Ver programación"}</small>
+      <small class="pendiente">${
+        show
+          ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
+            show.hour +
+            " " +
+            show.name
+          : "Ver programación"
+      }</small>
     </span><i aria-hidden="true">›</i></button>`;
   channel.firstElementChild.onclick = canal;
   panel.insertBefore(channel, panel.querySelector("button"));
@@ -2962,23 +2973,38 @@ const owned = () => new Set(state.bag.map((d) => d.id));
 function collection(scroll = 0) {
   const slots = albumSlots(state.bag, album),
     have = slots.filter((slot) => slot.copies.length),
-    visible = album.view === 0 ? have : album.view === 1 ? slots : slots.slice(have.length),
+    visible =
+      album.view === 0
+        ? have
+        : album.view === 1
+          ? slots
+          : slots.slice(have.length),
     seen = new Set(state.albumSeen),
-    items = have.map(({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0]),
+    items = have.map(
+      ({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0],
+    ),
     select = (key, label, values, offset = 0) =>
-      `<select aria-label="${label}" data-key="${key}">${values.map((name, i) =>
-        `<option value="${i-offset}" ${album[key] === i-offset ? "selected" : ""}>${name}</option>`
-      ).join("")}</select>`;
-  screen("Álbum", `
+      `<select aria-label="${label}" data-key="${key}">${values
+        .map(
+          (name, i) =>
+            `<option value="${i - offset}" ${album[key] === i - offset ? "selected" : ""}>${name}</option>`,
+        )
+        .join("")}</select>`;
+  screen(
+    "Álbum",
+    `
     <div class="album-tools">
       <div class="totals">${owned().size}/${names.length} personajes · ${state.bag.length} tazos</div>
-      <div class="tabs">${["Mis tazos","Álbum","Me faltan"].map((label, i) =>
-        `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`
-      ).join("")}</div>
+      <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
+        .map(
+          (label, i) =>
+            `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`,
+        )
+        .join("")}</div>
       <div class="filters">
-        ${select("kind","Acabado",["Acabados","Plástico","Holográfico","Jumbo","Metálico","Lenticular"],1)}
-        ${select("group","Familia",["Familias",...families],1)}
-        ${select("order","Orden",["Recientes","Nombre","Copias","Acabado"])}
+        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular"], 1)}
+        ${select("group", "Familia", ["Familias", ...families], 1)}
+        ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
       </div>
       <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
       ${have.length}/${slots.length}</div>
@@ -2997,8 +3023,11 @@ function collection(scroll = 0) {
 
   const grid = $("#grid");
   if (!visible.length) {
-    const message = !slots.length ? "Esta familia no tiene ese acabado."
-      : album.view === 2 ? "¡Completaste esta selección!" : "Aún no tienes tazos de esta selección.";
+    const message = !slots.length
+      ? "Esta familia no tiene ese acabado."
+      : album.view === 2
+        ? "¡Completaste esta selección!"
+        : "Aún no tienes tazos de esta selección.";
     grid.innerHTML = `<small>${message}</small>`;
   }
   for (const { id, copies } of visible) {
@@ -3007,8 +3036,13 @@ function collection(scroll = 0) {
     if (!copies.length) {
       b.className = "missing";
       b.disabled = true;
-      const clue = id === tv.MEMENTO ? "Descubre los ocho" : exclusive(id) ? "Solo en Canal 99" : "Por conseguir";
-      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2,"0")}</i>${clue}`;
+      const clue =
+        id === tv.MEMENTO
+          ? "Descubre los ocho"
+          : exclusive(id)
+            ? "Solo en Canal 99"
+            : "Por conseguir";
+      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2, "0")}</i>${clue}`;
     } else {
       const best = items.find((d) => d.id === id);
       b.innerHTML = `<span class="token">${face(best)}${names[id]}</span>
