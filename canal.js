@@ -283,14 +283,25 @@ export const repaso = {
 // The three rules, from the schedule's seed and the shows it put on the air.
 // A schedule always airs two shows of each block, so there is always one;
 // a Tito alone (a direct call, the tests) draws from the whole block.
-export function plan(t) {
-  const box = { s: Math.imul(t.seed | 0, 0x2f6b) ^ 0x7177a5 };
-  return [
-    ...GROUPS.map((group) => {
+// Fase 71: Tito's revancha is a new review. The same seed draws on and, in
+// each block, skips the show of the first try when there is another to play
+// (with Profesor on the air the second block has only one: it repeats). The
+// last manga is still Fin de transmisión. Seeded, and the match keeps its
+// plan, so a reload mid-revancha never draws again.
+export function plan(t, rerun = t.at != null && t.again === t.at) {
+  const box = { s: Math.imul(t.seed | 0, 0x2f6b) ^ 0x7177a5 },
+    pools = GROUPS.map((group) => {
       const pool = group.filter((ep) => repaso[ep]),
-        aired = pool.filter((ep) => t.eps?.includes(ep)),
-        from = aired.length ? aired : pool;
-      return from[Math.floor(draw(box) * from.length)];
+        aired = pool.filter((ep) => t.eps?.includes(ep));
+      return aired.length ? aired : pool;
+    }),
+    pick = (from) => from[Math.floor(draw(box) * from.length)],
+    first = pools.map(pick);
+  if (!rerun) return [...first, FIN];
+  return [
+    ...pools.map((from, i) => {
+      const fresh = from.filter((ep) => ep !== first[i]);
+      return pick(fresh.length ? fresh : from);
     }),
     FIN,
   ];
@@ -430,7 +441,7 @@ export function episode(t) {
     coin = draw(box),
     // Tito always lets you open; the rest is a volado.
     first = ep === "tito" || t.again === t.at ? 0 : coin < 0.5 ? 0 : 1,
-    // Tito's review of the Saturday: the same three rules on a revancha.
+    // Tito's review of the Saturday; a revancha draws a new one (fase 71).
     review = ep === "tito" ? plan(t) : null;
   return {
     real: false,

@@ -1158,6 +1158,37 @@ try {
     await page.locator("#home").tap();
     await page.getByText(/^Rendirse/).tap();
     await page.waitForTimeout(400);
+    // Fase 71: the revancha is a new review. Its cortinilla lists the new
+    // mangas 1 and 2 (Fin de transmisión stays), the match carries them and
+    // a reload mid-revancha keeps them.
+    const rerun = plan({ ...review, again: review.at });
+    assert.notDeepEqual(rerun.slice(0, 2), rules.slice(0, 2));
+    assert.equal(rerun[2], rules[2]);
+    await tap("Revancha");
+    await page.getByText("¡Que empiece el show!").waitFor();
+    assert.deepEqual(
+      await page
+        .locator(".repaso li span")
+        .evaluateAll((li) => li.map((e) => e.firstChild.textContent)),
+      rerun.map((r) => repaso[r].name),
+    );
+    await tap("¡Que empiece el show!");
+    await page.waitForSelector("#flash.manga:not([hidden])");
+    assert.match(
+      await page.locator("#flash").innerText(),
+      new RegExp(repaso[rerun[0]].name, "i"),
+    );
+    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    await page.reload();
+    await page.waitForFunction(
+      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      null,
+      { timeout: 15000 },
+    );
+    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    await page.locator("#home").tap();
+    await page.getByText(/^Rendirse/).tap();
+    await page.waitForTimeout(400);
   }
   // Beating Tito wins the schedule: that screen comes before the bag, and
   // Tito's HUD counts the shots of the manga.
