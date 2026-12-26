@@ -40,32 +40,11 @@ function artwork(key) {
   c.arc(192, 192, 192, 0, 7);
   c.clip();
   if (i >= 80) {
-    const x = (i % 2) * 480,
-      y = i >= 82 ? 480 : 0;
-    c.fillStyle = "#151521";
-    c.fillRect(0, 0, 384, 384);
-    c.drawImage(specialArt, x, y, 480, 300, 0, 0, 384, 240);
-    // Keep the wide lettering inside the circular die.
-    for (let row = 0; row < 180; row++) {
-      const t = row / 180,
-        w = 384 - 168 * t;
-      c.drawImage(
-        specialArt,
-        x,
-        y + 300 + row,
-        480,
-        1,
-        (384 - w) / 2,
-        240 + row * 0.58,
-        w,
-        1.5,
-      );
-    }
-    c.fillStyle = "#ffc846";
-    c.fillRect(154, 356, 76, 4);
-    c.strokeStyle = "#ffc846";
-    c.lineWidth = 9;
-    c.stroke();
+    // The mastery fronts already include their own circular rim.
+    const side = specialArt.naturalWidth / 2,
+      x = (i % 2) * side,
+      y = i >= 82 ? side : 0;
+    c.drawImage(specialArt, x, y, side, side, -3, -3, 390, 390);
   } else if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
   else if (i >= 3)
     c.drawImage(

@@ -2,16 +2,16 @@ import { finish4, roll, rollAs } from "./collection.js";
 
 // Stable keys in saves. The art index is independent of the character ID.
 export const editions = [
-  { id: 0, k: 0, name: "Yeti Dorado", material: "Plástico" },
+  { id: 0, k: 0, name: "Yeti Primordial", material: "Plástico" },
   {
     id: 1,
     k: 0,
     holo: true,
-    name: "Chupacabra Nocturno",
+    name: "Chupacabra Cósmico",
     material: "Holográfico",
   },
-  { id: 9, k: 1, name: "Medusa Petrificada", material: "Jumbo" },
-  { id: 48, k: 2, name: "Súper Pancho Retro", material: "Metálico" },
+  { id: 9, k: 1, name: "Medusa, Reina de Piedra", material: "Jumbo" },
+  { id: 48, k: 2, name: "Pancho 2099", material: "Metálico" },
 ];
 export const quests = [
   ["first", "Buen comienzo", "Gana una partida", "wins", 1],
