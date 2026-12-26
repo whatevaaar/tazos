@@ -1408,17 +1408,21 @@ try {
     isMobile: true,
   });
   intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba#practica");
+  await intro.goto(new URL("Tazos.html", import.meta.url).href + "?prueba");
+  await intro.getByText("Calentar · aprende a tirar").tap();
   await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
   assert.ok(await intro.locator("#coach").isHidden());
   await intro.reload();
-  await intro.waitForSelector("[aria-pressed=true]");
+  await intro.getByText("Jugar", { exact: true }).tap();
+  await intro.getByText("Calentar", { exact: true }).tap();
+  await intro.waitForSelector("footer:not([hidden])");
   assert.ok(await intro.locator("#coach").isHidden(), "se recuerda al recargar");
-  await intro.locator("#home").tap();
+  await intro.reload();
   await intro.locator(".gear").tap();
   await intro.getByText("Tutorial: no", { exact: true }).tap();
   await intro.getByText("Volver", { exact: true }).tap();
-  await intro.getByText("Calentar · aprende a tirar").tap();
+  await intro.getByText("Jugar", { exact: true }).tap();
+  await intro.getByText("Calentar", { exact: true }).tap();
   await intro.locator("#tip-next").tap();
   assert.equal(await intro.locator("#coach").getAttribute("data-step"), "1");
   await intro.close();
