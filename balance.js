@@ -6,6 +6,7 @@ import { cpu, scatter, DRY } from "./rules.js";
 import { rivals } from "./rivals.js";
 import { grip, REST_Y } from "./gesture.js";
 import { shows, SIDE, RUN } from "./canal.js";
+import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
 
 await ready;
 let seed = 20261223;
@@ -628,6 +629,49 @@ if (
       " · novato directo " +
       straight.pts.toFixed(2) +
       " pts/tiro",
+  );
+  // Fase 66: whole Saturdays on the real physics, each show with its rule,
+  // the revancha, the commercials and the prize (campaign.js; the full
+  // report is `npm run campaign`). A small seeded slice, on worker threads.
+  const sat = await slice();
+  check(
+    "Canal 99: el aprendiz termina cerca de la mitad de las programaciones",
+    sat.aprendiz >= CAMPAIGN[0] && sat.aprendiz <= CAMPAIGN[1],
+    PROFILES.map((who) => who + " " + pct(sat[who])).join(" · ") +
+      " · meta " +
+      CAMPAIGN.map(pct).join("–"),
+  );
+  check(
+    "Canal 99: más puntería, más programaciones",
+    sat.novato < sat.aprendiz && sat.aprendiz < sat.experto,
+    "novato " + pct(sat.novato) + " < aprendiz < experto " + pct(sat.experto),
+  );
+  check(
+    "Canal 99: el premio sale de lo que jugaste y los ocho se alcanzan",
+    sat.outside === 0 && sat.eight.reached === 1 && sat.eight.mean <= 30,
+    sat.prizes +
+      " premios, " +
+      sat.outside +
+      " fuera de la programación · los 8 en " +
+      sat.eight.mean.toFixed(1) +
+      " programaciones (aprendiz, media)",
+  );
+  // The camera refits before every shot (fase 66 asked whether that breaks
+  // the muscle memory). Measured: the lip you aim at moves between two shots
+  // of yours as much as with a camera that never moves, counted in tazos on
+  // screen; holding the frame moves it more. Refitting must stay that way.
+  check(
+    "Canal 99: reencuadrar entre tiros no mueve el blanco más que una cámara fija",
+    sat.cam.fit.tazos <= sat.cam.fixed.tazos * 1.15,
+    "el borde se mueve " +
+      sat.cam.fit.tazos.toFixed(2) +
+      " radios de tazo entre tus tiros (cámara fija " +
+      sat.cam.fixed.tazos.toFixed(2) +
+      ", sostener el encuadre " +
+      sat.cam.held.tazos.toFixed(2) +
+      ") · se reencuadra en " +
+      pct(sat.cam.fit.moved) +
+      " de los tiros",
   );
   for (const who in rivals)
     console.log(

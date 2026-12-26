@@ -655,10 +655,18 @@ try {
   await touch("touchEnd");
   await page.getByText("¡Ganaste el sábado!").waitFor({ timeout: 30000 });
   assert.equal(await page.locator(".guia .done").count(), 2);
+  assert.match(await page.locator("section").innerText(), /uno de ellos/);
+  await page.screenshot({ path: "sabado.png" });
   await tap("Abrir tu premio");
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
   assert.equal((await read()).canal.prize.opened, true);
+  // Fase 66: the prize is one of the shows played (Pancho or Tito here).
+  {
+    const s = await read(),
+      d = s.bag.find((o) => o.uid === s.canal.prize.uid);
+    assert.ok([48, 55].includes(d.id), "premio de lo jugado: " + d.id);
+  }
   // A prize decided but never opened waits in its bag, even after a reload.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));

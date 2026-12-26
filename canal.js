@@ -58,11 +58,14 @@ export const GROUPS = [
   ["pancho", "mugre", "chicas"],
   ["mandibula", "rocco", "profesor", "gallo"],
 ];
-// Styles are tuned on the real physics (`npm run balance`, «Canal 99»): a
-// player who aims at the lip but is unsure of force and tilt wins about half
-// of each episode, a bit more in the morning block, a bit less against Tito.
-// Before, every host but Pancho out-threw Lola and the run was nearly
-// unwinnable.
+// Styles are tuned on the real physics. Fase 66: on whole Saturdays with
+// every rule, the revancha and the commercials (`npm run campaign`), a
+// player who aims at the lip but is unsure of force and tilt (the aprendiz)
+// finishes about 45% of schedules, winning 65-75% of shows at the first try.
+// Only the aim spread moved (fase 61's values x1.1-1.9: Profesor and Rocco
+// were the walls, Chicas the softest); with fase 61's, 31% finished, and 18%
+// once Dinamita stopped flipping two. Before fase 61 every host but Pancho
+// out-threw Lola and the run was nearly unwinnable.
 
 export const shows = {
   pancho: {
@@ -74,7 +77,7 @@ export const shows = {
     rule: "Pancho siempre tira con todo: desparrama la torre y deja tazos sueltos. Tú escoges: la torre, que de un golpe al borde puede darte dos, o un suelto, que está solo y sin nada encima.",
     discs: 9,
     // Full power, wild aim: the scatter comes from the throw, not from luck.
-    style: { aim: 0.65, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
+    style: { aim: 1.25, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
     lines: {
       start: ["¡Yo me encargo!", "¡Ningún cartero me detiene!"],
       throw: ["¡Ahí va el cañonazo!", "¡Con todo!", "¡Orejas arriba!"],
@@ -97,7 +100,7 @@ export const shows = {
     quote: "¡Era mi turno, animal!",
     rule: "Dos torres. Mugre y Pelusa se turnan y cada uno va por los de su torre: déjale al que sigue el tiro incómodo.",
     discs: 8,
-    style: { aim: 0.8, power: [0.55, 0.8], tilt: [0.45, 1] },
+    style: { aim: 1.15, power: [0.55, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Era mi turno, animal!", "Pelusa, no estornudes."],
       throw: ["¡Me toca a mí!", "¡Quítate, cucaracha!"],
@@ -118,7 +121,7 @@ export const shows = {
     quote: "¡Por el poder de faltar a matemáticas!",
     rule: "Cada ronda (un turno tuyo y uno de ellas) cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro. Cada una sale dos veces.",
     discs: 7,
-    style: { aim: 0.8, power: [0.5, 0.8], tilt: [0.45, 1] },
+    style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
       start: ["¡Por el poder de faltar a matemáticas!", "¡Transformación!"],
       throw: ["¡Rayo de recreo!", "¡Polvo de gis lunar!"],
@@ -140,7 +143,7 @@ export const shows = {
     rule: "Tres tazos traen escudo de acero (aro plateado con remaches). El primer golpe directo lo estrella y ese tazo no cuenta en ese tiro; ya estrellado, cuenta como cualquiera.",
     discs: 7,
     shields: 3,
-    style: { aim: 0.72, power: [0.7, 0.9], tilt: [0.4, 0.9] },
+    style: { aim: 1.2, power: [0.7, 0.9], tilt: [0.4, 0.9] },
     lines: {
       start: ["¡A morder el pavimento!", "¡Escudos arriba, marineros!"],
       throw: ["¡Mordida de acero!", "¡Al ataque!"],
@@ -161,7 +164,7 @@ export const shows = {
     rule: "Hay dos paredes. Tira a la del fondo, detrás de la torre: si tu lanzador rebota en ella antes de tocar un tazo, regresa contra la torre y lo que voltees vale doble.",
     discs: 7,
     walls: true,
-    style: { aim: 0.65, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    style: { aim: 1.15, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
       start: ["¿Un tiro normal? Qué oso, carnal.", "¡A rodar!"],
       throw: ["¡Kickflip!", "¡Desde la pared, carnal!"],
@@ -182,7 +185,7 @@ export const shows = {
     rule: "Cada ronda (un turno de cada lado) marca un tazo de arriba con la diana naranja. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto. Voltéalo antes o déjalo crecer.",
     discs: 7,
     copies: 3,
-    style: { aim: 0.62, power: [0.55, 0.75], tilt: [0.5, 0.95] },
+    style: { aim: 1.15, power: [0.55, 0.75], tilt: [0.5, 0.95] },
     lines: {
       start: ["¡Estadísticamente insignificante!", "Casimiro, ¡calcula!"],
       throw: ["Ángulo de 37 grados…", "¡Según mis cálculos!"],
@@ -202,7 +205,7 @@ export const shows = {
     quote: "¡Todavía me queda el 97 % de mi poder!",
     rule: "En vez de tirar puedes cargar ⚡ (gasta ese tiro; hasta ⚡ 2/2). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando. Solo se puede si te queda un tiro para soltarla.",
     discs: 7,
-    style: { aim: 0.7, power: [0.6, 0.85], tilt: [0.45, 0.95] },
+    style: { aim: 0.85, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
       start: ["¡Todavía me queda el 97 % de mi poder!", "¡Kikirikí-ZETA!"],
       throw: ["¡Ultra picotazo!", "¡Plumas de fuego!"],
@@ -223,7 +226,7 @@ export const shows = {
     quote: "¡Qué bien tiras! ¿Me enseñas otra vez?",
     rule: "Al mejor de tres mangas de tres tiros, sin repetir. En la primera, Tito copia tu último tiro.",
     discs: 7,
-    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
+    style: { aim: 0.7, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],
@@ -854,7 +857,7 @@ export function say(m, event, r = Math.random) {
 // to fire comes back to the slot when the show ends.
 // Each does one thing no other does (fase 64):
 // - Dinamita: the shot blows up on its first piece (physics BLAST): that one
-//   flips however it was hit, and the one under it too.
+//   flips however it was hit (fase 66: no longer the one under it too).
 // - Pegatodo: the rival's next flip stays glued to the table.
 // - Relámpago: your next turn is on the house: its shot spends nothing.
 // - Rayos X: no shake: the shot lands exactly on the gold ring.
@@ -863,7 +866,7 @@ export const ads = {
   dinamita: {
     name: "Cereales Dinamita",
     short: "Dinamita",
-    note: "Tu próximo tiro estalla al pegar: el tazo que toque y el de abajo vuelan seguro.",
+    note: "Tu próximo tiro estalla al pegar: el primer tazo que toque voltea seguro.",
     on: "estalla en tu próximo tiro",
   },
   pegatodo: {
@@ -1044,11 +1047,23 @@ export function memento(s, now) {
   }
   return c.memento && !c.memento.shown ? c.memento : null;
 }
-// Which design comes out of the bag: any of the eight, even shows you did not
-// see. The first three wins prefer designs you have never had.
-export function pick(c, r = Math.random) {
-  const unseen = SERIES.filter((id) => !c.found.includes(id)),
-    pool = c.wins < 3 && unseen.length ? unseen : SERIES;
+// Which design comes out of the bag (fase 66, decision of the owner): one of
+// the shows you played in that schedule, never one that did not air for you.
+// Among those, a design you have never had comes first, on every win; with
+// all of them found, any of them. Tito closes every schedule and each of the
+// other seven airs in some of them, so all eight are always within reach.
+// Before, it was any of the eight and only the first three wins preferred
+// new ones. Kept to three wins on top of the shows played, the eight took
+// ~53 schedules for a player who finishes 42% of them, against ~21 on every
+// win (`npm run campaign`). The aprendiz, with fase 66's balance, gets the
+// eight in ~18 schedules (it was ~44 before the phase).
+export function pick(c, r = Math.random, eps = null) {
+  const aired = SERIES.filter((id) =>
+      (eps ?? Object.keys(shows)).some((ep) => shows[ep]?.id === id),
+    ),
+    played = aired.length ? aired : SERIES,
+    unseen = played.filter((id) => !c.found.includes(id)),
+    pool = unseen.length ? unseen : played;
   return pool[Math.floor(r() * pool.length)];
 }
 // Beating Tito: the prize is decided and stored in one write, tied to the
@@ -1057,7 +1072,7 @@ export function award(s, now, r = Math.random) {
   const c = canalOf(s),
     t = c.tour;
   if (!t) return c.prize;
-  const id = pick(c, r),
+  const id = pick(c, r, t.eps),
     d = { id, k: 0, uid: s.next++, got: { how: "canal", at: now } };
   s.bag.push(d);
   if (!c.found.includes(id)) c.found.push(id);

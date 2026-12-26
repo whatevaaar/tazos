@@ -40,10 +40,12 @@ export const GLANCE = 9;
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
 // Cereales Dinamita (Canal 99): the shot blows up on its first piece. That
-// piece flips however it was hit, and the slam reaches further down the
-// column, so the one under it flips too. Power is left alone: the shot goes
-// exactly as far as it was aimed.
-export const BLAST = { q: 0.62, depth: 0.85 };
+// piece flips however it was hit. Power is left alone: the shot goes exactly
+// as far as it was aimed. Fase 66: the slam no longer reaches further down
+// the column (depth 0.85 made the one under flip too): in the campaign runs
+// that was +29 points of win rate per use for the aprendiz, twice any other
+// sponsor; with the first piece only, +14, as Pegatodo.
+export const BLAST = { q: 0.62 };
 // Rocco's bank shot: off a wall the launcher comes back low and meets the
 // pile at its rim. What decides it is how square it comes in: the sideways
 // share of the hit (0 head-on, 1 grazing) bites fully up to square[0] and not
@@ -281,7 +283,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           ? banked(h, a, p)
           : quality(off / r, a, p) * (covered || glance ? 0.2 : 1),
         score = blast ? Math.max(hit, BLAST.q) : hit,
-        fall = blast ? Math.max(depth(p), BLAST.depth) : depth(p);
+        fall = depth(p);
       feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
       kicks.push({ d, h, q: score, k: 0, at: age + 2 });
