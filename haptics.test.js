@@ -7,6 +7,10 @@ import {
   webPattern,
   contactCue,
   captureCue,
+  lensState,
+  resultCue,
+  girlCue,
+  patterns,
 } from "./haptic-patterns.js";
 
 function fixture() {
@@ -115,4 +119,40 @@ test("capturas agrupadas y acotadas; no hay pulso para un fallo", () => {
   assert.equal(h.play(captureCue(0)), false);
   assert.equal(h.play(captureCue(9)), true);
   assert.deepEqual(calls, [[18, 90, 23, 90, 28]]);
+});
+
+test("lenticular con histéresis y sin cambio en el reverso", () => {
+  assert.equal(lensState(false, 15, 0.79), false);
+  assert.equal(lensState(false, 15, 0.8), true);
+  assert.equal(lensState(true, 15, 0.4), true);
+  assert.equal(lensState(true, 15, 0.2), false);
+  assert.equal(lensState(true, 180, 1), false);
+});
+test("resultados y cambio de poder solo cuando cambia la regla", () => {
+  assert.equal(resultCue(0), "draw");
+  assert.equal(resultCue(-1), "victory");
+  assert.equal(resultCue(1), "defeat");
+  assert.equal(resultCue(1, true), "victory");
+  assert.equal(girlCue(-1, 0), "gravity");
+  assert.equal(girlCue(0, 1), "rewind-ready");
+  assert.equal(girlCue(1, 2), "magnet");
+  assert.equal(girlCue(2, 2), null);
+  assert.equal(girlCue(2, -1), null);
+});
+test("catálogo de feedback acotado, sin vibración continua ni claves heredadas", () => {
+  for (const [event, spec] of Object.entries(patterns)) {
+    assert.ok(spec.pulses.length % 2 === 1, event);
+    assert.ok(
+      spec.pulses.every((ms) => Number.isInteger(ms) && ms > 0),
+      event,
+    );
+    assert.ok(spec.pulses.reduce((a, b) => a + b, 0) <= 300, event);
+  }
+  const { h } = fixture();
+  assert.equal(h.play("constructor"), false);
+  h.configure({ level: "normal", ui: false });
+  assert.equal(h.play("lens", { ui: true }), false);
+  assert.equal(h.play("charge-two"), true);
+  assert.equal(h.play("ad-ready"), false);
+  assert.equal(h.play("blast"), true);
 });

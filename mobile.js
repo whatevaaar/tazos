@@ -476,7 +476,41 @@ try {
   assert.equal((await read()).active.canal.ad, kept);
   assert.equal((await read()).canal.tour.ad, null);
   assert.ok(await page.locator("#ad").isDisabled());
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls.some(
+        (p) => JSON.stringify(p) === JSON.stringify([12, 28, 12]),
+      ),
+    ),
+    "patrocinador confirmado",
+  );
   await page.screenshot({ path: "comercial.png" });
+  // Gallo: el poder solo vibra cuando se carga, incluso con movimiento reducido.
+  const galloTour = { id: 100, seed: 5, eps: ["gallo", "tito"], at: 0 };
+  const gallo = episode(galloTour);
+  gallo.turn = 0;
+  await page.evaluate(
+    ({ m, tour }) => {
+      const s = JSON.parse(localStorage.getItem("tazos.v1"));
+      s.canal.tour = tour;
+      s.active = m;
+      localStorage.setItem("tazos.v1", JSON.stringify(s));
+    },
+    { m: gallo, tour: galloTour },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.getByText(/^Cargar ⚡/).tap();
+  assert.equal((await read()).active.canal.charge[0], 1);
+  assert.ok(
+    await page.evaluate(() =>
+      window.hapticCalls.some(
+        (p) => JSON.stringify(p) === JSON.stringify([16, 30, 24]),
+      ),
+    ),
+    "carga real de Gallo",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // The farewell: all eight discovered, the channel says goodbye once and
   // the Elenco joins the album, safe for good.
   await page.evaluate(() => {
