@@ -17,7 +17,7 @@ export function updateLens(list, now = performance.now()) {
   let moving = false;
   for (const item of list) {
     const { b, i } = item;
-    if (!exclusive(i % 100)) continue;
+    if (i % 100 >= 80 || !exclusive(i % 100)) continue;
     const target = lens(b.rotation()),
       prev = states.get(b);
     const dt = prev ? Math.min((now - prev.time) / 1000, 0.05) : 0;
