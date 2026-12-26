@@ -1,7 +1,16 @@
 name: Tazos
-on: [push, pull_request]
+# push solo a main: en un PR, el pull_request ya corre lo mismo (antes cada
+# push a una rama con PR corría el CI dos veces).
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+# Un push nuevo al mismo PR cancela la corrida anterior.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -14,14 +23,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
-      - run: npm run balance
+      - run: npm run lint
+      - run: npm run format:check
+      # Unit tests, una sola vez y con cobertura (lcov.info para Sonar).
       - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # El recorrido móvil (la parte de navegador de npm test).
+      - run: npm run test:e2e
+      - run: npm run balance
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements-masks-ci.txt
       - name: Verify masks and collect generator coverage
         run: |
           python -m pip install --only-binary :all: --require-hashes -r tools/requirements-masks-ci.txt
@@ -34,7 +51,8 @@ jobs:
           name: tazos
           path: |
             Tazos.html
-            *.png
+            artifacts/
+            revision.png
       - name: SonarCloud y quality gate
         if: ${{ env.SONAR_TOKEN != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
         uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5

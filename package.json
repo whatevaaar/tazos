@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js && node build.js && node mobile.js",
+    "test": "npm run test:unit && node build.js && npm run test:e2e",
+    "test:unit": "node --test packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js cortinillas.test.js",
+    "test:e2e": "node mobile.js",
     "build": "node build.js",
     "masks": "python3 tools/masks.py",
     "icons": "node icons.js",
     "balance": "node balance.js",
+    "balance:quick": "node tools/balance-quick.js",
     "campaign": "node campaign.js",
+    "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "lint": "eslint ."
+    "format:check": "prettier --check ."
   },
   "keywords": [],
   "author": "",

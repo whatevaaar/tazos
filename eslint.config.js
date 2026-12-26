@@ -14,6 +14,7 @@ const node = [
   "mobile.js",
   "probe.js",
   "eslint.config.js",
+  "tools/**/*.js",
   "tools/**/*.mjs",
 ];
 
