@@ -3492,7 +3492,6 @@ function settle() {
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
   readout(n);
-  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   game.pieces.splice(
     0,
     game.pieces.length,
@@ -3504,6 +3503,9 @@ function settle() {
   );
   const back = game.corral();
   fit();
+  // Profesor redraws the pin during say(). The physical pieces must
+  // already match the remaining faces after take().
+  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
   if (match.canal) return onAir(who, n, ids.length);
   status();
   // The last tazo nobody can flip goes home; the match ends there.
