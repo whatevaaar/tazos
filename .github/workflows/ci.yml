@@ -18,7 +18,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run balance
-      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info mastery.test.js physics.test.js finishes.test.js haptics.test.js
+      - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info packs.test.js mastery.test.js physics.test.js finishes.test.js haptics.test.js
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

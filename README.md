@@ -11,7 +11,7 @@ Con Node 22+: `npm ci`, `npx playwright install chromium` y `npm test`. `npm run
 - Un volado decide quién abre. Si volteas, repites. Los tazos se quedan donde caen y solo se reapila si el rival acepta, según su carácter.
 - El tiro se guarda antes de soltarlo: recargar la página lo resuelve, no lo deshace.
 - **Calentar:** torre de práctica con tazo objetivo y racha.
-- **Álbum:** 3 familias × 8 personajes × 4 acabados (plástico, holográfico, jumbo, metálico). Un sobre gratis cada 24 h.
+- **Álbum:** 3 familias × 8 personajes × 4 acabados (plástico, holográfico, jumbo, metálico). Un sobre gratis cada 24 h; si no hay, el inicio y el álbum dicen cuánto falta.
 
 ## Control
 
