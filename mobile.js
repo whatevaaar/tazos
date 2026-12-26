@@ -1313,11 +1313,16 @@ try {
     assert.ok([48, 55].includes(d.id), "premio de lo jugado: " + d.id);
   }
   // A prize decided but never opened waits in its bag, even after a reload.
-  await page.evaluate(() => {
+  const finishIds = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    const ids = [s.next, s.next + 1];
+    for (const copy of [{ k: 2 }, { k: 0, holo: true }]) {
+      s.bag.push({ id: 0, ...copy, uid: s.next++, got: { how: "pack", at: 0 } });
+    }
     s.bag.push({ id: 55, k: 0, uid: s.next, got: { how: "canal", at: 0 } });
     s.canal.prize = { tour: 9, uid: s.next++, opened: false };
     localStorage.setItem("tazos.v1", JSON.stringify(s));
+    return ids;
   });
   await page.reload();
   await page.getByText("¡Tu premio!").waitFor();
@@ -1327,6 +1332,26 @@ try {
   await tap("Ver en el álbum");
   assert.equal(await page.locator(".vitrina .lent").count(), 1);
   assert.match(await page.locator(".copies").innerText(), /Lenticular/);
+  // Read actual pixels: a failed shader can leave the CSS thumbnail visible.
+  await tap("Volver al álbum");
+  await page.locator('#grid [data-id="0"]').tap();
+  const prints = [];
+  for (const uid of finishIds) {
+    await page.locator(`.copies [data-uid="${uid}"]`).tap();
+    const face = page.locator(".vitrina .front canvas");
+    const sample = () =>
+      face.evaluate((c) => c.toDataURL("image/png"));
+    const before = await sample();
+    await face.scrollIntoViewIfNeeded();
+    const box = await face.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6);
+    assert.notEqual(await sample(), before, "el reflejo responde al arrastre");
+    await page.mouse.up();
+    prints.push(before);
+  }
+  assert.equal(new Set(prints).size, 2, "Cristal y Cromo son distintos");
   assert.deepEqual(errors, []);
   await page.close();
   // The free pack's 24 h wait, without ?prueba, on a fake clock so the

@@ -1,5 +1,5 @@
 import { readyMasks, printFace } from "./materials.js";
-import { discs, hideDiscs, warmDiscs } from "./discs.js";
+import { discs, finishPrint, hideDiscs, warmDiscs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
 import {
   finish as visualFinish,
@@ -2401,6 +2401,7 @@ const urls = new Map(),
   making = new Set();
 const printKey = (d) => printId(d) * 4 + (d.holo ? 3 : d.k === 2 ? 2 : 0);
 const printed2d = (d, key) =>
+  finishPrint(artwork(printId(d)), printId(d), key % 4) ??
   printFace(artwork(printId(d)), printId(d), key % 4);
 function url(d) {
   const key = printKey(d);
@@ -2630,12 +2631,40 @@ function inspect(d, flipped = false, browse = null) {
   );
   // Turn with the finger; let go and it settles on whichever side faces you.
   const disc = panel.querySelector(".disc");
+  const style = printKey(d) % 4;
+  // Idle thumbnail work can reuse the printer without changing this copy.
+  let preview;
+  function relight(a, tilt) {
+    if (style < 2 || d.edition != null) return;
+    const frame = finishPrint(
+      artwork(id),
+      id,
+      style,
+      Math.sin((a * Math.PI) / 180),
+      -Math.sin((tilt * Math.PI) / 180),
+    );
+    if (!frame) {
+      preview?.canvas.remove();
+      preview = null;
+      return;
+    }
+    if (!preview) {
+      const canvas = document.createElement("canvas");
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      canvas.setAttribute("aria-hidden", "true");
+      disc.querySelector(".front").prepend(canvas);
+      preview = canvas.getContext("2d");
+    }
+    preview.drawImage(frame, 0, 0);
+  }
   let turned = flipped,
     angle = flipped ? 180 : 0,
     from = null,
     moved = 0,
     alternate = false;
   const show = (a, tilt = 0) => {
+    relight(a, tilt);
     disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
     disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
     const t = Math.sin((a * Math.PI) / 180) * 3 - tilt / 30;

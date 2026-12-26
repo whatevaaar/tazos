@@ -1021,6 +1021,14 @@
         touch-action: none;
         cursor: grab;
       }
+      /* The live shader already includes its bevel and moving highlights. */
+      #inspect .front:has(canvas)::before,
+      #inspect .front:has(canvas)::after {
+        display: none;
+      }
+      #inspect .front canvas {
+        pointer-events: none;
+      }
       .vitrina .disc.held {
         transition: none;
       }
