@@ -2233,8 +2233,18 @@
         color: var(--sun);
         opacity: 1;
       }
-      .dock .later {
-        opacity: 0.55;
+      /* Waiting for the free pack: the pack fades, the time left stays legible. */
+      .dock .later svg,
+      .dock .later b {
+        opacity: 0.45;
+      }
+      .dock .later span {
+        opacity: 1;
+      }
+      .actions button.later {
+        opacity: 1;
+        background: #b9b2a0;
+        box-shadow: none;
       }
       @keyframes glow {
         to {
