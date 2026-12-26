@@ -5,3 +5,9 @@ dist/
 lcov.info
 !icons/*.png
 !assets/**/*.png
+
+.venv/
+__pycache__/
+/borradores/
+.coverage
+/coverage.xml

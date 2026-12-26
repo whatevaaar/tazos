@@ -1,17 +1,13 @@
+import { readyMasks, printFace } from "./materials.js";
 import { discs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
-// Key: ID, +100 holographic, +1000 × a Canal 99 mark (shield, target, tower),
-// +10000 × how far a lenticular's take B has slid in (tv.lens, from its body).
+import { finish as visualFinish, finishes, updateLens } from "./finishes.js";
+import { compare } from "./compare.js";
+// Static keys only: +100 foil, +1000 per mark, +10000 for take B.
 const mark = (d) =>
   d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : 0;
-const art = (d, b) =>
-  d.id +
-  (d.holo ? 100 : 0) +
-  1000 * mark(d) +
-  (b && exclusive(d.id) ? 10000 * tv.lens(b.rotation()) : 0);
+const art = (d) => d.id + (d.holo ? 100 : 0) + 1000 * mark(d);
 const images = new Map();
-// Lenticular ridges: take B fills each stripe from its left edge.
-const STRIPES = 16;
 function artwork(key) {
   if (images.has(key)) return images.get(key);
   const v = document.createElement("canvas");
@@ -19,7 +15,7 @@ function artwork(key) {
   const c = v.getContext("2d"),
     i = key % 100,
     badge = Math.floor(key / 1000) % 10,
-    slid = Math.floor(key / 10000) / tv.LENS;
+    second = key >= 10000;
   c.beginPath();
   c.arc(192, 192, 192, 0, 7);
   c.clip();
@@ -37,17 +33,8 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (slid) ridges(c, flips[i - PACKED], slid);
+  if (second) c.drawImage(flips[i - PACKED], 0, 0, 384, 384);
   if (badge) stamp(c, badge);
-  if (key % 1000 >= 100) {
-    const g = c.createLinearGradient(0, 0, 384, 250);
-    ["#8ff6", "#fff0", "#ff76d78a", "#ffffaa66", "#46ffff80"].forEach((v, i) =>
-      g.addColorStop(i / 4, v),
-    );
-    c.globalCompositeOperation = "screen";
-    c.fillStyle = g;
-    c.fillRect(0, 0, 384, 384);
-  }
   images.set(key, v);
   return v;
 }
@@ -105,37 +92,8 @@ function stamp(c, badge) {
   }
   c.restore();
 }
-function paint(c, i) {
-  c.drawImage(artwork(i), 0, 0);
-}
-// The back shows only the family: never identity, material or rarity.
-function back(c, i, size = 384) {
-  c.drawImage(reverse(i), 0, 0, size, size);
-}
-// Canal 99's shared back is lenticular too: color bars, then static.
-const reverses = new Map();
 function reverse(key) {
-  const slid = Math.floor(key / 10000);
-  if (!slid) return backs[family(key % 100)];
-  if (!reverses.has(slid)) {
-    const v = document.createElement("canvas");
-    v.width = v.height = 384;
-    const c = v.getContext("2d");
-    c.drawImage(backs[family(key % 100)], 0, 0, 384, 384);
-    ridges(c, statik, slid / tv.LENS);
-    reverses.set(slid, v);
-  }
-  return reverses.get(slid);
-}
-// Take B over take A, filling each lenticular ridge from its left edge.
-function ridges(c, take, slid) {
-  const w = 384 / STRIPES;
-  c.save();
-  c.beginPath();
-  for (let s = 0; s < STRIPES; s++) c.rect(s * w, 0, w * slid, 384);
-  c.clip();
-  c.drawImage(take, 0, 0, 384, 384);
-  c.restore();
+  return key >= 10000 ? statik : backs[family(key % 100)];
 }
 import { cue, sound, unlock, setSound } from "./effects.js";
 let sinceImpact = Infinity,
@@ -463,7 +421,15 @@ function project(point) {
   const q = turn(point, yaw);
   return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
-function draw(x, y, r, i, b) {
+const fallbackPrints = new Map();
+function printed(key, style) {
+  if (style < 2) return artwork(key);
+  const cacheKey = key * 4 + style;
+  if (!fallbackPrints.has(cacheKey))
+    fallbackPrints.set(cacheKey, printFace(artwork(key), key % 100, style));
+  return fallbackPrints.get(cacheKey);
+}
+function draw(x, y, r, i, b, slide = 0) {
   const {
     x: a,
     y: h,
@@ -475,6 +441,8 @@ function draw(x, y, r, i, b) {
     z: 0,
     w: 1,
   };
+  const style = visualFinish(i, b.kind),
+    material = finishes[style];
   const A = 1 - 2 * (h * h + j * j),
     B = 1.6 * (a * j - h * k) - 1.2 * (a * h + j * k),
     C = 2 * (a * j + h * k),
@@ -487,29 +455,30 @@ function draw(x, y, r, i, b) {
     c.transform(A, B, C, D, 0, 0);
     c.beginPath();
     c.arc(0, 0, r, 0, 7);
-    c.fillStyle =
-      n > 0 ? ["#246d74", "#dd9721", "#696873"][b?.kind ?? kind] : "#fff2cd";
+    c.fillStyle = n > 0 ? material.side : "#fff2cd";
     c.fill();
     if (!n) {
       c.clip();
-      if (A * D - B * C > 0) c.drawImage(artwork(i), -r, -r, 2 * r, 2 * r);
-      else {
-        c.scale(1, -1);
-        c.drawImage(reverse(i), -r, -r, 2 * r, 2 * r);
+      const front = A * D - B * C > 0,
+        image = front ? artwork : reverse;
+      if (!front) c.scale(1, -1);
+      c.drawImage(front ? printed(i, style) : image(i), -r, -r, 2 * r, 2 * r);
+      if (slide) {
+        c.save();
+        if (r < 48) c.globalAlpha = slide;
+        else {
+          c.beginPath();
+          for (let n = 0; n < 24; n++)
+            c.rect(-r + (n * r) / 12, -r, (slide * r) / 12, 2 * r);
+          c.clip();
+        }
+        c.drawImage(image(i + 10000), -r, -r, 2 * r, 2 * r);
+        c.restore();
       }
-      if ((b?.kind ?? kind) === 2) {
-        const sheen = c.createLinearGradient(-r, -r, r, r);
-        ["#17243a55", "#fff0", "#ffffff66", "#fff0", "#839fbb44"].forEach(
-          (color, i) => sheen.addColorStop(i / 4, color),
-        );
-        c.fillStyle = sheen;
-        c.fillRect(-r, -r, r * 2, r * 2);
-        c.strokeStyle = "#cad2dd";
-        c.lineWidth = r * 0.105;
-        c.stroke();
-      }
-      c.strokeStyle = "#fff9";
-      c.lineWidth = r * 0.035;
+      c.beginPath();
+      c.arc(0, 0, r, 0, 7);
+      c.strokeStyle = front ? material.rim : finishes[0].rim;
+      c.lineWidth = r * 2 * (front ? material.width : finishes[0].width);
       c.stroke();
     }
     c.restore();
@@ -566,7 +535,9 @@ function stage(ep) {
   c.fillRect(0, 0, W, H);
   return true;
 }
+let settleFrame;
 function render() {
+  cancelAnimationFrame(settleFrame);
   c.clearRect(0, 0, W, H);
   if (!(match?.canal && stage(match.canal.ep))) {
     c.drawImage(texture, 0, 0);
@@ -575,11 +546,11 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: match ? art((shown ?? match.table)[i], b) : (i + 2) % 3,
+    i: match ? art((shown ?? match.table)[i]) : (i + 2) % 3,
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled())
-    list.push({ b: shot, i: art(shooter(), shot), r: types[kind][0] });
+    list.push({ b: shot, i: art(shooter()), r: types[kind][0] });
   // The lifted rival tazo stays in view until its throw comes on screen.
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
@@ -646,11 +617,12 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[kind][0], i: art(shooter(), held) });
+    list.push({ b: held, r: types[kind][0], i: art(shooter()) });
   }
-  if (!discs(c, list, W, H, S, X, Z, yaw, paint, back))
-    for (let { b, r, i } of list)
-      draw(...project(b.translation()), r * S, i, b);
+  if (updateLens(list) && !shot) settleFrame = requestAnimationFrame(render);
+  if (!discs(c, list, W, H, S, X, Z, yaw, artwork, reverse))
+    for (let { b, r, i, slide } of list)
+      draw(...project(b.translation()), r * S, i, b, slide);
   if (lastHit) chalk(project(lastHit));
   target_();
   effects();
@@ -1065,7 +1037,7 @@ function launch(x, z, p, a, tilt) {
       windup = null;
       if (match !== m || shot) return;
       const b = { translation: () => end, rotation: () => turnTo, kind: k };
-      ghost = { b, r: types[k][0], i: art(shooter(), b) };
+      ghost = { b, r: types[k][0], i: art(shooter()) };
       wound = true;
       launch(x, z, p, a, tilt);
       wound = false;
@@ -1155,12 +1127,14 @@ function booted(error) {
 Promise.all([
   ready,
   loaded,
+  readyMasks,
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
 ])
   .then(() => {
     booted();
+    if (location.hash === "#acabados") return compare(artwork, reverse);
     resize();
     reset();
     buttons.forEach(
@@ -1578,9 +1552,14 @@ const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const urls = new Map();
 function url(d) {
-  if (!urls.has(d.id))
-    urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
-  return urls.get(d.id);
+  const style = d.holo ? 3 : d.k === 2 ? 2 : 0,
+    key = d.id * 4 + style;
+  if (!urls.has(key))
+    urls.set(
+      key,
+      printFace(artwork(d.id), d.id, style).toDataURL("image/webp", 0.9),
+    );
+  return urls.get(key);
 }
 const face = (d) =>
   '<i class="face k' +
