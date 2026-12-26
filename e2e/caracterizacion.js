@@ -10,6 +10,7 @@
 // 2. Recargar a mitad de tiro: el tiro pendiente se guarda antes de soltarlo
 //    y, al recargar en pleno vuelo, replay() lo resuelve igual que sin
 //    recargar (mismas posiciones, capturas y turno, bit a bit).
+// 3. Regresión del flake de mobile.js («reading 'translation'»).
 //
 // node e2e/caracterizacion.js (después de npm run build).
 import { chromium } from "playwright";
@@ -251,6 +252,46 @@ try {
       `${liveResult.active.table.length} en la mesa, turno ${liveResult.active.turn}`,
   );
   done("recargar a mitad de tiro resuelve el mismo tiro");
+
+  // ── 3. Regresión del flake de mobile.js ─────────────────────────────────
+  // «Cannot read properties of undefined (reading 'translation')»: al
+  // arrancar se dibuja la torre de Calentar y su blanco (un índice de 0 a 4).
+  // Al salir de una partida al menú, `match` queda en null pero el mundo
+  // sigue siendo el de la partida hasta el próximo reset(); el primer
+  // render() (aquí, un resize) leía game.pieces[blanco] más allá de sus
+  // piezas. Con esta semilla el blanco es > 0 y la mesa tiene una pieza.
+  {
+    const tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0 },
+      s = fresh(() => 0.3),
+      m = episode(tour);
+    m.turn = 0;
+    m.won = [m.table.slice(1), []];
+    m.table = m.table.slice(0, 1);
+    s.coach = 3;
+    s.canal = { tours: 1, wins: 0, found: [], tour, prize: null };
+    s.active = m;
+    const { context, page, errors } = await open(JSON.stringify(s), 1);
+    await page.goto(url);
+    await page.waitForSelector("footer[hidden]", { state: "attached" });
+    await page.locator("#home").tap();
+    await page.getByText("Salir y seguir después").tap();
+    await page.getByText("Jugar", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 400, height: 844 });
+    // Dos cuadros después del resize: render() ya corrió.
+    await page.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r)),
+        ),
+    );
+    assert.deepEqual(
+      errors,
+      [],
+      "volver al menú desde una partida y redibujar",
+    );
+    await context.close();
+  }
+  done("el blanco de Calentar no se lee sobre la mesa de una partida");
 } finally {
   await browser.close();
 }

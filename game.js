@@ -1503,9 +1503,13 @@ function land() {
 }
 // Calentar's target, drawn over the pieces so the tower never hides it.
 function target_() {
-  if (!match && !shot && challenge?.target >= 0) {
-    const b = game.pieces[challenge.target],
-      [x, y] = project(b.translation()),
+  // The target is an index into Calentar's tower (one is drawn at boot).
+  // Leaving a match for the menu clears `match` but keeps its world until
+  // the next reset(), with fewer pieces: any render() there (a resize, the
+  // lens loop) threw "reading 'translation'" (the mobile.js flake).
+  const b = !match && !shot && game.pieces[challenge?.target];
+  if (b) {
+    const [x, y] = project(b.translation()),
       r = S * types[b.kind][0];
     c.save();
     c.strokeStyle = "#ffd34d";
