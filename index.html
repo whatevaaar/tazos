@@ -4775,6 +4775,203 @@
           opacity: 0;
         }
       }
+      /* Canal 99 station ident. Only the guide owns this look. */
+      section.programacion {
+        isolation: isolate;
+        background:
+          radial-gradient(ellipse at 83% 12%, #246dff, transparent 54%),
+          linear-gradient(155deg, #231195, #08207b 44%, #080e35 84%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: clamp(7px, 1.4dvh, 15px);
+      }
+      .programacion > * {
+        flex: none;
+        width: min(100%, 440px);
+      }
+      .programacion::before,
+      .programacion::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .programacion::before {
+        z-index: -1;
+        background:
+          radial-gradient(#b6edff33 1px, transparent 1.5px) 0 0 / 9px 9px,
+          repeating-linear-gradient(123deg, transparent 0 80px, #09eaff1a 81px 84px, transparent 85px 113px);
+      }
+      .programacion::after {
+        z-index: 3;
+        background: repeating-linear-gradient(#03042900 0 3px, #03042916 3px 4px);
+        box-shadow: inset 0 0 38px #02032399;
+        border-radius: 7% / 4%;
+      }
+      .programacion .ident {
+        position: relative;
+        height: clamp(122px, 24dvh, 250px);
+        margin: auto 0 0;
+        text-align: left;
+        isolation: isolate;
+      }
+      .ident .promo {
+        position: absolute;
+        z-index: -1;
+        right: 1%;
+        bottom: -23%;
+        width: min(60%, 29dvh);
+        border: 4px solid #83faff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 4px #060932, 10px 9px #fa267d;
+        transform: rotate(9deg);
+      }
+      .ident .lenti {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: clamp(44px, 8dvh, 76px);
+        margin: 0;
+      }
+      .channel-title {
+        position: absolute;
+        top: 12%;
+        left: 2%;
+        transform: rotate(-5deg) skewX(-8deg);
+      }
+      .channel-title span,
+      .ident .airdate {
+        display: inline-block;
+        background: #ff337b;
+        color: white;
+        padding: 2px 9px;
+        font: 700 clamp(14px, 2.25dvh, 21px)/1.1 "Barlow Condensed", sans-serif;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        box-shadow: 3px 3px #060932;
+      }
+      .programacion .channel-title h1 {
+        margin: 4px 0;
+        color: #ffdf50;
+        font: clamp(36px, min(12vw, 7.6dvh), 70px)/1.08 Anton, sans-serif;
+        transform: none;
+        text-shadow: 3px 4px #ee3268, 6px 7px #080829;
+        -webkit-text-stroke: 1px #080829;
+      }
+      .ident .airdate {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        background: #72faff;
+        color: #080d3f;
+        font-size: clamp(12px, 1.9dvh, 16px);
+        letter-spacing: 1px;
+      }
+      .programacion .guia {
+        position: relative;
+        max-width: 440px;
+        margin: 0;
+        background: #080d38;
+        border: 2px solid #69edff;
+        border-radius: 6px 15px 6px 15px;
+        box-shadow: 4px 5px #040624;
+      }
+      .programacion .guia li {
+        padding: clamp(6px, 1.35dvh, 14px) 10px;
+        gap: 8px;
+        font-size: clamp(16px, 2.4dvh, 21px);
+        line-height: 1.12;
+        color: white;
+      }
+      .programacion .guia li:nth-child(even) {
+        background: #12205a;
+      }
+      .programacion .guia li.now {
+        background: linear-gradient(100deg, #1042b7, #442397);
+        box-shadow: inset 4px 0 #ffdb48;
+      }
+      .programacion .guia em {
+        font-size: 0.8em;
+        white-space: nowrap;
+      }
+      .programacion .guia b {
+        font-variant-numeric: tabular-nums;
+      }
+      section.programacion small {
+        margin: 0;
+        color: #ecfaff;
+        font: 500 clamp(14px, 2.1dvh, 18px)/1.18 "Barlow Condensed", sans-serif;
+      }
+      section.programacion > button {
+        width: min(100%, 440px);
+        margin: 0;
+      }
+      section.programacion > button.gold {
+        background: linear-gradient(110deg, #ffe852 85%, #ffc138 85% 89%, #ffe852 89% 92%, #ffc138 92%);
+        color: #0c1053;
+        box-shadow: 0 4px #e44669;
+        border-color: #050829;
+        font: clamp(19px, 3dvh, 26px) Anton, sans-serif;
+      }
+      section.programacion > button.small {
+        margin-bottom: auto;
+        border-color: transparent;
+        color: #bffaff;
+      }
+      @keyframes lock99 {
+        0%, 35% { opacity: .8; background-position: 0 0; }
+        70% { opacity: .45; background-position: 57px 31px; }
+        100% { opacity: 0; background-position: -12px 72px; }
+      }
+      @keyframes tune99 {
+        0% { transform: translateX(-3%); filter: grayscale(1); }
+        14% { transform: translateX(2%); filter: contrast(1.8); }
+        26% { transform: translateX(-1%); }
+        40%, 100% { transform: none; filter: none; }
+      }
+      @keyframes register99 {
+        from { text-shadow: -12px 0 #00fff2, 14px 0 #ff126b; }
+      }
+      @keyframes signal99 {
+        from { background-position: 0 0, 0 0; }
+        to { background-position: 18px 9px, 134px 0; }
+      }
+      @keyframes scan99 {
+        from { transform: translateY(-100%); }
+        to { transform: translateY(100%); }
+      }
+      @keyframes row99 {
+        from { opacity: 0; transform: translateX(-24px); }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .programacion::before { animation: signal99 12s linear infinite; }
+        .programacion .ident::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background:
+            repeating-linear-gradient(176deg, transparent 0 11px, #85faff77 12px 13px),
+            repeating-linear-gradient(90deg, #fff4 0 2px, transparent 2px 7px);
+          pointer-events: none;
+          animation: lock99 .25s steps(6) forwards;
+        }
+        .programacion .ident { animation: tune99 0.65s steps(3); }
+        .programacion .channel-title h1 { animation: register99 0.52s ease-out; }
+        .programacion .guia::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(transparent 40%, #97ffff66 49%, white 50%, transparent 51%);
+          pointer-events: none;
+          animation: scan99 0.74s 0.18s both;
+        }
+        .programacion .guia li { animation: row99 0.34s 0.26s backwards; }
+        .programacion .guia li:nth-child(2) { animation-delay: 0.45s; }
+        .programacion .guia li:nth-child(3) { animation-delay: 0.64s; }
+        .programacion .guia li:nth-child(4) { animation-delay: 0.83s; }
+        .programacion .guia li:nth-child(5) { animation-delay: 1.02s; }
+      }
     </style>
     <canvas></canvas>
     <div id="tv" hidden>

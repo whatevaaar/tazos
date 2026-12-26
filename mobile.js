@@ -536,6 +536,20 @@ try {
   // keeps them (fase 63: it used to show a Pancho / Tito placeholder).
   const guide = await page.locator(".guia li span").allInnerTexts();
   assert.equal(guide.length, 5);
+  const promo = page.locator("section.programacion .promo");
+  assert.equal(await promo.getAttribute("data-show"), "pancho");
+  await promo.evaluate((img) => img.decode());
+  assert.ok(
+    await page.locator("section.programacion").evaluate((el) => {
+      const b = el.querySelector(".gold").getBoundingClientRect();
+      return (
+        el.scrollWidth <= el.clientWidth &&
+        document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) ===
+          el.querySelector(".gold")
+      );
+    }),
+    "se puede sintonizar durante la entrada",
+  );
   await page.evaluate(() => (window.hapticCalls.length = 0));
   await tap("Sintonizar");
   assert.deepEqual(
@@ -761,8 +775,19 @@ try {
   });
   await page.reload();
   await tap("Jugar");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Canal 99");
+  assert.equal(await promo.getAttribute("data-show"), "rocco");
+  assert.equal(await page.locator(".guia .now span").textContent(), shows.rocco.name);
+  assert.equal(
+    await page.locator(".programacion").evaluate((el) =>
+      el.getAnimations({ subtree: true }).length,
+    ),
+    0,
+  );
+  await page.screenshot({ path: "programacion.png" });
   await tap("Seguir viendo");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Corte comercial").waitFor();
   // Fase 64: the product itself is the button; one button below confirms.
   assert.equal(await page.locator(".ads button.ad").count(), 2);
