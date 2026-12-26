@@ -83,6 +83,8 @@ try {
       touchPoints: type === "touchEnd" ? [] : [{ x, y }],
       ...(at && { timestamp: at }),
     });
+  const lesson = page.locator("#coach");
+  assert.equal(await lesson.locator("span").textContent(), "Desliza hacia arriba para tirar.");
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
   await touch("touchMove", 220, 450);
@@ -99,10 +101,11 @@ try {
     "cancelar solo puede emitir el agarre, nunca el lanzamiento",
   );
 
+  assert.ok(await lesson.isVisible(), "cancelar recupera la pista");
   await page.screenshot({ path: "start.png" });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   // Fase 68: sound lives in the menus (Ajustes, the pause), not over the
-  // table; the street keeps its full read of the shot.
+  // table. Shot descriptions are absent in every mode.
   assert.equal(await page.locator("#mute").count(), 0, "sin SFX en la mesa");
   for (const label of ["Plástico", "Jumbo", "Metálico"]) {
     await page.getByLabel("Reiniciar torre").tap();
@@ -112,9 +115,11 @@ try {
     await touch("touchEnd");
     await touch("touchStart", 195, 620);
     await touch("touchMove", 195, 451);
+    assert.ok(await lesson.isHidden(), "sin pista al apuntar");
     if (label === "Plástico") await page.screenshot({ path: "aim.png" });
     await touch("touchEnd");
     await page.waitForTimeout(80);
+    assert.ok(await lesson.isHidden(), "sin pista durante el vuelo");
     await page.screenshot({ path: "mid.png" });
     await page.waitForFunction(
       () => document.querySelector("output").innerText.includes("TIROS 1"),
@@ -122,6 +127,7 @@ try {
       { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
+    assert.equal(await page.locator("#read").count(), 0);
     console.log(await page.locator("output").innerText());
     await page.screenshot({ path: label + ".png" });
   }
@@ -157,6 +163,7 @@ try {
   await touch("touchMove", 180, 470, at + 0.01);
   await touch("touchEnd", 0, 0, at + 0.02);
   await page.getByText("¡Volteaste a Yeti!").waitFor({ timeout: 30000 });
+  assert.ok(await lesson.isHidden(), "sin pista mientras sube el premio");
   await page.getByLabel("Reiniciar torre").tap();
   await page.evaluate(() => (Math.random = Math.unseeded));
   await page.waitForTimeout(1500);
@@ -849,7 +856,7 @@ try {
   // Fase 68: the charge shows once, by your score; no chip, no read line.
   assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
-  assert.equal(await page.locator("#read").innerText(), "");
+  assert.equal(await page.locator("#read").count(), 0);
   assert.ok(
     await page.evaluate(() =>
       window.hapticCalls.some(
