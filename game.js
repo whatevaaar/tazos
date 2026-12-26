@@ -2183,7 +2183,7 @@ import {
   materials,
   families,
   family,
-  members,
+  albumSlots,
   finish4,
   label,
   finish,
@@ -2207,8 +2207,13 @@ try {
   store = null;
   warning = "Sin guardado local";
 }
+// Existing saves start with their current copies already seen.
+state.albumSeen ??= state.bag.map((d) => d.uid);
+const album = { view: 0, group: -1, kind: -1, order: 0 };
 haptics.configure(state.haptics);
 function save() {
+  const kept = new Set(state.bag.map((d) => d.uid));
+  state.albumSeen = state.albumSeen.filter((uid) => kept.has(uid));
   try {
     store?.write(state);
   } catch {
@@ -2307,16 +2312,20 @@ function finishName(d) {
   if (exclusive(d.id)) return "Lenticular";
   return d.holo ? "Holográfico" : materials[d.k];
 }
-function inspect(d, flipped = false) {
+function inspect(d, flipped = false, browse = null) {
+  if (!state.albumSeen.includes(d.uid)) {
+    state.albumSeen.push(d.uid);
+    save();
+  }
   const id = d.id,
     copies = state.bag
       .filter((o) => o.id === id)
       .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
-    shelf = roster.flat().filter((n) => owned().has(n)),
+    shelf = browse ? browse.items.map((o) => o.id) : roster.flat().filter((n) => owned().has(n)),
     at = shelf.indexOf(id),
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
-      inspect(state.bag.find((o) => o.id === next));
+      inspect(browse?.items.find((o) => o.id === next) ?? state.bag.find((o) => o.id === next), false, browse);
       feel("select", { ui: true });
     };
   screen(
@@ -2365,12 +2374,12 @@ function inspect(d, flipped = false) {
             () => {
               state.launcher = d.uid;
               save();
-              inspect(d, turned);
+              inspect(d, turned, browse);
               feel("select", { ui: true });
             },
             "gold",
           ],
-      ["Volver al álbum", () => collection(family(id))],
+      ["Volver al álbum", () => collection(browse?.scroll ?? 0)],
     ],
   );
   panel.querySelector(".prev").onclick = () => go(-1);
@@ -2382,7 +2391,7 @@ function inspect(d, flipped = false) {
       (b.onclick = () => {
         const next = copies.find((o) => o.uid === +b.dataset.uid);
         if (next === d) return;
-        inspect(next, turned);
+        inspect(next, turned, browse);
         feel("select", { ui: true });
       }),
   );
@@ -2498,8 +2507,8 @@ function home() {
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
-    face = (d) => token(d).match(/<i .*?<\/i>/)[0],
     tour = state.canal?.tour,
+    show = tour && tv.showing(tour),
     sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
   screen(
     "TAZOS",
@@ -2509,23 +2518,12 @@ function home() {
       face({ id: sides[0], k: 0 }) +
       face(mine ?? { id: 0, k: 0 }) +
       face({ id: sides[1], k: 0 }) +
-      "</div>" +
       (mine
-        ? '<small class="caption">Lanzas con ' +
-          title(mine) +
-          " · <u>cambiar</u></small>"
+        ? `<small class="caption"><strong>${names[mine.id]}</strong>
+            ${finishName(mine)} · <u>Cambiar lanzador</u></small>`
         : "") +
-      '<div class="grow"></div>' +
-      // Fase 67: a show left halfway (or a schedule on the go) is said here
-      // too, not only once you are inside Jugar.
-      (tour
-        ? '<small class="pendiente">📺 ' +
-          (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
-          tv.showing(tour).hour +
-          " " +
-          tv.showing(tour).name +
-          "</small>"
-        : ""),
+      "</div>" +
+      '<div class="grow"></div>',
     [
       // First time here, the warm-up leads: it is where the throw is taught.
       // After that it waits with the other ways to play.
@@ -2537,6 +2535,19 @@ function home() {
   hero.onclick = () => (mine ? inspect(mine) : collection());
   hero.onkeydown = (e) =>
     (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
+  const channel = document.createElement("div");
+  channel.className = "channel";
+  channel.innerHTML = `<button>
+    ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
+    <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
+      <small class="pendiente">${show
+        ? (state.canal.parked ? "A medio programa: " : "Canal 99 te espera: ") +
+          show.hour + " " + show.name
+        : "Ver programación"}</small>
+      ${tour ? `<em>Contra ${tv.team(tour.eps[tour.at])}</em>` : ""}
+    </span><i aria-hidden="true">›</i></button>`;
+  channel.firstElementChild.onclick = canal;
+  panel.insertBefore(channel, panel.querySelector("button"));
   // Places to visit sit in a dock under the thumb. New ones join the dock
   // instead of pushing the column down.
   const dock = document.createElement("div"),
@@ -2551,7 +2562,12 @@ function home() {
   for (const [name, note, fn, cls] of spots) {
     const b = document.createElement("button");
     b.className = cls || "";
-    b.innerHTML = "<b>" + name + "</b><span>" + note + "</span>";
+    const icon = cls
+      ? '<path fill="#ed6743" d="M8 2h28v36H8z"/><path d="M8 7h28M8 33h28"/><circle cx="22" cy="20" r="9" fill="#ffd34d"/><path fill="#173735" d="M23 12l-6 9h5l-2 7 7-10h-5z"/>'
+      : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
+    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
+      <b>${name}</b><span>${note}</span>
+      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${names.length}"></progress>`}`;
     b.onclick = fn;
     dock.append(b);
   }
@@ -2943,105 +2959,71 @@ function openPack() {
     x0 = null;
   };
 }
-const shades = new Map();
-function silhouette(id) {
-  if (!shades.has(id)) {
-    const v = document.createElement("canvas");
-    v.width = v.height = 160;
-    const c = v.getContext("2d");
-    c.filter = "blur(9px) brightness(0.38) saturate(0.7)";
-    c.globalAlpha = 0.9;
-    c.drawImage(artwork(id), 0, 0, 160, 160);
-    shades.set(id, v.toDataURL());
-  }
-  return shades.get(id);
-}
 const owned = () => new Set(state.bag.map((d) => d.id));
-// Album: one page per family, eight slots, four finishes each.
-function collection(f = 0) {
-  const have = owned(),
-    tabs = families
-      .map(
-        (name, i) =>
-          '<button class="tab' +
-          (i === f ? " on" : "") +
-          '" data-f="' +
-          i +
-          '">' +
-          name.split(" ")[0] +
-          " " +
-          members(i).filter((id) => have.has(id)).length +
-          "/" +
-          members(i).length +
-          "</button>",
-      )
-      .join("");
-  screen(
-    "Álbum",
-    '<div class="tabs">' +
-      tabs +
-      "</div><small>Lanzas con " +
-      title(launcher()) +
-      ' · Siempre está a salvo</small><div id="grid" class="album"></div>',
+function collection(scroll = 0) {
+  const slots = albumSlots(state.bag, album),
+    have = slots.filter((slot) => slot.copies.length),
+    visible = album.view === 0 ? have : album.view === 1 ? slots : slots.slice(have.length),
+    seen = new Set(state.albumSeen),
+    items = have.map(({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0]),
+    select = (key, label, values, offset = 0) =>
+      `<select aria-label="${label}" data-key="${key}">${values.map((name, i) =>
+        `<option value="${i-offset}" ${album[key] === i-offset ? "selected" : ""}>${name}</option>`
+      ).join("")}</select>`;
+  screen("Álbum", `
+    <div class="album-tools">
+      <div class="totals">${owned().size}/${names.length} personajes · ${state.bag.length} tazos</div>
+      <div class="tabs">${["Mis tazos","Álbum","Me faltan"].map((label, i) =>
+        `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`
+      ).join("")}</div>
+      <div class="filters">
+        ${select("kind","Acabado",["Acabados","Plástico","Holográfico","Jumbo","Metálico","Lenticular"],1)}
+        ${select("group","Familia",["Familias",...families],1)}
+        ${select("order","Orden",["Recientes","Nombre","Copias","Acabado"])}
+      </div>
+      <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
+      ${have.length}/${slots.length}</div>
+    </div><div id="grid" class="album"></div>`,
     [["Menú principal", home]],
   );
-  panel.querySelectorAll(".tab").forEach(
-    (t) =>
-      (t.onclick = () => {
-        const next = +t.dataset.f;
-        if (next === f) return;
-        collection(next);
-        feel("select", { ui: true });
-      }),
-  );
-  for (const id of members(f)) {
-    const copies = state.bag.filter((d) => d.id === id),
-      b = document.createElement("button");
+  function change(key, value) {
+    album[key] = Number(value);
+    collection();
+    feel("select", { ui: true });
+  }
+  for (const tab of panel.querySelectorAll("[data-view]"))
+    tab.onclick = () => change("view", tab.dataset.view);
+  for (const filter of panel.querySelectorAll(".filters select"))
+    filter.onchange = () => change(filter.dataset.key, filter.value);
+
+  const grid = $("#grid");
+  if (!visible.length) {
+    const message = !slots.length ? "Esta familia no tiene ese acabado."
+      : album.view === 2 ? "¡Completaste esta selección!" : "Aún no tienes tazos de esta selección.";
+    grid.innerHTML = `<small>${message}</small>`;
+  }
+  for (const { id, copies } of visible) {
+    const b = document.createElement("button");
+    b.dataset.id = id;
     if (!copies.length) {
       b.className = "missing";
-      b.innerHTML =
-        '<span class="token"><i class="face" style="background-image:url(' +
-        silhouette(id) +
-        ')"></i>' +
-        // Where to find it is part of wanting it.
-        (id === tv.MEMENTO
-          ? "Descubre los ocho"
-          : exclusive(id)
-            ? "Solo en Canal 99"
-            : "???") +
-        "</span>";
       b.disabled = true;
+      const clue = id === tv.MEMENTO ? "Descubre los ocho" : exclusive(id) ? "Solo en Canal 99" : "Por conseguir";
+      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2,"0")}</i>${clue}`;
     } else {
-      const best = copies.reduce((a, d) =>
-        [1, 3, 2, 0][finish4(d)] < [1, 3, 2, 0][finish4(a)] ? d : a,
-      );
-      // Canal 99 tazos come in one finish only: no pips to fill.
-      const pips = (exclusive(id) ? [] : [0, 1, 2, 3])
-        .map(
-          (n) =>
-            '<i class="pip p' +
-            n +
-            (copies.some((d) => finish4(d) === n) ? " got" : "") +
-            '"></i>',
-        )
-        .join("");
-      b.innerHTML =
-        '<span class="token">' +
-        face(best) +
-        names[id] +
-        "</span><span class=pips>" +
-        pips +
-        "</span>" +
-        (copies.length > 1
-          ? '<span class="count">×' + copies.length + "</span>"
-          : "");
+      const best = items.find((d) => d.id === id);
+      b.innerHTML = `<span class="token">${face(best)}${names[id]}</span>
+        <span class="finish">${finishName(best)}${best.uid === state.launcher ? " · Lanzador" : ""}</span>
+        ${copies.length > 1 ? `<span class="count">×${copies.length}</span>` : ""}
+        ${seen.has(best.uid) ? "" : '<span class="new-copy">Nuevo</span>'}`;
       b.onclick = () => {
-        inspect(best);
+        inspect(best, false, { items, scroll: grid.scrollTop });
         feel("select", { ui: true });
       };
     }
-    $("#grid").append(b);
+    grid.append(b);
   }
+  grid.scrollTop = scroll;
 }
 // quick: practice rematch straight to the table with the same stake.
 function prepare(real, again = false, quick = false) {
