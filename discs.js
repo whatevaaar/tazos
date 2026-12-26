@@ -70,9 +70,40 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
+  u.pancho.value = id === 48;
   u.rimColor.value.copy(tint(finishes[style].rim));
   u.rimWidth.value = finishes[style].width;
 }
+// One reusable offscreen pass for cached prints and the inspection view.
+// A snapshot must be consumed before the next call (drawImage/toBlob/toDataURL).
+let printer;
+function makePrinter() {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("webgl2", { antialias: false });
+  if (!context) return null;
+  const gpu = new T.WebGLRenderer({ canvas, context });
+  gpu.setSize(384, 384, false);
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3);
+  camera.position.z = 1;
+  const material = surface(new T.MeshBasicMaterial());
+  const plane = new T.Mesh(new T.PlaneGeometry(2, 2), material);
+  const printScene = new T.Scene();
+  printScene.add(plane);
+  masks.needsUpdate = true;
+  return (image, id, style, x, y) => {
+    if (context.isContextLost()) return null;
+    face(material, image, null, 0, style, id);
+    material.userData.optics.inspection.value = [x, y, 1];
+    gpu.render(printScene, camera);
+    return canvas;
+  };
+}
+export function finishPrint(image, id, style, x = 0, y = 0) {
+  if (style < 2 || id >= count) return null;
+  if (printer === undefined) printer = makePrinter();
+  return printer?.(image, id, style, x, y) ?? null;
+}
+
 // Fase 72: the WebGL canvas is its own layer, stacked right over the table
 // canvas (floor and shadows) and under `over` (chalk, aim, effects). It was
 // copied into the table canvas with drawImage every frame: a GPU sync and
