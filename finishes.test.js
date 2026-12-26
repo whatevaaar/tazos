@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MeshToonMaterial, ShaderLib } from "three";
+import { surface } from "./finishes.js";
+
+test("El shader conserva iluminación y no comparte la transición entre copias", () => {
+  const first = surface(new MeshToonMaterial()),
+    second = surface(new MeshToonMaterial());
+  const program = { ...ShaderLib.toon, uniforms: {} };
+  first.onBeforeCompile(program);
+  program.uniforms.slide.value = 0.75;
+  assert.equal(first.userData.optics.slide.value, 0.75);
+  assert.equal(second.userData.optics.slide.value, 0);
+  assert.match(program.vertexShader, /eyeTilt = vec2/);
+  assert.match(program.fragmentShader, /texture2D\(subject,uv\)/);
+  assert.match(program.fragmentShader, /#include <lights_toon_fragment>/);
+  assert.match(program.fragmentShader, /texture2D\(alternate,vMapUv\)/);
+});
+
+function globals(t, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+}
+test("El álbum conserva el centro protegido del foil y distingue acero y plástico", async (t) => {
+  const original = { width: 2 };
+  const source = new Uint8ClampedArray(16).fill(128);
+  const mask = new Uint8ClampedArray(16);
+  mask[12] = 255;
+  let current;
+  const ctx = {
+    drawImage(image) {
+      current = image === original ? source : mask;
+    },
+    clearRect() {},
+    getImageData() {
+      return { data: current.slice() };
+    },
+    putImageData(img) {
+      this.output = img.data;
+    },
+  };
+  globals(t, {
+    Image: class {
+      async decode() {}
+    },
+    document: { createElement: () => ({ getContext: () => ctx }) },
+  });
+  const { printFace } = await import("./materials.js");
+  assert.equal(printFace(original, 0, 0), original);
+  assert.equal(printFace(original, 999, 3), original);
+  printFace(original, 0, 3);
+  const foil = ctx.output;
+  assert.deepEqual(foil.slice(12), source.slice(12));
+  assert.notDeepEqual(foil.slice(0, 3), source.slice(0, 3));
+  printFace(original, 0, 2);
+  assert.notDeepEqual(ctx.output, foil);
+  assert.equal(ctx.output[3], 128);
+});
+test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebGL", async (t) => {
+  const inputs = [10, 0, 132, 48].map((value) => ({
+    value,
+    nextElementSibling: {},
+  }));
+  const labels = [];
+  const ctx = {
+    scale() {},
+    fillRect() {},
+    fillText(text) {
+      labels.push(text);
+    },
+  };
+  const elements = {
+    canvas: { clientWidth: 358, getContext: () => ctx },
+    a: {},
+    span: {},
+  };
+  let repaint,
+    group,
+    available = true;
+  const shadow = {
+    querySelector: (key) => elements[key],
+    querySelectorAll: () => inputs,
+    addEventListener: (_, cb) => {
+      repaint = cb;
+    },
+  };
+  globals(t, {
+    document: {
+      createElement: () => ({ style: {}, attachShadow: () => shadow }),
+      body: { append() {} },
+    },
+    window: { addEventListener() {} },
+    devicePixelRatio: 2,
+    cancelAnimationFrame() {},
+    requestAnimationFrame() {
+      return 1;
+    },
+  });
+  const { compare } = await import("./compare.js");
+  compare(null, null, (_, items) => {
+    group = items;
+    return available;
+  });
+  assert.deepEqual(
+    group.map((d) => d.i),
+    [48, 148, 48, 48, 48, 48],
+  );
+  assert.ok(group[4].slide < group[5].slide);
+  assert.equal(labels.length, 6);
+  inputs[3].value = 0;
+  inputs[2].value = 48;
+  repaint();
+  assert.equal(elements.span.textContent, "Yeti");
+  assert.deepEqual(
+    group.map((d) => d.i),
+    [0, 100, 0, 0, 48, 48],
+  );
+  assert.ok(group[3].r > group[0].r);
+  available = false;
+  repaint();
+  assert.match(labels.at(-1), /WebGL/);
+});

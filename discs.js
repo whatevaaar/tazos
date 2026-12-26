@@ -1,5 +1,10 @@
 import * as T from "three";
 import { rotateFace, turn, CY } from "./camera.js";
+import { finish, finishes, surface } from "./finishes.js";
+
+import { atlas, rows } from "./materials.js";
+import { columns, count } from "./masks.js";
+const masks = new T.Texture(atlas);
 let renderer;
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300),
@@ -24,44 +29,47 @@ const ink = new T.MeshBasicMaterial({ color: 0x16130f, side: T.BackSide });
 const pool = [];
 function slot(n) {
   while (pool.length <= n) {
-    const disc = new T.Mesh(geo),
+    const disc = new T.Mesh(geo, [
+        new T.MeshToonMaterial({ gradientMap: steps }),
+        ...[0, 1].map(() =>
+          surface(new T.MeshToonMaterial({ gradientMap: steps })),
+        ),
+      ]),
       line = new T.Mesh(geo, ink);
     scene.add(line, disc);
     pool.push({ disc, line });
   }
   return pool[n];
 }
-function face(paint) {
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 384;
-  const c = cv.getContext("2d");
-  paint(c);
-  const map = new T.CanvasTexture(cv);
-  map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshToonMaterial({ map, gradientMap: steps });
+function texture(image) {
+  if (!cache.has(image)) {
+    const map = new T.Texture(image);
+    map.colorSpace = T.SRGBColorSpace;
+    map.needsUpdate = true;
+    cache.set(image, map);
+  }
+  return cache.get(image);
 }
-function mats(i, k, paint, back) {
-  const key = i + ":" + k;
-  if (!cache.has(key))
-    cache.set(key, [
-      new T.MeshToonMaterial({
-        color: [0x237973, 0xffb31a, 0x909aae][k],
-        gradientMap: steps,
-      }),
-      face((c) => {
-        paint(c, i);
-        c.strokeStyle = ["#ffe3a8", "#ffbe21", "#ced5df"][k];
-        c.lineWidth = k === 2 ? 32 : 9;
-        c.beginPath();
-        c.arc(192, 192, 192, 0, 7);
-        c.stroke();
-      }),
-      face((c) => back(c, i)),
-    ]);
-  return cache.get(key);
+function face(material, image, alternate, slide, style, id = 0) {
+  const u = material.userData.optics;
+  material.map = texture(image);
+  u.subject.value = masks;
+  u.cell.value = [
+    id % columns,
+    rows - 1 - Math.floor(id / columns),
+    columns,
+    rows,
+  ];
+  if (id >= count) style = 0;
+  u.alternate.value = alternate ? texture(alternate) : material.map;
+  u.slide.value = slide ?? 0;
+  u.styleId.value = style;
+  u.rimColor.value.set(finishes[style].rim);
+  u.rimWidth.value = finishes[style].width;
 }
-export function discs(ctx, list, W, H, S, X, Z, yaw, paint, back) {
+export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   if (renderer === undefined) {
+    masks.needsUpdate = true;
     const canvas = document.createElement("canvas");
     renderer = canvas.getContext("webgl2")
       ? new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -79,11 +87,28 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, paint, back) {
     bottom: (-H * (1 - CY)) / S,
   });
   cam.updateProjectionMatrix();
-  list.forEach(({ b, i, r }, n) => {
+  list.forEach(({ b, i, r, slide }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
-    disc.material = mats(i, b.kind, paint, back);
+    const style = finish(i, b.kind),
+      key = i - (i % 1000) + (i % 100);
+    disc.material[0].color.set(finishes[style].side);
+    face(
+      disc.material[1],
+      artwork(key),
+      slide ? artwork(key + 10000) : null,
+      slide,
+      style,
+      i % 100,
+    );
+    face(
+      disc.material[2],
+      reverse(key),
+      slide ? reverse(key + 10000) : null,
+      slide,
+      0,
+    );
     for (const m of [disc, line]) {
       m.visible = true;
       m.position.set(p.x - X, p.y, p.z - Z);
