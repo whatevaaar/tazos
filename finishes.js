@@ -31,6 +31,8 @@ export function updateLens(list, now = performance.now()) {
 // two copies of the same design share both textures.
 export function surface(material) {
   const uniforms = {
+    subject: { value: null },
+    cell: { value: null },
     alternate: { value: null },
     slide: { value: 0 },
     styleId: { value: 0 },
@@ -50,7 +52,8 @@ export function surface(material) {
     shader.fragmentShader =
       `
       varying vec2 eyeTilt;
-      uniform sampler2D alternate;
+      uniform sampler2D alternate, subject;
+      uniform vec4 cell;
       uniform float slide, styleId, rimWidth;
       uniform vec3 rimColor;
     ` +
@@ -73,12 +76,22 @@ export function surface(material) {
       vec3 edge = rimColor;
       float phase = dot(eyeTilt,vec2(1.7,.9));
       float sweep = p.x + .46*p.y + phase;
+      if(styleId > 1.5) {
+        vec2 uv = (cell.xy + vMapUv)/cell.zw;
+        float fg = texture2D(subject,uv).r;
+        float lum = dot(diffuseColor.rgb,vec3(.299,.587,.114));
+        float ink = smoothstep(.004,.075,lum);
+        float field = (1.-fg)*ink;
+        // Raised print. Screen-space slope of the ink and silhouette.
+        float height = .65*fg+.35*ink;
+        float relief = clamp(dFdx(height)-dFdy(height),-.6,.6);
       if(styleId > 2.5) {
         vec2 tile = floor(vec2(p.x+p.y,p.x-p.y)*6.);
         float shard = fract(dot(tile,vec2(.37,.63)));
         vec3 prism = .53+.47*cos(6.283*(sweep*.55+shard*.24+vec3(0.,.33,.67)));
         float shine = pow(max(0.,cos(7.*sweep+shard)),12.);
-        diffuseColor.rgb = mix(diffuseColor.rgb,prism,.085+.10*shard)+shine*.14;
+        diffuseColor.rgb = mix(diffuseColor.rgb,prism*(.32+.65*lum),
+           field*(.58+.32*shard))+shine*ink*(.04+field*.43);
         edge = prism * 1.35 + .08;
       } else if(styleId > 1.5) {
         float band = abs(dot(p/max(radius,.001),vec2(.707,.707)));
@@ -87,8 +100,12 @@ export function surface(material) {
         if(radius < .90) edge = 1.0-edge*.82;
         if(radius < .865) edge = vec3(.055);
         float brush = sin(p.y*240.)*(1.-smoothstep(.01,.04,aa));
-        diffuseColor.rgb = diffuseColor.rgb*.89+.035+.012*brush+
-          .28*(1.-smoothstep(.04,.12,abs(sweep)));
+        float gleam = 1.-smoothstep(.04,.15,abs(sweep));
+        vec3 steel = vec3(.76,.85,1.)*(.27+.18*cos(sweep*11.)+.19*lum+.03*brush+.47*gleam);
+        diffuseColor.rgb = mix(diffuseColor.rgb,steel,field*.92);
+        diffuseColor.rgb *= 1.+relief*.85;
+        diffuseColor.rgb += ink*(.11*gleam+.32*max(relief,0.));
+      }
       }
       if(rimWidth > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,edge,
         smoothstep(1.-rimWidth-aa*.5,1.-rimWidth+aa*.5,radius));

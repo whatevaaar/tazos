@@ -30,3 +30,23 @@ Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo
 ## Comparador de acabados
 
 Después de compilar, abre `Tazos.html#acabados` en un navegador con WebGL 2. Ajusta ángulo, giro, diámetro y diseño. Las cuatro muestras superiores aíslan el acabado. Las dos inferiores muestran la misma pieza lenticular con inclinaciones distintas. El porcentaje indica cuánto se ve de la segunda ilustración.
+
+El selector usa los ID del catálogo. Para los diseños 0–47, las dos muestras lenticulares conservan a Súper Pancho como referencia. Las variantes de Canal 99 en metal y holográfico solo sirven para comparar.
+
+## Máscaras de impresión
+
+El juego incluye el atlas generado en `masks.js`. Compilar y jugar no requiere Python ni acceso al modelo. Para regenerarlo al cambiar ilustraciones, usa Python 3.12 en la raíz del repositorio.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r tools/requirements-masks.txt
+npm run masks -- --preview revision.png
+npm run build
+```
+
+En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Puedes indicar una copia local con `--model ruta/u2netp.onnx`. Lee los recortes de `art.txt` y `atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que el resultado coincide byte a byte en el mismo entorno usa `npm run masks -- --check`.
+
+En la vista de revisión, el azul marca el área que recibe el acabado. La detección combina saliencia, segmentación por color y una estimación de la zona del nombre. Revisa en particular alas, tentáculos y letras que salgan de la franja inferior.
+
+Para corregir una máscara, usa `npm run masks -- --export borradores` con un directorio nuevo. Retoca solo el PNG de 320 × 320 que lo necesite. Blanco conserva la impresión, negro expone el material y gris mezcla ambos. Guarda la corrección en `assets/masks/<id>.png` y regenera. El generador respeta las correcciones y nunca sobrescribe los originales.

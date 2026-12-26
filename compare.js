@@ -1,7 +1,7 @@
 import { discs } from "./discs.js";
 import { finishes, updateLens } from "./finishes.js";
 import { CY } from "./camera.js";
-import { PACKED } from "./collection.js";
+import { PACKED, names } from "./collection.js";
 
 // Open Tazos.html#acabados. Use real game materials and the same projection.
 export function compare(artwork, reverse) {
@@ -16,11 +16,11 @@ export function compare(artwork, reverse) {
     label{display:grid;grid-template-columns:90px 1fr 58px;text-align:left;margin:8px 0}
     input{accent-color:#ffcc55;width:95%}output{text-align:right}
     canvas{width:100%;display:block} a{color:#8ff}
-  </style><main><h1>Acabados · Canal 99</h1>
+  </style><main><h1>Acabados · <span></span></h1>
   <label>Ángulo<input type="range" min="-180" max="180" value="10" step=".5"><output></output></label>
   <label>Giro<input type="range" min="-180" max="180" value="0"><output></output></label>
   <label>Diámetro<input type="range" min="32" max="156" value="132"><output></output></label>
-  <label>Diseño<input type="range" min="1" max="9" value="1"><output></output></label>
+  <label>Diseño<input type="range" min="0" max="${names.length - 1}" value="48"><output></output></label>
   <canvas></canvas><a href="./">Volver al juego</a></main>`;
   const canvas = shadow.querySelector("canvas"),
     ctx = canvas.getContext("2d"),
@@ -42,6 +42,7 @@ export function compare(artwork, reverse) {
       el.nextElementSibling.textContent = el.value + ["°", "°", "px", ""][n];
       return +el.value;
     });
+    shadow.querySelector("span").textContent = names[id];
     const w = canvas.clientWidth,
       row = Math.min(214, w / 2 + 24, size * 1.1 + 52),
       h = 3 * row,
@@ -56,7 +57,7 @@ export function compare(artwork, reverse) {
       const { n, b, style } = item,
         a = (n === 5 ? -angle * 1.8 : angle) * rad,
         t = spin * rad;
-      item.i = PACKED + id - 1 + (style === 3 ? 100 : 0);
+      item.i = (n >= 4 && id < PACKED ? PACKED : id) + (style === 3 ? 100 : 0);
       item.slide = undefined;
       item.r =
         Math.min(size * (style === 1 ? 1.1 : 1), w / 2 - 18) / (2 * unit);
@@ -88,7 +89,7 @@ export function compare(artwork, reverse) {
       ctx.fillText(
         n < 4
           ? finishes[style].name
-          : "Lenticular " +
+          : (id < PACKED ? names[PACKED] + " " : "Lenticular ") +
               (n === 4 ? "↻ " : "↺ ") +
               Math.round(slide * 100) +
               "%",

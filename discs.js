@@ -2,6 +2,9 @@ import * as T from "three";
 import { rotateFace, turn, CY } from "./camera.js";
 import { finish, finishes, surface } from "./finishes.js";
 
+import { atlas, rows } from "./materials.js";
+import { columns, count } from "./masks.js";
+const masks = new T.Texture(atlas);
 let renderer;
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300),
@@ -47,9 +50,17 @@ function texture(image) {
   }
   return cache.get(image);
 }
-function face(material, image, alternate, slide, style) {
+function face(material, image, alternate, slide, style, id = 0) {
   const u = material.userData.optics;
   material.map = texture(image);
+  u.subject.value = masks;
+  u.cell.value = [
+    id % columns,
+    rows - 1 - Math.floor(id / columns),
+    columns,
+    rows,
+  ];
+  if (id >= count) style = 0;
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
@@ -58,6 +69,7 @@ function face(material, image, alternate, slide, style) {
 }
 export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   if (renderer === undefined) {
+    masks.needsUpdate = true;
     const canvas = document.createElement("canvas");
     renderer = canvas.getContext("webgl2")
       ? new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -88,6 +100,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       slide ? artwork(key + 10000) : null,
       slide,
       style,
+      i % 100,
     );
     face(
       disc.material[2],

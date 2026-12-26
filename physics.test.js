@@ -1,3 +1,4 @@
+import { count as maskCount, data as maskData } from "./masks.js";
 import { updateLens, finish as visualFinish } from "./finishes.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -1707,4 +1708,11 @@ test("Lenticulares: transición continua, independiente por cuerpo y por FPS", (
     assert.equal(updateLens([a, b], 500), false);
     assert.equal(a.slide, 0);
   }
+});
+
+test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
+  assert.equal(maskCount, names.length);
+  const bytes = Buffer.from(maskData.split(",")[1], "base64");
+  assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+  assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
 });

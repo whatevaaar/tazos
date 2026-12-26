@@ -1,3 +1,4 @@
+import { readyMasks, printFace } from "./materials.js";
 import { discs } from "./discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
 import { finish as visualFinish, finishes, updateLens } from "./finishes.js";
@@ -420,6 +421,14 @@ function project(point) {
   const q = turn(point, yaw);
   return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
+const fallbackPrints = new Map();
+function printed(key, style) {
+  if (style < 2) return artwork(key);
+  const cacheKey = key * 4 + style;
+  if (!fallbackPrints.has(cacheKey))
+    fallbackPrints.set(cacheKey, printFace(artwork(key), key % 100, style));
+  return fallbackPrints.get(cacheKey);
+}
 function draw(x, y, r, i, b, slide = 0) {
   const {
     x: a,
@@ -453,7 +462,7 @@ function draw(x, y, r, i, b, slide = 0) {
       const front = A * D - B * C > 0,
         image = front ? artwork : reverse;
       if (!front) c.scale(1, -1);
-      c.drawImage(image(i), -r, -r, 2 * r, 2 * r);
+      c.drawImage(front ? printed(i, style) : image(i), -r, -r, 2 * r, 2 * r);
       if (slide) {
         c.save();
         if (r < 48) c.globalAlpha = slide;
@@ -465,22 +474,6 @@ function draw(x, y, r, i, b, slide = 0) {
         }
         c.drawImage(image(i + 10000), -r, -r, 2 * r, 2 * r);
         c.restore();
-      }
-      if (front && style === 3) {
-        const g = c.createLinearGradient(-r, -r, r, r);
-        ["#00fff987", "#ff71cf55", "#ffe98980", "#71fffdb0"].forEach((v, n) =>
-          g.addColorStop(n / 3, v),
-        );
-        c.fillStyle = g;
-        c.fillRect(-r, -r, 2 * r, 2 * r);
-      }
-      if (front && style === 2) {
-        const sheen = c.createLinearGradient(-r, -r, r, r);
-        ["#17243a55", "#fff0", "#ffffff66", "#fff0", "#839fbb44"].forEach(
-          (color, i) => sheen.addColorStop(i / 4, color),
-        );
-        c.fillStyle = sheen;
-        c.fillRect(-r, -r, r * 2, r * 2);
       }
       c.beginPath();
       c.arc(0, 0, r, 0, 7);
@@ -1134,6 +1127,7 @@ function booted(error) {
 Promise.all([
   ready,
   loaded,
+  readyMasks,
   img.decode(),
   $("#atlas").decode(),
   document.fonts.ready,
@@ -1558,9 +1552,14 @@ const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const urls = new Map();
 function url(d) {
-  if (!urls.has(d.id))
-    urls.set(d.id, artwork(d.id).toDataURL("image/webp", 0.9));
-  return urls.get(d.id);
+  const style = d.holo ? 3 : d.k === 2 ? 2 : 0,
+    key = d.id * 4 + style;
+  if (!urls.has(key))
+    urls.set(
+      key,
+      printFace(artwork(d.id), d.id, style).toDataURL("image/webp", 0.9),
+    );
+  return urls.get(key);
 }
 const face = (d) =>
   '<i class="face k' +

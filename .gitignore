@@ -5,3 +5,6 @@ dist/
 lcov.info
 !icons/*.png
 !assets/**/*.png
+
+.venv/
+__pycache__/
