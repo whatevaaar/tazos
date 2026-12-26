@@ -47,7 +47,7 @@ npm run masks -- --preview
 npm run build
 ```
 
-En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Para trabajar sin conexión, coloca el modelo verificado en `~/.cache/tazos/u2netp.onnx`. Lee los recortes de `art.txt` y `atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que el resultado coincide byte a byte en el mismo entorno usa `npm run masks -- --check`.
+En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Para trabajar sin conexión, coloca el modelo verificado en `~/.cache/tazos/u2netp.onnx`. Lee los recortes de `art.txt` y `atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que `masks.js` está al día usa `npm run masks -- --check`. La comprobación es exacta para los insumos: `source` guarda un SHA-256 del arte, el orden de `fronts`, las correcciones, el generador y sus dependencias. Los píxeles se comparan con tolerancia porque ONNX Runtime redondea distinto según la CPU (AVX2 o AVX-512) y el WebP con pérdida amplifica esas diferencias. Si falla, el mensaje indica si cambiaron los insumos o qué ID difieren.
 
 En la vista de revisión `revision.png`, el azul marca el área que recibe el acabado. La detección combina saliencia, segmentación por color y una estimación de la zona del nombre. Revisa en particular alas, tentáculos y letras que salgan de la franja inferior.
 
