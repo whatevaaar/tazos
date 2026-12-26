@@ -221,7 +221,7 @@ La última entrega reunió 12 commits mediante PRs apilados y un único merge a 
 
 La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
 
-Hay 115 pruebas automatizadas de lógica y físicas, además del recorrido de Playwright, el harness de balance (`npm run balance`) y la simulación de campañas (`npm run campaign`).
+Hay 124 pruebas automatizadas (lógica, físicas, acabados y hápticos), además del recorrido de Playwright, el harness de balance (`npm run balance`) y la simulación de campañas (`npm run campaign`).
 
 ### Canal 99 · TeleTazos (fases 54–66)
 
