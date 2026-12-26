@@ -1,4 +1,4 @@
-﻿# HANDOFF — TAZOS
+# HANDOFF — TAZOS
 
 > **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
 
