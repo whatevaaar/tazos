@@ -18,3 +18,5 @@ clips.json
 package-lock.json
 lcov.info
 coverage.xml
+# Generado por tools/masks.py: npm run masks lo verifica byte a byte.
+masks.js
