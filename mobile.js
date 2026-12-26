@@ -208,9 +208,13 @@ try {
     );
   }
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.locator("#home").tap();
+  await page.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+  await page.locator("#home").click();
   assert.deepEqual(errors, [], "abrir el inicio desde práctica");
-  assert.ok(await page.locator(".channel button").isVisible(), "acceso a Canal 99");
+  await page.locator(".channel button").waitFor({ timeout: 5000 }).catch(async (error) => {
+    console.log(errors, page.url(), await page.locator("body").innerText());
+    throw error;
+  });
   await page.locator(".gear").tap();
   await page.getByText("Vibración: normal", { exact: true }).tap();
   await page.getByText("Vibración: intensa", { exact: true }).tap();
