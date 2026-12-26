@@ -71,7 +71,7 @@ export const shows = {
     name: "Súper Pancho",
     host: "Pancho",
     quote: "¡Yo me encargo!",
-    rule: "Pancho siempre tira con todo. Piensa dónde van a quedar los sueltos.",
+    rule: "Pancho siempre tira con todo: desparrama la torre y deja tazos sueltos. Tú escoges: la torre, que de un golpe al borde puede darte dos, o un suelto, que está solo y sin nada encima.",
     discs: 9,
     // Full power, wild aim: the scatter comes from the throw, not from luck.
     style: { aim: 0.65, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
@@ -116,7 +116,7 @@ export const shows = {
     host: "Lola",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada dos rondas cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    rule: "Cada ronda (un turno tuyo y uno de ellas) cambia la chica y su poder, para los dos lados: Lola baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro. Cada una sale dos veces.",
     discs: 7,
     style: { aim: 0.8, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -137,7 +137,7 @@ export const shows = {
     name: "Capitán Mandíbula",
     host: "Mandíbula",
     quote: "¡A morder el pavimento!",
-    rule: "Tres tazos traen escudo. El primer golpe directo lo rompe y ese tazo no cuenta en ese tiro.",
+    rule: "Tres tazos traen escudo de acero (aro plateado con remaches). El primer golpe directo lo estrella y ese tazo no cuenta en ese tiro; ya estrellado, cuenta como cualquiera.",
     discs: 7,
     shields: 3,
     style: { aim: 0.72, power: [0.7, 0.9], tilt: [0.4, 0.9] },
@@ -158,7 +158,7 @@ export const shows = {
     name: "Rocco de Barrio Bestial",
     host: "Rocco",
     quote: "¿Un tiro normal? Qué oso, carnal.",
-    rule: "Hay dos paredes. Si tu lanzador rebota en una antes de tocar un tazo, lo que voltees vale doble.",
+    rule: "Hay dos paredes. Tira a la del fondo, detrás de la torre: si tu lanzador rebota en ella antes de tocar un tazo, regresa contra la torre y lo que voltees vale doble.",
     discs: 7,
     walls: true,
     style: { aim: 0.65, power: [0.6, 0.85], tilt: [0.4, 0.95] },
@@ -179,7 +179,7 @@ export const shows = {
     name: "Profesor Desastre",
     host: "Profesor",
     quote: "¡Estadísticamente insignificante!",
-    rule: "Cada ronda marca un tazo. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto.",
+    rule: "Cada ronda (un turno de cada lado) marca un tazo de arriba con la diana naranja. Si sigue en la mesa al cerrar la ronda, aparece una copia que también vale punto. Voltéalo antes o déjalo crecer.",
     discs: 7,
     copies: 3,
     style: { aim: 0.62, power: [0.55, 0.75], tilt: [0.5, 0.95] },
@@ -200,7 +200,7 @@ export const shows = {
     name: "Ultra Gallo Z",
     host: "Gallo",
     quote: "¡Todavía me queda el 97 % de mi poder!",
-    rule: "En vez de tirar puedes cargar (gasta un tiro). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando.",
+    rule: "En vez de tirar puedes cargar ⚡ (gasta ese tiro; hasta ⚡ 2/2). Tu siguiente tiro suelta la carga: al primer golpe, los tazos cercanos salen volando. Solo se puede si te queda un tiro para soltarla.",
     discs: 7,
     style: { aim: 0.7, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
@@ -391,7 +391,9 @@ export function dress(ep, seed) {
   if (ep === "mugre")
     table.forEach((d, i) => (d.tower = i < show.discs / 2 ? 0 : 1));
   for (const i of some(show.shields ?? 0)) table[i].shield = true;
-  if (show.copies) table[some(1)[0]].mark = true;
+  // Profesor's first target is the top of the tower: in sight and in reach
+  // (fase 65: a random one was often buried in the pile).
+  if (show.copies) table[table.length - 1].mark = true;
   return table;
 }
 // A fresh pile identical to the one the episode started with.
@@ -410,7 +412,8 @@ export function spots(m) {
 // Book-keeping once a shot has been resolved by take(): who threw and how
 // many flipped. Returns what the table needs next: "go" (same table),
 // "refill" (a fresh identical pile) or "end" (canal.winner is set).
-export function resolve(m, who, n) {
+// open: indices of the tazos with nothing on top, for Profesor's next mark.
+export function resolve(m, who, n, open) {
   const c = m.canal;
   // The side this shot hands the match (or Tito's manga) to before its
   // last shot, if it does.
@@ -464,7 +467,7 @@ export function resolve(m, who, n) {
   if (c.mp != null && who === 1) c.mp = 1 - c.mp;
   if (c.turns != null && m.turn !== who) {
     c.turns++;
-    if (c.ep === "profesor") round(m);
+    if (c.ep === "profesor") round(m, open);
   }
   // Rocco: a bank shot doubles what it flipped.
   if (c.bonus && c.bank) c.bonus[who] += n;
@@ -518,15 +521,19 @@ const points = (m, i) => (m.canal.tito ? m.canal.tito.pts[i] : score(m, i));
 // null while it is still open. Vicky can take a shot back, flips and all,
 // so while she rules nothing is settled early.
 export function settled(m) {
-  if (m.canal.duel || girl(m) === 1) return null;
+  const c = m.canal;
+  if (c.duel || girl(m) === 1) return null;
+  // A shot thrown under Vicky can still be taken back after she hands over.
+  if (c.runner != null && canRewind(m, c.runner)) return null;
   for (const lead of [0, 1])
     if (points(m, 1 - lead) + reach(m, 1 - lead) < points(m, lead)) return lead;
   return null;
 }
 // Profesor Desastre: a round closes every second change of turn. A marked
 // tazo still on the table asks for a copy (the game finds the room), and a
-// new original is marked.
-function round(m) {
+// new original is marked, one with nothing on top when the game says which
+// (open): a target buried in the pile could be neither seen nor hit.
+function round(m, open) {
   const c = m.canal;
   if (c.turns % 2) return;
   const marked = m.table.findIndex((d) => d.mark);
@@ -537,10 +544,16 @@ function round(m) {
     }
     m.table[marked].mark = false;
   }
-  const originals = [...m.table.keys()].filter((i) => !m.table[i].copy);
-  if (originals.length)
-    m.table[originals[Math.floor(draw(c.box) * originals.length)]].mark = true;
+  const originals = [...m.table.keys()].filter((i) => !m.table[i].copy),
+    seen = originals.filter((i) => open?.includes(i)),
+    pool = seen.length ? seen : originals;
+  if (pool.length)
+    m.table[pool[Math.floor(draw(c.box) * pool.length)]].mark = true;
 }
+// Turn changes until Profesor's round closes: 1 at the end of this turn,
+// 2 at the end of the next. null on any other show.
+export const roundIn = (m) =>
+  m.canal.ep === "profesor" ? (m.canal.turns % 2 ? 1 : 2) : null;
 // Room for the copy: the first free point inside the circle, from a seeded
 // start. null when there is none: no copy this round.
 export function room(m, at, r, ring) {
@@ -581,7 +594,9 @@ export function spare(m, ids) {
   c.hit = false;
   c.broke = null;
   if (b == null) return { ids, back: null };
+  // Broken, not gone: it shows cracked steel from now on and scores as usual.
   m.table[b].shield = false;
+  m.table[b].cracked = true;
   return { ids: ids.filter((i) => i !== b), back: ids.includes(b) ? b : null };
 }
 // Points: flips, plus Rocco's doubles.
@@ -598,37 +613,61 @@ export function tally(m) {
   };
 }
 
-// Chicas del Apocalipsis: who rules now, swapping every two full rounds.
+// Chicas del Apocalipsis: who rules now, swapping every round (two changes
+// of turn: one turn of each side). Six turns a side make six rounds, so each
+// girl rules twice and all three are on before the match is half done. Before
+// (fase 65) they swapped every two rounds: an early close or a long streak
+// could end the show before Nina ever came on.
 export const girls = [
   { name: "Lola", note: "gravedad al 75 %" },
   { name: "Vicky", note: "cada lado puede repetir un tiro" },
   { name: "Nina", note: "los tazos se jalan al centro" },
 ];
+export const WINDOW = 2;
+const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
 export const girl = (m) =>
-  m.canal.ep === "chicas" ? Math.floor(m.canal.turns / 4) % 3 : -1;
+  m.canal.ep === "chicas" ? girlAt(m.canal.turns) : -1;
+// The girl who comes on next and in how many changes of turn (1: when this
+// turn ends). null on the last round or on any other show.
+export function nextGirl(m) {
+  const c = m.canal;
+  if (c.ep !== "chicas" || c.duel) return null;
+  const w = Math.floor(c.turns / WINDOW);
+  if (w >= Math.floor((2 * SIDE - 1) / WINDOW)) return null;
+  return { girl: (w + 1) % 3, in: WINDOW - (c.turns % WINDOW) };
+}
 export const gravity = (m) => (girl(m) === 0 ? 0.75 : 1);
 // Nina's pull on a moving piece at (x, z): toward the centre, gentle.
 export const pull = (m, x, z) =>
   girl(m) === 2 ? { x: -x * 0.012, y: 0, z: -z * 0.012 } : null;
-const windowOf = (m) => Math.floor(m.canal.turns / 4);
 // Vicky: the table just before a side's shot, to bring back once per window.
+// Only a shot thrown under her: any other shot clears that side's copy.
 export function keep(m) {
   const c = m.canal;
-  if (girl(m) !== 1) return;
+  if (c.ep !== "chicas") return;
   const { undo, ...rest } = c;
-  undo[m.turn] = JSON.parse(JSON.stringify({ ...m, canal: rest }));
+  undo[m.turn] =
+    girl(m) === 1 ? JSON.parse(JSON.stringify({ ...m, canal: rest })) : null;
 }
-export const canRewind = (m, who) =>
-  girl(m) === 1 &&
-  m.canal.used[who] !== windowOf(m) &&
-  m.canal.undo[who]?.canal.turns != null &&
-  Math.floor(m.canal.undo[who].canal.turns / 4) === windowOf(m);
+// The side's last shot was thrown under Vicky and it has not used her in
+// that window. The window is the shot's, not the clock's: the second side's
+// miss hands the turn to Nina, and it may still be taken back.
+export function canRewind(m, who) {
+  const c = m.canal,
+    turns = c.undo?.[who]?.canal.turns;
+  return (
+    c.ep === "chicas" &&
+    turns != null &&
+    girlAt(turns) === 1 &&
+    c.used[who] !== Math.floor(turns / WINDOW)
+  );
+}
 // Undo a side's last shot entirely: table, score, turn and shot count.
 export function rewind(m, who) {
   const c = m.canal,
-    win = windowOf(m),
-    used = [...c.used],
-    snap = c.undo[who];
+    snap = c.undo[who],
+    win = Math.floor(snap.canal.turns / WINDOW),
+    used = [...c.used];
   for (const k of Object.keys(m)) delete m[k];
   Object.assign(m, snap);
   used[who] = win;
@@ -647,11 +686,26 @@ export function touch(m) {
 // Ultra Gallo Z: give up the shot you are on to store power, two levels at
 // most. A turn's shot spends that turn; a free shot earned by a flip spends
 // only itself. Never when no turn of yours would be left to let it go.
-export const canCharge = (m) =>
-  m.canal.ep === "gallo" &&
-  !m.canal.duel &&
-  m.canal.charge[m.turn] < 2 &&
-  left(m, m.turn) - (m.canal.free ? 0 : 1) >= 1;
+export const CHARGE = 2;
+// Why the side to throw cannot charge now, or null when it can. The button
+// stays in its place, greyed, and a tap says this (fase 65).
+export function chargeBlock(m) {
+  const c = m.canal;
+  if (c.ep !== "gallo") return "Solo en Ultra Gallo Z";
+  if (c.duel) return "Desempate: aquí no se carga";
+  if (c.charge[m.turn] >= CHARGE)
+    return (
+      "Carga al máximo ⚡ " +
+      CHARGE +
+      "/" +
+      CHARGE +
+      ": tu próximo tiro la suelta"
+    );
+  if (left(m, m.turn) - (c.free ? 0 : 1) < 1)
+    return "Ya no te queda un tiro para soltar la carga";
+  return null;
+}
+export const canCharge = (m) => !chargeBlock(m);
 export function charge(m) {
   const c = m.canal;
   c.charge[m.turn]++;
@@ -674,10 +728,15 @@ export const blast = (m) =>
   m.canal.armed
     ? [null, { r: 1.7, s: 5 }, { r: 2.6, s: 7 }][m.canal.armed]
     : null;
-// The rival charges now and then while the pile still stands tall.
+// The rival charges now and then while the pile still stands tall, on its
+// own reasons: never while you hold a charge (it used to answer yours right
+// away, since your charge left the pile tall, and the two cancelled out) and
+// never while it is ahead.
 export const wantsCharge = (m, tall) =>
   canCharge(m) &&
   m.canal.charge[1] === 0 &&
+  m.canal.charge[0] === 0 &&
+  score(m, 1) <= score(m, 0) &&
   tall >= 4 &&
   draw(m.canal.box) < 0.35;
 

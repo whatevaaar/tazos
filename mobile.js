@@ -2,7 +2,16 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { family, members } from "./collection.js";
-import { episode, SIDE, shows } from "./canal.js";
+import { episode, lineup, SIDE, shows } from "./canal.js";
+// A first schedule whose Pancho you open (fase 65): the walk used to wait up
+// to a minute for "Tu turno" when the volado gave Pancho the first throw,
+// and his streak could even close the show first. Seeded, not lucky.
+const opener = () => {
+  for (let seed = 1; ; seed++) {
+    const eps = lineup({ tours: 0 }, seed);
+    if (episode({ id: 1, seed, eps, at: 0 }).first === 0) return seed;
+  }
+};
 // Profesor Desastre on its last shot, three copies on the table, 0–0.
 const tied = () => {
   const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
@@ -399,6 +408,13 @@ try {
   await page.screenshot({ path: "abandono.png" });
   // Canal 99: borrowed tazos, one revancha per show, then the signal cuts.
   await tap("Menú principal");
+  // The guide's draw is fixed to a schedule you open: no volado to wait on.
+  await page.evaluate((next) => {
+    const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.canal = { tours: 0, wins: 0, found: [], tour: null, prize: null, next };
+    localStorage.setItem("tazos.v1", JSON.stringify(s));
+  }, opener());
+  await page.reload();
   await tap("Jugar");
   await tap("Canal 99");
   // The guide shows the five real shows before tuning in, and tuning in
@@ -436,11 +452,12 @@ try {
   assert.match(await page.locator("#tip").innerText(), /Gana quien voltee más/);
   await page.locator("#help").tap();
   assert.ok(await page.locator("#tip").isHidden());
-  // The pause only opens between shots: wait for yours.
+  // You open this one (seeded above): the pause is open right away.
+  assert.equal(ep.turn, 0);
   await page.waitForFunction(
     () => /Tu turno/i.test(document.querySelector("#turno").textContent),
     null,
-    { timeout: 60000 },
+    { timeout: 15000 },
   );
   const owned = (await read()).bag.length;
   await page.locator("#home").tap();

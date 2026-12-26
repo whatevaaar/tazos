@@ -35,6 +35,8 @@ export function quality(lever, tilt, power) {
   const f = factors(lever, tilt, power);
   return f.edge * f.angle * f.force;
 }
+// The lever a side swipe reports: it met a piece, but not on its face.
+export const GLANCE = 9;
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
 // Cereales Dinamita (Canal 99): the shot blows up on its first piece. That
@@ -42,6 +44,13 @@ export const depth = (power) => 0.5 + 0.25 * power;
 // column, so the one under it flips too. Power is left alone: the shot goes
 // exactly as far as it was aimed.
 export const BLAST = { q: 0.62, depth: 0.85 };
+// Rocco's bank shot: off a wall the launcher comes back low and meets the
+// pile at its rim. What decides it is how square it comes in: the sideways
+// share of the hit (0 head-on, 1 grazing) bites fully up to square[0] and not
+// at all past square[1]. Tilt and force count as usual, and the hit keeps q
+// of its quality: the wall took some of it. Off the wall the launcher keeps
+// e of its speed along the ground, within speed.
+export const BANK = { square: [0.1, 0.35], q: 0.6, e: 0.3, speed: [12, 22] };
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
 // walls: two low walls just outside the circle, far and near (Rocco's show).
 export const WALL = 3.7;
@@ -153,10 +162,19 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       d.collider(0).setRestitution(types[d.kind][4]);
     }
     let incoming = speed,
+      walled = false,
       struck = false,
       floorHit = false,
       rubbed = false;
-    let back;
+    let back,
+      // Where the launcher was heading the step before it met anything.
+      heading = { x: dx, z: dz };
+    // A bank shot's read: how square it came in, then tilt and force.
+    function banked(h, a, p) {
+      const side = Math.abs(h.x * heading.z - h.z * heading.x),
+        f = factors(1, a, p);
+      return (1 - ramp(side, ...BANK.square)) * f.angle * f.force * BANK.q;
+    }
     // Where every piece sat when the shot left the hand: what the player saw.
     const start = new Map(pieces.map((d) => [d, d.translation()]));
     const at = (d) => start.get(d) ?? d.translation();
@@ -244,7 +262,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       d.setLinvel({ x: dir.x * speed, y: vy, z: dir.z * speed }, true);
       d.setAngvel({ x: -dir.z * spin, y: 0, z: dir.x * spin }, true);
     }
-    function strike(d, point, glance = false) {
+    function strike(d, point, glance = false, bounced = false) {
       const q = at(d),
         r = types[d.kind][0],
         ox = q.x - point.x,
@@ -259,10 +277,12 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           (o) => o !== d && at(o).y > q.y + 0.05 && column(o),
         ),
         // A side swipe at a piece with weight on it only shoves it.
-        hit = quality(off / r, a, p) * (covered || glance ? 0.2 : 1),
+        hit = bounced
+          ? banked(h, a, p)
+          : quality(off / r, a, p) * (covered || glance ? 0.2 : 1),
         score = blast ? Math.max(hit, BLAST.q) : hit,
         fall = blast ? Math.max(depth(p), BLAST.depth) : depth(p);
-      feedback?.("strike", score, glance ? 9 : off / r, d);
+      feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
       kicks.push({ d, h, q: score, k: 0, at: age + 2 });
       back ??= h;
@@ -285,6 +305,31 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
     resolve = () => {
       let hitAt,
         total = 0;
+      if (!walled && !struck) {
+        for (const side of sides)
+          w.contactPair(side, b.collider(0), (m) => {
+            if (m.numSolverContacts()) walled = true;
+          });
+        // Off the wall like a cushion: the throw comes down steep, so left
+        // to friction it died at the foot of the wall most of the time. It
+        // comes back low along the mirrored line, at a speed that reaches
+        // the pile, so where it goes is the player's aim.
+        if (walled) {
+          const v = b.linvel(),
+            flat = Math.hypot(v.x, v.z) || 1,
+            go = Math.min(
+              BANK.speed[1],
+              Math.max(BANK.speed[0], flat * BANK.e),
+            ),
+            back = Math.sign(b.translation().z) || 1,
+            vz = -back * Math.abs(v.z);
+          b.setLinvel(
+            { x: (v.x / flat) * go, y: 2, z: (vz / flat) * go },
+            true,
+          );
+          b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        }
+      }
       for (const d of pieces) {
         let point,
           force = 0;
@@ -298,13 +343,20 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         hitAt ??= { x: point.x, y: point.y, z: point.z };
         if (!struck && !done.size) {
           // One decisive read per shot: the top piece under the aim point.
-          const under = pieces
-            .filter((o) => {
-              const t = at(o);
-              return Math.hypot(t.x - x, t.z - z) < types[o.kind][0] * 1.3;
-            })
-            .sort((m, n) => at(n).y - at(m).y)[0];
-          if (under) strike(under, { x, z });
+          // A bank shot (Rocco) comes in low off a wall, nowhere near its
+          // aim point: it is read where it meets the pile, on the top piece
+          // of that column, its lip toward the wall.
+          const from = walled ? point : { x, z },
+            under = pieces
+              .filter((o) => {
+                const t = at(o);
+                return (
+                  Math.hypot(t.x - from.x, t.z - from.z) <
+                  types[o.kind][0] * (walled ? 1.05 : 1.3)
+                );
+              })
+              .sort((m, n) => at(n).y - at(m).y)[0];
+          if (under) strike(under, from, false, walled);
           else strike(d, point, true);
         }
       }
@@ -358,6 +410,11 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           }
         });
       incoming = Math.max(incoming * 0.94, -b.linvel().y);
+      if (!struck) {
+        const v = b.linvel(),
+          s = Math.hypot(v.x, v.z);
+        if (s > 0.5) heading = { x: v.x / s, z: v.z / s };
+      }
     };
     b.kind = type;
     return b;
