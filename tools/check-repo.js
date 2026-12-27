@@ -379,12 +379,14 @@ export function checkBundle(rules, statSize) {
 
 // --- Entrada y salida -------------------------------------------------------
 
+// El git del PATH, como cualquier herramienta de desarrollo y el CI: no corre
+// en producción ni con entradas de terceros (argumentos fijos, sin shell).
+// Sonar S4036 (PATH) no aplica por eso.
+const GIT = { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
+const git = (args, cwd) => execFileSync("git", args, { ...GIT, cwd }); // NOSONAR
+
 export function load(root) {
-  const list = execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const list = git(["ls-files", "-z"], root);
   const entries = [];
   for (const file of list.split("\0")) {
     if (!file) continue;
@@ -409,10 +411,7 @@ export function report(problems, log) {
 }
 
 export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
-  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-    cwd,
-    encoding: "utf8",
-  }).trim();
+  const root = git(["rev-parse", "--show-toplevel"], cwd).trim();
   const i = argv.indexOf("--rules");
   const rulesPath = path.resolve(root, i >= 0 ? argv[i + 1] : RULES);
   const rules = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
