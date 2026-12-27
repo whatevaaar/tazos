@@ -21,9 +21,17 @@ export function ended(m, outcome) {
   ];
 }
 
-// Los logros de esta sección (src/mastery.js, `quests`), y cómo anota la
-// partida: récords de tiro y maestrías del lanzador, victorias y racha.
+// Los logros de esta sección (src/mastery.js, `quests`), su nombre y sus
+// récords en la pantalla de Logros (`label`, `records`: [contador, texto]),
+// y cómo anota la partida: récords de tiro y maestrías del lanzador,
+// victorias y racha.
 export const logros = {
+  label: "Calle",
+  records: [
+    ["wins", "Victorias"],
+    ["run", "Mejor racha"],
+    ["best", "De un tiro"],
+  ],
   quests: ["first", "triple", "five", "clean", "real", "run"],
   match(a, e, s) {
     const add = (key, n = 1) => (a[key] = (a[key] ?? 0) + n);

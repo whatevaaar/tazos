@@ -7,8 +7,8 @@ import { line } from "./rivals.js";
 // El fin de una partida de calle (antes results() en game.js). Un titular con
 // un solo sentido: la colección de a devis, la cuenta de a mentís.
 //
-// m       la partida (won, real, duo, quit, rival, stranded, record, skill,
-//         unlocks)
+// m       la partida (won, real, duo, quit, rival, stranded, record, skill;
+//         lo desbloqueado, m.unlocks, lo avisa la pantalla común)
 // r       lo que liquidó collection.finish: gained, lost, recovered, safe
 // owned   los ids que tenías antes de liquidar (lo nuevo se señala)
 // ctx     who: los dos nombres ([«Tú», rival] o los de la reta), foe: el
@@ -59,15 +59,7 @@ export function matchEnd(m, r, owned, ctx) {
           ? "Reta · nadie se lleva nada"
           : "De a mentís · no cambia de dueño",
     },
-    badges: [
-      m.record && { text: "¡Récord! " + m.skill.best + " de un tiro" },
-      m.unlocks?.length && {
-        icon: { medal: true },
-        text:
-          m.unlocks.at(-1) +
-          (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : ""),
-      },
-    ],
+    badges: [m.record && { text: "¡Récord! " + m.skill.best + " de un tiro" }],
     note: {
       text: m.real
         ? (net > 0 ? "+" : "") + net + " en tu colección"

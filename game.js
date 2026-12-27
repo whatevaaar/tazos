@@ -22,7 +22,9 @@ import {
   settleProgress,
   recordShot,
   bonusPack,
+  logrosView,
 } from "./src/mastery.js";
+import { logrosPage, wireLogros } from "./src/ui/logros.js";
 import editionSheet from "./editions.webp";
 import { imagen, arranque, con, url as artUrl } from "./src/activos.js";
 import {
@@ -2140,6 +2142,7 @@ const kit = {
   lenti: (id, cls) => lenti(id, cls),
   icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
   art: artUrl,
+  face: (d) => face(d),
 };
 const club = modos.club.shell({
   state: () => state,
@@ -2500,55 +2503,10 @@ function warm() {
   board();
 }
 function masteryPage() {
-  const p = progress(state),
-    a = p.stats,
-    count = Object.keys(p.earned).length;
-  const recent = p.news.splice(0);
+  const v = logrosView(state, progress(state).news.splice(0));
   save();
-  function rows(group) {
-    return quests
-      .filter((q) => q[5] === group)
-      .map(([key, title, detail, metric, goal]) => {
-        const done = p.earned[key];
-        return `<div class="feat ${done ? "earned" : ""}">
-        <b>${done ? medal : ""}${title}</b><strong>${Math.min(a[metric] ?? 0, goal)}/${goal}</strong>
-        <small>${detail}</small></div>`;
-      })
-      .join("");
-  }
-  const actions = [["Menú principal", home]];
-  if (p.packs.length)
-    actions.unshift([
-      "Abrir sobre · " +
-        (p.packs[0] === 1 ? "Holográfico" : "Metálico") +
-        " garantizado",
-      () => openPack(true),
-      "gold",
-    ]);
-  screen(
-    "Logros",
-    `<div class="masteries">
-    ${recent.length ? "<aside>¡Nuevos! " + recent.join(" · ") + "</aside>" : ""}
-    <div class="feat-count">${count}/${quests.length} logros · ${p.packs.length === 1 ? "1 sobre pendiente" : p.packs.length + " sobres pendientes"}</div>
-    <small>Cada 3 logros ganas un sobre. Alternan holográfico y metálico garantizados.</small>
-    <h2>Récords de calle</h2>
-    <p>${a.best ?? 0} de un tiro · ${a.run ?? 0} victorias seguidas · ${a.wins ?? 0} ganadas</p>
-    <h2>Maestrías</h2><small>Cumple las tres metas con el mismo acabado contra Memo, Lola, Toño o Chuy en la calle. La edición que ganes queda protegida.</small>
-    ${editions
-      .map((e, i) => {
-        const copy = state.bag.find((d) => d.edition === i);
-        return `<article><button data-ed="${i}" ${copy ? "" : "disabled"}>
-        ${face({ ...e, edition: i })}<span>${e.material}<small>${e.name} · ${copy ? "Ver tazo" : "Por conseguir"}</small></span></button>
-        ${rows(i)}</article>`;
-      })
-      .join("")}
-    <h2>Calle y Canal 99</h2>${rows()}
-    </div>`,
-    actions,
-  );
-  for (const b of panel.querySelectorAll("[data-ed]"))
-    b.onclick = () =>
-      inspect(state.bag.find((d) => d.edition === Number(b.dataset.ed)));
+  paint(logrosPage(v, kit), { pack: () => openPack(true), home });
+  wireLogros(panel, v, (i) => inspect(state.bag.find((d) => d.edition === i)));
 }
 
 function home() {
@@ -4292,7 +4250,7 @@ function onAirStart() {
 // Canal 99's, src/modes/canal99/view.js; the screen is shared).
 function aired(m, outcome, quit = false, silent = false) {
   const v = tvView.matchEnd(m, outcome, { slot: tv.canalOf(state), quit });
-  paint(screens.matchEndScreen(v, kit), {
+  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
     next: nextUp,
     prize,
     rematch: bumper,
@@ -4393,7 +4351,7 @@ function results(m, r, owned, silent = false) {
     foe: foe().name,
     finishName,
   });
-  paint(screens.matchEndScreen(v, kit), {
+  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
     again: () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
     home,
   });

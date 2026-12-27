@@ -287,19 +287,8 @@ try {
   // The menu keeps one big action; places to visit wait in the dock.
   assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
   await tap("Logros");
-  assert.equal(await page.locator(".feat").count(), 21);
-  assert.equal(await page.locator("[data-ed]:disabled").count(), 4);
-  assert.ok(
-    await page
-      .locator(".masteries")
-      .evaluate(
-        (el) =>
-          el.getBoundingClientRect().top >=
-            document.querySelector("section h1").getBoundingClientRect()
-              .bottom -
-              12 && el.scrollHeight > el.clientHeight,
-      ),
-  );
+  // Logros por modo: abre en Calle (lo demás, test/e2e/logros.js).
+  assert.equal(await page.locator(".feat:visible").count(), 6);
   await tap("Menú principal");
   await page.locator(".dock .ready").tap();
   assert.equal((await read()).bag.length, 11);
@@ -1358,8 +1347,13 @@ try {
     await page.locator("section").innerText(),
     /Rayos X se quedó sin usar/,
   );
+  // El aviso de lo desbloqueado: bajo el título, cabe, y se va con la pantalla.
+  const notice = page.locator(".unlock-notice");
+  assert.match(await notice.innerText(), /logros? desbloquead/i);
+  assert.ok(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: capture("sabado.png") });
   await tap("Abrir tu premio");
+  assert.equal(await notice.count(), 0);
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
   assert.equal((await onAir()).prize.opened, true);
