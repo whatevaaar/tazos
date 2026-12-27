@@ -168,10 +168,12 @@ export function backup(storage, raw, now = Date.now()) {
     key = BACKUP + new Date(now).toISOString() + "-" + i;
   storage.setItem(key, raw);
   if (storage.getItem(key) !== raw) throw Error("El respaldo no quedó");
-  for (const old of [...keys, key].sort().slice(0, -KEEP))
+  for (const old of [...keys, key].sort(byText).slice(0, -KEEP))
     storage.removeItem(old);
   return key;
 }
+// Fecha ISO en la clave: el orden de los textos es el orden en el tiempo.
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Las claves de respaldo, de la más vieja a la más nueva.
 export function backups(storage) {
   const keys = [];
@@ -179,7 +181,7 @@ export function backups(storage) {
     const k = storage.key(i);
     if (k?.startsWith(BACKUP)) keys.push(k);
   }
-  return keys.sort();
+  return keys.sort(byText);
 }
 
 const repository = (storage) => ({
