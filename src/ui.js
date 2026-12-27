@@ -66,9 +66,11 @@ export function coachTop({ hud, pile, card, gap = 8 }) {
 }
 
 // Sienta la tarjeta: primero normal, luego compacta (una fila); si ni así
-// cabe, se pega arriba de la torre y tapa el HUD, nunca la torre.
-// `pile` llega en coordenadas de la mesa (canvas). El diálogo del anfitrión
-// (#say) puede salir después: la tarjeta se vuelve a sentar.
+// cabe bajo el diálogo del rival (#say), el diálogo se calla mientras está
+// la tarjeta (UX-2, decisión del PO: Canal 99 a 320×568) y se prueba otra
+// vez. Si ni así, se pega arriba de la torre y tapa el HUD, nunca la torre.
+// `pile` llega en coordenadas de la mesa (canvas). El diálogo puede salir
+// después: la tarjeta se vuelve a sentar.
 const watched = new WeakSet();
 export function seat(el, pile, gap = 8) {
   const main = el.parentElement,
@@ -83,23 +85,36 @@ export function seat(el, pile, gap = 8) {
   }
   const top = main.getBoundingClientRect().top,
     table = main.querySelector("canvas").getBoundingClientRect().top - top,
-    hud = Math.max(
-      0,
-      ...[...main.querySelectorAll("header, header *, nav > *, #say")]
-        .map((b) => b.getBoundingClientRect())
-        .filter((r) => r.width && r.height)
-        .map((r) => r.bottom - top),
-    );
-  for (const compact of [false, true]) {
-    el.classList.toggle("compact", compact);
-    const at = coachTop({
-      hud,
-      pile: pile + table,
-      card: el.offsetHeight,
-      gap,
-    });
-    if (at != null) return (el.style.top = at + "px");
-  }
+    low = (sel) =>
+      Math.max(
+        0,
+        ...[...main.querySelectorAll(sel)]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width && r.height)
+          .map((r) => r.bottom - top),
+      ),
+    bare = low("header, header *, nav > *"),
+    hud = say && !say.hidden ? Math.max(bare, low("#say")) : bare;
+  for (const [h, mute] of [
+    [hud, false],
+    [bare, hud > bare],
+  ])
+    for (const compact of [false, true]) {
+      el.classList.toggle("compact", compact);
+      const at = coachTop({
+        hud: h,
+        pile: pile + table,
+        card: el.offsetHeight,
+        gap,
+      });
+      if (at == null) continue;
+      say?.classList.toggle("tapado", mute);
+      return (el.style.top = at + "px");
+    }
+  // Pegada a la torre tapa el HUD: el diálogo de abajo también se calla
+  // (no se asoma un pedazo). toggle, no remove: remove escribe el atributo
+  // aunque no cambie, y el observador de #say llamaría a seat sin fin.
+  say?.classList.toggle("tapado", hud > bare);
   el.style.top = Math.max(0, pile + table - gap - el.offsetHeight) + "px";
 }
 

@@ -105,6 +105,41 @@ section:has(.regla) .actions button {
   white-space: normal;
 }
 
+/* Pausa de Canal 99 (UX-2, decisión del PO): Continuar manda; Salir y
+   Rendirse van en una fila secundaria, lado a lado, y Sonido es un ícono. */
+section.pausa .actions {
+  display: grid;
+  grid-template-columns: 48px 1fr 1fr;
+  gap: 8px;
+}
+section.pausa .actions button {
+  margin: 0;
+}
+section.pausa .actions .gold {
+  grid-column: 1 / -1;
+}
+section.pausa .actions button:not(.gold) {
+  min-height: 52px;
+  padding: 4px 6px;
+  font-size: clamp(15px, 4.4vw, 18px);
+  line-height: 1.05;
+}
+section.pausa .actions button.sound {
+  padding: 0;
+  font-size: 0;
+  background: var(--paper) center / 26px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316130f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%2316130f' d='M3 9h4l5-4v14l-5-4H3Z'/%3E%3Cpath d='M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E");
+}
+section.pausa .actions button.sound.off {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8401c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%2316130f' stroke='%2316130f' d='M3 9h4l5-4v14l-5-4H3Z'/%3E%3Cpath d='m16 9 6 6M22 9l-6 6'/%3E%3C/svg%3E");
+}
+
+/* Tutorial sobre un diálogo que no deja sitio (UX-2, decisión del PO): el
+   diálogo se calla mientras está la tarjeta (src/ui.js, seat). */
+main:has(#coach:not([hidden])) #say.tapado {
+  visibility: hidden;
+}
+
 /* Una acción que no hace nada es una etiqueta, no un botón. */
 section > span.label {
   display: block;

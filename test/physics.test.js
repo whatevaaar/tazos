@@ -586,7 +586,7 @@ test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y lo
 test("cada tazo recuerda de dónde salió", async () => {
   const { fresh, pack, finish, provenance } = await import("../collection.js");
   const s = fresh(() => 0.4);
-  assert.equal(provenance(s.bag[0], rivals), "De los primeros cinco");
+  assert.equal(provenance(s.bag[0], rivals), "Protegida");
   const [card] = pack(s, Date.UTC(2026, 11, 24, 18), true);
   assert.match(provenance(card, rivals), /^Salió en un sobre · 24 dic/);
   // A tazo Lola had taken from you comes back as recovered.

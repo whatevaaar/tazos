@@ -265,9 +265,9 @@ export function provenance(d, rivals) {
           month: "short",
         })
       : "";
-  if (!g) return d.safe ? "De los primeros cinco" : "De tu colección";
+  if (!g) return d.safe ? "Protegida" : "De tu colección";
   if (g.how === "mastery") return "Maestría · Protegido" + when;
-  if (g.how === "inicial") return "De los primeros cinco";
+  if (g.how === "inicial") return "Protegida";
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
   if (g.how === "despedida")

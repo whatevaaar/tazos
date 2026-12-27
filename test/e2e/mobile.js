@@ -395,7 +395,7 @@ try {
       0.28 * 568,
   );
   await page.screenshot({ path: capture("inspeccion.png") });
-  await tap("Lanzar con este");
+  await page.getByText(/^Lanzar con (este|la copia \d+)$/).tap();
   await tap("Volver al álbum");
   assert.equal(
     await page.locator('[data-key="kind"]').inputValue(),
@@ -443,7 +443,7 @@ try {
           !document.querySelector("section").hidden ||
           !document.querySelector("#ask").hidden ||
           /Tu turno|Vuelves|empiezas tú/.test(
-            document.querySelector("p").innerText,
+            document.querySelector("#turno").textContent,
           ),
         null,
         { timeout: 60000 },
