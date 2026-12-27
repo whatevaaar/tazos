@@ -28,7 +28,7 @@ export const HOOKS = [
   "setup", // (table, ctx)           marks a fresh pile (M8c: Canal 99's dress)
   "world", // (m) → { gravity?, walls?, spots? }
   "onTurn", // (m, who)              ready(): Vicky keeps each side's table
-  "onThrow", // (m, who) → { blast?, sponsor?, spent? }
+  "onThrow", // (m, who, intent) → { blast?, sponsor?, spent? }
   "onContact", // (m, ev, emit)       strike: { i }; hit: { at } → blast?
   "onSettle", // (m, ids, who, emit) → { ids, back } | null
   "onResolve", // (m, ctx, emit) → "rebuild" | "end" | … | null
@@ -41,7 +41,7 @@ export const HOOKS = [
   // M4 amendment: onStep split in two without physics, plus the throw.
   "onWall", // (m, emit) → bool      the launcher off a wall (Rocco)
   "pull", // (m, x, z) → impulse     a moving piece pulled (Nina)
-  "onAim", // (m, intent, who)        before the shake (Rebobín, Tito)
+  "onAim", // (m, intent, who)        before the shake (Rebobín)
   "steady", // (m, who) → bool        no shake (Rayos X)
   "launcher", // (m, who) → kind
   "offers", // (m, who, n) → [action]

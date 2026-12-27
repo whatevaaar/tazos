@@ -221,7 +221,10 @@ export function open(
         ({ x, z } = turn({ x, z }, -intent.yaw));
         angle += intent.yaw;
       }
-      const armed = Object.assign({}, ...mods.map((x) => x.onThrow?.(m, who))),
+      const armed = Object.assign(
+          {},
+          ...mods.map((x) => x.onThrow?.(m, who, intent)),
+        ),
         params = {
           kind: intent.kind ?? first("launcher", who) ?? 0,
           x,
