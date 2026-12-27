@@ -8,18 +8,14 @@ for (let i = 0; i < 2160; i++) {
       Math.floor(i / 6) % 10
     ],
     p = [0.32, 0.65, 1][Math.floor(i / 60) % 3],
-    a = [0.42, 0.7, 1.1][Math.floor(i / 180) % 3],
+    tiltIndex = Math.floor(i / 180) % 3,
+    a = [0.42, 0.7, 1.1][tiltIndex],
     angle = (Math.floor(i / 540) * Math.PI) / 2;
-  const group =
-    r >= 2
-      ? "outside"
-      : r > 1
-        ? "graze"
-        : p >= 0.65 && a === 0.7 && r >= 0.8
-          ? "clean"
-          : r <= 0.3 && p === 1
-            ? "center"
-            : "other";
+  let group = "other";
+  if (r >= 2) group = "outside";
+  else if (r > 1) group = "graze";
+  else if (p >= 0.65 && tiltIndex === 1 && r >= 0.8) group = "clean";
+  else if (r <= 0.3 && p === 1) group = "center";
   const s = (stats[group] ??= {
     shots: 0,
     hits: 0,
