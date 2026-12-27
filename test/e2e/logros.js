@@ -11,9 +11,21 @@
 // node test/e2e/logros.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
 import { fresh } from "../../src/collection.js";
 
-const url = new URL("../../Tazos.html", import.meta.url).href + "?prueba";
+// Por HTTP, no por file://: en Linux, Chromium a veces recarga una página
+// file:// con el localStorage vacío, y el guardado inicial vuelve a entrar
+// con sus novedades (ver caracterizacion.js). 127.0.0.1: sin service worker.
+const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
+const server = http.createServer((q, r) =>
+  new URL(q.url, "http://x").pathname === "/Tazos.html"
+    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
+    : r.writeHead(404).end(),
+);
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const url = `http://127.0.0.1:${server.address().port}/Tazos.html?prueba`;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -46,9 +58,10 @@ async function open(save, viewport) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // El guardado inicial solo con el storage vacío; __primed dice si entró.
   await page.addInitScript((save) => {
-    if (localStorage.getItem("tazos.v1") == null)
-      localStorage.setItem("tazos.v1", save);
+    window.__primed = localStorage.getItem("tazos.v1") == null;
+    if (window.__primed) localStorage.setItem("tazos.v1", save);
   }, JSON.stringify(save));
   await page.goto(url);
   await page.locator(".dock").waitFor({ timeout: 30000 });
@@ -116,6 +129,8 @@ try {
   // ── 3. Cabe en un teléfono chico ───────────────────────────────────────
   await page.reload();
   await page.locator(".dock").waitFor({ timeout: 30000 });
+  // La recarga abre lo guardado, no el guardado inicial otra vez.
+  assert.equal(await page.evaluate(() => window.__primed), false);
   await page.getByText("Logros", { exact: true }).tap();
   // Sin novedades abre en la primera.
   assert.match(await pressed(), /^Calle/);
@@ -144,4 +159,5 @@ try {
   done("Logros cabe a 390×560 y la lista se desplaza");
 } finally {
   await browser.close();
+  server.close();
 }
