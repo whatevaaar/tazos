@@ -17,7 +17,7 @@ En `main` solo hay cuatro clases de `.md`:
 - `README.md`: qué es el juego y cómo correrlo.
 - `HANDOFF.md`: la referencia viva (estado, guías, pendientes).
 - `docs/adr/NNNN-titulo.md`: decisiones (ver ADR 0004).
-- `assets/canal99/GUIA-ESTETICA.md`: la fuente de verdad estética, que se entrega a quien genera arte fuera del repo.
+- `assets/canal99/GUIA-ESTETICA.md`: la fuente de verdad estética, que se entrega a quien genera arte fuera del repo. (Desde la enmienda del 2026-12-26 es `docs/estetica/canal99.md`; ver «Enmiendas».)
 
 Cualquier otro `.md` (planes, notas de integración, READMEs de carpeta) se fusiona en el HANDOFF o en un ADR. Al adoptar esta regla se fusionaron y borraron `PLAN-MAESTRIAS.md` (HANDOFF §6), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (HANDOFF §4.1, «Integrar arte»).
 
@@ -82,3 +82,15 @@ Línea base inicial (26-dic-2026):
 ## Verificación
 
 `tools/check-repo.js` (`npm run check:repo`), con las reglas en `tools/repo-rules.json` y pruebas en `test/check-repo.test.js`. Corre como primer paso del CI y dentro de `npm test`. `npm run check:repo -- --bundle` revisa el build y corre en CI después de `npm run build`. Cada error nombra la regla, este ADR y cómo arreglarlo.
+
+## Enmiendas
+
+### 2026-12-26 · Guías estéticas en `docs/estetica/` y excepciones temporales de Markdown
+
+Amplía la regla 1 sin cambiar su intención: pocos `.md`, cada uno en un lugar fijo y con un motivo.
+
+- **Guías estéticas.** Con la segunda campaña («El Club del Último Tazo») hay más de una guía estética, y tenerlas dentro de `assets/` mezcla documentos con arte. Las guías viven en `docs/estetica/`, una por campaña: `assets/canal99/GUIA-ESTETICA.md` pasó a `docs/estetica/canal99.md` y la del Club es `docs/estetica/club.md`. La allowlist queda en `README.md`, `HANDOFF.md`, `docs/adr/NNNN-*.md` y `docs/estetica/*.md` (kebab-case, sin subcarpetas): `markdown.allowed` y `markdown.patterns` en `tools/repo-rules.json`.
+- **Excepciones temporales.** Un `.md` que solo hace falta mientras dura algo (por ejemplo, una guía de implementación hasta que la función esté en `main`) va en `markdown.temporary` con tres campos obligatorios: `path`, `motivo` y `retirar_cuando`. Sin motivo o sin condición de retiro, la excepción no vale y el CI falla. El checker imprime cada excepción temporal como recordatorio en cada corrida, falla si el archivo ya no existe o si la allowlist ya lo cubre, y `--update-baseline` retira las entradas de archivos borrados. La primera es `docs/preproduccion/club-integracion.md` (antes `assets/club/CLUB-ARTE-E-INTEGRACION.md`), que se borra cuando el Club esté implementado. Vive fuera de `docs/estetica/` a propósito: ahí la allowlist la volvería permanente.
+- **Cómo pedir una excepción**, paso 2: un `.md` permanente va en `markdown.allowed` (o en `docs/estetica/` si es guía estética); uno temporal, en `markdown.temporary` con motivo y condición de retiro.
+
+Verificación: `tools/check-repo.js` y `test/check-repo.test.js`, con casos para `docs/estetica/` y para excepciones temporales con y sin motivo.

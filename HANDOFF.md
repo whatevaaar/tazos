@@ -1,6 +1,6 @@
 # HANDOFF — TAZOS
 
-> **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
+> **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y la guía estética de la campaña en [`docs/estetica/`](docs/estetica/) ([Canal 99](docs/estetica/canal99.md), [Club del Último Tazo](docs/estetica/club.md)). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
 
 ## 1. Proyecto
 
@@ -115,7 +115,9 @@ Por ahora no queremos niveles, experiencia, monedas ni progresión artificial.
 
 ### 4.1 Arte generado y cómo pedir imágenes nuevas
 
-Las imágenes nuevas se generan con ChatGPT y se integran aquí. **La fuente de verdad estética es [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md)**: tabla de poses A/B por programa, construcción del frente, reglas de la segunda toma lenticular y checklist de entrega. Consérvala y actualízala cuando se apruebe un estilo nuevo; no la reemplaces. Qué archivo va con qué programa y qué revisar al integrarlo está abajo, en «Integrar arte» (antes `assets/canal99/INTEGRACION-ASSETS.md`).
+Las imágenes nuevas se generan con ChatGPT y se integran aquí. Las guías estéticas viven en `docs/estetica/`, una por campaña (ADR 0003, enmienda del 26-dic). **La fuente de verdad estética de Canal 99 es [`docs/estetica/canal99.md`](docs/estetica/canal99.md)**: tabla de poses A/B por programa, construcción del frente, reglas de la segunda toma lenticular y checklist de entrega. Consérvala y actualízala cuando se apruebe un estilo nuevo; no la reemplaces. Qué archivo va con qué programa y qué revisar al integrarlo está abajo, en «Integrar arte» (antes `assets/canal99/INTEGRACION-ASSETS.md`).
+
+**El Club del Último Tazo (preproducción, próxima campaña).** Dirección de arte en [`docs/estetica/club.md`](docs/estetica/club.md). Contrato de experiencia, inventario, piezas construidas en código y casos de prueba en [`docs/preproduccion/club-integracion.md`](docs/preproduccion/club-integracion.md): es una guía **temporal** (`markdown.temporary` en `tools/repo-rules.json`, que `npm run check:repo` recuerda en cada corrida) y se borra cuando el Club esté implementado, pasando lo vigente a este HANDOFF o a un ADR. Los 31 archivos de arte ya están en `assets/club/` (`identidad/`, `papel/`, `carta/`, `fichas/`, `fronts/`, `eclipse/`, `floors/`, `bordes/`, `marcas/`), todos bajo 600 KB (el mayor, `fichas/fortuna.webp`, 301 KB) y todavía sin referenciar desde el juego: no entran al bundle hasta que el Club se implemente.
 
 Reglas que valen para cualquier pedido:
 
@@ -174,13 +176,17 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
 src/              módulos nuevos del juego (los importa game.js; esbuild los
                   empaqueta igual que los de la raíz)
 assets/           arte: .webp por generación, art.txt y atlas.txt (blobs base64
-                  que build.js mete en el HTML), guía estética de Canal 99
+                  que build.js mete en el HTML); assets/club/, arte del Club en
+                  preproducción (aún fuera del bundle)
 test/             *.test.js (node --test) y test/fixtures/ (guardados, golden)
 test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js
 tools/            herramientas de desarrollo, nunca van al bundle: build.js,
                   balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
                   masks.py, vercel-ignore.js
 docs/adr/         decisiones de arquitectura
+docs/estetica/    guías estéticas, una por campaña (canal99.md, club.md)
+docs/preproduccion/ guías temporales (markdown.temporary): se borran al
+                  implementarse lo que preparan
 ```
 
 Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, no en la raíz (las que ya están en la raíz se quedan hasta la mudanza, en `root.exceptions`); si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`. `npm run check:repo` lo hace cumplir.
@@ -288,7 +294,7 @@ Sin cambios de juego: el golden de campaña, los guardados, las llaves de arte y
 
 Tres reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por `tools/check-repo.js` (`npm run check:repo`, también dentro de `npm test` y como primer paso del CI, antes de lint y de los tests largos). Solo mira archivos versionados (`git ls-files`): `node_modules/`, `dist/`, `artifacts/` y lo que no está agregado no cuentan. Cada error dice la regla, el ADR y cómo arreglarlo. El porqué y cómo pedir una excepción: [ADR 0003](docs/adr/0003-reglas-del-repo.md).
 
-- **Markdown:** solo `README.md`, `HANDOFF.md`, `docs/adr/NNNN-titulo.md` y `assets/canal99/GUIA-ESTETICA.md`. Lo demás va a este HANDOFF (estado, guías, pendientes) o a un ADR (decisiones). En el PR del ADR 0003 se fusionaron y borraron `PLAN-MAESTRIAS.md` (→ §6, «Maestrías, logros y ediciones»), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (→ §4.1, «Integrar arte»).
+- **Markdown:** solo `README.md`, `HANDOFF.md`, `docs/adr/NNNN-titulo.md` y las guías estéticas `docs/estetica/*.md` (una por campaña; `assets/canal99/GUIA-ESTETICA.md` pasó a `docs/estetica/canal99.md` en la enmienda del 26-dic al ADR 0003). Lo demás va a este HANDOFF (estado, guías, pendientes) o a un ADR (decisiones). **Excepciones temporales:** un `.md` que solo hace falta mientras dura algo va en `markdown.temporary` con `path`, `motivo` y `retirar_cuando` obligatorios; el checker las imprime como recordatorio en cada corrida, falla si falta el motivo o la condición, o si el archivo ya no existe, y `--update-baseline` retira las de archivos borrados. Hoy hay una: `docs/preproduccion/club-integracion.md`, hasta que el Club del Último Tazo esté implementado. En el PR del ADR 0003 se fusionaron y borraron `PLAN-MAESTRIAS.md` (→ §6, «Maestrías, logros y ediciones»), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (→ §4.1, «Integrar arte»).
 - **Raíz:** `root.allowed` (lo que debe vivir ahí), `root.dirs` (carpetas de primer nivel: `.github`, `assets`, `docs`, `icons`, `src`, `test`, `tools`) y `root.exceptions` (los 26 módulos y datos del juego que hoy están en la raíz). Un archivo nuevo en la raíz pone el CI en rojo. Un módulo del juego nuevo va en `src/`.
 - **Tamaño con ratchet:** código JS/CSS/HTML/Python ≤ 600 líneas; pruebas en `test/` ≤ 800; cualquier archivo versionado ≤ 600 KB (614 400 bytes, texto contado con LF). Los que hoy no cumplen están en `size.baseline` con su tamaño actual: si crecen, CI rojo; si bajan, también, hasta fijar la marca nueva con `npm run check:repo -- --update-baseline` (reescribe el JSON, solo baja: quita lo que ya cumple o ya no existe y lo que salió de la raíz). Nada sube sin editar el JSON a mano en el PR. Al mover un archivo de la línea base (p. ej. a `src/`), se renombra su clave a mano con el mismo valor.
 - **Bundle:** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 14 MiB (14 680 064 bytes; hoy 11 602 536, ~11.1 MiB; es la primera descarga). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
@@ -710,7 +716,7 @@ Cuando se autorice una implementación:
 - Mantener las decisiones artísticas aprobadas.
 - Actualizar este HANDOFF en cada fase: estado, decisiones y pendientes.
 - Correr `npm run check:repo` antes de empujar. Si el PR adelgaza un archivo de la línea base, `npm run check:repo -- --update-baseline` y subir `tools/repo-rules.json` en el mismo PR.
-- No crear `.md` nuevos: el estado va aquí; una decisión de arquitectura o una regla del repo, en un ADR (`docs/adr/`, ver ADR 0004). Una regla verificable se agrega a `tools/repo-rules.json`/`tools/check-repo.js` en el mismo PR que su ADR.
+- No crear `.md` nuevos: el estado va aquí; una decisión de arquitectura o una regla del repo, en un ADR (`docs/adr/`, ver ADR 0004); una guía estética, en `docs/estetica/`. Un `.md` temporal solo con entrada en `markdown.temporary` (motivo y condición de retiro) y se borra al cumplirse. Una regla verificable se agrega a `tools/repo-rules.json`/`tools/check-repo.js` en el mismo PR que su ADR.
 - Módulos nuevos del juego en `src/`, no en la raíz. Ningún archivo de código pasa de 600 líneas (ADR 0003).
 
 ## 10. Brief de la primera auditoría (histórico)

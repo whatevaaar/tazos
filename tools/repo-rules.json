@@ -8,11 +8,18 @@
     "adr": "0003",
     "allowed": [
       "README.md",
-      "HANDOFF.md",
-      "assets/canal99/GUIA-ESTETICA.md"
+      "HANDOFF.md"
     ],
     "patterns": [
-      "^docs/adr/\\d{4}-[a-z0-9-]+\\.md$"
+      "^docs/adr/\\d{4}-[a-z0-9-]+\\.md$",
+      "^docs/estetica/[a-z0-9-]+\\.md$"
+    ],
+    "temporary": [
+      {
+        "path": "docs/preproduccion/club-integracion.md",
+        "motivo": "Guía de arte e integración del Club del Último Tazo mientras se prepara la campaña.",
+        "retirar_cuando": "el Club del Último Tazo esté implementado en main (su contenido vigente pasa al HANDOFF o a un ADR)."
+      }
     ]
   },
   "root": {
