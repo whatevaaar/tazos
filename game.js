@@ -22,7 +22,7 @@ import {
   bonusPack,
 } from "./src/mastery.js";
 import editionSheet from "./editions.webp";
-import { imagen, arranque, con } from "./src/activos.js";
+import { imagen, arranque, con, url as artUrl } from "./src/activos.js";
 import {
   impact,
   cue,
@@ -43,7 +43,6 @@ import {
   contactCue,
   captureCue,
   lensState,
-  resultCue,
   girlCue,
 } from "./src/fx/haptic-patterns.js";
 import { follow, turn, rotateFace, CY } from "./src/match/camera.js";
@@ -89,6 +88,7 @@ import {
 } from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
+import * as screens from "./src/ui/screens.js";
 import * as hud from "./src/hud.js";
 // Art keys (M3): render-only. Storage, family and reverse keep the original
 // character.
@@ -96,6 +96,7 @@ import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
 const { canal99: tv, commercial, spots, tema } = registro;
 const { rivals, line, restack, modes: modos } = registro;
+const tvView = modos.canal99.view;
 const specialArt = imagen(editionSheet);
 const images = new Map();
 function artwork(key) {
@@ -2093,6 +2094,20 @@ function screen(title, body, actions) {
   }
   actionsRoot.append(...actions.map((a) => ui.action(a)));
 }
+// M10: a page of src/ui/screens.js, its actions bound to `on`.
+function paint(page, on) {
+  screen(page.title, page.body, screens.bind(page.actions, on));
+  if (page.tone) panel.classList.add(page.tone);
+  screens.wire(panel, page, on);
+}
+// What those pages paint with the art.
+const kit = {
+  url: (d) => url(d),
+  token: (d, note) => token(d, note),
+  lenti: (id, cls) => lenti(id, cls),
+  icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
+  art: artUrl,
+};
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
 let { state, store, warning } = loadSave(() => localStorage);
@@ -3631,7 +3646,7 @@ function onAir({ who, n, ids, next, offers }) {
     );
     save();
     // Settled before its last shot: say so while the pieces come to rest.
-    if (m.canal.early != null) $("p").textContent = closing(m).line;
+    if (m.canal.early != null) $("p").textContent = tvView.closing(m).line;
     airTimer = setTimeout(() => {
       airing = false;
       aired(m, outcome, false, silent);
@@ -3644,7 +3659,7 @@ function onAir({ who, n, ids, next, offers }) {
   eng.refill(false);
   save();
   // Tito: a manga nobody could turn around closes before its last shot.
-  if (m.canal.early != null) $("p").textContent = closing(m).line;
+  if (m.canal.early != null) $("p").textContent = tvView.closing(m).line;
   // Tito: every manga that closes says so, big, before the next one.
   const t = m.canal.tito;
   if (t && t.manga !== was.manga) {
@@ -4063,30 +4078,7 @@ const lentis = () =>
   panel
     .querySelectorAll(".lenti")
     .forEach((l) => (l.onclick = () => l.classList.toggle("flip")));
-function schedule(t) {
-  const eps = t.eps,
-    at = t ? t.at : -1;
-  return (
-    '<ol class="guia">' +
-    eps
-      .map((ep, i) => {
-        const s = tv.shows[ep];
-        return (
-          '<li class="' +
-          (i < at ? "done" : i === at ? "now" : "") +
-          '"><b>' +
-          s.hour +
-          "</b><span>" +
-          s.name +
-          "</span>" +
-          (i === at ? "<em>AHORA</em>" : "") +
-          "</li>"
-        );
-      })
-      .join("") +
-    "</ol>"
-  );
-}
+const schedule = (t) => screens.guide(tvView.guide(t));
 function canal() {
   const c = tv.canalOf(state);
   // A prize decided but never opened is still waiting in its bag.
@@ -4306,165 +4298,20 @@ function onAirStart() {
   say("start");
   feel(girlCue(-1, tv.girl(match)));
 }
-// A match settled before its last shot: who it went to, in words.
-function closing(m) {
-  const c = m.canal,
-    mine = c.early === 0,
-    // Teams win and lose as a team: never Itzel or Mugre alone.
-    host = tv.team(c.ep),
-    many = !!tv.shows[c.ep].team;
-  if (c.tito) {
-    const [a, b] = c.tito.mangas;
-    return c.winner == null
-      ? {
-          title: "",
-          line: mine
-            ? "¡Manga para ti! A Tito ya no le alcanzan"
-            : "Manga para Tito: ya no te alcanzan",
-        }
-      : {
-          title: mine ? "¡Ya es tuyo!" : "¡Ya no te alcanzan!",
-          line:
-            (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
-            "Mangas " +
-            a +
-            "–" +
-            b,
-        };
-  }
-  // Fase 67: said by its cause. Out of shots is not «the tazos are not
-  // enough» (it said so after Mugre y Pelusa threw their sixth turn).
-  const dry = tv.throws(m, mine ? 1 : 0) <= 0;
-  return mine
-    ? {
-        title: "¡Ya es tuyo!",
-        line:
-          "¡Ya es tuyo! A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry ? " quedan tiros" : " alcanzan los tazos"),
-        note:
-          "A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry
-            ? " quedaban tiros para alcanzarte."
-            : " alcanzaban los tazos de la mesa."),
-      }
-    : {
-        title: dry ? "¡Se acabaron tus tiros!" : "¡Ya no te alcanzan!",
-        line:
-          (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
-          host +
-          (many ? " ya ganaron" : " ya ganó"),
-        note: dry
-          ? "Ya no te quedaban tiros para alcanzar."
-          : "Ya no te alcanzaban los tazos de la mesa.",
-      };
-}
-// The end of a show, already settled in the save.
+// The end of a show, already settled in the save (M10: the view is
+// Canal 99's, src/modes/canal99/view.js; the screen is shared).
 function aired(m, outcome, quit = false, silent = false) {
-  const c = m.canal,
-    // The other side by its team name: Las Chicas, Mugre y Pelusa.
-    host = tv.team(c.ep),
-    won = outcome === "next" || outcome === "prize",
-    // The score as it stood; a tiebreak is told apart, never added in.
-    {
-      score: [a, b],
-      tb,
-      mangas,
-    } = tv.tally(m),
-    early = !quit && c.early != null && c.winner != null,
-    said = (mangas ? "Mangas · " : "") + "Tú " + a + " · " + host + " " + b,
-    score =
-      '<div class="marcador" role="img" aria-label="' +
-      said +
-      (tb ? " · desempate " + tb[0] + "–" + tb[1] : "") +
-      '"><span>Tú<b>' +
-      a +
-      "</b></span><i>–</i><span>" +
-      host +
-      "<b>" +
-      b +
-      "</b></span>" +
-      (mangas
-        ? "<em>Mangas</em>"
-        : tb
-          ? "<em>Desempate " + tb[0] + "–" + tb[1] + "</em>"
-          : "") +
-      "</div>" +
-      (early && !mangas ? "<small>" + closing(m).note + "</small>" : ""),
-    quote =
-      '<small class="quote">' +
-      host +
-      ": “" +
-      tv.say(m, won ? "lose" : "win") +
-      "”</small>" +
-      // Fase 64: an unused sponsor is never lost without a word.
-      (m.back && state.canal.tour
-        ? '<small class="kept">' +
-          sponsorArt(m.back) +
-          tv.ads[m.back].name +
-          " no se llegó a usar: lo conservas.</small>"
-        : "") +
-      // Fase 67: the slot does not outlive its schedule (fase 68: said
-      // short).
-      (m.lost
-        ? '<small class="kept">' +
-          sponsorArt(m.lost) +
-          tv.ads[m.lost].name +
-          " se quedó sin usar.</small>"
-        : "");
-  // Beating Tito wins the whole schedule: that is said first, with the
-  // guide all ticked, and only then comes the bag (fase 63).
-  if (outcome === "prize") {
-    const eps = tv.canalOf(state).prize?.eps;
-    screen(
-      "¡Ganaste el sábado!",
-      score +
-        quote +
-        (eps ? schedule({ eps, at: eps.length }) : "") +
-        "<small>Tu premio: el lenticular de uno de ellos.</small>",
-      [["Abrir tu premio", prize, "gold"]],
-    );
-    // Fase 69: beating Tito is the end of the show: lights and an ovation.
-    panel.classList.add("envivo");
-    if (!silent) {
-      feel("victory");
-      applause(1, 2600);
-    }
-    return;
-  }
-  if (outcome === "next") {
-    screen(
-      early ? closing(m).title : "¡Ganaste!",
-      score + quote + schedule(state.canal.tour),
-      [
-        ["Siguiente programa", nextUp, "gold"],
-        ["Salir · tu programación se guarda", home, "small"],
-      ],
-    );
-    if (!silent) feel("victory");
-    return;
-  }
-  if (outcome === "rematch") {
-    screen(
-      quit ? "Te rendiste" : early ? closing(m).title : "Perdiste",
-      // Fase 68: the Revancha button is the offer; no line explains it.
-      score + quote,
-      [
-        ["Revancha", bumper, "gold"],
-        ["Salir · tu programación se guarda", home, "small"],
-      ],
-    );
-    if (!silent) feel("defeat");
-    return;
-  }
-  screen("Se cortó la señal", lenti(null, "off") + score + quote, [
-    ["Sintonizar otra vez", tvGuide, "gold"],
-    ["Menú principal", home],
-  ]);
-  if (!silent) feel("defeat");
+  const v = tvView.matchEnd(m, outcome, { slot: tv.canalOf(state), quit });
+  paint(screens.matchEndScreen(v, kit), {
+    next: nextUp,
+    prize,
+    rematch: bumper,
+    guide: tvGuide,
+    home,
+  });
+  if (silent) return;
+  feel(v.cue);
+  if (v.cheer) applause(1, 2600);
 }
 // The prize bag: the tazo was decided when Tito lost; opening only shows it.
 function prize() {
@@ -4475,62 +4322,37 @@ function prize() {
     save();
     return home();
   }
-  screen(
-    "¡Tu premio!",
-    '<small class="quote">Tito: “¡Recoge tu premio en las bolsas participantes!”</small>' +
-      '<div class="bolsa"><div class="strip"><span class="rip"></span></div>' +
-      "<div class=body><b>CANAL 99</b><small>TeleTazos · 1 pieza lenticular</small></div></div>" +
-      "<small class=hint>Desliza el dedo sobre la tira para abrirla</small>",
-    [["Saltar", () => unwrap(d), "small"]],
-  );
-  const strip = $(".bolsa .strip"),
-    rip = $(".bolsa .rip");
-  let from = null;
-  strip.onpointerdown = (e) => {
-    strip.setPointerCapture(e.pointerId);
-    from = e.clientX;
-  };
-  strip.onpointermove = (e) => {
-    if (from == null) return;
-    const k = Math.min(1, Math.abs(e.clientX - from) / strip.clientWidth);
-    rip.style.width = k * 100 + "%";
-    if (k < 0.6) return;
-    from = null;
-    $(".bolsa").classList.add("open");
+  const open = () => unwrap(d);
+  paint(screens.rewardReveal(tvView.prizeBag(), kit), { open });
+  screens.tear($(".bolsa"), open, () => {
     sound(2, 0.5, 1.3);
     feel("tear");
-    setTimeout(() => unwrap(d), 450);
-  };
-  strip.onlostpointercapture = () => {
-    if (from != null) rip.style.width = "0";
-    from = null;
-  };
-  // Keyboard: Enter on the strip opens it.
-  strip.tabIndex = 0;
-  strip.onkeydown = (e) => e.key === "Enter" && unwrap(d);
+  });
 }
 function unwrap(d) {
   const c = tv.canalOf(state),
-    firstOpen = !c.prize.opened;
+    fresh = !c.prize.opened;
   c.prize.opened = true;
   save();
-  const first = state.bag.filter((o) => o.id === d.id).length === 1;
-  screen(
-    names[d.id],
-    lenti(d.id, "spin big") +
-      "<small>" +
-      (first ? "¡Nuevo en tu álbum! · " : "") +
-      "Lenticular · solo sale en Canal 99</small>",
-    tv.canalOf(state).memento?.shown === false
-      ? [["Seguir", farewell, "gold"]]
-      : [
-          ["Ver en el álbum", () => inspect(d), "gold"],
-          ["Sintonizar otra programación", tvGuide],
-          ["Menú principal", home, "small"],
-        ],
+  unveil(
+    tvView.prizeOpen(d, {
+      first: state.bag.filter((o) => o.id === d.id).length === 1,
+      fresh,
+      farewell: c.memento?.shown === false,
+    }),
+    d,
   );
+}
+// A prize, open (src/ui/screens.js, rewardReveal).
+function unveil(v, d) {
+  paint(screens.rewardReveal(v, kit), {
+    farewell,
+    album: () => inspect(d),
+    guide: tvGuide,
+    home,
+  });
   lentis();
-  if (firstOpen) feel("reward");
+  if (v.cue) feel(v.cue);
 }
 // The farewell, once you have discovered all eight: the whole cast says
 // goodbye, the tube shuts down to a white dot, and the Elenco is yours.
@@ -4567,139 +4389,26 @@ function tubeOff() {
 function keepsake() {
   const c = tv.canalOf(state),
     d = state.bag.find((o) => o.uid === c.memento?.uid);
-  const firstOpen = c.memento && !c.memento.shown;
+  const fresh = c.memento && !c.memento.shown;
   if (c.memento) c.memento.shown = true;
   save();
   if (!d) return home();
-  screen(
-    names[d.id],
-    lenti(d.id, "spin big") +
-      "<small>¡Nuevo en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga</small>",
-    [
-      ["Ver en el álbum", () => inspect(d), "gold"],
-      ["Sintonizar otra programación", tvGuide],
-      ["Menú principal", home, "small"],
-    ],
-  );
-  lentis();
-  if (firstOpen) feel("reward");
+  unveil(tvView.keepsake(d, { fresh }), d);
 }
-// One headline with one meaning: the collection in de a devis, the count in de a mentís.
+// The end of a street match (M10: the street's view,
+// src/modes/calle/view.js; the screen is shared).
 function results(m, r, owned, silent = false) {
-  const [a, b] = m.won.map((w) => w.length),
-    net = r.gained.length - r.lost.length,
-    group = (label, list, cls, note = () => "") =>
-      list.length
-        ? '<div class="haul ' +
-          cls +
-          '"><small>' +
-          label +
-          "</small><div>" +
-          list.map((d) => token(d, note(d))).join("") +
-          "</div></div>"
-        : "";
-  // The tazo worth looking at, as big as the vitrina: a new one first.
-  const star = m.real
-      ? (r.gained.find((d) => !owned.has(d.id)) ?? r.gained[0])
-      : a > b
-        ? m.won[0][0]
-        : m.duo && b > a
-          ? m.won[1][0]
-          : null,
-    hero = star
-      ? '<div class="hero-win"><i class="front' +
-        (star.holo ? " foil" : "") +
-        (star.k === 2 ? " metal" : "") +
-        '" style="background-image:url(' +
-        url(star) +
-        ')"></i><b>' +
-        names[star.id] +
-        "</b><small>" +
-        (m.real
-          ? (owned.has(star.id) ? "" : "¡Nuevo! · ") +
-            finishName(star) +
-            " · ahora es tuyo"
-          : m.duo
-            ? "Reta · nadie se lleva nada"
-            : "De a mentís · no cambia de dueño") +
-        "</small></div>"
-      : "";
-  const body = m.real
-    ? "<small>" +
-      (net > 0 ? "+" : "") +
-      net +
-      " en tu colección</small>" +
-      group("Te llevas", r.gained, "won", (d) =>
-        owned.has(d.id) ? "" : "¡Nuevo!",
-      ) +
-      group("Se llevó " + foe().name, r.lost, "lost") +
-      group("Recuperaste", r.recovered, "") +
-      group("Regresan a salvo", r.safe, "")
-    : "<small>" +
-      (star ? "" : (m.duo ? "Reta" : "De a mentís") + " · ") +
-      named(0) +
-      " " +
-      a +
-      " · " +
-      named(1) +
-      " " +
-      b +
-      "</small>" +
-      group(m.duo ? "Volteó " + named(0) : "Volteaste", m.won[0], "won") +
-      group("Volteó " + named(1), m.won[1], m.duo ? "won" : "lost");
-  const lead = m.real ? -net : b - a,
-    quote =
-      '<small class="quote">' +
-      foe().name +
-      ": “" +
-      line(m.rival ?? "lola", lead > 0 ? "win" : "lose", Math.random, m.real) +
-      "”</small>";
-  const gone =
-    m.stranded &&
-    '<small class="quote">Nadie volteó a ' +
-      m.stranded +
-      ": regresó a su dueño</small>";
-  screen(
-    m.quit
-      ? "Abandonaste"
-      : m.real
-        ? net > 0
-          ? "Ganaste"
-          : net < 0
-            ? "Perdiste"
-            : "Tablas"
-        : a === b
-          ? "Empate"
-          : a > b
-            ? m.duo
-              ? "Ganó " + named(0)
-              : "Ganaste"
-            : "Ganó " + named(1),
-    hero +
-      (m.record
-        ? "<small>¡Récord! " + m.skill.best + " de un tiro</small>"
-        : "") +
-      (m.unlocks?.length
-        ? "<small>" +
-          medal +
-          m.unlocks.at(-1) +
-          (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : "") +
-          "</small>"
-        : "") +
-      body +
-      (gone || "") +
-      (lead && !m.duo ? quote : ""),
-    [
-      [
-        m.real ? "Revancha" : "Otra",
-        () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
-        "gold",
-      ],
-      ["Menú principal", home],
-    ],
-  );
+  const v = modos.calle.view.matchEnd(m, r, owned, {
+    who: [named(0), named(1)],
+    foe: foe().name,
+    finishName,
+  });
+  paint(screens.matchEndScreen(v, kit), {
+    again: () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
+    home,
+  });
   piles();
-  if (!silent) feel(m.quit ? "defeat" : resultCue(lead, m.duo));
+  if (!silent) feel(v.cue);
 }
 function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.

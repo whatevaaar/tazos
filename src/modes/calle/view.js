@@ -1,0 +1,119 @@
+// Las vistas de la calle (ADR 0005, §3.8): datos puros para las pantallas de
+// src/ui/screens.js. Sin DOM ni state: se prueban en Node.
+import { names } from "../../collection.js";
+import { resultCue } from "../../fx/haptic-patterns.js";
+import { line } from "./rivals.js";
+
+// El fin de una partida de calle (antes results() en game.js). Un titular con
+// un solo sentido: la colección de a devis, la cuenta de a mentís.
+//
+// m       la partida (won, real, duo, quit, rival, stranded, record, skill,
+//         unlocks)
+// r       lo que liquidó collection.finish: gained, lost, recovered, safe
+// owned   los ids que tenías antes de liquidar (lo nuevo se señala)
+// ctx     who: los dos nombres ([«Tú», rival] o los de la reta), foe: el
+//         nombre del rival, finishName(d), rand (la frase del rival)
+//
+// Acciones: "again" (revancha u otra) y "home".
+export function matchEnd(m, r, owned, ctx) {
+  const { who, foe, finishName, rand = Math.random } = ctx,
+    [a, b] = m.won.map((w) => w.length),
+    net = r.gained.length - r.lost.length,
+    items = (list, note = () => "") =>
+      list.map((d) => ({ tazo: d, note: note(d) }));
+  // El tazo que vale la pena ver: primero uno nuevo.
+  const star = m.real
+    ? (r.gained.find((d) => !owned.has(d.id)) ?? r.gained[0])
+    : a > b
+      ? m.won[0][0]
+      : m.duo && b > a
+        ? m.won[1][0]
+        : null;
+  const lead = m.real ? -net : b - a,
+    // Se pide siempre, se diga o no (la frase gasta su azar igual que antes).
+    said = line(m.rival ?? "lola", lead > 0 ? "win" : "lose", rand, m.real);
+  return {
+    title: m.quit
+      ? "Abandonaste"
+      : m.real
+        ? net > 0
+          ? "Ganaste"
+          : net < 0
+            ? "Perdiste"
+            : "Tablas"
+        : a === b
+          ? "Empate"
+          : a > b
+            ? m.duo
+              ? "Ganó " + who[0]
+              : "Ganaste"
+            : "Ganó " + who[1],
+    star: star && {
+      tazo: star,
+      name: names[star.id],
+      note: m.real
+        ? (owned.has(star.id) ? "" : "¡Nuevo! · ") +
+          finishName(star) +
+          " · ahora es tuyo"
+        : m.duo
+          ? "Reta · nadie se lleva nada"
+          : "De a mentís · no cambia de dueño",
+    },
+    badges: [
+      m.record && { text: "¡Récord! " + m.skill.best + " de un tiro" },
+      m.unlocks?.length && {
+        icon: { medal: true },
+        text:
+          m.unlocks.at(-1) +
+          (m.unlocks.length > 1 ? " · +" + (m.unlocks.length - 1) : ""),
+      },
+    ],
+    note: {
+      text: m.real
+        ? (net > 0 ? "+" : "") + net + " en tu colección"
+        : (star ? "" : (m.duo ? "Reta" : "De a mentís") + " · ") +
+          who[0] +
+          " " +
+          a +
+          " · " +
+          who[1] +
+          " " +
+          b,
+    },
+    haul: m.real
+      ? [
+          {
+            label: "Te llevas",
+            items: items(r.gained, (d) => (owned.has(d.id) ? "" : "¡Nuevo!")),
+            tone: "won",
+          },
+          { label: "Se llevó " + foe, items: items(r.lost), tone: "lost" },
+          { label: "Recuperaste", items: items(r.recovered), tone: "" },
+          { label: "Regresan a salvo", items: items(r.safe), tone: "" },
+        ]
+      : [
+          {
+            label: m.duo ? "Volteó " + who[0] : "Volteaste",
+            items: items(m.won[0]),
+            tone: "won",
+          },
+          {
+            label: "Volteó " + who[1],
+            items: items(m.won[1]),
+            tone: m.duo ? "won" : "lost",
+          },
+        ],
+    lines: [
+      m.stranded && {
+        cls: "quote",
+        text: "Nadie volteó a " + m.stranded + ": regresó a su dueño",
+      },
+      lead && !m.duo && { cls: "quote", text: foe + ": “" + said + "”" },
+    ],
+    actions: [
+      [m.real ? "Revancha" : "Otra", "again", "gold"],
+      ["Menú principal", "home"],
+    ],
+    cue: m.quit ? "defeat" : resultCue(lead, m.duo),
+  };
+}
