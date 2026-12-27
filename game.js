@@ -95,7 +95,7 @@ import * as hud from "./src/hud.js";
 import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
 const { canal99: tv, commercial, spots, tema, rules99 } = registro;
-const { rivals, line, restack } = registro;
+const { rivals, line, restack, modes: modos } = registro;
 const specialArt = imagen(editionSheet);
 const images = new Map();
 function artwork(key) {
@@ -3461,7 +3461,7 @@ function settle() {
       r = finish(state),
       m = match,
       silent = quiet;
-    settleProgress(state, m, r.gained.length - r.lost.length);
+    settleProgress(state, m, modos.calle, r.gained.length - r.lost.length);
     save();
     setTimeout(
       () => results(m, r, owned, silent),
@@ -3633,7 +3633,6 @@ function onAir({ who, n, ids, next, offers }) {
           ? "next"
           : (tv.award(state, Date.now()), "prize"),
     );
-    settleProgress(state, m, outcome);
     save();
     // Settled before its last shot: say so while the pieces come to rest.
     if (m.canal.early != null) $("p").textContent = closing(m).line;
@@ -3680,7 +3679,7 @@ function onAir({ who, n, ids, next, offers }) {
     if (t && t.manga !== was.manga) announce(m);
   }, wait);
 }
-// The show is over (`end` settles it in the save and returns the outcome).
+// The show is over (`end` settles it in the save; the bus hears the outcome).
 // A sponsor on the air that never went off goes back to the slot (fase 64:
 // m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
 // so when the schedule ends too (prize or cut signal) what is still in it is
@@ -3690,6 +3689,7 @@ function signOff(m, end) {
   const held = state.canal.tour?.ad ?? null,
     outcome = end();
   m.lost = state.canal.tour ? null : held;
+  settleProgress(state, m, modos.canal99, outcome);
   return outcome;
 }
 // Profesor Desastre: the copy appeared in free room inside the circle, or
@@ -4736,7 +4736,7 @@ const streetPause = () => ({
         const m = match,
           owned = new Set(state.bag.map((d) => d.id)),
           r = finish(state, true);
-        settleProgress(state, m, "quit");
+        settleProgress(state, m, modos.calle, "quit");
         save();
         if (!m.real) return home();
         m.quit = true;

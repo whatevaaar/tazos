@@ -68,7 +68,7 @@ const done = (name) => console.log(`✔ ${name} (${Date.now() - t0} ms)`);
 try {
   // ── 1. Arranque con cada fixture ────────────────────────────────────────
   // Todos arrancan sin errores (F4). migrada: la colección del guardado
-  // carga, sube a v3 y se escribe al arrancar, con el original respaldado.
+  // carga, sube a v4 y se escribe al arrancar, con el original respaldado.
   // reparada / corrupto: arranca con aviso y el original respaldado.
   // futura: arranca con aviso, en memoria, sin escribir nunca el guardado.
   const EXPECT = {
@@ -80,6 +80,7 @@ try {
     "v2-fase12-tres-rivales.json": "migrada",
     "v2-fase7-un-rival.json": "migrada",
     "v2-tito-sin-plan.json": "migrada",
+    "v3-m5-maestrias.json": "migrada",
     "sin-bag.json": "reparada",
     "corrupto.txt": "corrupto",
     "version-futura.json": "futura",
@@ -115,7 +116,7 @@ try {
     } else if (expect === "migrada") {
       const before = JSON.parse(save),
         after = JSON.parse(await stored(page));
-      assert.equal(after.version, 3, name);
+      assert.equal(after.version, 4, name);
       assert.deepEqual(after.bag, before.bag, name + ": la colección sigue");
       if (before.canal)
         assert.deepEqual(after.canal.found, before.canal.found, name);
@@ -126,11 +127,11 @@ try {
         await page.waitForSelector("footer[hidden]", { state: "attached" });
     } else {
       await page.getByText(WARNING[expect]).waitFor();
-      assert.equal(JSON.parse(await stored(page)).version, 3, name);
+      assert.equal(JSON.parse(await stored(page)).version, 4, name);
     }
     await context.close();
   }
-  done("arranque con los 11 fixtures de guardado");
+  done("arranque con los 12 fixtures de guardado");
 
   // ── 2. Recargar a mitad de tiro ─────────────────────────────────────────
   // Pancho, tu turno, la pila completa. El tiro está fijado: la hora de los

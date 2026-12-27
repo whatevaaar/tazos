@@ -9,6 +9,12 @@
 // assets.usa     los paquetes que esta pantalla necesita antes de abrir:
 //                la puerta (src/activos.js) los espera con avance.
 // assets.espera  el texto de la puerta.
+//
+// progress       (M6) los eventos que la partida avisa al terminar
+//                (`ended`) y cómo los anotan sus logros (`logros`); los
+//                leen src/mastery.js y src/progress/bus.js.
+import * as progress from "./progress.js";
+
 export default {
   id: "calle",
   assets: {
@@ -20,4 +26,5 @@ export default {
     usa: ["calle"],
     espera: "Juntando los tazos…",
   },
+  progress,
 };

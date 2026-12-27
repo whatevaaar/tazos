@@ -1,3 +1,5 @@
+import { grant } from "./progress/bus.js";
+
 export const names = [
   "Yeti",
   "Chupacabra",
@@ -102,9 +104,10 @@ export const materials = ["Plástico", "Jumbo", "Metálico"];
 export const DAY = 86400000;
 const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
-// A new account, already in the shape save.js writes (VERSION there).
+// A new account at save.js's VERSION. Its progress (stats, designs, inbox,
+// granted) is filled in by save.js, from the starting collection.
 export const fresh = (rand = Math.random) => ({
-  version: 3,
+  version: 4,
   timer: 1,
   next: 9,
   launcher: 1,
@@ -172,13 +175,13 @@ export function pack(s, now, instant = false) {
   packClock(s, now);
   if (!instant && packWait(s, now) > 0) return [];
   s.last = now;
-  const cards = Array.from({ length: 3 }, () => ({
-    ...roll(),
-    uid: s.next++,
-    got: { how: "sobre", at: now },
-  }));
-  s.bag.push(...cards);
-  return cards;
+  return grant(
+    s,
+    Array.from({ length: 3 }, () => ({
+      ...roll(),
+      got: { how: "sobre", at: now },
+    })),
+  );
 }
 const same = (a, b) => a.k === b.k && !!a.holo === !!b.holo;
 // The rival always holds at least three of every category she may have to match.
@@ -234,17 +237,18 @@ export function finish(s, quit = false, now = Date.now()) {
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
   r.bag = r.bag.filter((d) => !result.gained.some((g) => g.rid === d.rid));
   const strip = ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) });
-  result.gained = result.gained.map((d) => ({
-    ...strip(d),
-    uid: s.next++,
-    got: {
-      how: "reta",
-      who: m.rival ?? "lola",
-      at: now,
-      ...(d.from === "you" ? { back: true } : {}),
-    },
-  }));
-  s.bag.push(...result.gained);
+  result.gained = grant(
+    s,
+    result.gained.map((d) => ({
+      ...strip(d),
+      got: {
+        how: "reta",
+        who: m.rival ?? "lola",
+        at: now,
+        ...(d.from === "you" ? { back: true } : {}),
+      },
+    })),
+  );
   r.bag.push(
     ...result.lost.map((d) => ({
       ...strip(d),
