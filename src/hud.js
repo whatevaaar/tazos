@@ -12,7 +12,7 @@
 // }
 // `short` es el nombre en pantallas bajas, donde la etiqueta no cabe: lleva
 // el poder como ícono junto al nombre («ITZEL 0 ⬇75 %»).
-import * as tv from "./modes/canal99/canal.js";
+import { canal99 as tv } from "./modes/index.js";
 import "./hud-css.js";
 
 // Arte fijo y chico del HUD. Nombres y cuentas van como texto.

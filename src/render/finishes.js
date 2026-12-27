@@ -1,4 +1,4 @@
-import { lens } from "../modes/canal99/canal.js";
+import { canal99 } from "../modes/index.js";
 import { exclusive } from "../collection.js";
 import { parseArtKey } from "../artkeys.js";
 
@@ -21,7 +21,7 @@ export function updateLens(list, now = performance.now()) {
     const { b, i } = item,
       { id, edition } = parseArtKey(i);
     if (edition != null || !exclusive(id)) continue;
-    const target = lens(b.rotation()),
+    const target = canal99.lens(b.rotation()),
       prev = states.get(b);
     const dt = prev ? Math.min((now - prev.time) / 1000, 0.05) : 0;
     let value =

@@ -34,7 +34,7 @@ import {
   hiss,
   sting,
 } from "./src/fx/effects.js";
-import { commercial, spots, tema } from "./src/modes/canal99/cortinillas.js";
+import * as registro from "./src/modes/index.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
 import {
@@ -75,8 +75,6 @@ import {
   regroup,
   stranded,
 } from "./src/match/rules.js";
-import { rivals, line, restack } from "./src/modes/calle/rivals.js";
-import * as tv from "./src/modes/canal99/canal.js";
 import {
   pack,
   packClock,
@@ -105,6 +103,8 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
+const { canal99: tv, commercial, spots, tema } = registro;
+const { rivals, line, restack } = registro;
 const specialArt = imagen(editionSheet);
 const images = new Map();
 function artwork(key) {
