@@ -20,6 +20,8 @@
 //   feel(cue, o)  háptico (ADR 0002)
 //   home()        el inicio
 //   back()        la lista de modos («A jugar»)
+//   escena        (C4) el escenario (src/present/stage.js): viste la ficha
+//                 de la prueba con el tema del examinador y hace su corte
 // }
 //
 // Guardado (riesgos de C1 y M10):
@@ -33,8 +35,11 @@
 //   seguir después la deja guardada con `live` en false.
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
-import { HOUSE } from "./config.js";
+import { look } from "../../present/stage.js";
+import { HOUSE, ORDER } from "./config.js";
 import { ID, of } from "./match.js";
+import { encounters } from "./encounters.js";
+import { themes } from "./themes.js";
 import * as run from "./run.js";
 import * as view from "./view.js";
 
@@ -53,15 +58,21 @@ export function shell(host) {
     host.paint(page, on);
   };
 
-  // El papel de las hojas (sus WebP llegan con el paquete del Club, así que
-  // se ponen al entrar, ya pasada la puerta).
+  // El papel de las hojas, y los bordes de los examinadores para su motivo
+  // (temas/): sus WebP llegan con el paquete del Club, así que se ponen al
+  // entrar, ya pasada la puerta.
   function paper() {
-    const root = host.panel.ownerDocument.documentElement;
-    for (const [k, key] of Object.entries(view.papel)) {
-      const u = host.kit.art(key);
-      if (u) root.style.setProperty("--club-" + k, "url(" + u + ")");
-    }
+    const root = host.panel.ownerDocument.documentElement,
+      set = (k, key) => {
+        const u = key && host.kit.art(key);
+        if (u) root.style.setProperty("--club-" + k, "url(" + u + ")");
+      };
+    for (const [k, key] of Object.entries(view.papel)) set(k, key);
+    for (const [id, t] of Object.entries(themes)) set("borde-" + id, t.border);
   }
+  // El tema del examinador de la prueba en curso (o null).
+  const theme = (r) =>
+    r ? look(themes, encounters[ORDER[r.at]]?.theme) : null;
 
   // ── El expediente ──────────────────────────────────────────────────────
   function hub(tab = null) {
@@ -112,6 +123,10 @@ export function shell(host) {
       enter,
       hub: () => hub(),
     });
+    // C4: la ficha vestida con el tema del examinador (stage.intro la
+    // vuelve cortinilla; sigue siendo papel del expediente).
+    if (host.escena?.intro(host.panel, theme(r)))
+      host.panel.classList.add(view.TONE);
   }
   // A la mesa: la prueba nueva (o la que estaba a medias). Se guarda en
   // turnReady, con la mesa lista.
@@ -120,6 +135,13 @@ export function shell(host) {
     if (!m) return hub();
     slot().run.live = true;
     host.table(m);
+    // El corte del examinador a su mesa: no recibe toques y se va solo.
+    const doc = host.panel.ownerDocument;
+    host.escena?.cut(
+      doc.getElementById("corte"),
+      theme(slot().run),
+      host.panel,
+    );
     host.notice(
       "Prueba " + (slot().run.at + 1) + " de " + view.TOTAL + " · abres tú",
     );

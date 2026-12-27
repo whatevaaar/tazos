@@ -12,9 +12,10 @@
 // trial       una prueba nueva como partida (match.js)
 // run         el intento: begin, match, commit, choose, quit… (run.js)
 // save        su slot en state.progress.club (save.js, §3.10)
-// themes      (C3) la sala de admisión, el tema base de las cuatro pruebas;
-//             C4 agrega uno por examinador (themes.js)
-// css         (C3) las pantallas del expediente (css.js)
+// themes      (C3) la sala de admisión, el tema base; (C4) uno por
+//             examinador: mesa, ficha, corte, motivo y firma (themes.js)
+// css         (C3) las pantallas del expediente (css.js); (C4) más el de
+//             cada examinador (temas/<id>.js)
 // view        (C3) las vistas puras: expediente, hojas, HUD (view.js)
 // shell       (C3) el expediente y la partida en vivo sobre la mesa de
 //             game.js (hub.js)
@@ -32,7 +33,8 @@ import { ID, rules, of, trial } from "./match.js";
 import * as run from "./run.js";
 import { save } from "./save.js";
 import { themes } from "./themes.js";
-import { css } from "./css.js";
+import { css as papel } from "./css.js";
+import { css as coleccionista } from "./temas/coleccionista.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
 
@@ -48,7 +50,8 @@ export default {
   save,
   config,
   themes,
-  css,
+  // El papel del expediente (C3) y el de cada examinador (C4, temas/).
+  css: papel + coleccionista,
   view,
   shell,
   assets: {

@@ -2147,7 +2147,7 @@ const kit = {
 // and its trials on this table, asked at each point of a match above.
 const club = modos.club.shell({
   state: () => state,
-  ...{ save, paint, panel, kit, turnReady, say, feel, home },
+  ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
   back: modes,
