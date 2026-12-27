@@ -17,13 +17,13 @@ export const guide = (t) =>
 // Un programa que se decidió antes de su último tiro: a quién se fue, en
 // palabras.
 export function closing(m) {
-  const c = m.canal,
+  const c = m.fmt,
     mine = c.early === 0,
     // Los equipos ganan y pierden como equipo: nunca Itzel o Mugre solos.
-    host = tv.team(c.ep),
-    many = !!tv.shows[c.ep].team;
-  if (c.tito) {
-    const [a, b] = c.tito.mangas;
+    host = tv.team(m.enc),
+    many = !!tv.shows[m.enc].team;
+  if (c.series) {
+    const [a, b] = c.series.mangas;
     return c.winner == null
       ? {
           title: "",
@@ -81,9 +81,9 @@ const leave = ["Salir · tu programación se guarda", "home", "small"];
 // Acciones: "next" (siguiente programa), "prize" (abrir el premio),
 // "rematch" (la cortinilla de la revancha), "guide" (la guía) y "home".
 export function matchEnd(m, outcome, { slot, quit = false, rand }) {
-  const c = m.canal,
+  const c = m.fmt,
     // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
-    host = tv.team(c.ep),
+    host = tv.team(m.enc),
     won = outcome === "next" || outcome === "prize",
     // El marcador como quedó; un desempate se dice aparte, nunca se suma.
     {

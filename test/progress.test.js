@@ -149,14 +149,14 @@ test("rondas ganadas: calle contra la CPU, programas de Canal 99 y mangas de Tit
   assert.equal(won(), 4);
   settleProgress(
     s,
-    { canal: { tito: { mangas: [1, 2] } } },
+    { fmt: { series: { mangas: [1, 2] } } },
     modes.canal99,
     "off",
   );
   assert.equal(won(), 5);
   settleProgress(
     s,
-    { canal: { tito: { mangas: [2, 1] } }, noRetry: true },
+    { fmt: { series: { mangas: [2, 1] } }, noRetry: true },
     modes.canal99,
     "prize",
   );

@@ -347,7 +347,7 @@ function heard(type, d) {
   else if (type === "throw") {
     thrown = d;
     // The charge leaves the HUD as it goes into the throw.
-    if (match?.canal?.armed) status();
+    if (match?.mods?.charge?.armed) status();
     // Spent on this throw; Rayos X shows where it lands, exactly.
     if (d.spent === "rayos") exact(d.params);
   } else if (type === "capture" || type === "miss") scored(d);
@@ -384,7 +384,7 @@ function feedback(event, impulse, k, at) {
   }
   if (quiet) return;
   if (event === "hit") {
-    if (match?.canal?.broke != null) power = "shield";
+    if (match?.mods?.shields?.broke != null) power = "shield";
   }
   // Rapier calls this at 240 Hz. Only one incidental landing per shot,
   // never the resting contact stream; the service also arbitrates pulses.
@@ -400,7 +400,7 @@ function feedback(event, impulse, k, at) {
     lastHit = at;
     const deciding =
       match &&
-      !match.canal &&
+      !tv.isOn(match) &&
       match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
     if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
@@ -847,7 +847,7 @@ function walls() {
 }
 function circle() {
   c.save();
-  if (match?.canal && tv.walled(match)) walls();
+  if (tv.isOn(match) && tv.walled(match)) walls();
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -1016,7 +1016,7 @@ function stage(t) {
   v.addColorStop(1, "#0d1818b0");
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
-  if (match.canal?.ep === "tito") studio();
+  if (tv.boss(match)) studio();
   return true;
 }
 // Fase 69: El Show de Tito is a studio set, not a floor: a warm key light on
@@ -1161,7 +1161,7 @@ function render() {
 // Profesor Desastre (fase 65): the marked tazo carries a green pin over the
 // pile, so it reads even half covered, with the turns left before it copies.
 function marked() {
-  if (!match?.canal || match.canal.ep !== "profesor" || shot) return;
+  if (!tv.isOn(match) || tv.show(match) !== "profesor" || shot) return;
   // Fase 67: after the third copy there is nothing left to wait for.
   if (!tv.copying(match)) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
@@ -1215,7 +1215,7 @@ function unblock(l, r, t, b) {
   // Fase 68: on the air the line is a lower third with a fixed place; if
   // the pin ever reaches it, it narrows to the left of the label, or steps
   // off the air early, but never moves.
-  if (match?.canal) {
+  if (tv.isOn(match)) {
     fitSay();
     const s = el.getBoundingClientRect(),
       o = cv.getBoundingClientRect();
@@ -1249,7 +1249,7 @@ const sponsorArt = (id) =>
 function status() {
   hud.paint(
     match &&
-      (match.canal
+      (tv.isOn(match)
         ? hud.onAir(match, { airing, offering, named })
         : (club.hud(match, named) ?? hud.street(match, named))),
     $("#turno"),
@@ -1333,7 +1333,7 @@ function setLesson(step) {
 // Canal 99 is the campaign, not the classroom: once Calentar was played or
 // a show was won, it teaches nothing over the table.
 const schooled = () =>
-  !!match?.canal &&
+  tv.isOn(match) &&
   (!!state.warmed ||
     !!state.canal?.aired ||
     !!state.canal?.wins ||
@@ -1378,7 +1378,7 @@ function fade(el, ms = EPHEMERAL) {
   fading.set(
     el,
     setTimeout(() => {
-      if (match?.canal && el.textContent === text) el.textContent = "";
+      if (tv.isOn(match) && el.textContent === text) el.textContent = "";
     }, ms),
   );
 }
@@ -1654,7 +1654,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     };
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
-    $("#stack").onclick = () => (match?.canal ? powerUp() : propose());
+    $("#stack").onclick = () => (tv.isOn(match) ? powerUp() : propose());
     $("#ad").onclick = offerAd;
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
@@ -1685,7 +1685,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     const notice = $("p");
     // Fase 68: on the air every notice on the line below is ephemeral.
     new MutationObserver(() => {
-      if (match?.canal && notice.textContent) fade(notice);
+      if (tv.isOn(match) && notice.textContent) fade(notice);
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     window.onresize = () => {
@@ -1926,7 +1926,7 @@ function gauge() {
 // Rocco (fase 65): aiming at a wall, the guide shows the way back to the
 // pile and the ×2, so the bank shot can be planned instead of guessed.
 function bankHint(pt, angle, sx, sy) {
-  if (!match?.canal || !tv.walled(match) || cpuTurn()) return;
+  if (!tv.isOn(match) || !tv.walled(match) || cpuTurn()) return;
   const dz = -Math.cos(angle),
     wall = Math.sign(dz) * WALL;
   if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
@@ -2001,7 +2001,7 @@ function guide() {
   );
   c.stroke();
   // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
-  if (match?.canal && !cpuTurn() && tv.boost(match) === "rayos") {
+  if (tv.isOn(match) && !cpuTurn() && tv.boost(match) === "rayos") {
     c.strokeStyle = "#ffc400";
     c.shadowColor = "#ffe680";
     c.shadowBlur = 10;
@@ -2045,8 +2045,9 @@ function guide() {
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
 const foe = () =>
-  club.foe(match) ??
-  (match?.canal ? tv.host(match) : rivals[match?.rival ?? state.foe ?? "lola"]);
+  club.foe(match) ?? (tv.isOn(match) ? tv.host(match) : rivals[pal()]);
+// The street rival of the current match, or the one chosen for the next.
+const pal = () => match?.rival ?? state.foe ?? "lola";
 // Reta: two people, one phone. Turn 1 is a friend, not the machine.
 const cpuTurn = () => !!match?.turn && !match.duo;
 const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
@@ -2054,7 +2055,7 @@ let hush;
 function say(event) {
   if (match?.duo) return;
   const el = $("#say");
-  if (match?.canal) {
+  if (tv.isOn(match)) {
     // Fase 68: on the air the host speaks in a lower third, always in the
     // same place (left of the nav row, under the menu), with the show's
     // tazo as its portrait. The score already names the rival.
@@ -2062,7 +2063,7 @@ function say(event) {
       words = document.createElement("span");
     cara.className = "cara";
     cara.style.backgroundImage =
-      "url(" + url({ id: tv.shows[match.canal.ep].id, k: 0 }) + ")";
+      "url(" + url({ id: tv.shows[tv.show(match)].id, k: 0 }) + ")";
     words.textContent = tv.say(match, event);
     el.replaceChildren(cara, words);
   } else
@@ -2070,12 +2071,7 @@ function say(event) {
       foe().name +
       ": " +
       (club.line(match, event) ??
-        line(
-          match?.rival ?? state.foe ?? "lola",
-          event,
-          Math.random,
-          !!match?.real,
-        ));
+        line(pal(), event, Math.random, !!match?.real));
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
@@ -2084,7 +2080,7 @@ function say(event) {
   void el.offsetWidth;
   el.classList.add("in");
   fitSay();
-  if (match?.canal?.ep === "profesor") render();
+  if (tv.show(match) === "profesor") render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
 }
@@ -2092,7 +2088,7 @@ function say(event) {
 // right (Cargar, the sponsor), whichever of them are showing.
 function fitSay() {
   const el = $("#say");
-  if (!match?.canal || el.hidden) return;
+  if (!tv.isOn(match) || el.hidden) return;
   el.style.maxWidth = "";
   // Its resting place, not where its entrance slide has it right now.
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
@@ -2215,7 +2211,7 @@ function warmUp() {
       launcher(),
       foe()?.launcher,
       // The host's portrait in the lower third.
-      m.canal && { id: tv.shows[m.canal.ep].id, k: 0 },
+      tv.isOn(m) && { id: tv.shows[tv.show(m)].id, k: 0 },
     ].filter(Boolean);
   // The WebGL faces: uploaded and compiled now, not on the frame that
   // first shows each one.
@@ -2225,7 +2221,7 @@ function warmUp() {
     reverse,
   );
   // Tito's audience: its three reactions recorded before the first shot.
-  if (m.canal?.tito) rehearse([1, 2, 3].map(clapping));
+  if (tv.boss(m)) rehearse([1, 2, 3].map(clapping));
   const next = () => {
     if (match !== m || !faces.length) return;
     printAhead(faces.shift());
@@ -3416,12 +3412,12 @@ function board() {
   inflight.fill(0);
   $("footer").hidden = !!match;
   // Canal 99 is seen through an old TV set; everything else is the street.
-  $("#tv").hidden = !match?.canal;
+  $("#tv").hidden = !tv.isOn(match);
   // Fase 69: Tito's show is a studio set, with its lights over the table.
-  $("#tv").classList.toggle("tito", !!match?.canal?.tito);
-  if (match?.canal?.tito) $("#tv").style.setProperty("--estatica", snow());
+  $("#tv").classList.toggle("tito", tv.boss(match));
+  if (tv.boss(match)) $("#tv").style.setProperty("--estatica", snow());
   $("#rating").hidden = true;
-  $("main").classList.toggle("onair", !!match?.canal);
+  $("main").classList.toggle("onair", tv.isOn(match));
   // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
   // as the turn sign; off the table (Calentar) it stays in the nav.
   $("main").classList.toggle("mesa", !!match);
@@ -3452,7 +3448,7 @@ function turnReady() {
   // On Ultra Gallo Z the same button charges instead of restacking.
   // Fase 65: on Gallo's show the button stays put on your turns and greys
   // out when charging cannot pay off (a tap says why), instead of vanishing.
-  const power = match.canal?.ep === "gallo" && !match.turn && !match.canal.duel,
+  const power = tv.show(match) === "gallo" && !match.turn && !match.fmt.duel,
     block = power && tv.chargeBlock(match);
   // Fase 68: what you have stored shows by your score, not here too.
   $("#stack").innerHTML = power ? "Cargar " + hud.bolt : "Proponer torre";
@@ -3461,7 +3457,7 @@ function turnReady() {
   $("#stack").hidden =
     !power &&
     (!!match.duo ||
-      !!match.canal ||
+      tv.isOn(match) ||
       club.owns(match) ||
       !!match.declined ||
       !!match.turn ||
@@ -3469,7 +3465,7 @@ function turnReady() {
   // Fase 68 (UX-2, also on the street): the sign already says whose turn
   // it is; the line is only for what just happened, or what to do.
   $("p").textContent =
-    match.canal || !(match.turn || match.duo)
+    tv.isOn(match) || !(match.turn || match.duo)
       ? ""
       : match.duo
         ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
@@ -3485,7 +3481,7 @@ function turnReady() {
       if (!plan) return stored(1);
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
-      if (match.canal) say("throw");
+      if (tv.isOn(match)) say("throw");
       launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt);
     };
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
@@ -3501,12 +3497,12 @@ function settle() {
   const res = eng.settle(),
     { who, n } = res;
   match.declined = false;
-  if (!who && !match.canal && !match.duo) recordShot(match, n);
+  if (!who && !tv.isOn(match) && !match.duo) recordShot(match, n);
   if (glued) feel("glue");
   else feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  if (match.canal) return onAir(res);
+  if (tv.isOn(match)) return onAir(res);
   if (club.owns(match)) return club.settled(res, quiet);
   const ids = res.ids,
     back = res.back;
@@ -3551,8 +3547,8 @@ function scored({ who, n, from, tazos }) {
     fly(d, project(from[j]), 2 * S * types[d.k][0], who, j * 180),
   );
   fit();
-  if (m.canal) {
-    const t = m.canal.tito;
+  if (tv.isOn(m)) {
+    const t = m.fmt.series;
     pre = {
       girl: tv.girl(m),
       // Fase 67: the manga's own score, for its card. resolve() clears it as
@@ -3560,12 +3556,12 @@ function scored({ who, n, from, tazos }) {
       was: t && {
         manga: t.manga,
         mine: t.mangas[0],
-        duel: !!m.canal.duel,
-        pts: (m.canal.duel?.got ?? t.pts).map((v, i) =>
+        duel: !!m.fmt.duel,
+        pts: (m.fmt.duel?.got ?? t.pts).map((v, i) =>
           i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
         ),
       },
-      banked: m.canal.bonus?.[who] ?? 0,
+      banked: m.mods.bank?.bonus?.[who] ?? 0,
       // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
       worth: t ? tv.worth(m, n) : n,
     };
@@ -3635,17 +3631,17 @@ function onAir({ who, n, ids, next, offers }) {
   }
   // Rocco: a bank doubles what it flipped, and the line says so.
   const plus =
-      m.canal.bonus && m.canal.bonus[who] > banked
-        ? "+" + (n + m.canal.bonus[who] - banked) + " ¡de rebote!"
+      m.mods.bank?.bonus && m.mods.bank?.bonus[who] > banked
+        ? "+" + (n + m.mods.bank?.bonus[who] - banked) + " ¡de rebote!"
         : "+" + n,
-    gift = !!m.canal.gift,
+    gift = !!m.mods.refresco?.gift,
     wait = 300 + 180 * ids.length + 900;
   // Fase 67: a new pile or manga is on its way: nobody can throw yet, and
   // the sign must not say so (status() reads `airing`).
   if (next !== "go") airing = true;
   status();
   // Fase 69: Tito's studio audience reacts to every shot.
-  if (m.canal.tito && !silent) cheer(worth);
+  if (tv.boss(m) && !silent) cheer(worth);
   // Refresco Relámpago: this turn was on the house.
   if (gift) adFx("rayo", "TURNO DE REGALO");
   if (gift) feel("lightning");
@@ -3670,13 +3666,13 @@ function onAir({ who, n, ids, next, offers }) {
   if (next === "go") {
     turnReady();
     // Fase 69: Rocco's double on his manga of Tito's show.
-    if (m.canal.tito && worth > n)
+    if (tv.boss(m) && worth > n)
       $("p").textContent =
         (who ? named(who) + " " : "") + "+" + worth + " ¡de rebote!";
     if (n && m.turn === who)
       $("p").textContent =
         (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
-    else if (n && m.canal.capped)
+    else if (n && m.fmt.capped)
       // Fase 67: whose +2 it was.
       $("p").textContent =
         named(who) + " " + plus + " · ¡Racha de " + tv.RUN + "!";
@@ -3688,7 +3684,7 @@ function onAir({ who, n, ids, next, offers }) {
     state.active = null;
     m.noRetry = state.canal.tour.again == null;
     const outcome = signOff(m, () =>
-      m.canal.winner !== 0
+      m.fmt.winner !== 0
         ? tv.lose(state)
         : tv.advance(state)
           ? "next"
@@ -3696,7 +3692,7 @@ function onAir({ who, n, ids, next, offers }) {
     );
     save();
     // Settled before its last shot: say so while the pieces come to rest.
-    if (m.canal.early != null) $("p").textContent = tvView.closing(m).line;
+    if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
     airTimer = setTimeout(() => {
       airing = false;
       aired(m, outcome, false, silent);
@@ -3709,9 +3705,9 @@ function onAir({ who, n, ids, next, offers }) {
   eng.refill(false);
   save();
   // Tito: a manga nobody could turn around closes before its last shot.
-  if (m.canal.early != null) $("p").textContent = tvView.closing(m).line;
+  if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
   // Tito: every manga that closes says so, big, before the next one.
-  const t = m.canal.tito;
+  const t = m.fmt.series;
   if (t && t.manga !== was.manga) {
     // Fase 67: the card says how the manga went («3–1»), not only the
     // mangas: the HUD shows the next one's 0–0 at once.
@@ -3727,7 +3723,7 @@ function onAir({ who, n, ids, next, offers }) {
     );
     // The same cue as a result: a manga is Tito's match in miniature.
     feel(t.mangas[0] > was.mine ? "victory" : "defeat");
-  } else if (t && m.canal.duel && !was.duel) {
+  } else if (t && m.fmt.duel && !was.duel) {
     flash("Manga empatada", "Desempate · un tiro cada quien", wait + 500);
     feel("draw");
   }
@@ -3768,7 +3764,7 @@ function copy(m, n, who, placed) {
 }
 // Ultra Gallo Z: give up this shot to store power.
 function powerUp() {
-  if (!match?.canal || shot || airing) return;
+  if (!tv.isOn(match) || shot || airing) return;
   const block = tv.chargeBlock(match);
   if (block) {
     if (!match.turn) $("p").textContent = block;
@@ -3779,7 +3775,7 @@ function powerUp() {
   stored(who);
 }
 function stored(who) {
-  feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
+  feel(match.mods.charge.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
   turnReady();
@@ -3793,8 +3789,8 @@ function stored(who) {
 function sponsorButton() {
   const el = $("#ad"),
     t = state.canal?.tour,
-    on = match?.canal?.ad;
-  el.hidden = !match?.canal || cpuTurn() || !(on || t?.ad);
+    on = match?.mods?.canal99?.ad;
+  el.hidden = !tv.isOn(match) || cpuTurn() || !(on || t?.ad);
   if (el.hidden) return;
   const block = on ? null : tv.adBlock(match, t);
   const id = on || t.ad;
@@ -3810,8 +3806,8 @@ function sponsorButton() {
 }
 function offerAd() {
   const t = state.canal?.tour;
-  if (!match?.canal || shot || airing || asking) return;
-  const on = match.canal.ad,
+  if (!tv.isOn(match) || shot || airing || asking) return;
+  const on = match?.mods?.canal99?.ad,
     block = on ? null : tv.adBlock(match, t);
   if (on || block) {
     $("p").textContent = on
@@ -3966,8 +3962,8 @@ function adFx(kind, text) {
   fxTimer = setTimeout(() => (el.hidden = true), 900);
 }
 function onAirNote(m) {
-  const c = m.canal,
-    t = c.tito;
+  const c = m.fmt,
+    t = c.series;
   if (c.duel) return "Desempate · un tiro cada quien · tú primero";
   if (!t) return "Pila nueva";
   // Fase 69: the manga and its rule are announced on a card (announce());
@@ -3981,7 +3977,7 @@ function onAirNote(m) {
 // Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
 // with a card: its number, the show it comes from and its rule, short.
 function announce(m) {
-  const t = m.canal.tito,
+  const t = m.fmt.series,
     rule = tv.rule(m),
     r = tv.repaso[rule];
   flash(
@@ -4020,15 +4016,15 @@ function cheer(n) {
 // rest.
 function signal() {
   const el = $("#tv"),
-    c = match?.canal,
-    fin = !!c?.tito && tv.rule(match) === tv.FIN && c.winner == null;
+    c = match?.fmt,
+    fin = tv.boss(match) && tv.rule(match) === tv.FIN && c.winner == null;
   el.classList.toggle("fin", fin);
   if (!fin) {
     for (const k of ["--l", "--r", "--t", "--b", "--k"])
       el.style.removeProperty(k);
     return;
   }
-  const t = c.tito,
+  const t = c.series,
     k = c.duel ? 1 : Math.min(1, (t.shots[0] + t.shots[1] + 1) / 6);
   let l = W,
     r = W,
@@ -4135,7 +4131,7 @@ function canal() {
     c.parked = null;
     save();
     board();
-    $("p").textContent = "De vuelta en " + tv.shows[match.canal.ep].name;
+    $("p").textContent = "De vuelta en " + tv.shows[tv.show(match)].name;
     return;
   }
   c.parked = null;
@@ -4302,9 +4298,9 @@ function onAirStart() {
   state.active = match = modos.canal99.episode(state.canal.tour);
   save();
   board();
-  corte(match.canal.ep);
-  if (match.canal.tito) announce(match);
-  $("p").textContent = match.canal.tito
+  corte(tv.show(match));
+  if (tv.boss(match)) announce(match);
+  $("p").textContent = tv.boss(match)
     ? onAirNote(match)
     : state.canal.tour.again === state.canal.tour.at
       ? "Revancha · abres tú"
@@ -4440,7 +4436,7 @@ function menu() {
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
   const how = (
-    match.canal ? onAirPause : club.owns(match) ? club.pause : streetPause
+    tv.isOn(match) ? onAirPause : club.owns(match) ? club.pause : streetPause
   )();
   if (!how) return;
   screen("Pausa", ui.pausa(how), [
@@ -4484,10 +4480,10 @@ const streetPause = () => ({
 const onAirPause = () => ({
   rule: tv.showing(state.canal.tour).rule,
   // Fase 69: Tito's three mangas, the one on now marked.
-  extra: match.canal.tito
-    ? repasoList(match.canal.tito.plan, match.canal.tito.manga)
+  extra: tv.boss(match)
+    ? repasoList(match.mods.tito.plan, match.fmt.series.manga)
     : "",
-  how: tv.format(match.canal.ep),
+  how: tv.format(tv.show(match)),
   exits: [
     [
       "Salir y seguir después",

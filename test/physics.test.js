@@ -382,7 +382,7 @@ test("lo que pierdes vuelve en la oferta de revancha", () => {
   assert.equal(back.id, 7);
   assert.equal(back.from, "you");
 });
-test("guardado v1 migra a v4 sin perder colección", () => {
+test("guardado v1 migra a la versión de hoy sin perder colección", () => {
   const old = {
     version: 1,
     next: 9,
@@ -399,7 +399,7 @@ test("guardado v1 migra a v4 sin perder colección", () => {
     },
   };
   const s = migrate(old);
-  assert.equal(s.version, 4);
+  assert.equal(s.version, 5);
   assert.equal(s.rivals.lola.bag.length, 8);
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
@@ -842,11 +842,11 @@ test("Canal 99: seis tiros por lado, alternados, y gana quien volteó más", () 
   assert.equal(m.turn, 0);
   // The HUD says which free shot it is: EXTRA 1/2.
   assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
-  assert.deepEqual(m.canal.shots, [1, 0]);
+  assert.deepEqual(m.fmt.shots, [1, 0]);
   // A miss passes the turn; the free shot spent nothing.
   assert.equal(go(0), "go");
   assert.equal(m.turn, 1);
-  assert.deepEqual(m.canal.shots, [1, 0]);
+  assert.deepEqual(m.fmt.shots, [1, 0]);
   assert.deepEqual(tv.turnOf(m), { n: 1, free: false, extra: 0 });
   // Misses from here on: strictly one turn each, six a side.
   let next = "go";
@@ -856,15 +856,15 @@ test("Canal 99: seis tiros por lado, alternados, y gana quien volteó más", () 
     if (next === "go") assert.equal(m.turn, 1 - who, "alternados");
   }
   assert.equal(next, "end");
-  assert.deepEqual(m.canal.shots, [tv.SIDE, tv.SIDE]);
+  assert.deepEqual(m.fmt.shots, [tv.SIDE, tv.SIDE]);
   assert.deepEqual(thrown, [tv.SIDE + 1, tv.SIDE]);
-  assert.equal(m.canal.winner, 0);
-  assert.equal(m.canal.early, null, "se jugó completo");
+  assert.equal(m.fmt.winner, 0);
+  assert.equal(m.fmt.early, null, "se jugó completo");
   // Clearing the table ends it before the limit.
   const n = onAir("pancho");
   n.turn = 1;
   assert.equal(shoot(n, n.table.length), "end");
-  assert.equal(n.canal.winner, 1);
+  assert.equal(n.fmt.winner, 1);
 });
 
 test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los del rival", () => {
@@ -880,17 +880,17 @@ test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los 
   assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: tv.RUN - 1 });
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 0);
-  assert.ok(m.canal.capped);
+  assert.ok(m.fmt.capped);
   // The streak cost the rival one turn, and you still have all six.
-  assert.deepEqual(m.canal.shots, [0, 1]);
+  assert.deepEqual(m.fmt.shots, [0, 1]);
   assert.equal(tv.left(m, 0), tv.SIDE);
   // Your own streak starts at one.
   assert.equal(shoot(m, 1), "go");
   assert.equal(m.turn, 0);
-  assert.ok(!m.canal.capped);
+  assert.ok(!m.fmt.capped);
   // A miss ends a streak; the next one counts from scratch.
   assert.equal(shoot(m, 0), "go");
-  assert.deepEqual(m.canal.shots, [1, 1]);
+  assert.deepEqual(m.fmt.shots, [1, 1]);
   m.won = [[], []];
   m.table = onAir("mandibula").table;
   assert.equal(shoot(m, 1), "go");
@@ -899,14 +899,14 @@ test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los 
   // A flip on your very last turn still earns its free shots.
   const last = onAir("pancho");
   last.turn = 0;
-  last.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  last.fmt.shots = [tv.SIDE - 1, tv.SIDE - 1];
   assert.equal(shoot(last, 1), "go");
   assert.equal(last.turn, 0);
   assert.equal(tv.left(last, 0), 0);
   assert.equal(shoot(last, 1), "go");
   assert.equal(shoot(last, 1), "go", "la racha topa: el rival tira su último");
   assert.equal(last.turn, 1);
-  assert.deepEqual(last.canal.shots, [tv.SIDE, tv.SIDE - 1]);
+  assert.deepEqual(last.fmt.shots, [tv.SIDE, tv.SIDE - 1]);
   // Charging (Ultra Gallo Z) also hands the turn over and ends the streak.
   const g = onAir("gallo");
   g.turn = 0;
@@ -916,19 +916,19 @@ test("Canal 99: la racha llega a tres tiros, no gasta tus turnos ni se come los 
   assert.equal(g.turn, 0);
   assert.equal(shoot(g, 1), "go");
   assert.equal(g.turn, 0);
-  assert.ok(!g.canal.capped, "la racha empezó de nuevo");
+  assert.ok(!g.fmt.capped, "la racha empezó de nuevo");
 });
 
 test("Canal 99: una partida guardada con los doce tiros compartidos sigue", () => {
   const m = onAir("pancho");
   m.first = 1;
-  m.canal.shots = 7;
-  delete m.canal.free;
+  m.fmt.shots = 7;
+  delete m.fmt.free;
   // Seven shared shots, the rival opened: four of its turns, three of yours.
   assert.deepEqual(tv.spent(m), [3, 4]);
   m.turn = 0;
   assert.equal(shoot(m, 0), "go");
-  assert.deepEqual(m.canal.shots, [4, 4]);
+  assert.deepEqual(m.fmt.shots, [4, 4]);
 });
 
 test("Canal 99: el partido se cierra en cuanto ya no alcanza", () => {
@@ -942,8 +942,8 @@ test("Canal 99: el partido se cierra en cuanto ya no alcanza", () => {
   // 5–0 with three on the table: even flipping them all, Pancho is short.
   let m = ahead("pancho", 5, 3);
   assert.equal(shoot(m, 0), "end");
-  assert.equal(m.canal.winner, 0);
-  assert.equal(m.canal.early, 0);
+  assert.equal(m.fmt.winner, 0);
+  assert.equal(m.fmt.early, 0);
   assert.ok(tv.left(m, 0) > 0, "te quedaban tiros");
   // 3–0 with three: a tie is still possible, so it goes on.
   m = ahead("pancho", 3, 3);
@@ -958,7 +958,7 @@ test("Canal 99: el partido se cierra en cuanto ya no alcanza", () => {
   assert.equal(tv.reach(m, 1), 6);
   assert.equal(shoot(m, 0), "go");
   m = ahead("profesor", 5, 3);
-  m.canal.copies = 3;
+  m.mods.copies.copies = 3;
   assert.equal(shoot(m, 0), "end");
   // Mandíbula: shielded tazos still count as flippable.
   m = ahead("mandibula", 9, 7);
@@ -966,42 +966,42 @@ test("Canal 99: el partido se cierra en cuanto ya no alcanza", () => {
   assert.equal(tv.reach(m, 1), 7);
   // Vicky can take a shot back, flips and all: nothing closes under her.
   m = ahead("chicas", 6, 2);
-  m.canal.turns = 2;
+  m.mods.canal99.turns = 2;
   assert.equal(tv.girl(m), 1);
   assert.equal(tv.settled(m), null);
-  m.canal.turns = 0;
+  m.mods.canal99.turns = 0;
   assert.equal(tv.settled(m), 0);
   // Out of turns: one tazo behind is already too many.
   m = onAir("pancho");
-  m.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  m.fmt.shots = [tv.SIDE - 1, tv.SIDE - 1];
   m.won = [[{ id: 1 }], []];
   m.turn = 1;
   assert.equal(shoot(m, 0), "end");
-  assert.equal(m.canal.winner, 0);
+  assert.equal(m.fmt.winner, 0);
   assert.equal(tv.left(m, 0), 1);
   // And the other way: ¡ya no te alcanzan!
   m = onAir("pancho");
-  m.canal.shots = [tv.SIDE - 1, tv.SIDE - 1];
+  m.fmt.shots = [tv.SIDE - 1, tv.SIDE - 1];
   m.won = [[], [{ id: 1 }, { id: 2 }]];
   m.turn = 0;
   assert.equal(shoot(m, 0), "end");
-  assert.equal(m.canal.winner, 1);
-  assert.equal(m.canal.early, 1);
+  assert.equal(m.fmt.winner, 1);
+  assert.equal(m.fmt.early, 1);
   // On a free shot you can still throw, even with no turns left.
   m = onAir("pancho");
-  m.canal.shots = [tv.SIDE, tv.SIDE - 1];
-  m.canal.free = true;
+  m.fmt.shots = [tv.SIDE, tv.SIDE - 1];
+  m.fmt.free = true;
   m.turn = 0;
   assert.equal(tv.reach(m, 0), m.table.length);
   // A tiebreak is never cut short.
-  m.canal.duel = { got: [3, null] };
+  m.fmt.duel = { got: [3, null] };
   assert.equal(tv.settled(m), null);
 });
 
 test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas", () => {
   const m = onAir("pancho");
   m.turn = 0;
-  while (!m.canal.duel) shoot(m, 0);
+  while (!m.fmt.duel) shoot(m, 0);
   assert.equal(m.turn, 0);
   const pile = JSON.stringify(m.table);
   // A pair that ties again: another pair, you first, same pile.
@@ -1009,14 +1009,14 @@ test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas",
   assert.equal(m.turn, 1);
   assert.equal(JSON.stringify(m.table), pile);
   assert.equal(shoot(m, 1), "refill");
-  assert.deepEqual(m.canal.duel.got, [null, null]);
+  assert.deepEqual(m.fmt.duel.got, [null, null]);
   assert.equal(m.turn, 0);
   // Even a capture does not earn a second shot in the tiebreak.
   assert.equal(shoot(m, 0), "refill");
   assert.equal(m.turn, 1);
   assert.equal(shoot(m, 2), "end");
-  assert.equal(m.canal.winner, 1);
-  assert.equal(m.canal.duel, null);
+  assert.equal(m.fmt.winner, 1);
+  assert.equal(m.fmt.duel, null);
   // The results tell the tiebreak apart: 0–0, then 1–3 in the tiebreak.
   assert.deepEqual(tv.tally(m), { score: [0, 0], tb: [1, 3], mangas: false });
   // Without one, the score is the match's, Rocco's doubles in.
@@ -1042,34 +1042,34 @@ test("Canal 99: Tito juega al mejor de tres mangas de tres tiros, sin repetir", 
   };
   // Manga 1: you win 2–1, even though Tito flips and would repeat elsewhere.
   assert.equal(manga([1, 1, 0], [1, 0, 0]), "refill");
-  assert.deepEqual(m.canal.tito.mangas, [1, 0]);
-  assert.equal(m.canal.tito.manga, 1);
+  assert.deepEqual(m.fmt.series.mangas, [1, 0]);
+  assert.equal(m.fmt.series.manga, 1);
   assert.equal(m.turn, 0);
   // Manga 2 to Tito: 1–1, so the third is played. Your last shot never
   // comes: one behind with none left, the manga is already his.
   m.table = tv.refill(m);
   assert.equal(manga([0, 0, 0], [0, 1, 0]), "refill");
-  assert.equal(m.canal.early, 1);
-  assert.deepEqual(m.canal.tito.mangas, [1, 1]);
+  assert.equal(m.fmt.early, 1);
+  assert.deepEqual(m.fmt.series.mangas, [1, 1]);
   // Level going into the last one: a volado decides who opens.
   assert.ok([0, 1].includes(m.turn));
   // 2–0 ends it: there is no third manga.
   const w = onAir("tito");
-  w.canal.tito = { manga: 1, shots: [2, 2], pts: [1, 0], mangas: [1, 0] };
+  w.fmt.series = { manga: 1, shots: [2, 2], pts: [1, 0], mangas: [1, 0] };
   w.turn = 0;
   assert.equal(shoot(w, 0), "go");
   assert.equal(shoot(w, 0), "end");
-  assert.equal(w.canal.winner, 0);
-  assert.deepEqual(w.canal.tito.mangas, [2, 0]);
+  assert.equal(w.fmt.winner, 0);
+  assert.deepEqual(w.fmt.series.mangas, [2, 0]);
   const l = onAir("tito");
-  l.canal.tito = { manga: 1, shots: [2, 2], pts: [0, 1], mangas: [0, 1] };
+  l.fmt.series = { manga: 1, shots: [2, 2], pts: [0, 1], mangas: [0, 1] };
   l.turn = 0;
   shoot(l, 0);
   assert.equal(shoot(l, 0), "end");
-  assert.equal(l.canal.winner, 1);
+  assert.equal(l.fmt.winner, 1);
   // The third manga decides at 1–1.
   const n = onAir("tito");
-  n.canal.tito = { manga: 2, shots: [0, 0], pts: [0, 0], mangas: [1, 1] };
+  n.fmt.series = { manga: 2, shots: [0, 0], pts: [0, 0], mangas: [1, 1] };
   n.turn = 0;
   const end = (() => {
     for (let i = 0; i < 6; i++) {
@@ -1078,8 +1078,8 @@ test("Canal 99: Tito juega al mejor de tres mangas de tres tiros, sin repetir", 
     }
   })();
   assert.equal(end, "end");
-  assert.equal(n.canal.winner, 0);
-  assert.deepEqual(n.canal.tito.mangas, [2, 1]);
+  assert.equal(n.fmt.winner, 0);
+  assert.deepEqual(n.fmt.series.mangas, [2, 1]);
   // An emptied pile is replaced mid-manga.
   const e = onAir("tito");
   assert.equal(shoot(e, e.table.length), "refill");
@@ -1088,44 +1088,44 @@ test("Canal 99: Tito juega al mejor de tres mangas de tres tiros, sin repetir", 
 test("Canal 99: una manga de Tito se cierra cuando ya no alcanza", () => {
   // Tito opened this manga and used his three; you lead 2–0 with one left.
   const m = onAir("tito");
-  m.canal.tito = { manga: 1, shots: [2, 2], pts: [2, 0], mangas: [1, 0] };
+  m.fmt.series = { manga: 1, shots: [2, 2], pts: [2, 0], mangas: [1, 0] };
   m.turn = 1;
   assert.equal(shoot(m, 0), "end");
-  assert.equal(m.canal.early, 0);
-  assert.deepEqual(m.canal.tito.mangas, [2, 0]);
-  assert.equal(m.canal.winner, 0);
+  assert.equal(m.fmt.early, 0);
+  assert.deepEqual(m.fmt.series.mangas, [2, 0]);
+  assert.equal(m.fmt.winner, 0);
   // With a shot left, a refilled pile could still turn it around.
   const n = onAir("tito");
-  n.canal.tito = { manga: 0, shots: [1, 2], pts: [3, 0], mangas: [0, 0] };
+  n.fmt.series = { manga: 0, shots: [1, 2], pts: [3, 0], mangas: [0, 0] };
   n.turn = 0;
   assert.equal(shoot(n, 0), "go");
   assert.equal(tv.reach(n, 1), tv.shows.tito.discs);
   // A manga closed early goes on to the next one.
   const o = onAir("tito");
-  o.canal.tito = { manga: 0, shots: [2, 2], pts: [0, 3], mangas: [0, 0] };
+  o.fmt.series = { manga: 0, shots: [2, 2], pts: [0, 3], mangas: [0, 0] };
   o.turn = 0;
   assert.equal(shoot(o, 0), "refill");
-  assert.equal(o.canal.early, 1);
-  assert.deepEqual(o.canal.tito.mangas, [0, 1]);
-  assert.equal(o.canal.tito.manga, 1);
+  assert.equal(o.fmt.early, 1);
+  assert.deepEqual(o.fmt.series.mangas, [0, 1]);
+  assert.equal(o.fmt.series.manga, 1);
 });
 
 test("Canal 99: detrás de manga, abre el que va abajo", () => {
   const m = onAir("tito");
-  m.canal.tito = { manga: 1, shots: [2, 3], pts: [0, 1], mangas: [1, 0] };
+  m.fmt.series = { manga: 1, shots: [2, 3], pts: [0, 1], mangas: [1, 0] };
   m.turn = 0;
   assert.equal(shoot(m, 0), "refill");
-  assert.deepEqual(m.canal.tito.mangas, [1, 1]);
-  m.canal.tito = { manga: 1, shots: [2, 3], pts: [0, 1], mangas: [0, 0] };
+  assert.deepEqual(m.fmt.series.mangas, [1, 1]);
+  m.fmt.series = { manga: 1, shots: [2, 3], pts: [0, 1], mangas: [0, 0] };
   m.turn = 0;
   shoot(m, 0);
   assert.equal(m.turn, 0, "vas abajo 0–1: abres tú");
   // A tied manga goes to the tiebreak before anyone scores it.
-  m.canal.tito = { manga: 0, shots: [2, 3], pts: [0, 1], mangas: [0, 0] };
+  m.fmt.series = { manga: 0, shots: [2, 3], pts: [0, 1], mangas: [0, 0] };
   m.turn = 0;
   assert.equal(shoot(m, 1), "refill");
-  assert.ok(m.canal.duel);
-  assert.deepEqual(m.canal.tito.mangas, [0, 0]);
+  assert.ok(m.fmt.duel);
+  assert.deepEqual(m.fmt.series.mangas, [0, 0]);
 });
 
 // Fase 69: Tito's show is the review of your Saturday.
@@ -1165,13 +1165,13 @@ test("Canal 99: el repaso de Tito sale de la semilla y de los programas que juga
   // The episode carries it; a revancha carries its own (fase 71).
   const t = saturday(41, eps),
     m = episode(t);
-  assert.deepEqual(m.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(m.mods.tito.plan, tv.plan(t));
   assert.deepEqual(
-    episode({ ...t, again: t.at }).canal.tito.plan,
+    episode({ ...t, again: t.at }).mods.tito.plan,
     tv.plan({ ...t, again: t.at }),
   );
-  assert.equal(tv.rule(m), m.canal.tito.plan[0]);
-  m.canal.tito.manga = 2;
+  assert.equal(tv.rule(m), m.mods.tito.plan[0]);
+  m.fmt.series.manga = 2;
   assert.equal(tv.rule(m), tv.FIN);
   // Other shows keep their own rule.
   assert.equal(tv.rule(onAir("rocco")), "rocco");
@@ -1235,9 +1235,9 @@ test("Canal 99: la revancha de Tito sortea un repaso nuevo", () => {
     s = JSON.parse(
       JSON.stringify({ canal: { tour: t, parked: null }, active: m }),
     );
-  assert.deepEqual(m.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(m.mods.tito.plan, tv.plan(t));
   assert.equal(upgradeTito(s), false);
-  assert.deepEqual(s.active.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(s.active.mods.tito.plan, tv.plan(t));
   assert.equal(tv.rule(s.active), tv.plan(t)[0]);
 });
 
@@ -1247,19 +1247,19 @@ test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", 
     first = tv.plan({ ...t, again: undefined }),
     // As fase 69 saved it: the revancha replayed the first review.
     m = episode(t);
-  m.canal.tito.plan = first.slice();
-  Object.assign(m.canal.tito, { manga: 1, pts: [1, 0], mangas: [1, 0] });
+  m.mods.tito.plan = first.slice();
+  Object.assign(m.fmt.series, { manga: 1, pts: [1, 0], mangas: [1, 0] });
   const s = JSON.parse(
     JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
   );
   // Nothing to migrate: the match in progress keeps its rules.
   assert.equal(upgradeTito(s), false);
-  assert.deepEqual(s.canal.parked.canal.tito.plan, first);
+  assert.deepEqual(s.canal.parked.mods.tito.plan, first);
   assert.equal(tv.rule(s.canal.parked), first[1]);
   // A revancha saved before fase 69 (no review at all) gets the new one.
-  delete s.canal.parked.canal.tito.plan;
+  delete s.canal.parked.mods.tito.plan;
   assert.equal(upgradeTito(s), true);
-  assert.deepEqual(s.canal.parked.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(s.canal.parked.mods.tito.plan, tv.plan(t));
   assert.notDeepEqual(tv.plan(t).slice(0, 2), first.slice(0, 2));
 });
 
@@ -1267,7 +1267,7 @@ test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", 
 // its own host draws, from a seed of its own, fixed and kept in the match.
 test("Canal 99: la revancha trae pila y azar del anfitrión nuevos", () => {
   const eps = ["pancho", "chicas", "rocco", "gallo", "tito"],
-    head = (m, n = 12) => Array.from({ length: n }, () => tv.draw(m.canal.box));
+    head = (m, n = 12) => Array.from({ length: n }, () => tv.draw(m.fmt.box));
   let pileDiff = 0;
   for (let seed = 1; seed < 200; seed++) {
     const t = saturday(seed, eps),
@@ -1275,17 +1275,17 @@ test("Canal 99: la revancha trae pila y azar del anfitrión nuevos", () => {
       rerun = episode({ ...t, again: t.at });
     // The first try is exactly what it always was (pre-fase-73 formula).
     const old = (t.seed + 7919 * (t.at + 1)) | 0;
-    assert.equal(first.canal.seed, old);
+    assert.equal(first.mods.canal99.seed, old);
     assert.equal(tv.seedOf(t), old);
     assert.deepEqual(
       first.table,
-      tv.dress("tito", old, first.canal.tito.plan[0]),
+      tv.dress("tito", old, first.mods.tito.plan[0]),
     );
-    assert.deepEqual(first.canal.box, {
+    assert.deepEqual(first.fmt.box, {
       s: ((old ^ 0x5bd1e995) + 0x6d2b79f5) | 0,
     });
     // The revancha: another seed, another host stream, same size of pile.
-    assert.notEqual(rerun.canal.seed, first.canal.seed);
+    assert.notEqual(rerun.mods.canal99.seed, first.mods.canal99.seed);
     assert.notDeepEqual(head(rerun), head(first));
     assert.equal(rerun.table.length, first.table.length);
     if (
@@ -1296,11 +1296,11 @@ test("Canal 99: la revancha trae pila y azar del anfitrión nuevos", () => {
     // Same schedule, same revancha: pile, plan and stream.
     const twice = episode({ ...t, again: t.at });
     assert.deepEqual(twice.table, rerun.table);
-    assert.deepEqual(twice.canal.tito.plan, rerun.canal.tito.plan);
+    assert.deepEqual(twice.mods.tito.plan, rerun.mods.tito.plan);
     assert.deepEqual(head(twice), head(episode({ ...t, again: t.at })));
     // A revancha spent on an earlier show leaves Tito's first try alone.
     assert.deepEqual(episode({ ...t, again: 1 }).table, first.table);
-    assert.equal(episode({ ...t, again: 1 }).canal.seed, old);
+    assert.equal(episode({ ...t, again: 1 }).mods.canal99.seed, old);
     // Tito: same difficulty, only the dice change.
     assert.equal(rerun.turn, 0);
     assert.equal(tv.host(rerun).style.aim, tv.host(first).style.aim);
@@ -1322,8 +1322,8 @@ test("Canal 99: recargar a media revancha no vuelve a sortear", () => {
     t = { ...saturday(58, eps), again: 4 },
     m = episode(t);
   // Halfway: a few host draws spent, manga 2 on the table.
-  for (let k = 0; k < 5; k++) tv.draw(m.canal.box);
-  Object.assign(m.canal.tito, { manga: 1, pts: [0, 1], mangas: [1, 0] });
+  for (let k = 0; k < 5; k++) tv.draw(m.fmt.box);
+  Object.assign(m.fmt.series, { manga: 1, pts: [0, 1], mangas: [1, 0] });
   for (const where of ["active", "parked"]) {
     const s = JSON.parse(
         JSON.stringify({
@@ -1333,10 +1333,10 @@ test("Canal 99: recargar a media revancha no vuelve a sortear", () => {
       ),
       back = s[where] ?? s.canal.parked;
     assert.equal(upgradeTito(s), false);
-    assert.equal(back.canal.seed, m.canal.seed);
-    assert.deepEqual(back.canal.box, m.canal.box);
+    assert.equal(back.mods.canal99.seed, m.mods.canal99.seed);
+    assert.deepEqual(back.fmt.box, m.fmt.box);
     assert.deepEqual(tv.refill(back), tv.refill(m));
-    assert.equal(tv.draw(back.canal.box), tv.draw({ ...m.canal.box }));
+    assert.equal(tv.draw(back.fmt.box), tv.draw({ ...m.fmt.box }));
   }
 });
 
@@ -1346,10 +1346,10 @@ test("Canal 99: una revancha guardada en las fases 69–72 sigue con su pila", (
     // As fases 69–72 saved it: the first try's seed and stream.
     old = (t.seed + 7919 * (t.at + 1)) | 0,
     m = episode(t);
-  m.canal.seed = old;
-  m.canal.box = { s: 12345 };
-  m.table = tv.dress("tito", old, m.canal.tito.plan[0]);
-  Object.assign(m.canal.tito, { manga: 1, pts: [1, 1], mangas: [0, 1] });
+  m.mods.canal99.seed = old;
+  m.fmt.box = { s: 12345 };
+  m.table = tv.dress("tito", old, m.mods.tito.plan[0]);
+  Object.assign(m.fmt.series, { manga: 1, pts: [1, 1], mangas: [0, 1] });
   const s = JSON.parse(
     JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
   );
@@ -1357,13 +1357,13 @@ test("Canal 99: una revancha guardada en las fases 69–72 sigue con su pila", (
   // seed; only a new revancha gets the new one.
   assert.equal(upgradeTito(s), false);
   const back = s.canal.parked;
-  assert.equal(back.canal.seed, old);
+  assert.equal(back.mods.canal99.seed, old);
   assert.deepEqual(tv.refill(back), tv.dress("tito", old, tv.rule(back)));
-  assert.equal(typeof tv.draw(back.canal.box), "number");
+  assert.equal(typeof tv.draw(back.fmt.box), "number");
   // Older still (fase 69 without a plan): it gets one and keeps its seed.
-  delete back.canal.tito.plan;
+  delete back.mods.tito.plan;
   assert.equal(upgradeTito(s), true);
-  assert.equal(back.canal.seed, old);
+  assert.equal(back.mods.canal99.seed, old);
   assert.equal(tv.refill(back).length, back.table.length);
 });
 
@@ -1391,7 +1391,7 @@ test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
   assert.equal(tv.host(mugre).name, "Tito");
   // Rocco: the walls stand, a bank shot counts double and the early close
   // counts every shot doubled.
-  mugre.canal.tito.manga = 1;
+  mugre.fmt.series.manga = 1;
   mugre.table = tv.refill(mugre);
   assert.ok(tv.walled(mugre) && !tv.walled(onAir("pancho")));
   assert.ok(mugre.table.every((d) => d.tower == null));
@@ -1400,17 +1400,17 @@ test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
   mod.bank.onContact(mugre, { event: "hit" });
   take(mugre, [0, 1]);
   assert.equal(tv.resolve(mugre, 0, 2), "go");
-  assert.deepEqual(mugre.canal.tito.pts, [4, 0], "de rebote vale doble");
+  assert.deepEqual(mugre.fmt.series.pts, [4, 0], "de rebote vale doble");
   assert.equal(tv.reach(mugre, 1), 3 * tv.shows.tito.discs * 2);
   // A shot that touched a tazo before the wall is not a bank.
   mod.bank.onContact(mugre, { event: "hit" });
   mod.bank.onWall(mugre);
   take(mugre, [0]);
   tv.resolve(mugre, 1, 1);
-  assert.deepEqual(mugre.canal.tito.pts, [4, 1]);
+  assert.deepEqual(mugre.fmt.series.pts, [4, 1]);
   // Capitán Mandíbula: three shields, again on a refill.
   const jaw = find(["pancho", "mandibula"]);
-  jaw.canal.tito.manga = 1;
+  jaw.fmt.series.manga = 1;
   jaw.table = tv.refill(jaw);
   assert.equal(jaw.table.filter((d) => d.shield).length, 3);
   // Súper Pancho: Tito throws with everything, with his own steady aim.
@@ -1425,7 +1425,7 @@ test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
   }));
   assert.ok(tv.hostThrow(p, coords, 0)[2] >= 0.94);
   // Fin de transmisión: his own hand, and nothing on the table.
-  p.canal.tito.manga = 2;
+  p.fmt.series.manga = 2;
   p.table = tv.refill(p);
   assert.deepEqual(tv.host(p).style.power, tv.shows.tito.style.power);
   assert.ok(p.table.every((d) => !d.shield && d.tower == null && !d.mark));
@@ -1455,22 +1455,22 @@ test("Canal 99: en el repaso, las Chicas se pasan el poder y Gallo carga todos l
   assert.equal(mod.gravity.world(onAir("tito")).gravity, 1);
   // Gallo: no button; every shot, yours and his, goes out charged1.
   const g = find(["chicas", "gallo"]);
-  g.canal.tito.manga = 1;
+  g.fmt.series.manga = 1;
   for (const who of [0, 1]) {
     g.turn = who;
     tv.arm(g);
-    assert.equal(g.canal.armed, 1);
+    assert.equal(g.mods.charge.armed, 1);
     assert.deepEqual(tv.blast(g), { r: 1.7, s: 5 });
     tv.resolve(g, who, 0);
-    assert.equal(g.canal.armed, 0);
+    assert.equal(g.mods.charge.armed, 0);
   }
   // Dinamita does not stack with it.
   g.turn = 0;
   assert.match(tv.adBlock(g, { ad: "dinamita" }), /Gallo/);
   // Off his manga, no charge.
-  g.canal.tito.manga = 2;
+  g.fmt.series.manga = 2;
   tv.arm(g);
-  assert.equal(g.canal.armed, 0);
+  assert.equal(g.mods.charge.armed, 0);
 });
 
 test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso", () => {
@@ -1478,8 +1478,8 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
     t = { ...saturday(77, eps) },
     m = episode(t);
   // As fase 68 saved it: no plan, mid manga 2.
-  delete m.canal.tito.plan;
-  Object.assign(m.canal.tito, {
+  delete m.mods.tito.plan;
+  Object.assign(m.fmt.series, {
     manga: 1,
     shots: [1, 1],
     pts: [1, 0],
@@ -1488,9 +1488,9 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
   const s = { canal: { tour: t, parked: null }, active: m },
     stored = JSON.parse(JSON.stringify(s));
   assert.equal(upgradeTito(stored), true);
-  assert.deepEqual(stored.active.canal.tito.plan, tv.plan(t));
+  assert.deepEqual(stored.active.mods.tito.plan, tv.plan(t));
   // The manga keeps its count; the next pile already has the new rule.
-  assert.deepEqual(stored.active.canal.tito.pts, [1, 0]);
+  assert.deepEqual(stored.active.fmt.series.pts, [1, 0]);
   assert.equal(tv.rule(stored.active), tv.plan(t)[1]);
   // Already upgraded: nothing changes.
   assert.equal(upgradeTito(stored), false);
@@ -1499,9 +1499,9 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
   const parked = {
     canal: { tour: null, parked: JSON.parse(JSON.stringify(m)) },
   };
-  delete parked.canal.parked.canal.tito.plan;
+  delete parked.canal.parked.mods.tito.plan;
   assert.equal(upgradeTito(parked), true);
-  assert.equal(parked.canal.parked.canal.tito.plan.length, 3);
+  assert.equal(parked.canal.parked.mods.tito.plan.length, 3);
   // A save round trip keeps the plan and the rule.
   const again = JSON.parse(JSON.stringify(stored));
   assert.equal(tv.rule(again.active), tv.rule(stored.active));
@@ -1777,13 +1777,13 @@ test("Canal 99: Mugre y Pelusa se turnan y cada uno va por su torre", () => {
   m.turn = 1;
   const xs = [[], []];
   for (let i = 0; i < 40; i++) {
-    const who = m.canal.mp;
+    const who = m.mods.towers.mp;
     assert.equal(tv.host(m).name, who ? "Pelusa" : "Mugre");
     xs[who].push(tv.hostThrow(m, coords, 0)[0]);
     // Even a repeat after a capture hands over to the other one.
     m.turn = 1;
     tv.resolve(m, 1, i % 2);
-    m.canal.shots = 0;
+    m.fmt.shots = 0;
   }
   const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
   assert.ok(
@@ -1791,9 +1791,9 @@ test("Canal 99: Mugre y Pelusa se turnan y cada uno va por su torre", () => {
     JSON.stringify(xs.map(mean)),
   );
   // Your own throws never change who comes next.
-  const next = m.canal.mp;
+  const next = m.mods.towers.mp;
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.mp, next);
+  assert.equal(m.mods.towers.mp, next);
   // With its tower gone, it aims at what is left.
   m.table.forEach((d) => (d.tower = 1 - next));
   assert.ok(Number.isFinite(tv.hostThrow(m, coords, 0)[0]));
@@ -1864,9 +1864,9 @@ test("Canal 99: la diana del Profesor siempre está a la vista", () => {
   tv.resolve(m, 1, 0, []);
   assert.equal(m.table.filter((d) => d.mark).length, 1);
   // The HUD counts down to the copy: the round closes every two changes.
-  m.canal.turns = 2;
+  m.mods.canal99.turns = 2;
   assert.equal(tv.roundIn(m), 2);
-  m.canal.turns = 3;
+  m.mods.canal99.turns = 3;
   assert.equal(tv.roundIn(m), 1);
   assert.equal(tv.roundIn(onAir("pancho")), null);
 });
@@ -1880,37 +1880,37 @@ test("Canal 99: el duplicador copia al marcado que sobrevive la ronda, hasta tre
   // take() has already passed the turn when resolve() runs.
   m.turn = 1;
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.spawn, undefined);
+  assert.equal(m.mods.copies.spawn, null);
   m.turn = 0;
   tv.resolve(m, 1, 0);
-  assert.deepEqual(m.canal.spawn, {
+  assert.deepEqual(m.mods.copies.spawn, {
     id,
-    k: m.canal.spawn.k,
+    k: m.mods.copies.spawn.k,
     play: true,
     copy: true,
   });
   assert.equal(m.table.filter((d) => d.mark).length, 1, "otro marcado");
   tv.placed(m, true);
   assert.equal(m.table.length, 8);
-  assert.equal(m.canal.copies, 1);
+  assert.equal(m.mods.copies.copies, 1);
   assert.ok(!m.table[marked()].copy, "nunca marca una copia");
   // No room: the attempt is cancelled and does not count.
-  m.canal.spawn = { id: 1, k: 0, play: true, copy: true };
+  m.mods.copies.spawn = { id: 1, k: 0, play: true, copy: true };
   tv.placed(m, false);
-  assert.equal(m.canal.copies, 1);
-  assert.equal(m.canal.spawn, null);
+  assert.equal(m.mods.copies.copies, 1);
+  assert.equal(m.mods.copies.spawn, null);
   // Capturing the target prevents the copy.
   m.table.splice(marked(), 1);
-  m.canal.turns = 1;
+  m.mods.canal99.turns = 1;
   m.turn = 1;
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.spawn, null);
+  assert.equal(m.mods.copies.spawn, null);
   // Never more than three.
-  m.canal.copies = 3;
-  m.canal.turns = 1;
+  m.mods.copies.copies = 3;
+  m.mods.canal99.turns = 1;
   m.turn = 0;
   tv.resolve(m, 1, 0);
-  assert.ok(!m.canal.spawn);
+  assert.ok(!m.mods.copies.spawn);
   // Room: a free point inside the circle, or none when crowded.
   const p = tv.room(m, [{ x: 0, z: 0 }], 1, 3.1);
   assert.ok(Math.hypot(p.x, p.z) <= 3.1 && Math.hypot(p.x, p.z) > 2.1);
@@ -1986,7 +1986,7 @@ test("Canal 99: con siete programas la programación cambia de una vez a otra", 
 
 test("Canal 99: las Chicas rotan cada ronda y las tres salen dos veces", () => {
   const m = onAir("chicas", 2);
-  const at = (turns) => ((m.canal.turns = turns), tv.girl(m));
+  const at = (turns) => ((m.mods.canal99.turns = turns), tv.girl(m));
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 11].map(at), [0, 0, 1, 1, 2, 2, 0, 2]);
   // Six turns a side are eleven changes: each girl rules four turns, two of
   // each side, and all three have ruled by the end of the sixth turn.
@@ -2026,7 +2026,7 @@ test("Canal 99: las Chicas rotan cada ronda y las tres salen dos veces", () => {
 
 test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
   const m = onAir("chicas", 2);
-  m.canal.turns = 2;
+  m.mods.canal99.turns = 2;
   m.turn = 0;
   vicky.keep(m);
   const before = JSON.stringify(m.table);
@@ -2040,46 +2040,46 @@ test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
   assert.equal(JSON.stringify(m.table), before);
   assert.equal(m.turn, 0);
   assert.equal(m.won[0].length, 0);
-  assert.equal(m.canal.used[0], 1);
+  assert.equal(m.mods.vicky.used[0], 1);
   // Once per window.
   vicky.keep(m);
   assert.ok(!vicky.canRewind(m, 0));
   // Not while another chica rules, and nothing kept then.
   const n = onAir("chicas", 2);
   vicky.keep(n);
-  assert.equal(n.canal.undo[0], null);
+  assert.equal(n.mods.vicky.undo[0], null);
   assert.ok(!vicky.canRewind(n, 0));
   // The second side's miss in her round hands the turn to Nina: that shot
   // was still thrown under Vicky, so it can still be taken back, and the
   // match does not close early while it can.
   const v = onAir("chicas", 2);
-  v.canal.turns = 3;
+  v.mods.canal99.turns = 3;
   v.turn = 1;
   v.won = [[], Array(6).fill({ id: 1 })];
   v.table = v.table.slice(0, 1);
-  v.canal.shots = [tv.SIDE, tv.SIDE - 1];
+  v.fmt.shots = [tv.SIDE, tv.SIDE - 1];
   vicky.keep(v);
-  assert.ok(v.canal.undo[1]);
+  assert.ok(v.mods.vicky.undo[1]);
   // 0–6 with one on the table and your turns gone: settled, but for Vicky.
   assert.equal(shoot(v, 0), "end", "sin tiros, termina igual");
   const w = onAir("chicas", 2);
-  w.canal.turns = 3;
+  w.mods.canal99.turns = 3;
   w.turn = 1;
   w.won = [Array(5).fill({ id: 1 }), []];
   w.table = w.table.slice(0, 2);
-  w.canal.shots = [4, 4];
+  w.fmt.shots = [4, 4];
   vicky.keep(w);
   assert.equal(shoot(w, 0), "go");
   assert.equal(tv.girl(w), 2, "ya manda Nina");
   assert.ok(vicky.canRewind(w, 1));
-  assert.equal(w.canal.early, null, "no cierra mientras Vicky puede deshacer");
+  assert.equal(w.fmt.early, null, "no cierra mientras Vicky puede deshacer");
   vicky.rewind(w, 1);
   assert.equal(tv.girl(w), 1);
   assert.equal(w.turn, 1);
   // A shot under another girl clears that side's copy: nothing old returns.
-  w.canal.turns = 4;
+  w.mods.canal99.turns = 4;
   vicky.keep(w);
-  assert.equal(w.canal.undo[1], null);
+  assert.equal(w.mods.vicky.undo[1], null);
   assert.ok(!vicky.canRewind(w, 1));
 });
 
@@ -2087,23 +2087,23 @@ test("Canal 99: Gallo explica por qué no se puede cargar y no carga en espejo",
   const m = onAir("gallo", 8);
   m.turn = 0;
   assert.equal(tv.chargeBlock(m), null);
-  m.canal.charge = [tv.CHARGE, 0];
+  m.mods.charge.charge = [tv.CHARGE, 0];
   assert.match(tv.chargeBlock(m), /al máximo 2\/2/);
-  m.canal.charge = [0, 0];
-  m.canal.shots = [tv.SIDE - 1, 0];
+  m.mods.charge.charge = [0, 0];
+  m.fmt.shots = [tv.SIDE - 1, 0];
   assert.match(tv.chargeBlock(m), /no te queda un tiro para soltar/);
-  m.canal.shots = [0, 0];
-  m.canal.duel = { got: [null, null] };
+  m.fmt.shots = [0, 0];
+  m.fmt.duel = { got: [null, null] };
   assert.match(tv.chargeBlock(m), /Desempate/);
-  m.canal.duel = null;
+  m.fmt.duel = null;
   assert.ok(tv.chargeBlock(onAir("pancho")));
   // The rival never answers your charge with its own, nor charges ahead.
   m.turn = 1;
-  m.canal.charge = [1, 0];
+  m.mods.charge.charge = [1, 0];
   assert.ok(
     !Array.from({ length: 60 }, () => tv.wantsCharge(m, 7)).some(Boolean),
   );
-  m.canal.charge = [0, 0];
+  m.mods.charge.charge = [0, 0];
   m.won = [[], [{ id: 1 }]];
   assert.ok(
     !Array.from({ length: 60 }, () => tv.wantsCharge(m, 7)).some(Boolean),
@@ -2168,7 +2168,7 @@ test("Canal 99: con Rocco, rebotar en la pared antes de un tazo vale doble", () 
   tv.resolve(m, 0, 1);
   assert.equal(tv.score(m, 0), 5);
   // Only the launcher's own bank counts, and only for that shot.
-  assert.equal(m.canal.bank, false);
+  assert.equal(m.mods.bank.bank, false);
   assert.equal(tv.score(onAir("pancho"), 0), 0);
 });
 
@@ -2179,7 +2179,7 @@ test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () =>
   tv.charge(m);
   // Charging on a turn's shot spends that turn.
   assert.deepEqual(
-    [m.canal.charge, m.canal.shots, m.turn],
+    [m.mods.charge.charge, m.fmt.shots, m.turn],
     [[1, 0], [1, 0], 1],
   );
   m.turn = 0;
@@ -2187,35 +2187,35 @@ test("Canal 99: Gallo carga cediendo un tiro y lo suelta al primer golpe", () =>
   m.turn = 0;
   assert.ok(!tv.canCharge(m), "dos niveles como máximo");
   tv.arm(m);
-  assert.equal(m.canal.armed, 2);
-  assert.equal(m.canal.charge[0], 0);
-  assert.ok(tv.blast(m).r > tv.blast({ canal: { armed: 1 } }).r);
+  assert.equal(m.mods.charge.armed, 2);
+  assert.equal(m.mods.charge.charge[0], 0);
+  assert.ok(tv.blast(m).r > tv.blast({ mods: { charge: { armed: 1 } } }).r);
   // Hit or miss, the charge is gone after the shot.
   m.turn = 1;
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.armed, 0);
+  assert.equal(m.mods.charge.armed, 0);
   assert.equal(tv.blast(m), null);
   // Never when no turn would be left to let it go, nor in a tiebreak.
   m.turn = 0;
-  m.canal.free = false;
-  m.canal.shots = [tv.SIDE - 1, 0];
+  m.fmt.free = false;
+  m.fmt.shots = [tv.SIDE - 1, 0];
   assert.ok(!tv.canCharge(m));
   // On a free shot earned by a flip, charging spends only that shot.
-  m.canal.free = true;
+  m.fmt.free = true;
   assert.ok(tv.canCharge(m));
   tv.charge(m);
-  assert.deepEqual(m.canal.shots, [tv.SIDE - 1, 0]);
-  assert.equal(m.canal.free, false);
+  assert.deepEqual(m.fmt.shots, [tv.SIDE - 1, 0]);
+  assert.equal(m.fmt.free, false);
   assert.equal(m.turn, 1);
-  m.canal.charge = [0, 0];
-  m.canal.free = true;
-  m.canal.shots = [tv.SIDE, 0];
+  m.mods.charge.charge = [0, 0];
+  m.fmt.free = true;
+  m.fmt.shots = [tv.SIDE, 0];
   m.turn = 0;
   assert.ok(!tv.canCharge(m), "sin turnos después de este tiro libre");
-  m.canal.shots = [0, 0];
-  m.canal.duel = { got: [null, null] };
+  m.fmt.shots = [0, 0];
+  m.fmt.duel = { got: [null, null] };
   assert.ok(!tv.canCharge(m));
-  m.canal.duel = null;
+  m.fmt.duel = null;
   assert.ok(!tv.canCharge(onAir("pancho")));
   // The rival charges only with a tall pile, and not every time.
   m.turn = 1;
@@ -2295,20 +2295,20 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   m = on("refresco");
   m.turn = 1; // take() hands the turn over on a miss
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.gift, true);
+  assert.equal(m.mods.refresco.gift, true);
   assert.equal(m.turn, 1, "un fallo sí pasa el turno: no es Rebobín");
-  assert.equal(m.canal.ad, null);
-  assert.deepEqual(m.canal.shots, [0, 0], "ese turno no se descontó");
+  assert.equal(m.mods.canal99.ad, null);
+  assert.deepEqual(m.fmt.shots, [0, 0], "ese turno no se descontó");
   m.turn = 0;
   tv.resolve(m, 0, 0);
-  assert.equal(m.canal.gift, false);
-  assert.deepEqual(m.canal.shots, [1, 0], "el siguiente ya cuenta");
+  assert.equal(m.mods.refresco.gift, false);
+  assert.deepEqual(m.fmt.shots, [1, 0], "el siguiente ya cuenta");
   // On a free shot it waits for the next turn of yours.
   m = on("refresco");
-  m.canal.free = true;
+  m.fmt.free = true;
   tv.resolve(m, 0, 1);
-  assert.equal(m.canal.ad, "refresco");
-  assert.equal(m.canal.gift, false);
+  assert.equal(m.mods.canal99.ad, "refresco");
+  assert.equal(m.mods.refresco.gift, false);
   // Pegatodo: the rival's first flip stays; yours are untouched.
   m = on("pegatodo");
   assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
@@ -2319,26 +2319,26 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   tv.tape(m);
   const before = JSON.stringify(m.table);
   m.table.pop();
-  m.canal.shots = [3, 2];
+  m.fmt.shots = [3, 2];
   assert.ok(!tv.canRewindAd(m, 0, 1), "si volteas no rebobina");
   assert.ok(tv.canRewindAd(m, 0, 0));
   tv.rewindAd(m);
   assert.equal(JSON.stringify(m.table), before);
-  assert.deepEqual(m.canal.shots, [0, 0]);
-  assert.equal(m.canal.ad, null);
+  assert.deepEqual(m.fmt.shots, [0, 0]);
+  assert.equal(m.mods.canal99.ad, null);
   // Off the air in a tiebreak and in Tito's last manga.
   m = episode(t);
   m.turn = 0;
-  m.canal.duel = { got: [null, null] };
+  m.fmt.duel = { got: [null, null] };
   t.ad = "rayos";
   assert.ok(!tv.canAd(m, t));
   const tito = episode({ ...t, at: 1 });
-  tito.canal.tito.manga = tv.MANGAS - 1;
+  tito.fmt.series.manga = tv.MANGAS - 1;
   assert.ok(!tv.canAd(tito, t));
   // Dinamita does not stack with Gallo's charge.
   const gallo = episode({ ...t, eps: ["gallo", "tito"] });
   gallo.turn = 0;
-  gallo.canal.charge[0] = 1;
+  gallo.mods.charge.charge[0] = 1;
   t.ad = "dinamita";
   assert.ok(!tv.canAd(gallo, t));
 });
@@ -2412,16 +2412,16 @@ test("Canal 99: un comercial gris dice por qué, y el que no se usó se conserva
   m.turn = 1;
   assert.equal(tv.adBlock(m, t), "Espera tu turno");
   m.turn = 0;
-  m.canal.duel = { got: [null, null] };
+  m.fmt.duel = { got: [null, null] };
   assert.match(tv.adBlock(m, t), /^Desempate/);
-  m.canal.duel = null;
+  m.fmt.duel = null;
   const tito = episode({ ...t, at: 3 });
   tito.turn = 0;
-  tito.canal.tito.manga = tv.MANGAS - 1;
+  tito.fmt.series.manga = tv.MANGAS - 1;
   assert.match(tv.adBlock(tito, t), /^Última manga de Tito/);
   const gallo = episode({ ...t, at: 2 });
   gallo.turn = 0;
-  gallo.canal.charge[0] = 1;
+  gallo.mods.charge.charge[0] = 1;
   t.ad = "dinamita";
   assert.match(tv.adBlock(gallo, t), /carga de Gallo/);
   t.ad = "rayos";
@@ -2432,11 +2432,11 @@ test("Canal 99: un comercial gris dice por qué, y el que no se usó se conserva
   s.canal = { tours: 1, wins: 0, found: [], prize: null, tour: t };
   assert.equal(tv.unspent(s, m), "rayos");
   assert.equal(t.ad, "rayos");
-  assert.equal(m.canal.ad, null);
+  assert.equal(m.mods.canal99.ad, null);
   assert.equal(tv.unspent(s, m), null, "nada que devolver");
   // Spent ones stay spent; in Tito's last manga it never fires, so it
   // comes back too.
-  tito.canal.ad = "dinamita";
+  tito.mods.canal99.ad = "dinamita";
   assert.equal(tv.boost(tito), null);
   assert.equal(tv.thrown(tito), null);
   t.ad = null;
@@ -2448,7 +2448,7 @@ test("Canal 99: Relámpago te da un turno de más y el cierre anticipado lo resp
     m = episode(t),
     thrown = [0, 0];
   m.turn = 0;
-  m.canal.ad = "refresco";
+  m.mods.canal99.ad = "refresco";
   // Nobody ever flips: you get one turn more than the rival.
   for (let i = 0; i < 40; i++) {
     const who = m.turn;
@@ -2461,10 +2461,10 @@ test("Canal 99: Relámpago te da un turno de más y el cierre anticipado lo resp
   // none left, nothing is, gift or not: it needs a shot to go off.
   const e = episode(t);
   e.turn = 1;
-  e.canal.ad = "refresco";
-  e.canal.shots = [tv.SIDE - 1, 2];
+  e.mods.canal99.ad = "refresco";
+  e.fmt.shots = [tv.SIDE - 1, 2];
   assert.equal(tv.reach(e, 0), e.table.length);
-  e.canal.shots = [tv.SIDE, 2];
+  e.fmt.shots = [tv.SIDE, 2];
   assert.equal(tv.reach(e, 0), 0);
 });
 
@@ -2656,20 +2656,20 @@ test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
 test("Fase 67: Relámpago con volteo nunca dice «TIRO 0/6»", () => {
   const m = onAir("pancho");
   m.turn = 0;
-  m.canal.ad = "refresco";
+  m.mods.canal99.ad = "refresco";
   // The turn on the house flips one: the free shot is still your first turn.
   assert.equal(shoot(m, 1), "go");
-  assert.ok(m.canal.gift);
-  assert.deepEqual(m.canal.shots, [0, 0]);
+  assert.ok(m.mods.refresco.gift);
+  assert.deepEqual(m.fmt.shots, [0, 0]);
   assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
 });
 
 test("Fase 67: el Profesor deja de anunciar copias tras la tercera", () => {
   const m = onAir("profesor");
   assert.ok(tv.copying(m));
-  m.canal.copies = 2;
+  m.mods.copies.copies = 2;
   assert.ok(tv.copying(m));
-  m.canal.copies = 3;
+  m.mods.copies.copies = 3;
   assert.ok(!tv.copying(m));
   assert.ok(!tv.copying(onAir("pancho")));
 });
@@ -2677,23 +2677,23 @@ test("Fase 67: el Profesor deja de anunciar copias tras la tercera", () => {
 test("Fase 67: el cierre anticipado sabe si fue por tiros", () => {
   const m = onAir("pancho");
   m.turn = 0;
-  m.canal.shots = [2, tv.SIDE];
+  m.fmt.shots = [2, tv.SIDE];
   assert.equal(tv.throws(m, 1), 0);
   assert.ok(tv.throws(m, 0) > 0);
-  m.canal.shots = [2, 3];
+  m.fmt.shots = [2, 3];
   assert.equal(tv.throws(m, 1), tv.SIDE - 3);
 });
 
 test("Fase 67: Itzel, Vicky y Nina hablan cada una con su voz", () => {
   const m = onAir("chicas"),
     said = [0, 2, 4].map((turns) => {
-      m.canal.turns = turns;
+      m.mods.canal99.turns = turns;
       return tv.say(m, "miss", () => 0);
     });
   assert.equal(new Set(said).size, 3);
   assert.equal(said[1], tv.girls[1].lines.miss[0]);
   // What a girl has no own line for comes from the show.
-  m.canal.turns = 2;
+  m.mods.canal99.turns = 2;
   assert.ok(tv.shows.chicas.lines.yours.includes(tv.say(m, "yours", () => 0)));
   // Each girl has a short tag for the rule chip.
   assert.ok(tv.girls.every((g) => g.tag && g.tag.length <= 16));

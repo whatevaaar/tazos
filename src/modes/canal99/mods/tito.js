@@ -1,29 +1,38 @@
-// El Show de Tito (ADR 0005 §3.4, fase M8e): best of three mangas (the
-// format, canal.js BOSS) on the review of your Saturday (canal.js plan):
-// the first two mangas play the rule of a show you played, the last one
-// is Fin de transmisión. The plan comes in with the match (episode:
-// createMatch ctx.review) and the match keeps it, so a reload never draws
-// again; every rule mod reads the manga's rule from it (canal.js rule).
-// He also remarks only on what really happened: your side, twice running,
-// and a throw with everything (lines).
+// El Show de Tito (ADR 0005 §3.4, fases M8e, M8f): best of three mangas
+// (the format, canal.js BOSS, counts them in m.fmt.series) on the review of
+// your Saturday (canal.js plan): the first two mangas play the rule of a
+// show you played, the last one is Fin de transmisión. The plan comes in
+// with the match (episode: createMatch ctx.review) and the match keeps it,
+// so a reload never draws again; every rule mod reads the manga's rule from
+// it (canal.js rule). He also hears your throw as you meant it, and remarks
+// only on what really happened: your side, twice running, and a throw with
+// everything (lines).
 //
-// Until M8f the mangas live where canal.js kept them, m.canal.tito, last
-// in m.canal as start always left it (this init runs right after it).
+// State in m.mods.tito: `plan`, and `sides` and `gesture` (canal.js
+// remember).
+import { remember } from "../canal.js";
+
 export const tito = {
   id: "tito",
   init(m, { review = null }) {
-    m.canal.tito = {
-      manga: 0,
-      shots: [0, 0],
-      pts: [0, 0],
-      mangas: [0, 0],
-      plan: review,
-    };
+    m.mods.tito = { plan: review, sides: [], gesture: null };
   },
-  // Your side (canal.js remember: m.canal.sides, gesture), when you score.
+  // Your throw as you meant it (after Rebobín's tape: onAim).
+  onThrow(m, who, intent) {
+    if (who !== 0 || !intent) return;
+    remember(
+      m,
+      intent.x,
+      intent.z,
+      intent.p,
+      intent.angle ?? 0,
+      intent.tilt,
+      intent.yaw ?? 0,
+      intent.side ?? 0,
+    );
+  },
   lines(m, event) {
-    const c = m.canal,
-      s = c.sides;
+    const { sides: s, gesture } = m.mods.tito;
     if (event !== "yours") return null;
     if (s.length >= 2) {
       const [a, b] = s.slice(-2);
@@ -32,7 +41,7 @@ export const tito = {
           ? "¡Otra vez por la izquierda!"
           : "¡Otra vez por la derecha!";
     }
-    if (c.gesture?.p > 0.9) return "¡Uy, con todo! ¿Así se hace?";
+    if (gesture?.p > 0.9) return "¡Uy, con todo! ¿Así se hace?";
     return null;
   },
 };

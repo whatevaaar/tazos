@@ -37,8 +37,8 @@ export const modes = {
 // reconoce. Los mods van en el orden de §3.4 (src/match/modifiers.js, M8a):
 // las reglas del modo que aún no son modificadores (`rules`), los
 // modificadores del encuentro y los extraMods que el modo vuelve a dar para
-// esa partida (`extras(m)`: createMatch no los guarda). El estado no cambia
-// de forma hasta M8f.
+// esa partida (`extras(m)`: createMatch no los guarda). Desde M8f la
+// partida dice su modo (m.mode, m.enc), salvo la calle.
 export function play(m) {
   for (const mode of Object.values(modes)) {
     const encounter = mode.of?.(m);

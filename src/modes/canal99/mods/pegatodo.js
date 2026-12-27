@@ -1,8 +1,8 @@
 // Chicles Pegatodo (ADR 0005 §3.4, fase M8a), a commercial: while it is on
-// the air (m.canal.ad, put there by the `ad` action), the rival's first
+// the air (m.mods.canal99.ad, put there by the `ad` action), the rival's first
 // flip stays glued to the table, face up, and the commercial is spent.
-// The run injects it as an extraMod (encounters.js commercials()); until
-// M8f it reads and writes m.canal.ad, as canal.js glue() always did.
+// The run injects it as an extraMod (encounters.js commercials()); it
+// reads and writes m.mods.canal99.ad, as canal.js glue() always did.
 import { glue } from "../canal.js";
 
 export const pegatodo = {

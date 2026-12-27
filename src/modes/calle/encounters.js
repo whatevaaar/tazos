@@ -22,7 +22,7 @@ export const encounters = Object.fromEntries(
 );
 
 // Lola es la rival de siempre (game.js foe(), collection.js finish). Una
-// partida que dice su modo (`m.mode`: hoy solo las pruebas del Club, C1) no
-// es de la calle; las de la calle y Canal 99 no lo traen (hasta M8f).
+// partida que dice su modo (`m.mode`: las pruebas del Club y, desde M8f,
+// Canal 99) no es de la calle.
 export const of = (m) =>
-  m && !m.canal && !m.mode ? (encounters[m.rival] ?? encounters.lola) : null;
+  m && !m.mode ? (encounters[m.rival] ?? encounters.lola) : null;

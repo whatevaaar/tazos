@@ -78,7 +78,7 @@ test("M4 · motor: una partida emite turno, tiro, resultado y fin, en orden", ()
   assert.equal(types_.at(-1), "end");
   assert.equal(types_.at(-2), "settle");
   assert.deepEqual(events.at(-1)[1], result);
-  assert.equal(result.winner, m.canal.winner);
+  assert.equal(result.winner, m.fmt.winner);
   assert.ok(result.winner === 0 || result.winner === 1);
   // Cada tiro: un "throw" y luego su "settle"; ningún tipo fuera de la lista
   // del motor salvo los que emite el modo.

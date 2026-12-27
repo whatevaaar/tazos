@@ -1,0 +1,122 @@
+{
+  "v4-a-medias-pancho.json": {
+    "where": "active",
+    "who": "experto",
+    "seed": 2,
+    "runs": 3,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "rebobin"
+  },
+  "v4-a-medias-chicas.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 100,
+    "runs": 5,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "pegatodo"
+  },
+  "v4-a-medias-rocco.json": {
+    "where": "parked",
+    "who": "novato",
+    "seed": 200,
+    "runs": 4,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "dinamita"
+  },
+  "v4-a-medias-mugre.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 300,
+    "runs": 7,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "refresco"
+  },
+  "v4-a-medias-mandibula.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 400,
+    "runs": 7,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "rayos"
+  },
+  "v4-a-medias-profesor.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 500,
+    "runs": 5,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "refresco"
+  },
+  "v4-a-medias-gallo.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 600,
+    "runs": 3,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": true
+    },
+    "ad": null
+  },
+  "v4-a-medias-tito-manga-1.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 700,
+    "runs": 3,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "dinamita"
+  },
+  "v4-a-medias-tito-manga-2.json": {
+    "where": "parked",
+    "who": "novato",
+    "seed": 800,
+    "runs": 14,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "rayos"
+  },
+  "v4-a-medias-tito-manga-3.json": {
+    "where": "active",
+    "who": "novato",
+    "seed": 900,
+    "runs": 19,
+    "policy": {
+      "bank": true,
+      "mark": true,
+      "charge": false
+    },
+    "ad": "pegatodo"
+  }
+}

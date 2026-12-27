@@ -42,7 +42,8 @@
 - En revisión: `arq/m8e-modificadores`, base `main`: M8e del ADR 0005. Tito (sus mangas con el plan del sábado y sus comentarios) pasa a modificador, y `lines` queda conectado: `say()` pregunta primero a los mods (Tito, cada chica). Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8e)» en §5.
 - En revisión: `feat/c3-club-expediente`, base `main`: C3 del ADR 0005, el expediente y las pruebas en vivo del Club del Último Tazo, detrás de `?club` hasta la invitación (C2). Expediente, hojas, ficha de cada prueba, REPROBADO/APROBADO con la credencial, elegir un tazo y la mesa del Club en `game.js`; el examinador pone a lo más 5 tazos (`rivalMax`). Ver «El expediente y la mesa del Club (C3)» en §5.
 - En revisión: `feat/c5-club-iniciacion`, base `main`: C5 del ADR 0005. El tazo del socio (id 57, «El Número Cero», familia «El Club») entra al catálogo con el acabado Eclipse (toma `@b`, render propio en `finishes.js`, #acabados con su fila); al aprobar entra al álbum por `grant(…, "club:eclipse")` una sola vez, y los socios con la deuda de C1 la cobran al entrar al Club. La iniciación (APROBADO, perforación, número, carpeta, revelado del tazo) y la credencial consultable desde el expediente. Ver «La iniciación y el Eclipse (C5)» en §5.
-- Actualizado: 2026-12-27 (C5: iniciación, credencial y Eclipse del Club, ADR 0005; antes, C3, C1 y M8b–e).
+- En revisión: `arq/m8f-estado`, base `main`: M8f del ADR 0005. La partida de Canal 99 deja `m.canal`: dice su modo (`m.mode`, `m.enc`), los contadores van a `m.fmt` y el estado de cada modificador a `m.mods[id]`. El guardado sube a v5, con el paso para la partida en la mesa y la que espera. Resultados idénticos; el hash de estado del golden cambia a propósito. Ver «Estado de la partida (M8f)» en §5.
+- Actualizado: 2026-12-27 (C5 y M8f: iniciación, credencial y Eclipse del Club, y el estado de la partida, ADR 0005; antes, C4, C3, C1 y M8b–e).
 
 ## 2. Visión de producto
 
@@ -516,6 +517,15 @@ Con M8e, cada regla de Canal 99 es un modificador. Golden idéntico con el hash,
 - **`lines` conectado:** `canal.js say(m, event, r)` pregunta primero a los mods del programa (`lines(m, event, r) → línea | null`), y si ninguno contesta habla el programa (`speak`). Cada chica habla con su voz desde su mod (`gravity`, `vicky` y `magnet`, con `voice`). El azar es el mismo de antes.
 - **Lo que queda en las reglas (`match.js`):** `init` (`start`: `m.canal` y la pila), el reloj del programa, `onThrow` (el comercial al aire y lo que oye Tito: `remember` escribe `sides` y `gesture` en todos los programas), `launcher`, `refill` y la acción `ad`. Su estado pasa a `m.fmt` y `m.mods` en M8f.
 - **Para M8f:** `hud` sigue sin quién lo llame (la etiqueta de la regla está en `game.js` y `hud.js`). `start` sigue creando las llaves de cada regla.
+
+### Estado de la partida (M8f, ADR 0005)
+
+La partida de Canal 99 tiene la forma de §3.10. Ganador, tiros, volteos, mangas y tazos ganados dan idéntico en el golden. El hash de estado se regeneró a propósito. `npm run campaign` y `balance:quick` dan iguales a `main`.
+
+- **Forma:** `m.mode = "canal99"`, `m.enc` (el programa), `m.fmt` (los contadores del formato, con `box` y, en Tito, `series`) y `m.mods[id]` (el estado de cada mod, que crea su `init`; el del programa, en `m.mods.canal99`: `tour`, `seed`, `ad` y `turns`). Para preguntar, en `canal.js`: `isOn(m)`, `show(m)` (el programa o null), `boss(m)` (Tito), `own(m)` y `series(m)`. Las copias de Vicky y de Rebobín se sacan con `tape.js` (`snapshot`, `restore`).
+- **`shields`** ya no va en todos los programas: solo en Mandíbula y en Tito.
+- **Guardado v5** (`src/save.js`, paso 4): cada modo con `reshape(m)` lleva su partida a la forma nueva, la de `active` y la de `canal.parked` (Canal 99: `src/modes/canal99/reshape.js`). Fixtures: `test/fixtures/saves/v4-a-medias-*.json`, uno por programa y Tito por manga. `test/saves.test.js` comprueba que cada uno, migrado, es igual a la misma partida jugada hoy hasta el mismo tiro (`tools/campaign.js play` acepta `stop`). `fixtures/a-medias.json` dice con qué mano y semilla se jugó cada uno.
+- **Pendiente para M11:** `state.canal` (la cuenta del canal) sigue en su lugar; pasa a `state.progress.canal99` con M11.
 
 ### El Club sin pantalla (C1, ADR 0005)
 

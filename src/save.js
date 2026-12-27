@@ -17,7 +17,7 @@ import { crew, fresh, names, STARTER } from "./collection.js";
 import { canal99, modes } from "./modes/index.js";
 
 export const KEY = "tazos.v1";
-export const VERSION = 4;
+export const VERSION = 5;
 export const BACKUP = "tazos.backup.";
 // Respaldos que se conservan (los más nuevos). Un mismo texto se respalda
 // una sola vez, así que un guardado del futuro no los llena al recargar.
@@ -60,6 +60,15 @@ const steps = {
   // progress() en normalize(), desde history() y después de reparar la
   // colección, igual que en una cuenta nueva.
   3() {},
+  // v4 → v5 (M8f, ADR 0005 §3.10): una partida de Canal 99 deja m.canal y
+  // dice su modo (m.mode, m.enc); los contadores del formato van a m.fmt y
+  // el estado de cada modificador a m.mods[id] (el reshape de su modo). La
+  // que está en la mesa y la que espera a medio programa.
+  4(d) {
+    for (const m of [d.active, d.canal?.parked])
+      if (isObject(m))
+        for (const mode of Object.values(modes)) mode.reshape?.(m);
+  },
 };
 
 // El progreso de un guardado que todavía no lo tenía, desde lo que se puede
@@ -94,11 +103,10 @@ export function upgradeTito(s) {
   const t = s?.canal?.tour;
   let changed = false;
   for (const m of [s?.active, s?.canal?.parked]) {
-    const tito = m?.canal?.tito;
+    const tito = canal99.boss(m) ? m.mods.tito : null;
     if (!tito || tito.plan) continue;
-    tito.plan = canal99.plan(
-      t && t.id === m.canal.tour ? t : { seed: m.canal.seed, eps: [] },
-    );
+    const { tour, seed } = canal99.own(m);
+    tito.plan = canal99.plan(t && t.id === tour ? t : { seed, eps: [] });
     changed = true;
   }
   return changed;

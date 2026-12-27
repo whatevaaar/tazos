@@ -12,7 +12,7 @@ export function ended(m, outcome) {
         type: "match:end",
         mode: "canal99",
         won,
-        rounds: m.canal?.tito?.mangas?.[0] ?? 0,
+        rounds: m.fmt?.series?.mangas?.[0] ?? 0,
       },
     ];
   if (outcome === "prize")

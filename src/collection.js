@@ -135,7 +135,7 @@ export const STARTER = [0, 1, 2, 4, 9];
 // A new account at save.js's VERSION. Its progress (stats, designs, inbox,
 // granted) is filled in by save.js, from the starting collection.
 export const fresh = (rand = Math.random) => ({
-  version: 4,
+  version: 5,
   timer: 1,
   next: 9,
   launcher: 1,

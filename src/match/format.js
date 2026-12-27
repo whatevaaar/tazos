@@ -42,10 +42,10 @@
 //                                          any one
 // Inside after(), always shot → house → counted (M7).
 //
-// State: until M8f the counters live where Canal 99 always kept them,
-// m.canal (shots, free, run, runner, capped, duel, tied, tb, early,
-// winner, tito). A match without m.canal keeps them in m.fmt, which
-// init() creates. The saved shape of today's matches does not change.
+// State (M8f, ADR 0005 §3.10): the counters live in m.fmt (box, shots,
+// free, run, runner, capped, duel, tied, tb, early, winner, and the mangas'
+// series), which init() creates; the match's box (the volado already
+// drawn) goes in it.
 //
 // Events (ctx.emit): "round-end" (budget: one turn of each side, or a
 // tiebreak pair; mangas: a manga closes, { manga, winner }) and "early"
@@ -58,7 +58,7 @@ export const TIEBREAKS = ["duel", "sudden"];
 export const LEFTOVERS = ["owner", "winner", null];
 
 // Where the format keeps its counters (see State above).
-export const slot = (m) => m.canal ?? m.fmt;
+export const slot = (m) => m.fmt;
 const none = () => {};
 
 function hooks(mods) {
@@ -351,8 +351,8 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
   const { some, chain, gather } = hooks(mods),
     MANGAS = f.mangas,
     PER = f.side;
-  // Until M8f the mangas live in the slot's `tito` (Tito is their one user).
-  const T = (m) => slot(m).tito;
+  // The series: the manga on and each side's shots, points and mangas.
+  const T = (m) => slot(m).series;
   const throws = (m, i) => PER - T(m).shots[i];
   const points = (m, i) => T(m).pts[i];
   // Piles refill, so each shot left may flip a whole pile.
@@ -395,7 +395,7 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
       t.manga < MANGAS - 1
         ? 0
         : t.mangas[0] === t.mangas[1]
-          ? draw(c.box ?? m.box) < 0.5
+          ? draw(c.box) < 0.5
             ? 0
             : 1
           : t.mangas[0] < t.mangas[1]
@@ -422,7 +422,7 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
       const c = slot(m);
       c.shots ??= [0, 0];
       if (!("duel" in c)) c.duel = null;
-      c.tito ??= { manga: 0, shots: [0, 0], pts: [0, 0], mangas: [0, 0] };
+      c.series ??= { manga: 0, shots: [0, 0], pts: [0, 0], mangas: [0, 0] };
     },
     after(m, who, n, ctx = {}) {
       const c = slot(m),

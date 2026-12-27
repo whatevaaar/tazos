@@ -20,6 +20,11 @@
 // - v3-m5-maestrias: la forma de M5 (v3), con maestrías, ediciones,
 //   variantes y acabados de un mismo diseño, premios de Canal 99 y la
 //   despedida. Fija el paso 3→4 (M6): el progreso del bus.
+// - v4-a-medias-*: la forma de v4 (M8e, todo en m.canal), con un programa
+//   a medias de cada show (Tito en cada manga), en la mesa o esperando en
+//   canal.parked. Los jugó tools/campaign.js (play con stop) sobre M8e;
+//   fixtures/a-medias.json dice con qué mano, semilla, comercial y tras
+//   cuántos tiros. Fijan el paso 4→5 (M8f).
 // El arranque real en el navegador con estos fixtures está en
 // e2e/caracterizacion.js.
 import { test } from "node:test";
@@ -39,6 +44,7 @@ import {
   WARN,
 } from "../src/save.js";
 import { seeded } from "../src/rng.js";
+import { play } from "../tools/campaign.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
@@ -56,6 +62,11 @@ const HISTORIC = [
   "campos-de-mas.json",
   "campos-de-menos.json",
 ];
+// M8f: un programa a medias de cada show, en v4 (ver arriba).
+const HALF = JSON.parse(
+  fs.readFileSync(new URL("./fixtures/a-medias.json", import.meta.url), "utf8"),
+);
+HISTORIC.push(...Object.keys(HALF));
 
 // localStorage en memoria, con la API que usa save.js; `writes` cuenta las
 // escrituras de KEY y `fail(k)` decide qué claves no se pueden escribir.
@@ -125,6 +136,7 @@ test("F1 · los fixtures están todos cubiertos", () => {
     "v2-fase7-un-rival.json",
     "v2-tito-sin-plan.json",
     "v3-m5-maestrias.json",
+    ...Object.keys(HALF).sort(),
     "version-futura.json",
   ]);
 });
@@ -244,11 +256,11 @@ test("v2 Tito sin plan (antes de la fase 69): recibe plan y la partida sigue", (
   assert.equal(before.active.canal.tito.plan, undefined);
   const { s, state, warning } = load("v2-tito-sin-plan.json");
   assert.equal(warning, "");
-  const tito = state.active.canal.tito;
+  const tito = state.active.mods.tito;
   assert.equal(tito.plan.length, 3);
   assert.deepEqual(tito.plan, tv.plan(before.canal.tour));
   assert.deepEqual(state.active.table, before.active.table, "la mesa sigue");
-  assert.equal(JSON.parse(s.getItem(KEY)).active.canal.tito.plan.length, 3);
+  assert.equal(JSON.parse(s.getItem(KEY)).active.mods.tito.plan.length, 3);
 });
 
 // Lo que M6 (v4) agrega a un guardado de antes, que no tenía progreso.
@@ -271,7 +283,7 @@ test("actual (fase 73): sube la versión y llega el progreso; ida y vuelta sin c
   assert.equal(warning, "");
   assert.deepEqual(state, {
     ...before,
-    version: 4,
+    version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   });
   save();
@@ -287,7 +299,7 @@ test("campos de más: se conservan tal cual", () => {
   assert.equal(warning, "");
   const after = {
     ...before,
-    version: 4,
+    version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   };
   assert.deepEqual(state, after);
@@ -539,7 +551,7 @@ test("v3 (M5) → v4 (M6): rondas en 0, diseños del álbum sin variantes, progr
   // cuentan); las programaciones completas, de canal.wins (3 > tours 2).
   assert.deepEqual(state, {
     ...before,
-    version: 4,
+    version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48, 52, 56], 3),
   });
   assert.deepEqual(backupOf(s), [raw("v3-m5-maestrias.json")]);
@@ -600,4 +612,46 @@ test("designs.new: la colección inicial no cuenta, y no se resta de más", () =
   const d = migrate(lost, seeded(1));
   assert.equal(d.stats["designs.new"], 4);
   assert.ok([2, 4].every((id) => d.designs.includes(id)));
+});
+
+// M8f (v4 → v5): la partida a medias de cada show sube a m.mode, m.enc,
+// m.fmt y m.mods[id], y queda idéntica (salvo el orden de las claves) a la
+// que el código de hoy deja al jugar ese programa igual hasta el mismo tiro:
+// la mesa, el marcador, el azar, las mangas de Tito, las copias que guardan
+// Vicky y Rebobín. Así sigue como habría seguido.
+test("v4 → v5 (M8f): un programa a medias de cada show sigue igual", () => {
+  const shows = new Set();
+  for (const [name, c] of Object.entries(HALF)) {
+    const before = json(name),
+      { state, warning, status } = load(name);
+    assert.equal(status, "migrada", name);
+    assert.equal(warning, "", name);
+    const m = c.where === "parked" ? state.canal.parked : state.active;
+    assert.equal(
+      c.where === "parked" ? state.active : state.canal.parked,
+      null,
+    );
+    assert.equal(m.canal, undefined, name);
+    assert.equal(m.mode, "canal99", name);
+    shows.add(m.enc);
+    const t = before.canal.tour,
+      tour = { ...t, ad: c.ad };
+    let again = play(clone(tour), {
+      who: c.who,
+      r: seeded(c.seed),
+      tour: clone(tour),
+      policy: c.policy,
+      stop: (() => {
+        let n = 0;
+        return () => ++n === c.runs;
+      })(),
+    });
+    delete again.stats;
+    again = clone(again);
+    assert.equal(again.fmt.winner ?? null, null, name + ": a medias");
+    assert.deepEqual(m, again, name);
+    if (m.enc === "tito")
+      assert.equal(m.fmt.series.manga, +name.at(-6) - 1, name + ": su manga");
+  }
+  assert.deepEqual([...shows].sort(), Object.keys(tv.shows).sort());
 });
