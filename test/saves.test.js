@@ -47,7 +47,6 @@ import {
   WARN,
 } from "../src/save.js";
 import { seeded } from "../src/rng.js";
-import { play } from "../tools/campaign.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
@@ -634,16 +633,19 @@ test("designs.new: la colección inicial no cuenta, y no se resta de más", () =
   assert.ok([2, 4].every((id) => d.designs.includes(id)));
 });
 
-// M8f (v4 → v5): la partida a medias de cada show sube a m.mode, m.enc,
-// m.fmt y m.mods[id], y queda idéntica (salvo el orden de las claves) a la
-// que el código de hoy deja al jugar ese programa igual hasta el mismo tiro:
-// la mesa, el marcador, el azar, las mangas de Tito, las copias que guardan
-// Vicky y Rebobín. Así sigue como habría seguido.
+// Estados completos de play() en 09f55ab, con las semillas y paradas de
+// a-medias.json. La migración debe conservar las posiciones históricas
+// aunque cambie la física de los nuevos tiros.
+const historical = JSON.parse(
+  fs.readFileSync(
+    new URL("./fixtures/golden/m8f.json", import.meta.url),
+    "utf8",
+  ),
+);
 test("v4 → v5 (M8f): un programa a medias de cada show sigue igual", () => {
   const shows = new Set();
   for (const [name, c] of Object.entries(HALF)) {
-    const before = json(name),
-      { state, warning, status } = load(name);
+    const { state, warning, status } = load(name);
     assert.equal(status, "migrada", name);
     assert.equal(warning, "", name);
     const m =
@@ -655,20 +657,7 @@ test("v4 → v5 (M8f): un programa a medias de cada show sigue igual", () => {
     assert.equal(m.canal, undefined, name);
     assert.equal(m.mode, "canal99", name);
     shows.add(m.enc);
-    const t = before.canal.tour,
-      tour = { ...t, ad: c.ad };
-    let again = play(clone(tour), {
-      who: c.who,
-      r: seeded(c.seed),
-      tour: clone(tour),
-      policy: c.policy,
-      stop: (() => {
-        let n = 0;
-        return () => ++n === c.runs;
-      })(),
-    });
-    delete again.stats;
-    again = clone(again);
+    const again = historical[name];
     assert.equal(again.fmt.winner ?? null, null, name + ": a medias");
     assert.deepEqual(m, again, name);
     if (m.enc === "tito")
