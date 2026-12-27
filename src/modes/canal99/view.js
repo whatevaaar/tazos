@@ -76,7 +76,7 @@ const leave = ["Salir · tu programación se guarda", "home", "small"];
 
 // El fin de un programa, ya liquidado en el guardado (antes aired() en
 // game.js). `outcome` es el de signOff: "next", "prize", "rematch" o el fin
-// de la programación. `slot` es state.canal después de liquidar.
+// de la programación. `slot` es state.progress.canal99 después de liquidar.
 //
 // Acciones: "next" (siguiente programa), "prize" (abrir el premio),
 // "rematch" (la cortinilla de la revancha), "guide" (la guía) y "home".
