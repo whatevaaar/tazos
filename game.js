@@ -342,7 +342,7 @@ let charged = false,
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
-  club.heard(type, d);
+  if (!quiet) club.heard(type, d);
   if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
   else if (type === "charge-blast") charged = true;
   else if (type === "throw") {
@@ -1072,8 +1072,6 @@ function render() {
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
     r: types[b.kind][0],
   }));
-  // Fase 72: the shot keeps the face it was thrown with, whatever the turn
-  // says by the time it is drawn (as the held tazo below).
   if (shot?.isEnabled())
     list.push({ b: shot, i: shotArt, r: types[shot.kind][0], hand: true });
   // The lifted rival tazo stays in view until its throw comes on screen.
@@ -1147,6 +1145,8 @@ function render() {
     for (let { b, r, i, slide } of list)
       draw(...project(b.translation()), r * S, i, b, slide);
   }
+  if (!shot && match?.mods?.fundas)
+    club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (lastHit) chalk(project(lastHit));
   marked();
   target_();
@@ -2142,12 +2142,12 @@ const kit = {
   icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
   art: artUrl,
 };
-// C3: the Club's own shell (src/modes/club/hub.js): its file and sheets,
-// and its trials on this table, asked at each point of a match above.
 const club = modos.club.shell({
   state: () => state,
   ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
   ...{ con, sound },
+  point: (i) =>
+    eng.world.pieces[i] && project(eng.world.pieces[i].translation()),
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
   back: modes,
