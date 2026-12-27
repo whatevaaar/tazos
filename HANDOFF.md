@@ -265,7 +265,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
 | src/modes/canal99/themes.js | Canal 99: el `Theme` de cada programa (M9; era `cortinillas.js`): piso, cortinilla, corte, sting y háptico, más los sonidos de los comerciales; el CSS vive en index.html (dato puro) |
 | src/present/stage.js | El escenario (M9, ADR 0005 §3.7): la forma `Theme` (`problems`), `createStage` (`intro`, `cut`, `cover`, `clear`, `play`, `on`), `look`, `styles` y los techos `ENTRADA`/`CORTE`. Sin DOM al importarse |
-| src/fx/effects.js | Sonido |
+| src/fx/effects.js | Sonido: el AudioContext, que `listen()` despierta en cada gesto y al volver a la página |
 | src/fx/clips.json | Muestras de audio |
 | src/fx/haptics.js / src/fx/haptic-patterns.js / src/fx/haptic-drivers.js | Hápticos: servicio, catálogo y driver web/no-op |
 | art.js / editions.webp / install.js | Siguen en la raíz (los toca UX-1 o fijan el scope): imports del arte, hoja de ediciones y aviso de instalación |
@@ -284,7 +284,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
-| test/*.test.js | Regresiones de lógica y físicas, acabados, hápticos, maestrías, sobres, temas y escenario (`themes.test.js`, `stage.test.js`), rng |
+| test/*.test.js | Regresiones de lógica y físicas, acabados, sonido (`effects.test.js`), hápticos, maestrías, sobres, temas y escenario (`themes.test.js`, `stage.test.js`), rng |
 | test/e2e/mobile.js | Pruebas de interacción móvil |
 | test/e2e/pausa.js | UX-4: la pausa de la calle espera al caer el tazo y es la de Canal 99; el globo del poder a 390×660 |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
@@ -997,6 +997,15 @@ Las decisiones del PO sobre los pendientes de UX-2. Capturas antes/después en 3
 - **Orden del menú del novato.** Se queda Calentar → Canal 99 → Jugar (decisión del PO).
 - **Tamaño (ADR 0003).** `game.js` 4945 → 4937 (la pausa de la calle y la de Canal 99 eran dos copias), línea base actualizada; `index.html` sin cambios. Pruebas: `test/hud.test.js` (globo: abre, se cierra solo, por fuera sin comerse el toque, con otro toque; el ícono es botón; una vista sin poder lo cierra; CSS con movimiento reducido), `test/ui.test.js` (`ui.pausa` y la fila flexible) y `test/e2e/pausa.js` (nuevo, en `test:e2e`; `mobile.js` está en la línea base y no puede crecer): el ☰ en pleno tiro de a mentís no abre la pausa, se abre al caer y es la de Canal 99; a 390×660 el globo de Itzel se lee, no se come toques, se cierra solo, sale sin animación con movimiento reducido, y un deslizón sobre la mesa lo cierra y tira.
 - **Para el PO.** *(Los tres se aprobaron y ya están: «Gana quien se lleve más» y, de a devis, «En juego: tus 3 tazos»; globo en altas y bajas; autocierre a 3 s.)* (1) La tarjeta de la calle solo trae la regla («Tres tazos por lado. Si volteas, repites.»); ¿agregamos «Cómo se gana» o lo que está en juego («De a devis · lo que voltees es tuyo»)? No se inventó copy. (2) El globo va en mayúsculas, como el resto del marcador; ¿lo queremos en altas y bajas para leerlo más fácil? (3) A 320×568 el globo baja hasta la fila 2 (Cargar, el comercial) durante 4 s; no se come sus toques, pero los tapa a la vista. ¿Bajamos el tiempo a 3 s?
+
+### El audio que se apagaba (fix-audio-se-apaga)
+
+Bug reportado: «el audio a veces se apaga y no vuelve a prender hasta momentos random».
+
+- **Causa.** `src/fx/effects.js` creaba y reanudaba el `AudioContext` solo en `unlock()`, y `game.js` lo llamaba en un único lugar: el `pointerdown` que empieza un tiro en la mitad baja de la mesa. Además solo reanudaba si `state === "suspended"` (iOS deja el contexto en `"interrupted"` tras una llamada, el bloqueo, otra app de audio o un cambio de Bluetooth), nunca recreaba un contexto `"closed"` y no escuchaba `visibilitychange`/`pageshow`. El sonido volvía solo cuando el jugador empezaba el siguiente tiro (el «momento random»); los menús, el sobre, los stings y el aplauso de Canal 99 se quedaban mudos mientras tanto. Un clip que fallaba al decodificar se perdía para siempre (promesa sin `catch`).
+- **Arreglo.** `listen(hide)` (en `game.js` al arrancar, una vez): todo gesto (`pointerdown`, `pointerup`, `touchend`, `click`, `keydown`, en captura y pasivos) llama a `unlock()`, que pide `resume()` dentro del gesto mientras el contexto no esté `"running"`; volver a la página (`visibilitychange`, `pageshow` de bfcache, `focus`) también lo intenta. Un contexto cerrado, o uno cuyo `resume()` se rechaza, se reemplaza en el siguiente gesto (los AudioBuffer decodificados se conservan). Un clip que no decodificó se reintenta. Con el contexto dormido no se agendan sonidos (sonarían todos juntos al despertar). `hide` absorbe el `haptics.stop()` que ya había en `visibilitychange`/`pagehide`. `replay()` restaura `quiet` en `finally`: un fallo al rehacer el tiro ya no deja la sesión muda. El service worker no interviene (el audio va en base64 dentro del bundle). Diseño sonoro sin cambios.
+- **Pruebas.** `test/effects.test.js` (AudioContext falso): crear y reanudar en cualquier gesto, reanudar desde `interrupted`/`suspended` en cada gesto, volver a la página, reemplazar uno cerrado o que rechaza `resume()`, nada se acumula dormido, silenciar y volver, reintento de un clip. `game.js` sin crecer (4524).
+- **Pendiente de verificar en dispositivo.** iPhone: llamada entrante, bloqueo de pantalla, Siri, cambio a otra app con música y a audífonos Bluetooth, y volver; el sonido debe regresar al primer toque. El interruptor de silencio de iOS sigue silenciando el juego (Web Audio es «ambient»; cambiarlo sería decisión de diseño).
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

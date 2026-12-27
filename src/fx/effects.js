@@ -1,25 +1,105 @@
 import clips from "./clips.json" with { type: "json" };
+// The AudioContext can stop at any moment: iOS "interrupts" it on a call, the
+// lock screen, another app's audio or a Bluetooth switch; any browser suspends
+// it in the background or after bfcache. A browser only lets it play again
+// from a user gesture, so every gesture (listen) tries to wake it while it is
+// not running, and a closed or broken context is replaced by a new one. The
+// decoded clips are AudioBuffers, valid in any context, so they are kept.
 let ctx,
   bank = [],
-  enabled = true;
-export function unlock() {
-  if (!enabled || !window.AudioContext) return;
-  if (!ctx) {
-    ctx = new AudioContext();
-    clips.forEach(async (s, i) => {
-      bank[i] = await ctx.decodeAudioData(
-        Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer,
-      );
-    });
+  enabled = true,
+  broken = false,
+  wokeAt = -Infinity;
+const decoding = new Set();
+// A clip that failed to decode is retried at the next gesture, not lost.
+function decode() {
+  clips.forEach((s, i) => {
+    if (bank[i] || decoding.has(i)) return;
+    decoding.add(i);
+    const done = () => decoding.delete(i);
+    try {
+      const data = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+      // Callbacks for old Safari; the promise (if any) only must not leak.
+      ctx
+        .decodeAudioData(data, (b) => ((bank[i] = b), done()), done)
+        ?.catch?.(done);
+    } catch {
+      done();
+    }
+  });
+}
+function open() {
+  const AC = window.AudioContext ?? window.webkitAudioContext;
+  if (!AC) return false;
+  if (ctx && (broken || ctx.state === "closed")) {
+    if (ctx.state !== "closed") ctx.close?.().catch?.(() => {});
+    ctx = null;
   }
-  if (ctx.state === "suspended") ctx.resume();
+  if (!ctx) {
+    try {
+      ctx = new AC();
+    } catch {
+      return false;
+    }
+    broken = false;
+  }
+  decode();
+  return true;
+}
+// resume() has to be called inside the gesture itself (iOS), so it is never
+// deferred; it is asked again at every gesture until the context runs.
+function wake() {
+  if (!enabled || !ctx || ctx.state === "running" || ctx.state === "closed")
+    return;
+  const c = ctx;
+  wokeAt = performance.now();
+  try {
+    Promise.resolve(c.resume()).catch(() => {
+      // Still interrupted (a call in progress) or a dead context: the next
+      // gesture starts over with a new one.
+      if (ctx === c && c.state !== "running") broken = true;
+    });
+  } catch {
+    broken = true;
+  }
+}
+export function unlock() {
+  if (enabled && open()) wake();
+}
+const GESTURES = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
+let wired = false;
+// Once, at startup: every gesture unlocks; coming back to the page (tab,
+// app switch, bfcache) wakes the context where the browser allows it. hide()
+// runs when the page goes away (the game stops its vibration there).
+export function listen(hide, win = window, doc = document) {
+  if (wired) return;
+  wired = true;
+  const opts = { capture: true, passive: true };
+  for (const type of GESTURES) win.addEventListener(type, unlock, opts);
+  doc.addEventListener("visibilitychange", () =>
+    doc.hidden ? hide?.() : wake(),
+  );
+  win.addEventListener("pageshow", wake);
+  win.addEventListener("focus", wake);
+  win.addEventListener("pagehide", () => hide?.());
+}
+// A suspended context freezes its clock: whatever is scheduled meanwhile would
+// sound all at once when it wakes. Play while it runs, or right after a
+// gesture asked it to resume (the first sound of the session).
+function live() {
+  return (
+    enabled &&
+    !!ctx &&
+    (ctx.state === "running" ||
+      (ctx.state !== "closed" && performance.now() - wokeAt < 1000))
+  );
 }
 export function setSound(on) {
   enabled = on;
   if (enabled) unlock();
 }
 export function sound(i, volume, rate = 1) {
-  if (!enabled || !bank[i]) return;
+  if (!live() || !bank[i]) return;
   const s = ctx.createBufferSource(),
     gain = ctx.createGain();
   s.buffer = bank[i];
@@ -36,7 +116,7 @@ export function cue(event, k) {
 
 // A short resonant layer over the recorded contact. No music or voices.
 export function impact(kind, foil, strength) {
-  if (!enabled || !ctx) return;
+  if (!live()) return;
   const pitch = foil ? 2100 : ([650, 135, 1280][kind] ?? 650);
   const duration = foil ? 0.09 : ([0.032, 0.105, 0.14][kind] ?? 0.04);
   const osc = ctx.createOscillator(),
@@ -116,7 +196,7 @@ export function rehearse(list) {
   for (const [level, ms] of list) record(level, ms);
 }
 export function applause(level = 0.6, ms = 1400) {
-  if (!enabled || !ctx) return;
+  if (!live()) return;
   const out = ctx.createGain();
   out.gain.value = 0.12 + 0.22 * level;
   out.connect(ctx.destination);
@@ -133,7 +213,7 @@ export function applause(level = 0.6, ms = 1400) {
 }
 // The tube losing the signal between shots: a soft hiss of static.
 export function hiss(volume = 0.15, ms = 450) {
-  if (!enabled || !ctx) return;
+  if (!live()) return;
   const t0 = ctx.currentTime,
     s = ctx.createBufferSource(),
     band = ctx.createBiquadFilter(),
@@ -152,7 +232,7 @@ export function hiss(volume = 0.15, ms = 450) {
 // A theme's sting (src/modes/<id>/themes.js): synth notes, filtered noise and
 // recorded clips at another pitch, all scheduled at once. Once per show.
 export function sting(notes) {
-  if (!enabled || !ctx) return;
+  if (!live()) return;
   const t0 = ctx.currentTime + 0.01;
   for (const n of notes) {
     const at = t0 + (n.at ?? 0),

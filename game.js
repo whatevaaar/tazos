@@ -28,7 +28,7 @@ import {
   impact,
   cue,
   sound,
-  unlock,
+  listen,
   setSound,
   applause,
   rehearse,
@@ -316,10 +316,8 @@ function themeOf(m) {
   }
   return scene;
 }
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) haptics.stop();
-});
-window.addEventListener("pagehide", () => haptics.stop());
+// Sound wakes at every gesture; vibration stops when the page goes away.
+listen(() => haptics.stop());
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
@@ -1607,10 +1605,13 @@ function launch(x, z, p, a, tilt) {
 // A shot interrupted by a reload resolves exactly as it would have.
 function replay() {
   quiet = true;
-  fire(match.pending);
-  while (!eng.step());
-  land();
-  quiet = false;
+  try {
+    fire(match.pending);
+    while (!eng.step());
+    land();
+  } finally {
+    quiet = false; // never a muted session if the replay fails
+  }
   render();
 }
 // The loader (src/carga.css, src/cargador.js) shows real progress until now.
@@ -1723,7 +1724,6 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         $("p").textContent = "Gira la vista";
         return;
       }
-      unlock();
       drag = anchor = e;
       feel("grip");
       coach();
