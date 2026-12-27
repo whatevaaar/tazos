@@ -142,10 +142,10 @@ test("sin guardado: cuenta nueva en v4, se guarda en el primer save()", () => {
   );
   assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
-  // M6: la colección inicial ya son cinco diseños en el álbum.
+  // M6: la colección inicial no cuenta como diseños nuevos (decisión del PO).
   assert.deepEqual(state.stats, {
     "matches.won": 0,
-    "designs.new": 5,
+    "designs.new": 0,
     "runs.canal99": 0,
   });
   assert.deepEqual(state.designs, [0, 1, 2, 4, 9]);
@@ -252,10 +252,11 @@ test("v2 Tito sin plan (antes de la fase 69): recibe plan y la partida sigue", (
 });
 
 // Lo que M6 (v4) agrega a un guardado de antes, que no tenía progreso.
+// designs.new: los diseños del álbum menos los iniciales (0, 1, 2, 4, 9).
 const progressOf = (designs, runs = 0) => ({
   stats: {
     "matches.won": 0,
-    "designs.new": designs.length,
+    "designs.new": designs.filter((id) => ![0, 1, 2, 4, 9].includes(id)).length,
     "runs.canal99": runs,
   },
   designs,
@@ -582,5 +583,21 @@ test("v4 con el progreso dañado: se completa desde el historial y se avisa", ()
     [...e.designs].sort((a, b) => a - b),
     [0, 1, 2, 4, 9, 33, 48, 52, 56],
   );
-  assert.equal(e.stats["designs.new"], 9, "completar no cuenta");
+  assert.equal(e.stats["designs.new"], 4, "completar no cuenta");
+});
+
+test("designs.new: la colección inicial no cuenta, y no se resta de más", () => {
+  // Cuenta nueva: 0.
+  assert.equal(migrate(fresh(seeded(1)), seeded(1)).stats["designs.new"], 0);
+  // Perfil viejo con 9 diseños, los 5 iniciales presentes: 9 − 5 = 4.
+  const old = migrate(json("v3-m5-maestrias.json"), seeded(1));
+  assert.equal(old.stats["designs.new"], 4);
+  // Perfil viejo que perdió dos iniciales (2 y 4): 7 diseños, 3 iniciales
+  // presentes, 7 − 3 = 4; los perdidos quedan vistos y no cuentan al volver.
+  const lost = json("v3-m5-maestrias.json");
+  lost.bag = lost.bag.filter((t) => t.id !== 2 && t.id !== 4);
+  lost.launcher = 1;
+  const d = migrate(lost, seeded(1));
+  assert.equal(d.stats["designs.new"], 4);
+  assert.ok([2, 4].every((id) => d.designs.includes(id)));
 });

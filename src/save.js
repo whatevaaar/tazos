@@ -13,7 +13,7 @@
 //   se pisa nunca: se juega en memoria hasta que el juego se actualice.
 // - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
-import { crew, fresh, names } from "./collection.js";
+import { crew, fresh, names, STARTER } from "./collection.js";
 import { canal99, modes } from "./modes/index.js";
 
 export const KEY = "tazos.v1";
@@ -63,18 +63,24 @@ const steps = {
 };
 
 // El progreso de un guardado que todavía no lo tenía, desde lo que se puede
-// verificar en él: `designs` son los diseños que ya pasaron por el álbum (y
-// `designs.new` los cuenta); las programaciones de Canal 99 completas salen
+// verificar en él: `designs` son los diseños que ya pasaron por el álbum, y
+// `designs.new` cuenta los que no son de la colección inicial (decisión del
+// PO: `STARTER` nunca cuenta, ni en cuentas nuevas ni en perfiles viejos;
+// los iniciales que un perfil viejo perdió tampoco se restan de más). Los
+// iniciales cuentan como vistos en toda cuenta: recuperar uno nunca es
+// nuevo. Las programaciones de Canal 99 completas salen
 // de `canal.wins` (o de la maestría `tours`, la mayor). No se infieren
 // rondas ganadas de partidas empezadas: `matches.won` empieza en 0. Corre
 // con la colección ya reparada.
 function history(d) {
-  const designs = [...new Set(d.bag.map((t) => t.id))].sort((a, b) => a - b);
+  const designs = [...new Set([...STARTER, ...d.bag.map((t) => t.id)])].sort(
+    (a, b) => a - b,
+  );
   const runs = [d.canal?.wins, d.mastery?.stats?.tours].filter(isCount);
   return {
     stats: {
       "matches.won": 0,
-      "designs.new": designs.length,
+      "designs.new": designs.filter((id) => !STARTER.includes(id)).length,
       ["runs." + modes.canal99.id]: Math.max(0, ...runs),
     },
     designs,
@@ -177,8 +183,9 @@ function progress(d, lost) {
       lost.push("stats " + k);
       d.stats[k] = h.stats[k] ?? 0;
     }
-  // Lo que ya tienes nunca entra como nuevo.
-  for (const t of d.bag) if (!d.designs.includes(t.id)) d.designs.push(t.id);
+  // Lo que ya tienes, y la colección inicial, nunca entran como nuevos.
+  for (const id of [...STARTER, ...d.bag.map((t) => t.id)])
+    if (!d.designs.includes(id)) d.designs.push(id);
 }
 
 // Un error de carga con su motivo: "corrupto" (no es JSON o no tiene forma

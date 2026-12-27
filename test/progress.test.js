@@ -72,11 +72,15 @@ test("grant: uid y orden de campos de siempre, tazo:added y diseños nuevos sin 
     [33, "sobre", false],
     [0, "sobre", false],
   ]);
-  assert.equal(stat(s, "designs.new"), 6, "cinco iniciales y el Kraken");
+  assert.equal(stat(s, "designs.new"), 1, "el Kraken; los iniciales no");
   // Perderlo y volverlo a ganar no lo hace nuevo otra vez.
   s.bag = s.bag.filter((d) => d.id !== 33);
   grant(s, [{ id: 33, k: 0, got: { how: "reta" } }]);
-  assert.equal(stat(s, "designs.new"), 6);
+  assert.equal(stat(s, "designs.new"), 1);
+  // Un inicial perdido y recuperado tampoco es nuevo.
+  s.bag = s.bag.filter((d) => d.id !== 9);
+  grant(s, [{ id: 9, k: 0, got: { how: "reta" } }]);
+  assert.equal(stat(s, "designs.new"), 1);
 });
 
 test("grant es idempotente con llave: la misma recompensa tras recargar no duplica", () => {
@@ -89,7 +93,7 @@ test("grant es idempotente con llave: la misma recompensa tras recargar no dupli
   for (const t of [s, reloaded]) {
     assert.equal(t.bag.filter((x) => x.id === 48).length, 1);
     assert.equal(t.next, d.uid + 1, "no gasta uid");
-    assert.equal(stat(t, "designs.new"), 6);
+    assert.equal(stat(t, "designs.new"), 1);
     assert.deepEqual(t.granted, ["canal99:tour:1"]);
   }
   // Sin llave, cada entrega es una pieza nueva.
@@ -102,7 +106,7 @@ test("los sobres y la reta entran por grant y cuentan diseños", () => {
   assert.equal(cards.length, 3);
   const fresh5 = new Set([0, 1, 2, 4, 9]);
   const novel = new Set(cards.map((d) => d.id).filter((id) => !fresh5.has(id)));
-  assert.equal(stat(s, "designs.new"), 5 + novel.size);
+  assert.equal(stat(s, "designs.new"), novel.size);
   s.active = {
     real: true,
     rival: "lola",

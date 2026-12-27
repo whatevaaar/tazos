@@ -104,6 +104,9 @@ export const materials = ["Plástico", "Jumbo", "Metálico"];
 export const DAY = 86400000;
 const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
+// The designs every account starts with (the five protected tazos). They
+// never count as new designs (stats "designs.new", src/save.js).
+export const STARTER = [0, 1, 2, 4, 9];
 // A new account at save.js's VERSION. Its progress (stats, designs, inbox,
 // granted) is filled in by save.js, from the starting collection.
 export const fresh = (rand = Math.random) => ({
@@ -112,7 +115,7 @@ export const fresh = (rand = Math.random) => ({
   next: 9,
   launcher: 1,
   bag: [
-    ...[0, 1, 2, 4, 9].map((id, i) => ({
+    ...STARTER.map((id, i) => ({
       id,
       k: 0,
       uid: i + 1,
