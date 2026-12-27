@@ -180,8 +180,12 @@ const side = (s) =>
   " " +
   s.value +
   (s.extra ? " " + s.extra : "") +
+  // UX-4: el ícono se toca y saca la etiqueta completa como globo.
   (s.power
-    ? '<span class="poder">' + s.power[0] + s.power[1] + "</span>"
+    ? '<button type="button" class="poder" aria-expanded="false">' +
+      s.power[0] +
+      s.power[1] +
+      "</button>"
     : "") +
   "</span>";
 
@@ -189,6 +193,7 @@ const side = (s) =>
 // letrero y el marcador queda para quien lo use.
 export function paint(v, sign, out) {
   sign.hidden = !v;
+  if (!v?.chip) globo(out, false);
   if (!v) return;
   sign.textContent = v.turn.text;
   sign.classList.toggle("mine", !!v.turn.mine);
@@ -206,6 +211,35 @@ export function paint(v, sign, out) {
     v.count +
     "</span>" +
     (v.chip ? '<br><span class="activa">' + v.chip + "</span>" : "");
+  out.querySelector?.(".poder")?.setAttribute("aria-expanded", String(open));
+  out.onclick = toca;
+}
+
+// UX-4: en pantallas bajas la etiqueta del poder no cabe y solo queda el
+// ícono. Tocar el marcador (todo él, más de 44 px; el ícono incluido) la
+// saca como globo, que se cierra solo, con otro toque o al tocar fuera.
+// Tocar fuera no se come el toque: escucha en captura y pasivo, así que el
+// tiro empieza igual. Con la etiqueta a la vista no hace nada.
+function toca(e) {
+  const out = e.currentTarget;
+  if (out.querySelector(".poder")?.getClientRects().length) globo(out);
+}
+let open = false;
+export function globo(out, on = !open, ms = 4000) {
+  open = on;
+  out.classList?.toggle("globo", on);
+  out.querySelector?.(".poder")?.setAttribute("aria-expanded", String(on));
+  clearTimeout(out.cierra);
+  const doc = out.ownerDocument;
+  doc?.removeEventListener("pointerdown", out.fuera, true);
+  if (!on) return false;
+  out.cierra = setTimeout(() => globo(out, false), ms);
+  out.fuera = (e) => out.contains(e.target) || globo(out, false);
+  doc?.addEventListener("pointerdown", out.fuera, {
+    capture: true,
+    passive: true,
+  });
+  return true;
 }
 
 // Menú durante un tiro o un cambio de pila: la pausa queda pendiente y se

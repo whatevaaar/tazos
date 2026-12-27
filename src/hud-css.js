@@ -161,6 +161,19 @@ main.mesa output .poder {
   letter-spacing: 0;
   vertical-align: 0.1em;
 }
+/* UX-4: el ícono es un botón (no el de la fila: sin caja de 46 px). */
+main.mesa output .poder {
+  min-width: 0;
+  min-height: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+main.mesa output .poder:active {
+  transform: none;
+}
 main.mesa output .poder svg {
   width: 1.15em;
   height: 1.15em;
@@ -177,6 +190,33 @@ main.mesa output .poder svg {
   main.mesa output .girl,
   main.mesa output .poder {
     display: inline;
+  }
+  /* UX-4: tocar el marcador (o su ícono) saca la etiqueta completa como
+     globo. El marcador crece a 48 px de área táctil sin moverse; el globo
+     no se come toques (la fila 2 y la mesa siguen debajo). */
+  main.mesa output:has(.poder) {
+    padding: 7px 0;
+    margin-block: -7px;
+    cursor: pointer;
+  }
+  main.mesa output.globo .activa {
+    display: block;
+    z-index: 3;
+    width: max-content;
+    padding: 5px 10px;
+    border-width: 3px;
+    border-radius: 8px;
+    box-shadow: 3px 3px 0 var(--chili);
+    font-size: 15px;
+    white-space: normal;
+    text-align: left;
+    pointer-events: none;
+    animation: espera 0.18s ease-out;
+  }
+}
+@media (max-height: 749px) and (prefers-reduced-motion: reduce) {
+  main.mesa output.globo .activa {
+    animation: none;
   }
 }
 @media (max-width: 340px) {

@@ -87,7 +87,7 @@ export const css = `
 }
 
 /* El botón principal nunca bajo el pliegue: cortinillas, el show en vivo
-   de Tito y la pausa de Canal 99 fijan sus acciones abajo, como el álbum. */
+   de Tito y la pausa fijan sus acciones abajo, como el álbum. */
 section:has(.regla) .actions {
   position: sticky;
   bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
@@ -105,18 +105,23 @@ section:has(.regla) .actions button {
   white-space: normal;
 }
 
-/* Pausa de Canal 99 (UX-2, decisión del PO): Continuar manda; Salir y
-   Rendirse van en una fila secundaria, lado a lado, y Sonido es un ícono. */
+/* La pausa (UX-2 en Canal 99; UX-4 también en la calle, decisión del PO):
+   Continuar a todo lo ancho; abajo, en una fila, Sonido como ícono y las
+   salidas del modo lado a lado (Salir y Rendirse, o Abandonar). */
 section.pausa .actions {
-  display: grid;
-  grid-template-columns: 48px 1fr 1fr;
+  flex-flow: row wrap;
   gap: 8px;
 }
 section.pausa .actions button {
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
 }
 section.pausa .actions .gold {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+section.pausa .actions button.sound {
+  flex: 0 0 48px;
 }
 section.pausa .actions button:not(.gold) {
   min-height: 52px;
