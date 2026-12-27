@@ -3,21 +3,21 @@
 // commercials and the prize. `npm run campaign` prints the full report;
 // balance.js runs a small, seeded slice of it as a gate.
 //
-// The match itself is src/match/engine.js with Canal 99's rules
-// (src/modes/canal99/match.js): the same engine game.js plays on (M5).
+// The match is src/match/engine.js with each show's encounter and Canal
+// 99's rules, from the registry (M7): the same engine game.js plays on.
 // What is real: the physics (lab, the same impulses and reads), every rule
-// (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
-// pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,
-// Profesor's marks and copies, Tito's mangas with the rules of the Saturday
-// and his metal launcher) and the host throws (tv.hostThrow on the
-// schedule's own seed). What is modelled:
-// the player's hand (the same novato / aprendiz / experto as balance.js) and
-// the player's choices (below). The camera is fixed (yaw 0): the player
-// throws from +z, the hosts from -z, as in balance.js.
+// (the format's count, Mandíbula's shields, Pegatodo, Rebobín, Vicky,
+// Nina's pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and
+// bank, Profesor's marks and copies, Tito's mangas with the rules of the
+// Saturday and his metal launcher) and the host throws (tv.hostThrow on the
+// schedule's own seed). What is modelled: the player's hand (the same
+// novato / aprendiz / experto as balance.js) and the player's choices
+// (below). The camera is fixed (yaw 0): the player throws from +z, the
+// hosts from -z, as in balance.js.
 import { ready, WALL, RING, BLAST } from "../src/match/physics.js";
 import * as tv from "../src/modes/canal99/canal.js";
 import { open } from "../src/match/engine.js";
-import { canal99, create } from "../src/modes/canal99/match.js";
+import { modes, play as setup } from "../src/modes/index.js";
 import { seeded as rng } from "../src/rng.js";
 
 await ready;
@@ -76,15 +76,13 @@ export const choices = {
 };
 
 const top = (pts) => pts.reduce((a, b) => (b.y > a.y ? b : a));
-// One show, played to its end on the match engine (src/match/engine.js)
-// with Canal 99's rules (src/modes/canal99/match.js). opts: { who, r
-// (player's random), tour (its slot holds the commercial, used on the first
-// turn it can be), policy, camera (collects the reframing data) }. Returns
-// the match.
+// One show, played to its end on the engine. opts: { who, r (player's
+// random), tour (its slot holds the commercial, used on the first turn it
+// can be), policy, camera (collects the reframing data) }. Returns the match.
 export function play(t, opts) {
   const { who, r, policy = choices[who], camera } = opts,
     hand = hands[who],
-    m = create(t),
+    m = modes.canal99.episode(t),
     stats = {
       shots: [0, 0],
       ad: null,
@@ -98,7 +96,7 @@ export function play(t, opts) {
   // The commercial shaping the shot in flight (the throw event says).
   let sponsor;
   const e = open(m, {
-    mods: [canal99],
+    ...setup(m),
     on(type, d) {
       if (type === "throw") {
         stats.shots[d.who]++;
@@ -106,7 +104,9 @@ export function play(t, opts) {
         if (d.spent) stats.fired = true;
       } else if (type === "glue" || type === "gift") stats.fired = true;
       else if (type === "rewind" && d.by === "rebobin") stats.fired = true;
-      else if (type === "manga") stats.mangas.push(d);
+      // A manga of Tito's closes: its rule and whether you took it.
+      else if (type === "round-end" && d.manga != null)
+        stats.mangas.push({ rule: tv.rule(m), won: d.winner === 0 });
     },
   });
   for (let guard = 0; guard < 400; guard++) {

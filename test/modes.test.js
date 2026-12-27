@@ -1,0 +1,274 @@
+// ADR 0005, «Verificación», punto 2 (fase M7): el contrato de cada modo del
+// registro, en lo que ya existe. Cada encuentro tiene su forma (formato
+// conocido, Opponent completo, tema del modo), su partida la reconoce el
+// registro y se juega sin render con tres semillas hasta "end". Los
+// modificadores (M8), el guardado por modo (M11) y los temas (M9) entran
+// aquí con sus fases.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ready } from "../src/match/physics.js";
+import { open, createMatch, EVENTS } from "../src/match/engine.js";
+import { problems } from "../src/match/encounter.js";
+import { problems as opponentProblems, speak } from "../src/match/opponent.js";
+import { KINDS, makeFormat } from "../src/match/format.js";
+import { round } from "../src/match/rules.js";
+import { modes, play } from "../src/modes/index.js";
+import { seeded as rng } from "../src/rng.js";
+
+await ready;
+
+const SEEDS = [3, 17, 92];
+const withEncounters = Object.values(modes).filter((m) => m.encounters);
+const top = (pts) => pts.reduce((a, b) => (b.y > a.y ? b : a));
+
+// A stake: n tazos, half yours and half the rival's, as the street lays
+// them (round(): yours and theirs, one and one). owner: whose each one is.
+function stake(n, seed) {
+  const r = rng(seed),
+    side = (o) =>
+      Array.from({ length: n / 2 }, () => ({
+        id: 1 + Math.floor(r() * 40),
+        k: 0,
+        owner: o,
+      }));
+  return round(side(0), side(1)).table;
+}
+// A match of the encounter, as its mode starts one.
+function start(mode, e, seed) {
+  if (mode.episode) return mode.episode({ id: 1, seed, eps: [e.id], at: 0 });
+  // La calle: game.js nombra al rival en la partida (start()).
+  const m = createMatch(e, { seed, table: stake(e.table.pile.n, seed) });
+  m.rival = e.id;
+  return m;
+}
+// Plays it to the end with no render: the player aims at the lip of the
+// top piece with a shaky hand, the rival throws its own way (the mods, or
+// its Opponent style).
+function playOut(m, { encounter, mods }, seed) {
+  const r = rng(seed * 7 + 1),
+    events = [],
+    e = open(m, { encounter, mods, on: (t, d) => events.push([t, d]) });
+  let res = null;
+  for (let turn = 0; turn < 600; turn++) {
+    e.ready();
+    let intent;
+    if (m.turn === 1) intent = e.cpu({ rand: r });
+    else {
+      const g = top(e.pieces());
+      intent = {
+        x: g.x + (r() - 0.5) * 0.4,
+        z: g.z + 0.86 * g.r + (r() - 0.5) * 0.4,
+        p: 0.5 + 0.3 * r(),
+        tilt: 0.6 + 0.3 * r(),
+      };
+    }
+    if (!intent) continue;
+    res = e.run(e.throw(intent, m.turn === 0 ? r : null));
+    if (res.next === "end") break;
+    if (res.next === "refill") e.refill();
+  }
+  const result = e.result();
+  e.close();
+  return { res, result, events };
+}
+
+test("M7 · cada encuentro tiene la forma de §3.2", () => {
+  assert.ok(withEncounters.length >= 2);
+  for (const mode of withEncounters)
+    for (const [id, e] of Object.entries(mode.encounters)) {
+      assert.equal(e.id, id, mode.id);
+      assert.deepEqual(
+        problems(e, { themes: mode.themes ?? null }),
+        [],
+        mode.id + "/" + id,
+      );
+      assert.ok(KINDS.includes(e.format.kind), id);
+      assert.deepEqual(opponentProblems(e.opponent), [], id);
+      // Un encuentro es dato: se escribe y se lee como JSON.
+      assert.doesNotThrow(() => JSON.stringify(e));
+    }
+});
+
+test("M7 · Opponent: uno solo para la calle y Canal 99, y una sola voz", () => {
+  const all = withEncounters.flatMap((mode) =>
+    Object.values(mode.encounters).map((e) => e.opponent),
+  );
+  for (const o of all) {
+    for (const ev of ["start", "capture", "miss", "yours", "win", "lose"])
+      for (const real of [false, true])
+        for (const x of [0, 0.5, 0.99])
+          assert.equal(typeof speak(o.lines, ev, () => x, real), "string");
+    // Sin línea propia para el evento, la de entrada.
+    assert.ok(o.lines.start.includes(speak(o.lines, "nada", () => 0)));
+  }
+  assert.ok(opponentProblems({ name: "x" }).length > 0);
+  assert.deepEqual(opponentProblems(null), ["no es un objeto"]);
+});
+
+test("M7 · el registro reconoce la partida de cada encuentro", () => {
+  for (const mode of withEncounters)
+    for (const e of Object.values(mode.encounters)) {
+      const m = start(mode, e, 5),
+        p = play(m);
+      assert.equal(p.encounter, e, mode.id + "/" + e.id);
+      assert.equal(p.format.kind, e.format.kind);
+      assert.equal(p.mods.length, mode.rules ? 1 : 0);
+    }
+  assert.equal(play(null), null);
+});
+
+test("M7 · cada encuentro se juega sin render con tres semillas hasta end", () => {
+  for (const mode of withEncounters)
+    for (const e of Object.values(mode.encounters))
+      for (const seed of SEEDS) {
+        const m = start(mode, e, seed),
+          { res, result, events } = playOut(m, play(m), seed),
+          name = mode.id + "/" + e.id + "/" + seed;
+        assert.equal(res?.next, "end", name);
+        assert.equal(events.at(-1)[0], "end", name);
+        for (const [t] of events)
+          assert.ok(
+            EVENTS.includes(t) ||
+              ["act", "rewind", "shield", "glue", "gift", "spawn"].includes(
+                t,
+              ) ||
+              t === "charge-blast",
+            name + ": " + t,
+          );
+        // El que gana es el que más tiene; la calle puede empatar.
+        if (e.format.kind !== "street")
+          assert.ok(result.winner === 0 || result.winner === 1, name);
+        const [a, b] = result.score;
+        if (result.winner != null && !result.tb)
+          assert.ok(result.winner ? b > a : a > b, name);
+        // Las mangas cierran con su evento; un presupuesto, por rondas.
+        const ends = events.filter(([t]) => t === "round-end");
+        if (e.format.kind === "mangas")
+          assert.ok(
+            ends.some(([, d]) => d.manga != null),
+            name,
+          );
+        if (e.format.kind === "budget") assert.ok(ends.length, name);
+      }
+});
+
+test("M7 · la calle: createMatch da lo mismo que round()", () => {
+  const e = modes.calle.encounters.lola,
+    mine = [
+      { id: 1, k: 0 },
+      { id: 2, k: 0 },
+      { id: 3, k: 1 },
+    ],
+    theirs = [
+      { id: 4, k: 0 },
+      { id: 5, k: 0 },
+      { id: 6, k: 0 },
+    ],
+    m = round(mine, theirs, true, 1);
+  assert.deepEqual(createMatch(e, { table: m.table, real: true, first: 1 }), m);
+});
+
+// El Club (C1) como configuración de budget, sin código suyo: 6 tiros por
+// lado, abre siempre el aspirante, muerte súbita sobre la mesa y lo que
+// queda vuelve a su dueño.
+const club = {
+  id: "prueba",
+  opponent: modes.calle.encounters.chuy.opponent,
+  table: { pile: { from: "stake", n: 6 }, layout: "tower" },
+  stake: { player: "all", rival: "match" },
+  format: {
+    kind: "budget",
+    side: 6,
+    run: 3,
+    tiebreak: "sudden",
+    early: true,
+    leftover: "owner",
+  },
+  first: "player",
+  modifiers: [],
+  theme: null,
+};
+
+test("M7 · budget por configuración: el caso del Club", () => {
+  assert.deepEqual(problems(club), []);
+  for (const seed of [...SEEDS, 4, 5, 6, 7, 8]) {
+    const m = createMatch(club, { seed, table: stake(6, seed) });
+    // Abre el aspirante; los contadores van en m.fmt, no en m.canal.
+    assert.equal(m.turn, 0);
+    assert.deepEqual(Object.keys(m), [
+      "real",
+      "table",
+      "won",
+      "turn",
+      "first",
+      "fmt",
+    ]);
+    assert.deepEqual(m.fmt.shots, [0, 0]);
+    const all = [...m.table],
+      { res, result } = playOut(m, { encounter: club, mods: [] }, seed);
+    assert.equal(res.next, "end", "semilla " + seed);
+    // Nadie tira más de 6 turnos (más los tiros que gana al voltear).
+    assert.ok(m.fmt.shots.every((n) => n <= 6));
+    // Las manos: lo tuyo está en lo que conservas o en lo que perdiste; lo
+    // que ganas era del rival.
+    const { kept, gained, lost } = result.hands;
+    assert.equal(
+      kept.length + lost.length,
+      all.filter((d) => d.owner === 0).length,
+    );
+    assert.ok(gained.every((d) => d.owner === 1));
+    assert.ok(kept.every((d) => d.owner === 0));
+    // Un empate sin mesa para la muerte súbita es empate.
+    if (m.fmt.draw) assert.equal(result.winner, null);
+    else assert.ok(result.winner === 0 || result.winner === 1);
+    // Los contadores del formato son JSON (m.fmt se guarda tal cual).
+    assert.deepEqual(JSON.parse(JSON.stringify(m.fmt)), m.fmt);
+  }
+});
+
+test("M7 · format: muerte súbita, cierre anticipado y HUD", () => {
+  const f = makeFormat(club.format),
+    events = [],
+    emit = (t, d) => events.push([t, d]),
+    m = createMatch(club, { seed: 1, table: stake(2, 1) }),
+    // Como take() (rules.js): fallar pasa el turno; voltear lo conserva.
+    miss = (x) => {
+      const who = x.turn;
+      x.turn = 1 - who;
+      return f.after(x, who, 0, { emit });
+    };
+  // 6 turnos de cada lado sin voltear nada: empate 0–0 y muerte súbita.
+  for (let i = 0; i < 11; i++) assert.equal(miss(m), "go");
+  assert.equal(f.hud(m).count, "TIRO 6/6");
+  assert.equal(miss(m), "go");
+  assert.ok(m.fmt.duel);
+  assert.deepEqual(m.fmt.tied, [0, 0]);
+  assert.equal(m.turn, 0);
+  assert.equal(f.hud(m).count, "EMPATE 0–0 · UNO Y UNO");
+  // Uno y uno: tú volteas uno y el rival nada.
+  m.won[0].push(m.table.shift());
+  assert.equal(f.after(m, 0, 1, { emit }), "go");
+  assert.equal(m.turn, 1);
+  assert.equal(miss(m), "end");
+  assert.equal(f.result(m).winner, 0);
+  assert.deepEqual(f.result(m).tb, [1, 0]);
+  assert.ok(events.some(([t, d]) => t === "round-end" && d.tiebreak));
+  assert.equal(f.hud(m).over, true);
+  // Una mesa que nadie alcanza cierra antes del último tiro.
+  const n = createMatch(club, { seed: 2, table: stake(2, 2) });
+  n.won[0].push(...n.table.splice(0, 2));
+  n.table.push({ id: 9, k: 0, owner: 1 });
+  assert.equal(miss(n), "end");
+  assert.equal(n.fmt.early, 0);
+  assert.equal(n.fmt.winner, 0);
+  assert.ok(events.some(([t]) => t === "early"));
+  // La calle: la mesa y el marcador.
+  const s = makeFormat({ kind: "street" });
+  assert.deepEqual(s.hud({ table: [{}], won: [[{}], []], turn: 0 }), {
+    count: "EN LA MESA 1",
+    score: [1, 0],
+    over: false,
+    duel: false,
+  });
+  assert.throws(() => makeFormat({ kind: "liga" }), /desconocido/);
+});

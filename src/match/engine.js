@@ -15,10 +15,14 @@
 // Order is the contract: every hook runs where the copy in
 // tools/campaign.js ran it, so the seeded draws and the physics steps come
 // out in the same order (golden, `npm run campaign`, balance:quick).
-import { lab, normal, types, dt } from "./physics.js";
+import { lab, normal, types, dt, RING } from "./physics.js";
 import { still } from "./flight.js";
-import { scatter, take } from "./rules.js";
+import { scatter, take, cpu as aim } from "./rules.js";
 import { turn } from "./camera.js";
+import { makeFormat } from "./format.js";
+// A match starts from its encounter (createMatch, src/match/encounter.js:
+// pure, so the registry can read it without Rapier).
+export { createMatch } from "./encounter.js";
 
 const ZERO = { x: 0, y: 0, z: 0 };
 const FACE_UP = { x: 0, y: 0, z: 0, w: 1 };
@@ -62,7 +66,9 @@ export function burst(pieces, at, { r, s }) {
   }
 }
 
-// open(m, { mods, on, physics }) → engine. mods: hook objects run in order;
+// open(m, { encounter, mods, on, physics }) → engine. encounter: what the
+// match is (its format counts the shots and closes it, its opponent throws
+// when no mod does; none for Calentar); mods: hook objects run in order;
 // on(type, data): every event (see EVENTS); physics: lab, swappable in tests.
 export const EVENTS = [
   "turn",
@@ -73,10 +79,15 @@ export const EVENTS = [
   "capture",
   "miss",
   "settle",
+  "round-end",
+  "early",
   "refill",
   "end",
 ];
-export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
+export function open(
+  m,
+  { encounter = null, mods = [], on = () => {}, physics = lab } = {},
+) {
   const emit = (type, data = {}) => on(type, data);
   const each = (hook, ...args) => {
     for (const mod of mods) mod[hook]?.(m, ...args, emit);
@@ -89,6 +100,9 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
     return null;
   };
   const world = () => Object.assign({}, ...mods.map((x) => x.world?.(m)));
+  const format = encounter
+    ? makeFormat(encounter.format, { mods, pile: encounter.table?.pile?.n })
+    : null;
   let g = null,
     shot = null,
     el = 0,
@@ -137,6 +151,8 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
 
   const e = {
     m,
+    encounter,
+    format,
     // The shot in flight (game.js saves it as m.pending), and steps taken.
     pending: null,
     steps: 0,
@@ -170,10 +186,22 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
       return true;
     },
     // The rival's throw as an intent, or null when it spent the turn on an
-    // action instead (Gallo's charge).
-    cpu() {
-      const pts = where(g.pieces);
-      return first("cpu", pts, { count: g.pieces.length }) || null;
+    // action instead (Gallo's charge). A mod throws for it (a host's own
+    // aim), or else its Opponent style does, with the caller's random.
+    // yaw: the camera's turn (game.js); the rival reads the table as seen
+    // from there and the intent comes in that frame, as a player's does.
+    cpu({ yaw = 0, rand = null } = {}) {
+      const pts = where(g.pieces).map((q) =>
+        yaw ? { ...turn(q, yaw), r: q.r } : q,
+      );
+      let intent = first("cpu", pts, { count: g.pieces.length });
+      if (intent == null && rand && encounter?.opponent) {
+        const [x, z, p, angle, tilt] = aim(pts, rand, encounter.opponent.style);
+        intent = { x, z, p, angle, tilt };
+      }
+      if (!intent) return null;
+      if (yaw) intent.yaw = yaw;
+      return intent;
     },
     // The shot leaves the hand: the mods record what they need (onAim), the
     // hand shakes unless a mod holds it steady (rand: the thrower's random;
@@ -316,13 +344,27 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
         uncovered: () => uncovered(g.pieces),
         at: () => g.pieces.map((b) => b.translation()),
         snap,
+        radius: (k) => types[k][0],
+        ring: RING,
+        emit,
       };
-      let next = "go";
+      // The mods first (a rewind takes the shot back), then the format
+      // counts it and says what comes next, then the mods act on that.
+      let next = null;
       for (const mod of mods) {
         const r = mod.onResolve?.(m, ctx, emit);
         if (r == null) continue;
         next = r;
         break;
+      }
+      if (next == null) {
+        next = format ? format.after(m, who, n, ctx) : "go";
+        for (const mod of mods) {
+          const r = mod.onNext?.(m, next, ctx, emit);
+          if (r == null) continue;
+          next = r;
+          break;
+        }
       }
       // A mod that rewrote the table (a rewind, a copy placed) rebuilt it
       // from m.positions: the same table plays on, no offers.
@@ -355,7 +397,11 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
       while (!e.step());
       return e.settle();
     },
-    result: () => ({ winner: null, ...first("result") }),
+    result: () => ({
+      winner: null,
+      ...format?.result(m),
+      ...first("result"),
+    }),
     close() {
       g?.w.free();
       g = null;

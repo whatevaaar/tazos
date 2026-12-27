@@ -2,15 +2,15 @@
 // of canal.js as the engine's hooks, in one object and in the order the
 // copy in tools/campaign.js called them. M8 splits it into one modifier per
 // rule (shields, Pegatodo, Rocco's bank…) with their own state; until then
-// they all read and write m.canal, as today.
+// they all read and write m.canal, as today. The format (src/match/format.js,
+// M7) counts the shots and closes the show; what it asks of the show
+// (Relámpago, Rocco's doubles, Profesor's rounds, Vicky) is tv.hooks.
+// No physics here: the registry imports this file (M7).
 import * as tv from "./canal.js";
-import { types, RING } from "../../match/physics.js";
-
-// The show t.eps[t.at] as a match (tv.episode).
-export const create = (t) => tv.episode(t);
 
 export const canal99 = {
   id: "canal99",
+  ...tv.hooks,
   // The pile's layout (Mugre's two towers), Rocco's walls, Itzel's gravity.
   world: (m) => ({
     spots: tv.spots(m),
@@ -80,27 +80,19 @@ export const canal99 = {
     }
     return { ids: stuck.ids, back };
   },
-  // After take(): Rebobín, the show's book-keeping (canal.js resolve), Tito's
-  // mangas and the Profesor's copy. "rebuild": the table was rewritten.
-  onResolve(m, { who, n, uncovered, at, snap }, emit) {
-    if (tv.canRewindAd(m, who, n)) {
-      tv.rewindAd(m);
-      emit("rewind", { by: "rebobin", who });
-      return "rebuild";
-    }
-    const tito = m.canal.tito,
-      was = tito && {
-        mine: tito.mangas[0],
-        his: tito.mangas[1],
-        rule: tv.rule(m),
-      },
-      next = tv.resolve(m, who, n, uncovered());
-    if (m.canal.gift) emit("gift", { who });
-    const t = m.canal.tito;
-    if (was && t.mangas[0] + t.mangas[1] > was.mine + was.his)
-      emit("manga", { rule: was.rule, won: t.mangas[0] > was.mine });
+  // After take(), before the format counts the shot: Rebobín takes a miss
+  // of yours back. "rebuild": the table was rewritten.
+  onResolve(m, { who, n }, emit) {
+    if (!tv.canRewindAd(m, who, n)) return null;
+    tv.rewindAd(m);
+    emit("rewind", { by: "rebobin", who });
+    return "rebuild";
+  },
+  // Once the format said what comes next: the Profesor's copy finds its
+  // room on the table that plays on.
+  onNext(m, next, { at, snap, radius, ring }, emit) {
     if (next === "go" && m.canal.spawn) {
-      const p = tv.room(m, at(), types[m.canal.spawn.k][0], RING);
+      const p = tv.room(m, at(), radius(m.canal.spawn.k), ring);
       m.positions = snap();
       if (p)
         m.positions.push({
@@ -111,7 +103,7 @@ export const canal99 = {
       emit("spawn", { placed: !!p });
       return "rebuild";
     }
-    return next;
+    return null;
   },
   // Vicky, when the side that just threw can take its shot back.
   offers: (m, who) => (m.turn !== who && tv.canRewind(m, who) ? ["vicky"] : []),
@@ -147,5 +139,4 @@ export const canal99 = {
       },
     },
   },
-  result: (m) => ({ winner: m.canal.winner ?? null, ...tv.tally(m) }),
 };
