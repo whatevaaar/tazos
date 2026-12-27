@@ -109,9 +109,9 @@ section:has(.regla) .actions button {
    Continuar a todo lo ancho; abajo, en una fila, Sonido como ícono y las
    salidas del modo lado a lado (Salir y Rendirse, o Abandonar). */
 section.pausa .actions {
-  background: none;
   flex-flow: row wrap;
   gap: 8px;
+  background: none;
 }
 section.pausa .actions button {
   flex: 1 1 0;
