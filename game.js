@@ -22,7 +22,7 @@ import {
   bonusPack,
 } from "./src/mastery.js";
 import editionSheet from "./editions.webp";
-import { imagen, arranque, conResto, conCanal } from "./src/activos.js";
+import { imagen, arranque, con } from "./src/activos.js";
 import {
   impact,
   cue,
@@ -2681,7 +2681,7 @@ function home() {
           : "Ver programación"
       }</small>
     </span><i aria-hidden="true">›</i></button>`;
-  channel.firstElementChild.onclick = conCanal(canal);
+  channel.firstElementChild.onclick = con.canal99(canal);
   // UX-2: someone new reads Calentar first, then the campaign.
   panel.insertBefore(channel, panel.querySelector(novice ? ".play" : "button"));
   // Places to visit sit in a dock under the thumb. New ones join the dock
@@ -2692,7 +2692,7 @@ function home() {
       ["Álbum", owned().size + "/" + names.length, () => collection()],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", conResto(() => openPack()), "ready"],
+        : ["Sobre", "¡Gratis!", con.calle(() => openPack()), "ready"],
     ];
   dock.className = "dock";
   for (const [name, note, fn, cls] of spots) {
@@ -2711,7 +2711,7 @@ function home() {
   countdown(free, (left) => {
     free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
     free.className = left ? "later" : "ready";
-    free.onclick = left ? () => soon(free, left) : conResto(() => openPack());
+    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
   });
   panel.classList.toggle("novato", novice);
   const achievements = document.createElement("button"),
@@ -2719,7 +2719,7 @@ function home() {
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
   achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
     <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
-  achievements.onclick = conCanal(masteryPage);
+  achievements.onclick = con.canal99(masteryPage);
   dock.append(achievements);
   panel.append(dock);
   // Settings in a corner, with a dot while the phone can still install it.
@@ -2804,10 +2804,10 @@ function settings() {
 function modes() {
   const t = state.canal?.tour;
   screen("A jugar", "", [
-    ["Canal 99", conCanal(canal), "tv"],
-    ["De a mentís", conResto(() => prepare(false)), "gold"],
-    ["De a devis", conResto(() => prepare(true))],
-    ["Reta con un amigo", conResto(() => friends())],
+    ["Canal 99", con.canal99(canal), "tv"],
+    ["De a mentís", con.calle(() => prepare(false)), "gold"],
+    ["De a devis", con.calle(() => prepare(true))],
+    ["Reta con un amigo", con.calle(() => friends())],
     ["Calentar", warm],
     ["Volver", home, "small"],
   ]);
@@ -3195,7 +3195,7 @@ function collection(scroll = 0) {
   countdown(free, (left) => {
     free.textContent = left ? "Sobre en " + left : "Abrir sobre";
     free.className = left ? "later" : "gold";
-    free.onclick = left ? () => soon(free, left) : conResto(() => openPack());
+    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
   });
   function change(key, value) {
     album[key] = Number(value);

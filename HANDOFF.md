@@ -27,8 +27,9 @@
 - En revisión: `arq/m3-llaves-arte`, base `main`: M3 (F5) del ADR 0005, llaves de arte sin choques (`src/artkeys.js`). Sin cambio visual ni de juego. Ver «Llaves de arte (M3)» en §5.
 - Branch principal: main
 - En revisión: `ux/3-quick-wins`, base `main`: UX-3, arreglos rápidos de la auditoría UI (CTA fijas abajo en cortinillas, show de Tito y pausa; tutorial que no tapa la torre; contraste del chile en texto chico; «Tú pones»; copy de rendirse; copias numeradas; sobre en espera que responde; botones muertos que pasan a etiqueta; primer arranque con Calentar al frente). Ver «Arreglos rápidos de UI (UX-3)» en §6.
+- En revisión: `arq/m12-assets-por-modo`, base `main`: M12 del ADR 0005, assets por modo. Cada modo declara sus paquetes en `mode.assets` (`src/modes/<id>/index.js`), `tools/build.js` y el cargador los leen del registro, la puerta de cada modo (`con.calle`, `con.canal99`, `ready`/`ensure`) espera con avance, y el Club queda registrado con su paquete pendiente para C4. Se descarga lo mismo y en el mismo momento. Ver «Assets por modo (M12)» en §5.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26 (UX-1: carga inicial, ADR 0006).
+- Actualizado: 2026-12-27 (M12: assets por modo, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -154,7 +155,7 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
 - **Gen I (IDs 12–23) y Gen II (IDs 24–47):** frentes WebP RGBA de 294 × 294, recorte circular centrado, y un reverso por familia (`assets/gen1/backs`, `assets/gen2/backs`) que comparten sus ocho integrantes y no revela criatura, material ni rareza. Los acabados se aplican encima del arte: nunca una textura por material. `assets/gen*/manifest.json` (rutas relativas a su carpeta) es la metadata de la entrega; el juego no lo lee, importa los WebP en `art.js`.
 - **IDs:** solo se agregan al final. La familia de cada ID sale de la tabla fija `roster` de `collection.js`, nunca de una fórmula, para que una generación nueva no mueva un tazo guardado de página.
 - **QA al integrar:** carga y sin costuras con repetición 2 × 2 (pisos); contraste de tazos y controles en móvil (Pancho y Chicas tienen marcas centrales fuertes); halos de recorte de las marcas sobre fondo claro y oscuro; alpha y encuadre sobre el cilindro; el fallback de un asset ausente sigue funcionando; sobres, álbum, inspección, render 2D/3D y colecciones guardadas; `npm test` y el recorrido móvil.
-- **Paquete de carga (UX-1, ADR 0006):** la carpeta decide cuándo baja cada WebP (`GRUPOS` en `tools/build.js`): `assets/canal99/` y `editions.webp` van a `canal`; los frentes de cualquier `assets/genN/` y los reversos de Gen II en adelante, a `calle`; lo demás (banqueta, atlas, reversos de Gen I), a `inicio`, lo único que espera un jugador nuevo. Una pantalla nueva que muestre tazos que el jugador no tiene o arte de Canal 99 se envuelve en `conResto`/`conCanal` (`src/activos.js`).
+- **Paquete de carga (UX-1, ADR 0006; desde M12 lo declara cada modo):** la carpeta decide cuándo baja cada WebP (`assets.grupos` en `src/modes/<id>/index.js`): `assets/canal99/` y `editions.webp` van a `canal` (Canal 99); los frentes de cualquier `assets/genN/` y los reversos de Gen II en adelante, a `calle` (la calle); `assets/club/`, a `club` (pendiente hasta C4); lo demás (banqueta, atlas, reversos de Gen I), a `inicio`, lo único que espera un jugador nuevo. Una pantalla nueva que muestre tazos que el jugador no tiene o arte de Canal 99 se envuelve en la puerta de su modo, `con.calle`/`con.canal99` (`src/activos.js`).
 - **Tamaño:** ninguna imagen versionada pasa de 600 KB (ADR 0003). Los PNG fuente de 1024 px se guardan optimizados (paleta o `oxipng`/`pngquant`); desde UX-1 los ocho escenarios son PNG de paleta optimizados con oxipng (mandíbula, profesor, mugre y rocco sin un píxel distinto; `gallo.png`, que era el único en color verdadero, pasó a paleta de 256 colores como los otros siete: de 2.2 MB a 851 KB, sin diferencia visible). `gallo.png` sigue en la línea base (850 635 bytes) y solo puede bajar.
 
 ## 5. Arquitectura técnica
@@ -185,8 +186,9 @@ src/              módulos del juego (los importa game.js; esbuild los
                   línea en <head>), activos.js y carga.css (el loader)
 src/match/        la partida: engine.js (motor headless), rules.js,
                   physics.js, flight.js, gesture.js y camera.js
-src/modes/        un directorio por modo: canal99/ (canal.js, cortinillas.js,
-                  match.js) y calle/ (rivals.js)
+src/modes/        el registro (index.js) y un directorio por modo, cada uno
+                  con su index.js (por ahora, sus assets): canal99/ (canal.js,
+                  cortinillas.js, match.js), calle/ (rivals.js) y club/
 src/render/       discs.js, finishes.js, materials.js, masks.js (generado por
                   tools/masks.py), pack.js y compare.js (#acabados)
 src/fx/           effects.js, clips.json, haptics.js, haptic-drivers.js y
@@ -240,22 +242,24 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | art.js / editions.webp / install.js | Siguen en la raíz (los toca UX-1 o fijan el scope): imports del arte, hoja de ediciones y aviso de instalación |
 | assets/art.txt / assets/atlas.txt | Banqueta y tazos 0–11 (WebP en base64; van al paquete `inicio`) |
 | src/cargador.js | Cargador (UX-1): en `<head>`, baja wasm, juego y paquetes con avance real y mueve la barra del loader |
-| src/activos.js | Activos (UX-1): da a cada imagen su URL cuando llega su paquete, arranque por etapas, `calle`/`canal` tras el primer cuadro, `conResto`/`conCanal` y registro del service worker |
-| src/carga.css | Estilo del loader (`#boot`) y del aviso «Juntando los tazos…» (`#sintoniza`) |
+| src/activos.js | Activos (UX-1): da a cada imagen su URL cuando llega su paquete, arranque por etapas, los paquetes de los modos tras el primer cuadro, la puerta de cada modo (`ready`, `ensure`, `puerta` y `con.<id>`, M12) y registro del service worker |
+| src/carga.css | Estilo del loader (`#boot`) y de la puerta de un modo («Juntando los tazos…», `#sintoniza`) |
 | index.html | Estructura y estilos |
 | tools/build.js | Compilación de `Tazos.html` (autocontenido, con ganchos de prueba) y del sitio `dist/` (producción, sin ellos: HTML liviano y `a/` con hash) |
 | manifest.webmanifest | Manifest de la PWA |
 | sw.js | Service worker: precache de `./` y de todo `a/` (Canal 99 incluido), juego offline |
 | tools/check-repo.js / tools/repo-rules.json | Reglas del repo (ADR 0003/0004/0005): `.md` permitidos, raíz, tamaños con línea base, tope del build, forma de los ADR e ids de modo (`npm run check:repo`) |
 | tools/check-modes.js | Regla `modes` (ADR 0005, M2): ids de modo y de encuentro solo en su `src/modes/<id>/`, imports de un modo solo por el registro, línea base de tokens |
-| src/modes/index.js | Registro de modos (ADR 0005 §3.1): el único módulo fuera de `src/modes/<id>/` que importa de un modo |
+| src/modes/index.js | Registro de modos (ADR 0005 §3.1): el único módulo fuera de `src/modes/<id>/` que importa de un modo. `modes` (desde M12) lleva lo que cada modo declara; se importa también en Node (`tools/build.js`, pruebas) |
+| src/modes/<id>/index.js | La declaración del modo; por ahora sus assets (M12): `grupos`, `usa`, `espera` y `llaves` |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, hápticos, maestrías, sobres, cortinillas, rng |
 | test/e2e/mobile.js | Pruebas de interacción móvil |
 | test/e2e/pausa.js | UX-4: la pausa de la calle espera al caer el tazo y es la de Canal 99; el globo del poder a 390×660 |
-| test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`) |
+| test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
+| test/modes-assets.test.js | Assets por modo (M12): forma de la declaración, un paquete por WebP, la calle y Canal 99 como con UX-1, el Club fuera de `inicio` |
 | test/saves.test.js, test/golden.test.js, test/artkeys.test.js, test/e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
 
 ### Desarrollo local
@@ -335,7 +339,7 @@ Reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por `tool
 - **Tamaño con ratchet:** código JS/CSS/HTML/Python ≤ 600 líneas; pruebas en `test/` ≤ 800; cualquier archivo versionado ≤ 600 KB (614 400 bytes, texto contado con LF). Los que hoy no cumplen están en `size.baseline` con su tamaño actual: si crecen, CI rojo; si bajan, también, hasta fijar la marca nueva con `npm run check:repo -- --update-baseline` (reescribe el JSON, solo baja: quita lo que ya cumple o ya no existe y lo que salió de la raíz). Nada sube sin editar el JSON a mano en el PR. Al mover un archivo de la línea base (p. ej. a `src/`), se renombra su clave a mano con el mismo valor.
 - **Bundle (desde UX-1, ADR 0006):** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 400 KB (hoy ~230 KB), primera descarga (`index.html` + `a/juego` + `a/rapier` + `a/inicio`, sin comprimir) ≤ 6 MiB (hoy ~4.95 MB) y sitio completo (`dist/`, lo que precachea el service worker) ≤ 14 MiB (hoy ~9 MB). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
 - **ADRs ([ADR 0004](docs/adr/0004-como-escribimos-adrs.md)):** `docs/adr/NNNN-titulo.md`, primera línea `# ADR NNNN · Título`, una línea `Estado:` (propuesta, aceptada, reemplazada por NNNN, obsoleta), números sin repetir. Cada regla de `repo-rules.json` cita su ADR, y ese ADR nombra a `tools/check-repo.js` en su sección «Verificación»; el checker lo comprueba.
-- **Modos ([ADR 0005](docs/adr/0005-modos-de-progresion.md), desde M2; código en `tools/check-modes.js`):** un literal de cadena que es, **completo**, un id de modo o de encuentro (`modes.tokens`: `calle` con `lola`, `tono`, `memo`, `chuy`; `canal99` con `pancho`, `mugre`, `chicas`, `mandibula`, `rocco`, `profesor`, `gallo`, `tito`; `club` con `coleccionista`, `fortuna`, `quebranto`, `cero`) solo puede estar en `src/modes/<su modo>/`, `test/` o `tools/` (`modes.allow`). También cuenta la clase `c-<id>` en HTML, CSS o dentro de un literal. No cuentan los comentarios ni la prosa: «Te quedaste en cero», `"en la calle"` o `"assets/canal99/…"` no son el id. Además, un `import` de `src/modes/<id>/…` desde fuera de esa carpeta solo puede venir del registro `src/modes/index.js`, de `test/` o de `tools/` (por eso `game.js`, `src/hud.js`, `src/save.js` y `src/render/finishes.js` importan de `src/modes/index.js`). Lo que ya nombraba modos fuera de su carpeta está en `modes.baseline`, por archivo y por token, con el mismo ratchet que `size.baseline` (27-dic: `game.js` 17, `index.html` 73 —72 clases `c-<ep>` y `class="lola"`—, `src/collection.js` 8, `src/hud.js` 3, `src/activos.js` y `src/cargador.js` 1 cada uno, el grupo de assets `"calle"`). Si una fase quita un id de `game.js`, corre `--update-baseline`; si dos PRs bajan el mismo archivo, el segundo rebasea y lo vuelve a correr.
+- **Modos ([ADR 0005](docs/adr/0005-modos-de-progresion.md), desde M2; código en `tools/check-modes.js`):** un literal de cadena que es, **completo**, un id de modo o de encuentro (`modes.tokens`: `calle` con `lola`, `tono`, `memo`, `chuy`; `canal99` con `pancho`, `mugre`, `chicas`, `mandibula`, `rocco`, `profesor`, `gallo`, `tito`; `club` con `coleccionista`, `fortuna`, `quebranto`, `cero`) solo puede estar en `src/modes/<su modo>/`, `test/` o `tools/` (`modes.allow`). También cuenta la clase `c-<id>` en HTML, CSS o dentro de un literal. No cuentan los comentarios ni la prosa: «Te quedaste en cero», `"en la calle"` o `"assets/canal99/…"` no son el id. Además, un `import` de `src/modes/<id>/…` desde fuera de esa carpeta solo puede venir del registro `src/modes/index.js`, de `test/` o de `tools/` (por eso `game.js`, `src/hud.js`, `src/save.js` y `src/render/finishes.js` importan de `src/modes/index.js`). Lo que ya nombraba modos fuera de su carpeta está en `modes.baseline`, por archivo y por token, con el mismo ratchet que `size.baseline` (27-dic: `game.js` 17, `index.html` 73 —72 clases `c-<ep>` y `class="lola"`—, `src/collection.js` 8, `src/hud.js` 3, desde M12 `src/activos.js` y `src/cargador.js` ya no nombran el paquete `"calle"` y salieron). Si una fase quita un id de `game.js`, corre `--update-baseline`; si dos PRs bajan el mismo archivo, el segundo rebasea y lo vuelve a correr.
 - Línea base inicial (26-dic): `game.js` 5090, `index.html` 5220, `canal.js` 1257, `tools/campaign.js` 896, `tools/balance.js` 693 líneas; `test/physics.test.js` 2774 y `test/e2e/mobile.js` 1524 líneas; `assets/canal99/escenarios/` `gallo.png` 2 241 699, `mandibula.png` 639 152, `profesor.png` 632 879, `mugre.png` 624 561 y `rocco.png` 617 231 bytes.
 - **Para las fases del refactor:** una fase que adelgaza `game.js` (F3, F4, F7…) tiene que correr `--update-baseline` y subir el JSON en su PR. Una que agrega un módulo lo pone en `src/` (o, con justificación, lo agrega a mano a `root.exceptions`).
 
@@ -412,7 +416,28 @@ Por categoría (brotli): Rapier 1.38 MB en base64 → 1.02 MB binario; HTML + JS
 
 - **Escenarios PNG:** fuentes de 1024 px optimizadas con oxipng. Mandíbula, profesor, mugre y rocco bajan de 600 KB sin cambiar un píxel y salen de la línea base. `gallo.png` era el único en color verdadero: pasó a paleta de 256 colores (como los otros siete, PSNR 39 dB, sin diferencia visible) y bajó de 2.2 MB a 851 KB; sigue en la línea base.
 - **Riesgos aceptados:** sin señal antes de que lleguen `calle`/`canal`, esas pantallas dicen «Sin señal · toca para reintentar» (el resto del juego sigue). Una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados: el aviso recarga a la versión nueva. En 3G, un jugador nuevo que abre el sobre en cuanto entra espera unos segundos a `calle` (con avance).
-- **Al agregar arte o pantallas:** ver §4.1 «Integrar arte» (la carpeta decide el paquete). Una pantalla que muestre tazos que el jugador no tiene, o arte de Canal 99, va envuelta en `conResto`/`conCanal`.
+- **Al agregar arte o pantallas:** ver §4.1 «Integrar arte» (la carpeta decide el paquete). Una pantalla que muestre tazos que el jugador no tiene, o arte de Canal 99, va envuelta en la puerta de su modo (`con.calle`/`con.canal99`, desde M12).
+
+### Assets por modo (M12, ADR 0005)
+
+Implementa §3.11 del ADR 0005 sobre el mecanismo de UX-1. Se descarga lo mismo y en el mismo momento: `calle` y `canal` salen con el mismo hash. El contrato, como quedó, está en la enmienda «M12» del ADR.
+
+- **Declaración:** cada modo tiene `src/modes/<id>/index.js` con `assets`: `grupos` (paquete → expresión sobre la ruta del WebP), `usa` (lo que espera su puerta), `espera` (el texto) y, opcional, `llaves` (WebP de `assets/` que el modo nombra por su ruta sin importarlos). Hoy: la calle, `grupos: { calle }`, `usa: ["calle"]`, «Juntando los tazos…»; Canal 99, `grupos: { canal }` (más `editions.webp`), `usa: ["calle", "canal"]` (la calle la suma el registro con `tambien`, porque un modo no nombra a otro), «Sintonizando Canal 99…»; el Club, `grupos: { club: /^assets\/club\// }` con `llaves: null`: registrado y vacío.
+- **Build y cargador:** `tools/build.js` importa el registro (`src/modes/index.js`) en Node y arma `GRUPOS` con lo que declaran los modos (el primero que cumple, en el orden del registro; si ninguno, `inicio`). Un paquete vacío no se escribe. El manifiesto lleva `diferidos`, el orden de la precarga, que `src/cargador.js` usa en vez de su lista fija. **Por eso el código de un modo no importa arte**: lo nombra por su llave (§3.8), o el build y las pruebas en Node se rompen.
+- **Puertas:** `src/activos.js` expone `ready(modo)`, `ensure(modo)`, `puerta(modo, abre)` y `con.<id>`, una puerta por modo del registro. `con.calle` y `con.canal99` reemplazan a `conResto`/`conCanal` en `game.js` (solo cambian esas llamadas y el import). El aviso es el `#sintoniza` de UX-1 con `data-modo`, para que un modo vista su espera (el papel en blanco del Club, C3).
+- **Precarga y offline:** igual que en UX-1: tras el primer cuadro, los `diferidos` de a uno; después se registra el service worker, que precachea todo `a/`. Sin red después de la primera visita, cada puerta abre desde la caché (`test/e2e/carga.js`).
+- **Para C4:** cambiar `llaves: null` por `llaves: /^assets\/club\//` en `src/modes/club/index.js`, sin tocar la infraestructura. Probado: sale un `club.<hash>.bin` de 2.66 MB, tercero en la precarga, fuera del HTML y de la primera descarga; el sitio completo queda en ~11.5 MB (tope 14 MiB) y `carga.js` pasa. Las imágenes salen de `imagen(llave)`/`url(llave)`, y la carta se entrega solo con `ready(modes.club)`.
+- **Medición** (`node tools/medir-carga.mjs`, mediana de 5, igual que UX-1):
+
+| | Antes (`main`) | Después (M12) |
+|---|---|---|
+| Transferido hasta el primer tiro | 2.14 MB | 2.14 MB |
+| Transferido en la primera visita (todo) | 6.19 MB | 6.19 MB |
+| Primer tiro, 4G | 5.8 s | 5.7 s |
+| Primer tiro, 3G rápido | 14.3 s | 14.2 s |
+
+  Byte a byte, la primera descarga (`index.html` + `juego` + `rapier` + `inicio`) pasa de 4 972 964 a 4 973 730 bytes sin comprimir (+766) y de 2 070 826 a 2 071 179 con brotli 5 (+353, 0.02 %): son las declaraciones de los modos y las puertas en `juego` y `diferidos` en el manifiesto. Los paquetes de arte no cambian.
+- **Riesgos:** con un guardado el arranque espera todos los `diferidos`; cuando el Club tenga paquete, también el suyo (~2.7 MB más la primera vez tras ese deploy): decidir en C4 si el Club se saca de esa espera. La puerta de un modo espera su turno en la cola: si el jugador abre el Club antes de que bajen la calle y Canal 99, espera a los tres (en la práctica la invitación llega mucho después).
 
 ## 6. Trabajo realizado
 

@@ -9,6 +9,10 @@
 // 3. Actualización: con el service worker de antes de UX-1 instalado
 //    (fixtures/sw-viejo), un deploy nuevo toma el control, precachea los
 //    archivos nuevos, borra la caché vieja y abre offline.
+// 4. Assets por modo (M12, ADR 0005 §3.11): sin red y sin guardado tras la
+//    primera visita, cada modo abre por su puerta con lo de la caché; y la
+//    puerta de un modo cuyos assets no llegan espera con su aviso y abre al
+//    llegar.
 //
 // node test/e2e/carga.js (después de npm run build).
 import { chromium } from "playwright";
@@ -55,6 +59,13 @@ const activos = JSON.parse(
     fs.readFileSync(path.join(dist, "sw.js"), "utf8"),
   )[1],
 );
+// Los paquetes de los modos, en el orden en que se bajan (el manifiesto).
+const diferidos = JSON.parse(
+  /"diferidos":(\[.*?\])/.exec(
+    fs.readFileSync(path.join(dist, "index.html"), "utf8"),
+  )[1],
+);
+assert.deepEqual(diferidos.slice(0, 2), ["calle", "canal"]);
 const cacheNueva = /const CACHE = "(tazos-[0-9a-f]+)"/.exec(
   fs.readFileSync(path.join(dist, "sw.js"), "utf8"),
 )[1];
@@ -111,7 +122,7 @@ try {
         primeros.some((p) => p.f.startsWith(`/a/${g}.`)),
         `${g} es parte de la primera descarga`,
       );
-    for (const g of ["calle", "canal"])
+    for (const g of diferidos)
       assert.ok(
         !primeros.some((p) => p.f.startsWith(`/a/${g}.`)),
         `${g} se pide después del primer cuadro`,
@@ -119,7 +130,7 @@ try {
     await precargado(page);
     // Lo diferido se pidió una sola vez: el service worker lo copió de la
     // caché HTTP en vez de volver a la red.
-    for (const g of ["calle", "canal"])
+    for (const g of diferidos)
       assert.equal(
         pedidos.filter((p) => p.t >= t0 && p.f.startsWith(`/a/${g}.`)).length,
         1,
@@ -141,6 +152,48 @@ try {
         .find(Boolean);
       return /^url\(blob:/.test(piso ?? "");
     });
+
+    // 4a. Sin red y sin guardado: el arranque ya no espera los paquetes de
+    // los modos, y cada puerta los saca de la caché del service worker.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator(".dock").waitFor();
+    await page.getByText("Jugar", { exact: true }).tap();
+    await page.getByText("De a mentís", { exact: true }).tap();
+    await page.getByText(/^Jugar con /).waitFor();
+    await page.reload();
+    await page.locator(".dock").waitFor();
+    await page.getByText("Jugar", { exact: true }).tap();
+    await page.getByText("Canal 99", { exact: true }).tap();
+    await page.getByText("Sintonizar", { exact: true }).waitFor();
+    assert.equal(await page.locator("#sintoniza.failed").count(), 0);
+    await ctx.close();
+  }
+
+  // 4b. La puerta: Canal 99 espera su paquete con su aviso y abre al llegar.
+  {
+    const { ctx, page } = await contexto();
+    let soltar;
+    const llega = new Promise((ok) => (soltar = ok));
+    await page.route(/\/a\/canal\./, async (route) => {
+      await llega;
+      await route.continue();
+    });
+    await page.goto(base);
+    await page.locator(".dock").waitFor();
+    await page.getByText("Jugar", { exact: true }).tap();
+    await page.getByText("Canal 99", { exact: true }).tap();
+    const aviso = page.locator("#sintoniza");
+    await aviso.waitFor();
+    assert.equal(await aviso.getAttribute("role"), "status");
+    assert.equal(await aviso.getAttribute("data-modo"), "canal99");
+    assert.equal(
+      await aviso.locator("span").textContent(),
+      "Sintonizando Canal 99…",
+    );
+    soltar();
+    await aviso.waitFor({ state: "detached" });
+    await page.getByText("Sintonizar", { exact: true }).waitFor();
     await ctx.close();
   }
 
@@ -167,7 +220,7 @@ try {
     await ctx.close();
   }
   assert.deepEqual(errors, []);
-  console.log("carga.js: primera visita, offline y actualización, ok");
+  console.log("carga.js: primera visita, offline, actualización y puertas, ok");
 } finally {
   await browser.close();
   server.close();
