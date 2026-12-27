@@ -24,9 +24,16 @@ export function ended(m, outcome) {
   return out;
 }
 
-// Los logros de esta sección (src/mastery.js, `quests`): programas
+// Los logros de esta sección (src/mastery.js, `quests`), su nombre y sus
+// récords en la pantalla de Logros (`label`, `records`): programas
 // ganados, programaciones completas y sin revancha.
 export const logros = {
+  label: "Canal 99",
+  records: [
+    ["shows", "Programas"],
+    ["tours", "Programaciones"],
+    ["perfect", "Sin revancha"],
+  ],
   quests: ["show", "final", "perfect"],
   match(a, e) {
     if (e.won) a.shows = (a.shows ?? 0) + 1;

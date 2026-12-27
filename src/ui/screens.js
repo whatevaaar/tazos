@@ -13,11 +13,13 @@
 //   lenti(id, cls)   un lenticular (id null: la tele de Canal 99)
 //   icon(icon)       un ícono en línea: { medal: true } o { sponsor: id }
 //   art(key)         la URL de un arte por su llave (retrato del examinador)
+//   face(d)          la cara de un tazo como en el álbum (Logros)
 // }
 //
 // Una línea de texto es `{ text, cls?, icon? }`: un <small>. Un tazo grande
 // (`star`, los de un premio) es `{ tazo, name, note }` o, para un
 // lenticular, `{ lenti: id | null, cls }`.
+import { unlockNotice } from "./logros.js";
 
 const small = (l, kit) =>
   "<small" +
@@ -132,18 +134,20 @@ const page = (v, body) => ({
 });
 
 // El fin de una partida, en cualquier modo (fusiona results() de la calle con
-// aired() de Canal 99). El orden es fijo: el tazo grande, las insignias
-// (récord, logro), el marcador, la nota, el botín, las líneas (la frase del
-// rival, lo que se conservó), la guía y el pie.
+// aired() de Canal 99). El orden es fijo: el aviso de lo desbloqueado, el
+// tazo grande, las insignias (récord), el marcador, la nota, el botín, las
+// líneas (la frase del rival, lo que se conservó), la guía y el pie.
 //
-// view = { title, star, badges: [línea], score: { mine, theirs, label,
-//          mangas }, tiebreak: [a, b] | null, note: línea, haul: [{ label,
-//          items: [{ tazo, note }], tone }], lines: [línea], guide: [nodo],
+// view = { title, unlocks: [{ text, edition }] (src/ui/logros.js), star,
+//          badges: [línea], score: { mine, theirs, label, mangas },
+//          tiebreak: [a, b] | null, note: línea, haul: [{ label, items:
+//          [{ tazo, note }], tone }], lines: [línea], guide: [nodo],
 //          foot: [línea], actions, tone (clase del panel), cue (háptico) }
 export const matchEndScreen = (v, kit) =>
   page(
     v,
-    hero(v.star, kit) +
+    unlockNotice(v.unlocks) +
+      hero(v.star, kit) +
       lines(v.badges, kit) +
       score(v.score, v.tiebreak) +
       lines([v.note], kit) +
