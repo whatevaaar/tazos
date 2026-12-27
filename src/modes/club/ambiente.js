@@ -166,9 +166,12 @@ main:has(.motivo-mesa:is(.c-coleccionista, .c-fortuna, .c-quebranto, .c-cero))
 }
 
 .motivo-mesa.c-cero {
-  box-shadow: inset 0 0 82px #160a2980;
+  /* La sombra interior caía dentro del borde de 36vmin del atlas. */
   background: radial-gradient(ellipse at center, transparent 42%, #18082c55);
   background-origin: border-box;
+}
+.motivo-mesa.c-quebranto:not([data-outro]) {
+  mask-image: linear-gradient(to bottom, #0003 calc(60px + env(safe-area-inset-top)), #000 calc(120px + env(safe-area-inset-top)));
 }
 @media (prefers-reduced-motion: no-preference) {
   #corte.c-coleccionista {
