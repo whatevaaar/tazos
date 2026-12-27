@@ -533,22 +533,20 @@ test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
     jaw = c.episode({ id: 1, seed: 5, eps: ["mandibula"], at: 0 });
   assert.deepEqual(
     play(m).mods.map((x) => x.id),
-    ["canal99", "shields", "pegatodo"],
+    ["canal99", "shields", "host", "pegatodo"],
   );
   assert.deepEqual(
     play(jaw).mods.map((x) => x.id),
-    ["canal99", "shields"],
+    ["canal99", "shields", "host"],
   );
   // Las reglas ya no rompen escudos ni pegan tazos.
   assert.equal(c.rules.onSettle, undefined);
   assert.deepEqual(emitted(play(m).mods).sort(), [
     "act",
-    "charge-blast",
     "gift",
     "glue",
     "rewind",
     "shield",
-    "spawn",
   ]);
 });
 
@@ -576,20 +574,15 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
   const c = modes.canal99,
     on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 }),
     ids = (m) => play(m).mods.map((x) => x.id);
-  assert.deepEqual(Object.keys(c.modifiers).sort(), [
-    "bank",
-    "gravity",
-    "magnet",
-    "pegatodo",
-    "shields",
-    "vicky",
-  ]);
+  for (const id of ["bank", "gravity", "magnet", "vicky"])
+    assert.ok(c.modifiers[id], id);
   // Cada programa nombra los suyos; Tito, los de las mangas que puede
   // sacar (Vicky se queda en casa).
   assert.deepEqual(ids(on("rocco")), [
     "canal99",
     "shields",
     "bank",
+    "host",
     "pegatodo",
   ]);
   assert.deepEqual(ids(on("chicas")), [
@@ -598,22 +591,25 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
     "gravity",
     "magnet",
     "vicky",
+    "host",
     "pegatodo",
   ]);
   assert.deepEqual(ids(on("tito")), [
     "canal99",
     "shields",
+    "towers",
+    "charge",
     "bank",
     "gravity",
     "magnet",
+    "host",
     "pegatodo",
   ]);
-  assert.deepEqual(ids(on("pancho")), ["canal99", "shields", "pegatodo"]);
   // Las reglas ya no los traen.
   for (const k of ["onWall", "pull", "onTurn", "offers", "holdsOpen", "points"])
     assert.equal(c.rules[k], undefined, k);
   assert.equal(c.rules.actions.vicky, undefined);
-  assert.equal(c.rules.world(on("rocco")).walls, undefined);
+  assert.equal(c.rules.world, undefined);
   // Los delegados de canal.js cuentan con la pila entera: el doble de
   // Rocco (bank) entra en el alcance y en el marcador, y Vicky deja abierta
   // la partida mientras manda.
@@ -630,4 +626,62 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
   assert.equal(tv.settled(v), null, "Vicky manda");
   v.canal.turns = 4;
   assert.equal(tv.settled(v), 0, "con Nina ya no la alcanzan");
+});
+
+// ADR 0005 §5, M8c: las torres de Mugre, las copias del Profesor, la
+// carga de Gallo y el tiro del anfitrión.
+test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", () => {
+  const c = modes.canal99,
+    on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 }),
+    ids = (m) => play(m).mods.map((x) => x.id);
+  for (const id of ["towers", "copies", "charge", "host"])
+    assert.ok(c.modifiers[id], id);
+  // El anfitrión tira al final de cada programa; antes, quien le gasta el
+  // turno en otra cosa (la carga de Gallo).
+  for (const e of Object.values(c.encounters))
+    assert.equal(e.modifiers.at(-1), "host", e.id);
+  assert.deepEqual(ids(on("mugre")), [
+    "canal99",
+    "shields",
+    "towers",
+    "host",
+    "pegatodo",
+  ]);
+  assert.deepEqual(ids(on("profesor")).slice(0, 4), [
+    "canal99",
+    "shields",
+    "copies",
+    "host",
+  ]);
+  assert.deepEqual(ids(on("gallo")).slice(0, 4), [
+    "canal99",
+    "shields",
+    "charge",
+    "host",
+  ]);
+  // Las reglas ya no los traen: solo Relámpago, el reloj del programa,
+  // Rebobín, Rayos X, Dinamita y el comercial.
+  for (const k of ["cpu", "onContact", "onNext", "reach", "shot", "setup"])
+    assert.equal(c.rules[k], undefined, k);
+  assert.deepEqual(Object.keys(c.rules.actions), ["ad"]);
+  // setup marca la pila (dress): torres, escudos, la primera diana, y la
+  // misma pila en cada recarga.
+  const mugre = on("mugre"),
+    jaw = on("mandibula"),
+    prof = on("profesor");
+  assert.deepEqual(
+    mugre.table.map((d) => d.tower),
+    [0, 0, 0, 0, 1, 1, 1, 1],
+  );
+  assert.equal(jaw.table.filter((d) => d.shield).length, 3);
+  assert.equal(prof.table.at(-1).mark, true);
+  for (const m of [mugre, jaw, prof])
+    assert.deepEqual(tv.refill(m), m.table, m.canal.ep);
+  // El reloj de las Chicas sigue corriendo aunque el Profesor ya no esté en
+  // las reglas.
+  // Un fallo tuyo: take() ya le pasó el turno al rival.
+  const v = on("chicas");
+  v.turn = 1;
+  tv.resolve(v, 0, 0);
+  assert.equal(v.canal.turns, 1);
 });

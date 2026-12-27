@@ -452,27 +452,14 @@ export function start(m, { encounter, seed, box, tour, review = null }) {
       : {}),
   };
 }
-// The show's pile with its marks: two towers, shields or the first target.
-// Seeded, so a refill or a tiebreak gets the identical pile. as: the rule
-// that marks it, when it is not the show's own (a manga of Tito's).
+// The show's pile with its marks (M8c): each mod of the show marks it in
+// its setup(table, { ep, seed, rule }): Mugre's two towers, the shields,
+// Profesor's first target. Seeded, so a refill or a tiebreak gets the
+// identical pile. as: the rule that marks it, when it is not the show's
+// own (a manga of Tito's).
 export function dress(ep, seed, as = ep) {
-  const show = shows[ep],
-    twist = shows[as] ?? {},
-    table = pile(seed, show.discs),
-    box = { s: seed ^ 0x2545f491 },
-    some = (n) => {
-      const idx = [...table.keys()];
-      return Array.from(
-        { length: n },
-        () => idx.splice(Math.floor(draw(box) * idx.length), 1)[0],
-      );
-    };
-  if (as === "mugre")
-    table.forEach((d, i) => (d.tower = i < show.discs / 2 ? 0 : 1));
-  for (const i of some(twist.shields ?? 0)) table[i].shield = true;
-  // Profesor's first target is the top of the tower: in sight and in reach
-  // (fase 65: a random one was often buried in the pile).
-  if (twist.copies) table[table.length - 1].mark = true;
+  const table = pile(seed, shows[ep].discs);
+  for (const mod of modsOf(ep)) mod.setup?.(table, { ep, seed, rule: as });
   return table;
 }
 // A fresh pile identical to the one the episode started with (on Tito's
@@ -498,12 +485,17 @@ const play = makeFormat(PLAY),
 // encounter's modifiers, the commercials), as play(m) in
 // src/modes/index.js. encounters.js installs it: it knows the registry,
 // and importing it from here would be a cycle.
-let modsOf = null;
-export const install = (f) => (modsOf = f);
+// install(f): f(ep) → the mods of that show's match. dress() marks the
+// pile with them too (setup).
+let mods = null;
+export const install = (f) => (mods = f);
+function modsOf(ep) {
+  if (!mods) throw new Error("canal.js: sin mods (falta encounters.js)");
+  return mods(ep);
+}
 function counting(m) {
-  if (!modsOf) throw new Error("canal.js: sin mods (falta encounters.js)");
   return makeFormat(m.canal.tito ? BOSS : PLAY, {
-    mods: modsOf(m),
+    mods: modsOf(m.canal.ep),
     pile: shows.tito.discs,
   });
 }
