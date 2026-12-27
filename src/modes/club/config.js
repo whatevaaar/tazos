@@ -8,8 +8,8 @@
 //   toda la colección temporal (el pool del run) y se avanza con lo que se
 //   conserve o gane. Cero termina el intento. El álbum no se toca.
 // - Budget de 6 tiros por lado; lo que queda en la mesa vuelve a su dueño.
-// - El rival pone el doble de lo que apuestas, mínimo 2, del catálogo de
-//   sobres, con la rareza de cada examinador.
+// - El rival pone el doble de lo que apuestas, mínimo 2 y a lo más 5 (C3),
+//   del catálogo de sobres, con la rareza de cada examinador.
 // - Cuatro examinadores en orden fijo. Abre el aspirante; desempate por
 //   muerte súbita sobre la mesa como está.
 // - El lanzador lo presta la casa: no sale del pool ni del álbum.
@@ -35,8 +35,11 @@ export const START = { n: 1, k: 0, holo: false };
 // material con que tira (0 plástico, 1 jumbo, 2 metálico).
 export const HOUSE = { id: 1, k: 0 };
 
-// La apuesta del examinador: `ratio` veces la tuya, al menos `min`.
-export const STAKE = { ratio: 2, min: 2 };
+// La apuesta del examinador: `ratio` veces la tuya, al menos `min` y a lo
+// más `rivalMax` (C3: una torre de más de ~15 tazos ya no se lee en un
+// teléfono y baja de 60 fps con la CPU a 4x; medido con
+// tools/medir-club.mjs, ver el HANDOFF).
+export const STAKE = { ratio: 2, min: 2, rivalMax: 5 };
 
 // Rareza de lo que pone cada examinador: pesos de cada acabado del
 // catálogo de sobres (collection.js rollAs): plástico, holográfico, jumbo,
@@ -56,7 +59,9 @@ export const STYLE = {
   coleccionista: { aim: 0.6, power: [0.45, 0.75], tilt: [0.45, 1] },
   fortuna: { aim: 0.45, power: [0.35, 0.95], tilt: [0.35, 1.05] },
   quebranto: { aim: 0.3, power: [0.7, 0.95], tilt: [0.4, 0.9] },
-  cero: { aim: 0.3, power: [0.35, 1], tilt: [0.4, 1] },
+  // C3: más certero que en C1 (0.3 · 0.35–1 · 0.4–1), porque con `rivalMax`
+  // la última mesa del experto es más chica y Cero perdía su filo.
+  cero: { aim: 0.2, power: [0.4, 1], tilt: [0.5, 1] },
 };
 export const LAUNCHER = {
   coleccionista: { id: 33, k: 0 },

@@ -4,7 +4,8 @@
 // crea las <img> al momento (los módulos guardan la referencia) y les pone
 // src cuando llega su paquete.
 //
-// El arranque espera inicio (y todo, si hay guardado). Tras el primer
+// El arranque espera inicio (y, si hay guardado, los paquetes de los modos
+// menos los que solo espera su puerta: el Club). Tras el primer
 // cuadro se bajan los paquetes de los modos; las pantallas que los usan los
 // esperan en la puerta de su modo (puerta). Un tazo fuera de inicio solo
 // entra al juego por esas pantallas (sobres, rivales, Canal 99, logros), así
@@ -60,10 +61,12 @@ function diferido(name) {
   return turnos[name];
 }
 
-// Las imágenes que el arranque espera.
+// Las imágenes que el arranque espera: con guardado, también los paquetes
+// de los modos, salvo los que solo espera su puerta (`arranque`, C3: el
+// Club).
 export const loaded = Promise.all([
   abrir("inicio", true),
-  ...(C.todo ? C.diferidos.map((g) => abrir(g, true)) : []),
+  ...(C.todo ? C.arranque.map((g) => abrir(g, true)) : []),
 ]);
 
 // El arranque del juego: lo que antes era un Promise.all en game.js, con

@@ -7,6 +7,7 @@
 // Las identidades se quedan ambiguas (docs/estetica/club.md): alias,
 // frases cortas, nada de quién es quién.
 import { ORDER, FORMAT, STYLE, LAUNCHER, RULES } from "./config.js";
+import { BASE } from "./themes.js";
 
 const names = {
   coleccionista: "El Coleccionista",
@@ -22,6 +23,14 @@ export const rules = {
   quebranto:
     "Cada tiro tuyo en blanco quiebra uno de tus tazos de la mesa, y se lo queda él.",
   cero: "Si pierdes la prueba, te vas en cero.",
+};
+// La regla en corto, para el HUD de la mesa (C3): cabe en una línea de un
+// teléfono de 320 px.
+export const brief = {
+  coleccionista: "Fundas: el primer golpe solo rompe la funda",
+  fortuna: "Volado: si sale ala, el turno no se gasta",
+  quebranto: "Tiro en blanco: se queda uno de tus tazos",
+  cero: "Si pierdes, te vas en cero",
 };
 const lines = {
   coleccionista: {
@@ -74,7 +83,8 @@ const encounter = (id) => ({
   // Abre siempre el aspirante.
   first: "player",
   modifiers: [{ ...RULES[id] }],
-  theme: null,
+  // C3: la sala de admisión para todos; C4 le da a cada uno el suyo.
+  theme: BASE,
 });
 
 export const encounters = Object.fromEntries(

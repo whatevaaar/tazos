@@ -12,7 +12,7 @@
 // 4. Assets por modo (M12, ADR 0005 §3.11): sin red y sin guardado tras la
 //    primera visita, cada modo abre por su puerta con lo de la caché; y la
 //    puerta de un modo cuyos assets no llegan espera con su aviso y abre al
-//    llegar.
+//    llegar. Con guardado, el arranque no espera el paquete del Club.
 //
 // node test/e2e/carga.js (después de npm run build).
 import { chromium } from "playwright";
@@ -194,6 +194,34 @@ try {
     soltar();
     await aviso.waitFor({ state: "detached" });
     await page.getByText("Sintonizar", { exact: true }).waitFor();
+    await ctx.close();
+  }
+
+  // 4c. Con guardado, el arranque espera la calle y Canal 99 pero no el
+  // paquete del Club (C3, `arranque: false`): ese lo espera su puerta.
+  {
+    const { ctx, page } = await contexto();
+    let soltar;
+    const llega = new Promise((ok) => (soltar = ok));
+    await page.route(/\/a\/club\./, async (route) => {
+      await llega;
+      await route.continue();
+    });
+    await page.addInitScript(() => localStorage.setItem("tazos.c3", "1"));
+    await page.goto(base + "?club");
+    await page.locator(".dock").waitFor();
+    await page.getByText("Jugar", { exact: true }).tap();
+    await page.getByText("El Club del Último Tazo", { exact: true }).tap();
+    const aviso = page.locator("#sintoniza");
+    await aviso.waitFor();
+    assert.equal(await aviso.getAttribute("data-modo"), "club");
+    assert.equal(
+      await aviso.locator("span").textContent(),
+      "Abriendo el expediente…",
+    );
+    soltar();
+    await aviso.waitFor({ state: "detached" });
+    await page.locator(".expediente-hub").waitFor();
     await ctx.close();
   }
 

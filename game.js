@@ -294,7 +294,11 @@ styles(modos, document);
 // A theme's floor by its key: art.js has Canal 99's; the Club's, its package.
 const grounds = {};
 function ground(key) {
-  return key ? (grounds[key] ??= floors[key] ?? imagen(key)) : undefined;
+  // One from a later package (the Club's) paints the table when it lands.
+  return key
+    ? (grounds[key] ??=
+        floors[key] ?? Object.assign(imagen(key), { onload: render }))
+    : undefined;
 }
 // A Canal 99 show's theme, by its id.
 const looks = (ep) => look(modos.canal99.themes, ep);
@@ -334,6 +338,7 @@ let charged = false,
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
+  club.heard(type, d);
   if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
   else if (type === "charge-blast") charged = true;
   else if (type === "throw") {
@@ -1243,7 +1248,7 @@ function status() {
     match &&
       (match.canal
         ? hud.onAir(match, { airing, offering, named })
-        : hud.street(match, named)),
+        : (club.hud(match, named) ?? hud.street(match, named))),
     $("#turno"),
     $("output"),
   );
@@ -2037,7 +2042,8 @@ function guide() {
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
 const foe = () =>
-  match?.canal ? tv.host(match) : rivals[match?.rival ?? state.foe ?? "lola"];
+  club.foe(match) ??
+  (match?.canal ? tv.host(match) : rivals[match?.rival ?? state.foe ?? "lola"]);
 // Reta: two people, one phone. Turn 1 is a friend, not the machine.
 const cpuTurn = () => !!match?.turn && !match.duo;
 const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
@@ -2060,12 +2066,13 @@ function say(event) {
     el.textContent =
       foe().name +
       ": " +
-      line(
-        match?.rival ?? state.foe ?? "lola",
-        event,
-        Math.random,
-        !!match?.real,
-      );
+      (club.line(match, event) ??
+        line(
+          match?.rival ?? state.foe ?? "lola",
+          event,
+          Math.random,
+          !!match?.real,
+        ));
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
@@ -2136,6 +2143,15 @@ const kit = {
   icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
   art: artUrl,
 };
+// C3: the Club's own shell (src/modes/club/hub.js): its file and sheets,
+// and its trials on this table, asked at each point of a match above.
+const club = modos.club.shell({
+  state: () => state,
+  ...{ save, paint, panel, kit, turnReady, say, feel, home },
+  table: (m) => (match = m) && board(),
+  notice: (t) => ($("p").textContent = t),
+  back: modes,
+});
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
 let { state, store, warning } = loadSave(() => localStorage);
@@ -2462,7 +2478,9 @@ function inspect(d, flipped = false, browse = null) {
     show(angle);
   };
 }
-const launcher = () => state.bag.find((d) => d.uid === state.launcher);
+// The Club lends its own (C3).
+const launcher = () =>
+  club.launcher(match) ?? state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   cpuTurn() ? foe().launcher : match ? launcher() : { id: kind, k: kind };
 // Two names, then six tazos from your collection on the table. Nothing in a
@@ -2577,6 +2595,8 @@ function home() {
     board();
     return;
   }
+  // C3: a Club trial left on the table (a reload) picks up behind its door.
+  if (club.live()) return con.club(club.resume)();
   // A Canal 99 prize decided but never opened waits for you here.
   if (state.canal?.prize && !state.canal.prize.opened) return prize();
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
@@ -2756,6 +2776,9 @@ function modes() {
     ["De a devis", con.calle(() => prepare(true))],
     ["Reta con un amigo", con.calle(() => friends())],
     ["Calentar", warm],
+    ...(club.visible()
+      ? [["El Club del Último Tazo", con.club(club.open)]]
+      : []),
     ["Volver", home, "small"],
   ]);
   const notes = [
@@ -3442,6 +3465,7 @@ function turnReady() {
     !power &&
     (!!match.duo ||
       !!match.canal ||
+      club.owns(match) ||
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
@@ -3486,6 +3510,7 @@ function settle() {
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
   if (match.canal) return onAir(res);
+  if (club.owns(match)) return club.settled(res, quiet);
   const ids = res.ids,
     back = res.back;
   status();
@@ -4417,7 +4442,10 @@ function menu() {
 // UX-4: one pause for every match (src/ui.js, pausa): Continuar leads,
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
-  const how = (match.canal ? onAirPause : streetPause)();
+  const how = (
+    match.canal ? onAirPause : club.owns(match) ? club.pause : streetPause
+  )();
+  if (!how) return;
   screen("Pausa", ui.pausa(how), [
     [
       "Continuar",

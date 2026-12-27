@@ -62,7 +62,18 @@ test("el arte del Club va a su paquete, fuera de inicio", () => {
   const club = webp.filter((k) => k.startsWith("assets/club/"));
   assert.ok(club.length);
   for (const key of club) assert.equal(grupoDe(key), "club", key);
-  assert.deepEqual(modes.club.assets.usa, ["club"]);
+  // C3: el pool son tazos del catálogo, así que su puerta espera también
+  // la calle (la suma el registro, como en Canal 99).
+  assert.deepEqual(modes.club.assets.usa, ["calle", "club"]);
+  // C3: su arte entra por llave, sin import.
+  assert.ok(club.every((k) => modes.club.assets.llaves.test(k)));
+});
+
+test("C3: el arranque con guardado no espera el paquete del Club", () => {
+  const tarde = Object.values(modes)
+    .filter((m) => m.assets.arranque === false)
+    .flatMap((m) => Object.keys(m.assets.grupos));
+  assert.deepEqual(tarde, ["club"]);
 });
 
 test("el orden del registro es el de la precarga: calle, canal, club", () => {

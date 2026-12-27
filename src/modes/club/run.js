@@ -84,13 +84,16 @@ export function begin(s, { seed, now = 0 }) {
 }
 
 // La apuesta del examinador de la prueba `at`: el doble de tu pool (al
-// menos STAKE.min), del catálogo de sobres (collection.js rollAs), con la
+// menos STAKE.min y a lo más STAKE.rivalMax), del catálogo de sobres (collection.js rollAs), con la
 // rareza del examinador. Sale de la semilla del intento: la misma prueba
 // pone siempre lo mismo.
 export function rivalStake(run) {
   const id = ORDER[run.at],
     r = seeded(mix(run.seed, run.at)),
-    n = Math.max(STAKE.min, STAKE.ratio * run.pool.length);
+    n = Math.min(
+      STAKE.rivalMax,
+      Math.max(STAKE.min, STAKE.ratio * run.pool.length),
+    );
   return Array.from({ length: n }, (_, i) => {
     const [k, holo] = FINISH[finishOf(RARITY[id], r)];
     return piece({ ...rollAs(k, holo, r), tid: run.next + i });

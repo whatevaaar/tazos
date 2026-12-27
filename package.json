@@ -5,7 +5,7 @@
   "scripts": {
     "test": "npm run check:repo && npm run test:unit && npm run build && npm run test:e2e",
     "test:unit": "node --test test/*.test.js",
-    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/carga.js",
+    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/carga.js && node test/e2e/club.js",
     "check:repo": "node tools/check-repo.js",
     "build": "node tools/build.js",
     "masks": "python3 tools/masks.py",
