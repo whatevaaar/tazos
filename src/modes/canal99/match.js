@@ -1,8 +1,10 @@
-// Canal 99 on the headless engine (src/match/engine.js, fase M4): every rule
-// of canal.js as the engine's hooks, in one object and in the order the
-// copy in tools/campaign.js called them. M8 splits it into one modifier per
-// rule (shields, Pegatodo, Rocco's bank…) with their own state; until then
-// they all read and write m.canal, as today. The format (src/match/format.js,
+// Canal 99 on the headless engine (src/match/engine.js, fase M4): the rules
+// of canal.js not yet split into modifiers, as the engine's hooks, in one
+// object and in the order the copy in tools/campaign.js called them. It
+// runs before the modifiers (src/match/modifiers.js stack): its init
+// builds m.canal. M8a took the shields and Pegatodo out (mods/); M8b–e
+// take out the rest, one rule per modifier. Until M8f they all read and
+// write m.canal, as today. The format (src/match/format.js,
 // M7) counts the shots and closes the show; what it asks of the show
 // (Relámpago, Rocco's doubles, Profesor's rounds, Vicky) is tv.hooks.
 // No physics here: the registry imports this file (M7).
@@ -45,9 +47,9 @@ export const canal99 = {
   },
   // The host's own launcher (Tito's is metal); yours is the plain one.
   launcher: (m, who) => (who ? tv.host(m).launcher.k : 0),
-  // Mandíbula's shields break on the strike; a hit lets Gallo's charge go.
+  // A hit lets Gallo's charge go (the strike is the shields', mods/).
   onContact(m, ev, emit) {
-    if (ev.event === "strike") return void tv.struck(m, ev.i);
+    if (ev.event === "strike") return;
     tv.touch(m);
     const blast = tv.blast(m);
     if (blast) {
@@ -64,22 +66,6 @@ export const canal99 = {
   },
   // Nina pulls moving pieces to the middle.
   pull: (m, x, z) => tv.pull(m, x, z),
-  // A shield broken on this shot keeps its tazo; Pegatodo keeps the
-  // rival's first flip. Both lie face up again.
-  onSettle(m, ids, who, emit) {
-    const back = [];
-    const kept = tv.spare(m, ids);
-    if (kept.back != null) {
-      back.push(kept.back);
-      emit("shield", { i: kept.back });
-    }
-    const stuck = tv.glue(m, who, kept.ids);
-    if (stuck.back != null) {
-      back.push(stuck.back);
-      emit("glue", { i: stuck.back });
-    }
-    return { ids: stuck.ids, back };
-  },
   // After take(), before the format counts the shot: Rebobín takes a miss
   // of yours back. "rebuild": the table was rewritten.
   onResolve(m, { who, n }, emit) {
@@ -139,4 +125,6 @@ export const canal99 = {
       },
     },
   },
+  // What the presentation can listen to, beyond the engine's events.
+  emits: ["act", "rewind", "gift", "spawn", "charge-blast"],
 };

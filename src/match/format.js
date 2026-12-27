@@ -24,15 +24,23 @@
 //           in result().hands: "owner" (back to its owner), "winner" or
 //           null (nobody). Pieces say whose they are with `owner` (0 | 1).
 //
-// Hooks the formats call, all optional (same convention as the engine:
-// the mods run in order, the first answer that is not null wins):
-//   shot(m, { who, n })            → n     what the shot is worth (Tito)
-//   house(m, { who, free, emit })  → bool  this turn spends nothing
+// Hooks the formats call, all optional. The mods run in order (see
+// src/match/modifiers.js); how their answers combine depends on the hook,
+// so a rule can move out of one mod into its own without changing what
+// the others say (M8a):
+//   shot(m, { who, n })            → n     what the shot is worth (Tito);
+//                                          chained, each gets the last n
+//   house(m, { who, free, emit })  → bool  this turn spends nothing; all
+//                                          run, any true wins
 //   counted(m, { who, n, uncovered, emit })  the mode's own book-keeping
-//                                          once the shot is counted
-//   points(m, i)                   → score (default: tazos won)
-//   reach(m, i)                    → { add, mult }: copies to come, ×2
-//   holdsOpen(m)                   → bool  nothing closes early meanwhile
+//                                          once the shot is counted; all run
+//   points(m, i)                   → score (default: tazos won); the first
+//                                          answer that is not null wins
+//   reach(m, i)                    → { add, mult }: copies to come, ×2;
+//                                          adds summed, mults multiplied
+//   holdsOpen(m)                   → bool  nothing closes early meanwhile;
+//                                          any one
+// Inside after(), always shot → house → counted (M7).
 //
 // State: until M8f the counters live where Canal 99 always kept them,
 // m.canal (shots, free, run, runner, capped, duel, tied, tb, early,
@@ -65,6 +73,26 @@ function hooks(mods) {
     first,
     each: (name, ...args) => mods.forEach((x) => x[name]?.(...args)),
     some: (name, ...args) => mods.some((x) => x[name]?.(...args)),
+    // Every mod runs (house has effects: Relámpago spends itself); any true.
+    any(name, ...args) {
+      let out = false;
+      for (const x of mods) out = x[name]?.(...args) === true || out;
+      return out;
+    },
+    // Each mod gets what the last one made of n.
+    chain: (name, m, ctx) =>
+      mods.reduce((n, x) => x[name]?.(m, { ...ctx, n }) ?? n, ctx.n),
+    // What every mod adds to a side's reach, and by how much it multiplies.
+    gather(name, m, i) {
+      let add = 0,
+        mult = 1;
+      for (const x of mods) {
+        const r = x[name]?.(m, i);
+        add += r?.add ?? 0;
+        mult *= r?.mult ?? 1;
+      }
+      return { add, mult };
+    },
   };
 }
 
@@ -152,7 +180,7 @@ function street() {
 }
 
 function budget(f, { mods = [] } = {}) {
-  const { first, each, some } = hooks(mods),
+  const { first, each, some, any, chain, gather } = hooks(mods),
     SIDE = f.side,
     RUN = f.run ?? 1;
   // Turns spent by each side. Saves from before fase 62 kept one shared
@@ -200,7 +228,7 @@ function budget(f, { mods = [] } = {}) {
   // never closes a match: every tazo on the table, plus what the mods add.
   function reach(m, i) {
     if (throws(m, i) <= 0) return 0;
-    const { add = 0, mult = 1 } = first("reach", m, i) ?? {};
+    const { add, mult } = gather("reach", m, i);
     return (m.table.length + add) * mult;
   }
   // The side that has already won: the other one cannot even tie any more.
@@ -259,12 +287,12 @@ function budget(f, { mods = [] } = {}) {
         emit = ctx.emit ?? none;
       // The side this shot hands the match to before its last shot.
       c.early = null;
-      n = first("shot", m, { who, n }) ?? n;
+      n = chain("shot", m, { who, n });
       if (c.duel) return duel(m, c, who, n, f, { decide, tb: true, emit });
       const shots = spent(m);
       // Only the first shot of a turn spends it: the ones a flip earns are
       // free. A turn on the house spends nothing either.
-      const house = first("house", m, { who, free: !!c.free, emit }) === true;
+      const house = any("house", m, { who, free: !!c.free, emit });
       if (!house && !c.free) shots[who]++;
       c.run = c.free && c.runner === who ? (c.run ?? 0) + 1 : 1;
       c.runner = who;
@@ -320,7 +348,7 @@ function budget(f, { mods = [] } = {}) {
 }
 
 function mangas(f, { mods = [], pile = 0 } = {}) {
-  const { first, some } = hooks(mods),
+  const { some, chain, gather } = hooks(mods),
     MANGAS = f.mangas,
     PER = f.side;
   // Until M8f the mangas live in the slot's `tito` (Tito is their one user).
@@ -331,7 +359,7 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
   function reach(m, i) {
     const shots = throws(m, i);
     if (shots <= 0) return 0;
-    const { mult = 1 } = first("reach", m, i) ?? {};
+    const { mult } = gather("reach", m, i);
     return shots * Math.max(m.table.length, pile) * mult;
   }
   function settled(m) {
@@ -401,7 +429,7 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
         t = T(m),
         emit = ctx.emit ?? none;
       c.early = null;
-      n = first("shot", m, { who, n }) ?? n;
+      n = chain("shot", m, { who, n });
       if (c.duel) return duel(m, c, who, n, f, { decide, tb: false, emit });
       t.shots[who]++;
       t.pts[who] += n;

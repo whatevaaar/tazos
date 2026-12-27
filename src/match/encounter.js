@@ -11,30 +11,47 @@
 //                             side puts in; the mode settles it
 //   format,                   src/match/format.js: { kind, … }
 //   first,                    "toss" | "player" | "rival"
-//   modifiers: [],            ids (M8); until then a mode brings its rules
+//   modifiers: [],            references to the mode's modifiers, by id or
+//                             { id, ...opts } (src/match/modifiers.js, M8a)
 //   theme,                    the mode's theme id, or null
 // }
 import { draw } from "../rng.js";
 import { makeFormat, KINDS, TIEBREAKS, LEFTOVERS } from "./format.js";
 import { problems as opponentProblems } from "./opponent.js";
+import { stack, parse } from "./modifiers.js";
 
 export const FIRST = ["toss", "player", "rival"];
 export const PILES = ["borrowed", "stake"];
 
 // A new match. The seed fixes the volado (one draw from the match's box,
 // always taken, even when the encounter says who opens) and, through the
-// mods' init(m, ctx), everything the mode draws. first: who opens no matter
-// what the encounter says (Canal 99's revancha); table: the pile, when the
-// caller builds it (a stake). The mods may build it instead (init).
-// Returns plain JSON, the same shape a mode always saved.
+// mods' init(m, ctx), everything the mode draws.
+//   first      who opens no matter what the encounter says (the revancha)
+//   table      the pile, when the caller lays it out itself
+//   stake      { player: [tazos], rival: [tazos] }, what each side puts in
+//              (M8a). On a pile from "stake" with no table, the table is
+//              the two one and one (as rules.js round), each piece a copy
+//              that says whose it is (owner 0 | 1: the format's hands). The
+//              mode picks the pieces and settles the result
+//   mods       the mode's own adapter (its rules), run first
+//   registry   the mode's modifiers by id (mode.modifiers)
+//   extraMods  references the run injects, after encounter.modifiers
+// Every init runs in that order (stack, src/match/modifiers.js); a mod may
+// build the pile instead (Canal 99). Neither stake nor extraMods is written
+// in m: the mode gives them again when the match is reopened (play(m) in
+// src/modes/index.js). Returns plain JSON, the same shape a mode always
+// saved.
 export function createMatch(
   encounter,
   {
     seed = 0,
     first = null,
     table = null,
+    stake = null,
     real = false,
     mods = [],
+    registry = {},
+    extraMods = [],
     ...ctx
   } = {},
 ) {
@@ -49,15 +66,33 @@ export function createMatch(
           : coin < 0.5
             ? 0
             : 1);
-  const m = { real, table, won: [[], []], turn, first: turn };
-  for (const mod of mods) mod.init?.(m, { encounter, seed, box, ...ctx });
-  makeFormat(encounter.format, { mods }).init(m, box);
+  if (!table && stake && encounter.table?.pile?.from === "stake")
+    table = staked(stake);
+  const all = stack(encounter, { registry, rules: mods, extraMods }),
+    m = { real, table, won: [[], []], turn, first: turn };
+  for (const mod of all) mod.init?.(m, { encounter, seed, box, ...ctx });
+  makeFormat(encounter.format, { mods: all }).init(m, box);
   return m;
 }
 
+// The table of a stake: yours and the rival's one and one, as the street
+// lays them (rules.js round), each a copy that says whose it is.
+function staked({ player = [], rival = [] }) {
+  const sides = [player, rival].map((s, owner) =>
+    s.map((d) => ({ ...d, owner })),
+  );
+  return Array.from(
+    { length: Math.max(player.length, rival.length) },
+    (_, i) => [sides[0][i], sides[1][i]],
+  )
+    .flat()
+    .filter(Boolean);
+}
+
 // What an encounter is missing or gets wrong, in words; [] when it is
-// whole. themes: the mode's theme ids (null: not checked).
-export function problems(e, { themes = null } = {}) {
+// whole. themes: the mode's theme ids; modifiers: the mode's registry
+// (null: neither is checked).
+export function problems(e, { themes = null, modifiers = null } = {}) {
   const out = [],
     f = e?.format;
   if (typeof e?.id !== "string" || !e.id) out.push("id");
@@ -79,6 +114,11 @@ export function problems(e, { themes = null } = {}) {
   }
   if (!FIRST.includes(e?.first)) out.push("first");
   if (!Array.isArray(e?.modifiers)) out.push("modifiers");
+  else if (modifiers)
+    for (const r of e.modifiers) {
+      const { id } = parse(r);
+      if (!Object.hasOwn(modifiers, id ?? "")) out.push("modifiers." + id);
+    }
   if (themes && e?.theme != null && !themes.includes(e.theme))
     out.push("theme");
   return out;

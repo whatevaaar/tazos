@@ -33,7 +33,8 @@
 - En revisión: `arq/m10-pantallas`, base `main`: M10 del ADR 0005, pantallas parametrizables. `src/ui/screens.js` (`matchEndScreen`, `runSheet`, `rewardReveal`) con las vistas puras de cada modo (`src/modes/<id>/view.js`): `results()` y `aired()` son una sola pantalla de fin, y la hoja del Club (REPROBADO, APROBADO, reglas de la primera hoja, elegir un tazo) queda lista como contrato. Sin cambio visual (HTML idéntico). Ver «Pantallas parametrizables (M10)» en §5.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - En revisión: `arq/m6-bus-progreso`, base `main`: M6 del ADR 0005, bus de progreso (`src/progress/bus.js`): las maestrías y los logros se suscriben a lo que avisa cada modo (sin `if (m.canal)`), todo tazo entra al álbum por `grant` (idempotente con llave) y el guardado sube a v4 con los contadores de la invitación del Club (`matches.won`, `designs.new`, `runs.canal99`) y el buzón vacío. Sin cambios de juego. Ver «Bus de progreso (M6, ADR 0005)» en §5.
-- Actualizado: 2026-12-27 (M10: pantallas parametrizables, ADR 0005).
+- En revisión: `arq/m8a-modificadores`, base `main`: M8a del ADR 0005, el registro de modificadores (`src/match/modifiers.js`). Los escudos de Mandíbula y Pegatodo pasan a modificadores de Canal 99 (`src/modes/canal99/mods/`), y `createMatch` acepta `stake` y `extraMods`. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8a)» en §5.
+- Actualizado: 2026-12-27 (M10: pantallas parametrizables; M8a: registro de modificadores, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -234,7 +235,9 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/match/engine.js | Motor de partida headless (M4, ADR 0005): mundo, `throw`/`fire`/`step`/`settle`, `cpu`, `uncovered`, eventos; sin DOM, three.js ni reloj. Lo usan `game.js` (M5) y `tools/campaign.js` |
 | src/match/format.js | Formatos de partida (M7): `street`, `budget` y `mangas`; cuentan los tiros, cierran la partida (`after`), `result` y la vista del HUD (`hud`). Puro |
 | src/match/encounter.js / src/match/opponent.js | `createMatch(encounter)` y la forma de un encuentro (M7); el `Opponent` único de la calle y Canal 99 y `speak`. Puros |
-| src/modes/canal99/match.js | Las reglas de Canal 99 como hooks del motor (un solo adaptador sobre `canal.js` hasta M8); el registro lo expone como `modes.canal99.rules` |
+| src/match/modifiers.js | Registro de modificadores (M8a): `HOOKS`, `problems`, `use`, `stack` y `emitted`. Puro |
+| src/modes/canal99/match.js | Las reglas de Canal 99 que todavía no son modificadores, como hooks del motor (un solo adaptador sobre `canal.js` hasta M8b–e); el registro lo expone como `modes.canal99.rules` |
+| src/modes/canal99/mods/ | Los modificadores de Canal 99 por id (M8a: `shields` y `pegatodo`); el registro los expone como `modes.canal99.modifiers` |
 | src/modes/canal99/encounters.js / src/modes/calle/encounters.js | Un encuentro por programa (con `episode(t)`) y uno por rival de la calle (M7) |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
 | src/hud.js / src/hud-css.js | El encabezado de la mesa (UX-2), uno solo para la calle y Canal 99: `street` y `onAir` arman la vista (turno, marcador, cuenta, poder) y `paint` la pinta sin saber el modo; la pausa pendiente al caer el tazo (`pause`/`take`); el globo del poder en pantallas bajas (`globo`, UX-4), y su CSS (`main.mesa`) |
@@ -433,6 +436,17 @@ El fin de partida es una sola pantalla para la calle y Canal 99, y cada modo arm
 - **Vistas por modo** (`modes.<id>.view` en el registro): `src/modes/calle/view.js` (`matchEnd`) y `src/modes/canal99/view.js` (`matchEnd`, `closing`, `guide`, `prizeBag`, `prizeOpen`, `keepsake`).
 - **Para el Club (C3):** `runSheet` es la hoja de expediente (folio, filas como saldo y última prueba, el próximo examinador con su retrato por llave, la credencial con número y rango, y el sello REPROBADO o APROBADO). La primera hoja trae `rules` y `once` (la llave que se guarda antes de mostrarla, para no repetirla). Al aprobar, `rewardReveal` con `pick` deja elegir un tazo del saldo final; el rango lo calcula el modo. Todavía no hay CSS para estas piezas: lo trae C3 con el tema del Club.
 - **Contrato:** `test/screens.test.js` (orden de `matchEndScreen`, las dos vistas con partidas reales y de ejemplo, la bolsa y el premio, y la hoja del Club con datos de ejemplo). Enmienda del 27-dic en el ADR 0005.
+
+### Modificadores (M8a, ADR 0005)
+
+El contrato completo está en la enmienda M8a del [ADR 0005](docs/adr/0005-modos-de-progresion.md). Lo que hay que saber para M8b–f y para el Club (C1):
+
+- **Registro** (`src/match/modifiers.js`): un modificador es `{ id, emits?, ...hooks }`, y solo puede tener los hooks de `HOOKS` (§3.4 con las enmiendas M4 y M7). `test/modes.test.js` rechaza cualquier otra llave. Cada modo los registra por id en `mode.modifiers`. Una entrada es el objeto o, si lleva opciones, una fábrica `(opts) → modificador`. Los encuentros los nombran en `modifiers: ["id" | { id, ...opts }]`.
+- **Orden de la pila** (`stack`): primero `mode.rules` (lo de Canal 99 que todavía no es modificador), luego `encounter.modifiers` y al final `extraMods`. `createMatch` corre los `init` en ese orden. `play(m)` arma la misma pila para el motor y pide los `extraMods` al modo con `mode.extras(m)`, porque `createMatch` no los guarda en `m`.
+- **Hooks del formato con varios mods:** `shot` se encadena, `house` corre en todos y basta un `true`, `reach` suma y multiplica, y `counted` corre en todos. El orden es siempre `shot` → `house` → `counted`. Por eso sacar una regla de `match.js` a su propio modificador no deja mudo a nadie.
+- **`createMatch(encounter, { stake, registry, extraMods, … })`:** `stake = { player, rival }` arma la mesa intercalada con `owner` en cada pieza cuando la pila es `from: "stake"`. Ni la apuesta ni los `extraMods` se guardan en `m`.
+- **Canal 99:** `shields` va en los ocho programas hasta M8f, porque escribe `canal.hit` y `canal.broke` en todos y el hash del golden los cuenta. Pegatodo es un `extraMod`: la programación inyecta cada comercial que cabe en el programa (`commercials(ep)`), y cada uno espera a que `m.canal.ad` sea el suyo. Los dos escriben en `m.canal`, en los mismos campos de siempre.
+- **Receta para M8b–e:** se crea `src/modes/canal99/mods/<id>.js` con los hooks que salen de `match.js` (y de `tv.hooks`, si son del formato). Se registra en `mods/index.js` y se nombra en los encuentros que lo usan (o en `COMMERCIALS`, si es un comercial). Luego se borra de `match.js`. Si el campo se escribe en programas que no usan la regla, el modificador va en todos hasta M8f, como `shields`. El golden con el hash tiene que dar idéntico. Antes de abrir el PR, conviene comprobar que falla si se quita el modificador. `setup`, `lines` y `hud` están permitidos, pero todavía nadie los llama: hay que conectarlos en el PR que los use.
 
 ### Carga inicial (UX-1, ADR 0006)
 
