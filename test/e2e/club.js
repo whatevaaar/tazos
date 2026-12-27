@@ -187,6 +187,11 @@ try {
     await tap("Seguir el examen");
     await page.locator(".hoja .filas").waitFor();
     assert.equal(await page.locator(".hoja .reglas").count(), 0);
+    assert.equal(await page.locator(".carpeta .visados > *").count(), 4);
+    const piece = page.locator(".pieza").first();
+    await piece.click();
+    assert.equal(await piece.getAttribute("aria-pressed"), "true");
+    await piece.click();
     await tap("Ver la ficha");
     await page.locator("section.cortinilla .retrato").waitFor();
     // C4: la ficha vestida con el tema del examinador, y sigue en papel.
@@ -200,7 +205,8 @@ try {
       await page.locator("section").innerText(),
       /TÚ APUESTAS · 1 TAZO[\s\S]*EL COLECCIONISTA PONE · 2 TAZOS/i,
     );
-    await tap("Entrar a la prueba");
+    await tap("Volver a la hoja");
+    await tap("Aceptar la prueba");
     await myTurn(page);
     // C4: el motivo del examinador sobre la mesa, sin recibir toques.
     if (first.motif) {
@@ -480,7 +486,11 @@ try {
       if (i === ORDER.length - 1) break;
       assert.equal(r.at, i + 1);
       const sheet = await page.locator(".hoja").innerText();
-      assert.match(sheet, new RegExp("Saldo\\s*" + r.pool.length + " tazo"));
+      assert.match(
+        sheet,
+        new RegExp("Saldo\\s*" + r.pool.length + " tazo", "i"),
+      );
+      assert.equal(await page.locator(".carpeta .rubrica").count(), r.at);
       assert.match(sheet, /Prueba \d de 4/);
       assert.match(
         sheet,

@@ -210,10 +210,10 @@ export function between(b, p) {
   const prev = p.run?.log.at(-1),
     rows = [];
   if (prev) rows.push([alias(prev.enc), "Superada"]);
-  rows.push(
-    ["Saldo", tazos(b.saldo)],
-    ["Sigue", "Prueba " + (b.at + 1) + " de " + TOTAL],
-  );
+  rows.push([
+    "Prueba " + (b.at + 1) + " de " + TOTAL,
+    "Rival · " + tazos(rivalStake(p.run).length),
+  ]);
   return {
     theme: null,
     tone: TONE,
@@ -223,12 +223,18 @@ export function between(b, p) {
     rules: b.rules ? RULES : null,
     once: b.rules,
     rows,
-    pool: { label: "Tu saldo", items: b.pool.map(item) },
-    next: { name: alias(b.next), portrait: ficha(b.next), note: "" },
+    pick: "intro",
+    pool: { label: "Saldo " + tazos(b.saldo), items: b.pool.map(item) },
+    next: {
+      name: alias(b.next),
+      portrait: ficha(b.next),
+      note: esc(b.rule),
+      inspect: true,
+    },
     credential: null,
     actions: [
-      ["Ver la ficha", "intro", "gold"],
-      ["Al expediente", "hub", "small"],
+      ["Aceptar la prueba", "enter", "gold"],
+      ["Guardar y volver", "hub", "small"],
     ],
   };
 }
@@ -369,7 +375,7 @@ export function intro(run, rand = Math.random) {
       },
     ],
     cta: ["Entrar a la prueba", "enter"],
-    actions: [["Al expediente", "hub", "small"]],
+    actions: [["Volver a la hoja", "sheet", "small"]],
   };
 }
 
