@@ -1,6 +1,6 @@
 # ADR 0005 · Arquitectura de modos de progresión
 
-Estado: propuesta
+Estado: aceptada (2026-12-27, con M2)
 
 ## Contexto
 
@@ -461,9 +461,9 @@ Lo que la especificación ya decidió no se reabre: los disparadores, la apuesta
 
 ## Verificación
 
-Mientras está en `propuesta`, este ADR no agrega reglas. M2 las agrega con `"adr": "0005"` en el mismo PR que lo pasa a `aceptada`:
+Cada regla nombra lo que la verifica. La 1 está en CI desde M2 (el PR que pasó este ADR a `aceptada`); la 2 y la 3 entran con sus fases (M7 y C1), en el mismo PR que crea lo que prueban.
 
-1. **`tools/check-repo.js` (`npm run check:repo`), regla `modes` en `tools/repo-rules.json`:**
+1. **`tools/check-repo.js` (`npm run check:repo`, en CI y en `npm test`), regla `modes` con `"adr": "0005"` en `tools/repo-rules.json`; el código está en `tools/check-modes.js` y las pruebas en `test/check-repo.test.js`:**
    - Un literal de cadena con un id de modo o de encuentro (`modes.tokens`: `"canal99"`, `"pancho"`…, `"club"`, `"coleccionista"`…) **solo puede aparecer en `src/modes/<su modo>/`**, en `test/` y en `tools/`. Fuera de ahí, el CI falla.
    - Un `import` de `src/modes/<id>/…` desde fuera de esa carpeta solo puede venir del registro (`src/modes/index.js`), de `test/` o de `tools/`.
    - `game.js` e `index.html` (CSS `c-<ep>`) tienen una **línea base de tokens** con el mismo ratchet del ADR 0003: no sube, y al bajar se fija con `--update-baseline`.
@@ -478,7 +478,16 @@ Mientras está en `propuesta`, este ADR no agrega reglas. M2 las agrega con `"ad
    - Membresía y premio, una vez aunque se recargue.
 4. **Redes de cada fase** (§5): golden, `balance:quick`, `campaign`, `e2e/caracterizacion.js`, `saves.test.js`.
 
-**Cómo pedir una excepción** (después de M2): igual que en el ADR 0003. Edita a mano `modes.tokens`, `modes.allow` o la línea base en `tools/repo-rules.json` en el mismo PR y di en la descripción qué módulo necesita nombrar un modo, por qué no basta con el registro y qué fase lo quita.
+### Cómo pedir una excepción
+
+Igual que en el ADR 0003:
+
+1. Intenta antes cumplir: pide el dato al modo por el registro (`src/modes/index.js`) o mueve el código a `src/modes/<id>/`.
+2. Si no se puede, edita a mano `tools/repo-rules.json` en el mismo PR: un valor de `modes.baseline` (por archivo y por token), una ruta de `modes.allow` o la lista `modes.tokens` (un id que no es de un modo, o uno nuevo: un modo o un encuentro nuevo agrega aquí su id en el PR que lo crea).
+3. En la descripción del PR, di qué módulo necesita nombrar un modo, por qué no basta con el registro y qué fase lo quita. La aprueba el dueño al revisar.
+4. Si cambia la regla para todos (otra forma de detectar, otra carpeta), es una enmienda o un ADR nuevo.
+
+`--update-baseline` nunca sube un valor ni agrega un archivo a `modes.baseline`: solo baja lo que se quitó.
 
 ### Spike
 
@@ -515,3 +524,16 @@ M4 sacó el motor de `tools/campaign.js` a `src/match/engine.js` sin cambiar un 
 4. `game.js` fija la gravedad al armar el mundo (`arena`) y la copia al tirar. El motor la fija al tirar. Con el mismo valor da igual, porque no hay pasos entre una y otra.
 
 Verificación: `test/golden.test.js` idéntico; `test/engine.test.js` (eventos y su orden, determinismo con la misma semilla, `m` en JSON entre turnos y reabierto igual que reconstruido, el motor no agrega campos, acciones, `fire` con pieza en la mano y `yaw`, los ocho programas terminan); `npm run campaign` y `npm run balance:quick` iguales a `main`, byte por byte salvo el tiempo.
+
+### 2026-12-27 · M2: la regla `modes`, como quedó
+
+M2 agrega la regla 1 de «Verificación» y pasa este ADR a `aceptada`. La decisión no cambia; esto fija los detalles.
+
+- **Tokens** (`modes.tokens`, por modo dueño): `calle`: `calle`, `lola`, `tono`, `memo`, `chuy` (las llaves de `rivals`); `canal99`: `canal99` y los ocho programas de `shows` (`pancho`, `mugre`, `chicas`, `mandibula`, `rocco`, `profesor`, `gallo`, `tito`); `club`: `club` y los cuatro examinadores (`coleccionista`, `fortuna`, `quebranto`, `cero`). No son tokens los comerciales (`dinamita`…: son modificadores, no encuentros), las chicas (`itzel`, `nina`: un poder dentro de un programa), `fin` (estado de la programación) ni `canal` (nombre del paquete de assets, que además es una palabra común).
+- **Qué cuenta: el literal completo.** Un literal de cadena (`"tito"`, `'tito'`, `` `tito` `` sin `${…}`) cuya **cadena entera** es un token. Así no hay falsos positivos por prosa: «Te quedaste en cero», `"en la calle"`, `"tito fin"` o la ruta `"assets/canal99/…"` no cuentan. Se descartó buscar la palabra suelta (rompería con «cero» y «calle» en la interfaz) y una lista de contextos (`ep === …`, `rival ?? …`): es frágil y deja pasar los usos que no se previeron. El costo: una cadena compuesta (`"c-" + ep`) o un identificador (`rivals.chuy`, `{ tito: 1 }`) no los ve; para eso está el registro y la revisión.
+- **La clase `c-<id>`** (`modes.classPrefix`) cuenta en HTML y CSS (selector o atributo) y dentro de cualquier literal JS (CSS en JS). Con límites de palabra que incluyen el guion: `.c-pancho-x` y `.xc-pancho` no cuentan. En HTML y CSS, además, un valor entre comillas que es un token (`class="lola"`).
+- **Comentarios fuera.** Los JS se leen con un lexer mínimo (cadenas, plantillas con `${…}` anidados, comentarios y expresiones regulares), sin dependencias; en HTML y CSS se quitan `<!-- … -->` y `/* … */`. Se revisan los archivos versionados que cumplen `modes.files` (`.js`, `.mjs`, `.cjs`, `.html`, `.css`, `.json`).
+- **Imports.** Se leen `import … from`, `export … from`, `import "…"` e `import("…")` con ruta relativa; la ruta se resuelve y, si cae en `src/modes/<id>/` desde fuera de esa carpeta, solo vale desde `modes.registry` o `modes.allow`. Cuatro módulos importaban directo de un modo (`game.js`, `src/hud.js`, `src/save.js` y `src/render/finishes.js`): ahora pasan por **`src/modes/index.js`, un registro delgado** que reexporta lo que ya usaban (`canal99` como espacio de nombres de `canal.js`, `commercial`, `spots` y `tema` de `cortinillas.js`, `rivals`, `line` y `restack` de `rivals.js`). No hay línea base de imports. La forma `modes = { calle, canal99, club }` de §3.1 llega con M7 y M11; `canal99/match.js` no se reexporta porque solo lo usan `tools/` y `test/`.
+- **Línea base** (`modes.baseline`, por archivo y por token, mismo ratchet que `size.baseline`: si un token sube o aparece otro, CI rojo; si baja, CI rojo hasta `--update-baseline`; un archivo borrado o en cero sale). Al 27-dic: `game.js` 17 (`lola` 5, `tito` 5, `memo` 2, `profesor` 2, `chuy`, `gallo` y `tono` 1), `index.html` 73 (las 72 clases `c-<ep>` de las cortinillas y `class="lola"` de las pilas), `src/collection.js` 8 (los rivales de `crew`, `stock` y `offer`), `src/hud.js` 3 (`"chicas"`), y `src/activos.js` y `src/cargador.js` 1 cada uno (el paquete de assets `"calle"`, que con M12 pasa a `mode.assets`). Al mover un archivo de la línea base, su clave se renombra a mano con los mismos valores.
+
+Verificación: `test/check-repo.test.js` (un id solo en su modo, en `test/` y en `tools/`; sin falsos positivos por prosa, comentarios, rutas, identificadores ni regex; la clase `c-<ep>` en HTML, CSS y literales; imports por el registro, incluidos `export … from` e `import()`; ratchet que sube, cambia de token, baja y sale; `main` sobre un repo git). `npm run check:repo` en verde sobre `main`.

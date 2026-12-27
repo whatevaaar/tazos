@@ -1,8 +1,8 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md.",
-    "size.baseline y root.exceptions solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR."
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md).",
+    "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR."
   ],
   "markdown": {
     "adr": "0003",
@@ -127,5 +127,79 @@
   "adrs": {
     "adr": "0004",
     "dir": "docs/adr"
+  },
+  "modes": {
+    "adr": "0005",
+    "dir": "src/modes",
+    "registry": "src/modes/index.js",
+    "allow": [
+      "test/",
+      "tools/"
+    ],
+    "files": "\\.(js|mjs|cjs|html|css|json)$",
+    "classPrefix": "c-",
+    "tokens": {
+      "calle": [
+        "calle",
+        "lola",
+        "tono",
+        "memo",
+        "chuy"
+      ],
+      "canal99": [
+        "canal99",
+        "pancho",
+        "mugre",
+        "chicas",
+        "mandibula",
+        "rocco",
+        "profesor",
+        "gallo",
+        "tito"
+      ],
+      "club": [
+        "club",
+        "coleccionista",
+        "fortuna",
+        "quebranto",
+        "cero"
+      ]
+    },
+    "baseline": {
+      "game.js": {
+        "chuy": 1,
+        "gallo": 1,
+        "lola": 5,
+        "memo": 2,
+        "profesor": 2,
+        "tito": 5,
+        "tono": 1
+      },
+      "index.html": {
+        "chicas": 13,
+        "gallo": 11,
+        "lola": 1,
+        "mandibula": 9,
+        "mugre": 15,
+        "pancho": 7,
+        "profesor": 10,
+        "rocco": 7
+      },
+      "src/activos.js": {
+        "calle": 1
+      },
+      "src/cargador.js": {
+        "calle": 1
+      },
+      "src/collection.js": {
+        "chuy": 1,
+        "lola": 5,
+        "memo": 1,
+        "tono": 1
+      },
+      "src/hud.js": {
+        "chicas": 3
+      }
+    }
   }
 }

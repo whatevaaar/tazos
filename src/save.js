@@ -14,7 +14,7 @@
 // - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
 import { crew, fresh, names } from "./collection.js";
-import { plan } from "./modes/canal99/canal.js";
+import { canal99 } from "./modes/index.js";
 
 export const KEY = "tazos.v1";
 export const VERSION = 3;
@@ -64,7 +64,7 @@ export function upgradeTito(s) {
   for (const m of [s?.active, s?.canal?.parked]) {
     const tito = m?.canal?.tito;
     if (!tito || tito.plan) continue;
-    tito.plan = plan(
+    tito.plan = canal99.plan(
       t && t.id === m.canal.tour ? t : { seed: m.canal.seed, eps: [] },
     );
     changed = true;
