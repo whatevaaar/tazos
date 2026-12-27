@@ -44,6 +44,7 @@
 // su familia (fronts/, eclipse/ y papel/forro) los importa art.js y van en
 // `inicio`. Las caras de los otros examinadores no tienen tazo todavía: no
 // entran a ningún paquete.
+import { ambiente } from "./ambiente.js";
 import * as config from "./config.js";
 import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
@@ -79,7 +80,14 @@ export default {
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
   // iniciación (C5, socio.js).
   css:
-    papel + coleccionista + fortuna + quebranto + cero + socio.css + carta.css,
+    papel +
+    coleccionista +
+    fortuna +
+    quebranto +
+    cero +
+    socio.css +
+    carta.css +
+    ambiente,
   view,
   socio,
   shell,

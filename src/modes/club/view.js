@@ -29,6 +29,7 @@ export const TOTAL = ORDER.length;
 const alias = (id) => esc(encounters[id]?.opponent.name ?? "");
 export const ficha = (id) => "assets/club/fichas/" + id + ".webp";
 export const papel = {
+  puerta: "assets/club/puerta.webp",
   marfil: "assets/club/papel/marfil.webp",
   carpeta: "assets/club/papel/carpeta.webp",
 };

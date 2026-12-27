@@ -50,6 +50,7 @@
 // - `run.live` dice que el intento está en la mesa: al arrancar, game.js
 //   retoma la prueba (y un tiro a medias se resuelve igual, replay). Salir y
 //   seguir después la deja guardada con `live` en false.
+import { sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
 import { look } from "../../present/stage.js";
@@ -136,6 +137,7 @@ export function shell(host) {
     host.save();
     if (p.run?.done) return approved();
     hub();
+    host.panel.classList?.add("ingreso");
   }
   function begin() {
     run.begin(s(), { seed: seed(), now: now() });
@@ -335,6 +337,18 @@ export function shell(host) {
   // turno siguiente (antes, turnReady borraría la línea).
   function heard(type, d) {
     const m = s().progress?.[ID]?.run?.match;
+    if (!m || !["volado", "funda", "quiebre"].includes(type)) return;
+    if (!reduced()) {
+      const root = host.panel.ownerDocument.querySelector?.(".motivo-mesa");
+      if (root)
+        effect(
+          root,
+          type,
+          d,
+          d.i == null ? null : host.point(d.i),
+          type === "quiebre" ? host.kit.url(m.won[1].at(-1)) : null,
+        );
+    }
     const t = view.note(type, d, m?.enc);
     if (t) notes.push(t);
   }
@@ -426,6 +440,7 @@ export function shell(host) {
     hud: (m, named) => (of(m) ? view.hud(m, named) : null),
     pause,
     heard,
+    sleeves,
     settled,
   };
 }
