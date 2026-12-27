@@ -1,3 +1,4 @@
+import { checkRims } from "./rims.js";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -11,7 +12,6 @@ import {
 } from "../../src/modes/canal99/canal.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { draw } from "../../src/rng.js";
-// Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
@@ -389,7 +389,7 @@ try {
   await page.locator('[data-view="0"]').tap();
   await page.locator('[data-key="kind"]').selectOption(String(finish4(newest)));
   await page.locator(`#grid [data-id="${newest.id}"]`).tap();
-  // Vitrina: the newest copy carries its story; pick it and throw with it.
+  await checkRims(browser, await read());
   await page
     .locator(".copies button", { hasText: "Salió en un sobre" })
     .last()

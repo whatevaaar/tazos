@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+
+// Reuse the post-pack save in an isolated context. Both copies must expose
+// the same art in the grid and the inspector, with exactly one rim.
+export async function checkRims(browser, save) {
+  for (const fallback of [false, true]) {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      await page.addInitScript(
+        ({ save, fallback }) => {
+          if (fallback) {
+            const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+              return kind === "webgl2" ? null : get.call(this, kind, ...args);
+            };
+          }
+          const uid = Math.max(...save.bag.map((d) => d.uid)) + 1;
+          const got = { how: "inicial" };
+          save.bag.push(
+            { id: 12, k: 2, uid, got },
+            { id: 12, k: 0, holo: true, uid: uid + 1, got },
+          );
+          localStorage.setItem("tazos.v1", JSON.stringify(save));
+        },
+        { save, fallback },
+      );
+      await page.goto(new URL("../../Tazos.html", import.meta.url).href);
+      await page.locator(".dock button").filter({ hasText: "Álbum" }).click();
+      for (const kind of ["3", "1"]) {
+        await page.locator('[data-key="kind"]').selectOption(kind);
+        const card = page.locator('#grid [data-id="12"]');
+        const tile = card.locator(".face");
+        const detail = page.locator("#inspect .front");
+        const rim = (locator) =>
+          locator.evaluate((el) => {
+            const before = getComputedStyle(el, "::before");
+            return {
+              css: before.display !== "none" && before.content !== "none",
+              image: el.style.backgroundImage,
+            };
+          });
+        const small = await rim(tile);
+        await card.click();
+        const large = await rim(detail);
+        assert.equal(small.css, fallback);
+        assert.deepEqual(large, small);
+        assert.equal(await detail.locator("canvas").count(), fallback ? 0 : 1);
+        await page.getByText("Volver al álbum", { exact: true }).click();
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
