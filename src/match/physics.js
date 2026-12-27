@@ -1,3 +1,4 @@
+import { slide, readImpact, columnTarget } from "./impact.js";
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
@@ -221,31 +222,22 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         }
       return best;
     }
-    function launchKick({ d, h, q, k }) {
-      // Lower pieces the slam did not turn simply stay in the pile.
-      if (!d.isValid() || (k && q < 0.5)) return;
+    function launchKick({ d, h, q, k, energy }) {
+      if (!d.isValid()) return;
+      if (q < 0.5) return slide(d, h, q, k, energy);
       const r = types[d.kind][0],
         from = d.translation(),
-        flip = q >= 0.5,
-        // Harder, cleaner hits throw a little higher.
-        air =
-          0.45 *
-          Math.sqrt(r) *
-          (flip ? 0.94 + 0.12 * q * p - 0.03 * k : 0.5 + 0.4 * q),
+        air = 0.45 * Math.sqrt(r) * (0.94 + 0.12 * q * p - 0.03 * k),
         vy = 35 * air,
-        spin = flip
-          ? (1.15 * Math.PI) / air
-          : Math.min(vy / r, (0.9 * q) / air),
-        spot = flip
-          ? // Each piece down the column fans a little to alternate sides.
-            landing(
-              d,
-              h,
-              2.4 + 0.5 * k,
-              4.4 + 0.6 * k,
-              k ? (k % 2 ? 0.3 : -0.3) : 0,
-            )
-          : landing(d, h, 0.4 + q, 1 + 1.5 * q),
+        spin = (1.15 * Math.PI) / air,
+        spot = // Each piece down the column fans a little to alternate sides.
+          landing(
+            d,
+            h,
+            2.4 + 0.5 * k,
+            4.4 + 0.6 * k,
+            k ? (k % 2 ? 0.3 : -0.3) : 0,
+          ),
         dx = spot.x - from.x,
         dz = spot.z - from.z,
         dist = Math.hypot(dx, dz) || 1,
@@ -255,16 +247,21 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         speed = (dist * c) / (1 - Math.exp(-c * air));
       landed.push({ x: spot.x, z: spot.z, r });
       // A flipping piece only meets the floor in the air; its landing spot is
-      // free. A nudge stays solid: it barely leaves the ground.
-      if (flip) {
-        d.collider(0).setCollisionGroups(AIR);
-        airborne.push({ d, from: age, until: age + Math.round(air * 240) + 6 });
-      }
+      // free.
+      d.collider(0).setCollisionGroups(AIR);
+      airborne.push({ d, from: age, until: age + Math.round(air * 240) + 6 });
       d.setAngularDamping(0.2);
       d.setLinvel({ x: dir.x * speed, y: vy, z: dir.z * speed }, true);
       d.setAngvel({ x: -dir.z * spin, y: 0, z: dir.x * spin }, true);
     }
-    function strike(d, point, glance = false, bounced = false) {
+    function strike(
+      d,
+      point,
+      contact,
+      impulse,
+      glance = false,
+      bounced = false,
+    ) {
       const q = at(d),
         r = types[d.kind][0],
         ox = q.x - point.x,
@@ -283,10 +280,25 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           ? banked(h, a, p)
           : quality(off / r, a, p) * (covered || glance ? 0.2 : 1),
         score = blast ? Math.max(hit, BLAST.q) : hit,
-        fall = depth(p);
+        fall = depth(p),
+        energy =
+          (0.25 + 0.75 * p) *
+          (0.45 + 0.55 * Math.sqrt(Math.min(1, impulse / 45))),
+        length = Math.hypot(q.x - contact.x, q.z - contact.z),
+        shove =
+          length < 0.15 * r
+            ? heading
+            : { x: (q.x - contact.x) / length, z: (q.z - contact.z) / length };
       feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
-      kicks.push({ d, h, q: score, k: 0, at: age + 2 });
+      kicks.push({
+        d,
+        h: score < 0.5 ? shove : h,
+        energy,
+        q: score,
+        k: 0,
+        at: age + 2,
+      });
       back ??= h;
       // The slam travels down the column under the struck piece.
       pieces
@@ -297,6 +309,12 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           kicks.push({
             d: o,
             h,
+            energy:
+              energy *
+              0.72 ** k *
+              (1 -
+                Math.hypot(at(o).x - q.x, at(o).z - q.z) /
+                  (r + types[o.kind][0])),
             q: score * fall ** (k + 1),
             k: k + 1,
             at: age + 2 + 6 * (k + 1),
@@ -305,8 +323,6 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       return score;
     }
     resolve = () => {
-      let hitAt,
-        total = 0;
       if (!walled && !struck) {
         for (const side of sides)
           w.contactPair(side, b.collider(0), (m) => {
@@ -332,35 +348,14 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         }
       }
-      for (const d of pieces) {
-        let point,
-          force = 0;
-        w.contactPair(d.collider(0), b.collider(0), (m) => {
-          for (let j = 0; j < m.numContacts(); j++)
-            force += m.contactImpulse(j);
-          if (m.numSolverContacts()) point = m.solverContactPoint(0);
-        });
-        if (!point || force < 0.05) continue;
-        total += force;
-        hitAt ??= { x: point.x, y: point.y, z: point.z };
-        if (!struck && !done.size) {
-          // One decisive read per shot: the top piece under the aim point.
-          // A bank shot (Rocco) comes in low off a wall, nowhere near its
-          // aim point: it is read where it meets the pile, on the top piece
-          // of that column, its lip toward the wall.
-          const from = walled ? point : { x, z },
-            under = pieces
-              .filter((o) => {
-                const t = at(o);
-                return (
-                  Math.hypot(t.x - from.x, t.z - from.z) <
-                  types[o.kind][0] * (walled ? 1.05 : 1.3)
-                );
-              })
-              .sort((m, n) => at(n).y - at(m).y)[0];
-          if (under) strike(under, from, false, walled);
-          else strike(d, point, true);
-        }
+      const { hitAt, total, touched } = struck ? {} : readImpact(w, pieces, b);
+      if (touched && !struck) {
+        const point = hitAt,
+          d = touched;
+        const from = walled ? point : { x, z },
+          under = columnTarget(pieces, at, d, from, walled, types);
+        if (under) strike(under, from, point, total, false, walled);
+        else strike(d, point, point, total, true);
       }
       for (let i = airborne.length - 1; i >= 0; i--)
         // Solid again once it comes back down near the floor: whatever drifted
@@ -387,7 +382,10 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         // The launcher bounces off instead of plowing through: up and back
         // over the pile, solid again only once it comes down clear of it.
         const k = back ?? { x: 0, z: 0 };
-        b.setLinvel({ x: -k.x * 7, y: 13, z: -k.z * 7 }, true);
+        b.setLinvel(
+          { x: -k.x * (4 + 3 * p), y: 9 + 4 * p, z: -k.z * (4 + 3 * p) },
+          true,
+        );
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         b.collider(0).setCollisionGroups(AIR);
         airborne.push({ d: b, from: age, until: age + 240 });

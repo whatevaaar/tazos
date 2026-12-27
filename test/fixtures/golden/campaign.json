@@ -6,14 +6,14 @@
       "who": "novato",
       "ad": "dinamita",
       "first": 0,
-      "winner": 0,
+      "winner": 1,
       "shots": [
-        9,
-        7
+        12,
+        12
       ],
       "flips": [
-        3,
-        1
+        2,
+        4
       ],
       "used": "dinamita",
       "adFlips": 1,
@@ -22,15 +22,17 @@
       "won": [
         [
           "41:1",
-          "20:0",
           "47:0"
         ],
         [
-          "8:0"
+          "8:0",
+          "20:0",
+          "47:0",
+          "20:0"
         ]
       ],
-      "left": 4,
-      "state": "c2d792a704dd9b23"
+      "left": 6,
+      "state": "50fd83e595536231"
     },
     {
       "seed": 11,
@@ -40,11 +42,11 @@
       "first": 0,
       "winner": 1,
       "shots": [
-        9,
-        8
+        6,
+        5
       ],
       "flips": [
-        3,
+        2,
         4
       ],
       "used": "rayos",
@@ -53,19 +55,18 @@
       "mangas": [],
       "won": [
         [
-          "35:1",
           "7:0",
           "41:0"
         ],
         [
+          "35:1",
           "7:0",
-          "33:0",
-          "41:0",
-          "0:0"
+          "0:0",
+          "41:0"
         ]
       ],
-      "left": 0,
-      "state": "3351e2a50d1ed868"
+      "left": 1,
+      "state": "3d438490dcd93bb3"
     },
     {
       "seed": 11,
@@ -75,7 +76,7 @@
       "first": 1,
       "winner": 0,
       "shots": [
-        5,
+        6,
         3
       ],
       "flips": [
@@ -89,14 +90,14 @@
       "won": [
         [
           "41:1",
-          "35:1",
           "34:0",
-          "33:0"
+          "33:0",
+          "18:0"
         ],
         []
       ],
       "left": 3,
-      "state": "fdabbaf489438942"
+      "state": "781dcbf70936c8d9"
     },
     {
       "seed": 11,
@@ -106,12 +107,12 @@
       "first": 1,
       "winner": 0,
       "shots": [
-        8,
-        8
+        7,
+        7
       ],
       "flips": [
-        3,
-        2
+        2,
+        1
       ],
       "used": "pegatodo",
       "adFlips": null,
@@ -119,17 +120,15 @@
       "mangas": [],
       "won": [
         [
-          "42:0",
           "3:0",
-          "3:0c"
+          "33:0"
         ],
         [
-          "46:0",
-          "3:0c"
+          "22:0c"
         ]
       ],
-      "left": 5,
-      "state": "1d520c53fd1889a5"
+      "left": 7,
+      "state": "410eb059ea004026"
     },
     {
       "seed": 11,
@@ -144,7 +143,7 @@
       ],
       "flips": [
         3,
-        1
+        2
       ],
       "used": "rebobin",
       "adFlips": null,
@@ -166,11 +165,12 @@
           "31:0"
         ],
         [
-          "44:0"
+          "36:0",
+          "25:0"
         ]
       ],
       "left": 5,
-      "state": "bc27358ebd7cbc8a"
+      "state": "af43d59623e581db"
     },
     {
       "seed": 44,
@@ -180,8 +180,8 @@
       "first": 1,
       "winner": 0,
       "shots": [
-        3,
-        1
+        4,
+        2
       ],
       "flips": [
         6,
@@ -193,17 +193,17 @@
       "mangas": [],
       "won": [
         [
-          "1:0",
-          "25:0",
-          "24:0",
           "39:1",
-          "0:0",
-          "9:0"
+          "1:0",
+          "9:0",
+          "24:0",
+          "36:0",
+          "0:0"
         ],
         []
       ],
       "left": 3,
-      "state": "334e8b8a47398408"
+      "state": "bfcdbe3b2baa36c0"
     },
     {
       "seed": 44,
@@ -213,12 +213,12 @@
       "first": 0,
       "winner": 0,
       "shots": [
-        9,
-        7
+        10,
+        9
       ],
       "flips": [
-        4,
-        0
+        3,
+        1
       ],
       "used": "rayos",
       "adFlips": 0,
@@ -227,14 +227,15 @@
       "won": [
         [
           "36:0",
-          "1:0",
-          "1:0",
+          "0:0",
           "19:0"
         ],
-        []
+        [
+          "1:0"
+        ]
       ],
       "left": 3,
-      "state": "5d466ab24530ab3b"
+      "state": "8efff5f12a02f10f"
     },
     {
       "seed": 44,
@@ -269,7 +270,7 @@
         ]
       ],
       "left": 0,
-      "state": "162c718de8a18576"
+      "state": "5bb6ba3decd22cbf"
     },
     {
       "seed": 44,
@@ -277,30 +278,30 @@
       "who": "experto",
       "ad": "pegatodo",
       "first": 0,
-      "winner": 0,
+      "winner": 1,
       "shots": [
-        3,
-        1
+        1,
+        3
       ],
       "flips": [
-        4,
-        0
+        0,
+        4
       ],
       "used": "pegatodo",
       "adFlips": null,
-      "fired": false,
+      "fired": true,
       "mangas": [],
       "won": [
+        [],
         [
-          "36:0",
           "2:1",
           "46:0",
-          "41:0"
-        ],
-        []
+          "41:0",
+          "0:0"
+        ]
       ],
       "left": 3,
-      "state": "ee4133a3c277e1e6"
+      "state": "85fb78282999a3eb"
     },
     {
       "seed": 44,
@@ -346,7 +347,7 @@
         ]
       ],
       "left": 6,
-      "state": "c50b6e9eb5515226"
+      "state": "d634c0ced4d70313"
     }
   ],
   "saturdays": [
@@ -391,7 +392,7 @@
           "again": false,
           "won": true,
           "ad": "pegatodo",
-          "fired": true,
+          "fired": false,
           "mangas": []
         },
         {
@@ -420,8 +421,8 @@
           ]
         }
       ],
-      "prize": 52,
-      "account": "d43cf294012ffb77"
+      "prize": 48,
+      "account": "7465cf73f07a4318"
     }
   ]
 }

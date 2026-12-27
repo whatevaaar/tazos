@@ -20,3 +20,16 @@ export function rotateFace({ x, y, z, w }, a) {
 export function follow(delta, age) {
   return age < 0.11 ? 0 : 1 - Math.exp(-Math.min(0.05, delta) * 7);
 }
+
+// Recoil along the throw, with the same decay at every refresh rate.
+export function recoilTransform(now, kickTime, kickAngle, kick) {
+  const ms = Math.max(0, now - kickTime),
+    recoil = kick * Math.exp(-ms / 100) * Math.cos(ms / 21);
+  return kick > 0.2 && ms < 400
+    ? "translate(" +
+        (-Math.sin(kickAngle) * recoil).toFixed(1) +
+        "px," +
+        (Math.cos(kickAngle) * recoil).toFixed(1) +
+        "px)"
+    : "";
+}

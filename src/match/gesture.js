@@ -32,7 +32,7 @@ export const REST_Y = 0.742;
 export function grip(x, y, W, H) {
   return {
     origin: clamp(x, W * 0.17, W * 0.83),
-    tilt: clamp(0.42 + (y / H - 0.735) * 6, 0.14, 1.24),
+    tilt: clamp(0.44 + (y / H - 0.735) * 5.7, 0.14, 1.24),
   };
 }
 export function release(t, hand, v, W, H) {
@@ -40,12 +40,18 @@ export function release(t, hand, v, W, H) {
   return { ...t, ...hand, angle, power: clamp(0.24 + v * 0.47, 0.24, 1) };
 }
 export function flick(samples, e, H) {
-  samples.push({ y: e.clientY, t: e.timeStamp });
-  while (samples.length > 2 && samples[1].t <= e.timeStamp - 80)
-    samples.shift();
-  const first = samples[0];
-  return Math.max(
-    0,
-    ((first.y - e.clientY) * 1000) / (H * Math.max(16, e.timeStamp - first.t)),
-  );
+  const y = e.clientY,
+    t = e.timeStamp;
+  // Keep a short history of smoothed velocities. A stationary pointerup can
+  // arrive well after the last move. Pulling back cancels the stored peak.
+  if (samples.length && y > samples.at(-1).y + 0.01 * H) samples.length = 0;
+  while (samples.length && samples[0].t < t - 100) samples.shift();
+  const first = samples.find((s) => s.t >= t - 80) ?? samples[0];
+  const v = first
+    ? Math.max(0, ((first.y - y) * 1000) / (H * Math.max(16, t - first.t)))
+    : 0;
+  let peak = v;
+  for (const s of samples) peak = Math.max(peak, s.v);
+  samples.push({ y, t, v });
+  return 0.8 * peak + 0.2 * v;
 }

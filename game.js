@@ -47,7 +47,13 @@ import {
   lensState,
   girlCue,
 } from "./src/fx/haptic-patterns.js";
-import { follow, turn, rotateFace, CY } from "./src/match/camera.js";
+import {
+  recoilTransform,
+  follow,
+  turn,
+  rotateFace,
+  CY,
+} from "./src/match/camera.js";
 import { pour, spot } from "./src/render/pack.js";
 import {
   ready,
@@ -323,6 +329,8 @@ window.addEventListener("pagehide", () => haptics.stop());
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
+  kickAngle = 0,
+  kickTime = 0,
   nextSound = 0;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = false,
@@ -406,7 +414,7 @@ function feedback(event, impulse, k, at) {
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
     if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
   }
-  const strength = Math.min(1, impulse / 65);
+  const strength = Math.min(1, impulse / 65) ** (event === "hit" ? 0.5 : 1);
   if (["fall", "roll", "slide"].includes(event)) {
     if (performance.now() > nextSound) {
       sound(cue(event, k), Math.min(0.42, strength * 1.4));
@@ -422,7 +430,8 @@ function feedback(event, impulse, k, at) {
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
-    freeze = 0.035 + 0.03 * strength;
+    freeze = strength >= 0.45 ? 0.025 + 0.02 * strength : 0;
+    kickTime = performance.now();
     kick = (3 + 8 * strength) * (k === 1 ? 1.2 : k === 2 ? 0.8 : 1);
     dust(at, strength, k, foil);
   }
@@ -948,17 +957,8 @@ function draw(x, y, r, i, b, slide = 0) {
   }
   c.restore();
 }
-// Both axes, alternating, so it reads as a jolt and not a slide.
 function shake(now) {
-  jolt(
-    kick > 0.2
-      ? "translate(" +
-          (Math.sin(now / 17) * kick * 0.6).toFixed(1) +
-          "px," +
-          (Math.cos(now / 23) * kick).toFixed(1) +
-          "px)"
-      : "",
-  );
+  jolt(recoilTransform(now, kickTime, kickAngle, kick));
 }
 // Every layer of the table moves together.
 function jolt(transform) {
@@ -1310,6 +1310,7 @@ function fire(o) {
   held = null;
   kind = o.kind;
   shotArt = art(shooter());
+  kickAngle = (o.angle ?? 0) - yaw;
   shot = eng.fire(o);
   coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
@@ -1581,7 +1582,6 @@ function launch(x, z, p, a, tilt) {
       render();
       return requestAnimationFrame(frame);
     }
-    kick *= 0.84;
     acc += delta * (hurry && cpuTurn() ? 3 : slow > 0 ? 0.3 : 1);
     slow -= delta;
     last = now;
