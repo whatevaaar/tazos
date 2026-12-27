@@ -1,8 +1,8 @@
 import { discs } from "./discs.js";
 import { finishes, updateLens } from "./finishes.js";
-import { CY } from "./camera.js";
-import { PACKED, names } from "./collection.js";
-import { artKey } from "./src/artkeys.js";
+import { CY } from "../match/camera.js";
+import { PACKED, names } from "../collection.js";
+import { artKey } from "../artkeys.js";
 
 // Open Tazos.html#acabados. Use real game materials and the same projection.
 export function compare(artwork, reverse, render = discs) {

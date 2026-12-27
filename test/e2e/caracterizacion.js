@@ -16,9 +16,9 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { episode } from "../../canal.js";
-import { fresh } from "../../collection.js";
-import { draw } from "../../rng.js";
+import { episode } from "../../src/modes/canal99/canal.js";
+import { fresh } from "../../src/collection.js";
+import { draw } from "../../src/rng.js";
 import { BACKUP, WARN } from "../../src/save.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href;

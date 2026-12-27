@@ -1,10 +1,10 @@
 // Canal 99 · TeleTazos. A channel that showed up one Saturday in 1999: each
 // show is a match with one twist, and beating the whole schedule wins one
 // lenticular tazo that comes out of nothing else. Pure logic, no DOM.
-import { PACKED, roster } from "./collection.js";
-import { cpu } from "./rules.js";
-import { turn } from "./camera.js";
-import { draw, stream } from "./rng.js";
+import { PACKED, roster } from "../../collection.js";
+import { cpu } from "../../match/rules.js";
+import { turn } from "../../match/camera.js";
+import { draw, stream } from "../../rng.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.

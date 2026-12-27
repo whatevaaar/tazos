@@ -9,9 +9,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { names } from "../collection.js";
-import { editions } from "../mastery.js";
-import { finish, edge } from "../finishes.js";
+import { names } from "../src/collection.js";
+import { editions } from "../src/mastery.js";
+import { finish, edge } from "../src/render/finishes.js";
 import {
   artKey,
   parseArtKey,
@@ -164,7 +164,11 @@ test("M3 · entradas inválidas: error claro, nunca una llave que choque", () =>
 
 test("M3 · nadie arma ni deshace llaves con aritmética", () => {
   const read = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
-  const sources = ["../game.js", "../discs.js", "../finishes.js"].map(read);
+  const sources = [
+    "../game.js",
+    "../src/render/discs.js",
+    "../src/render/finishes.js",
+  ].map(read);
   for (const src of sources)
     for (const old of [
       /% ?100\b/,

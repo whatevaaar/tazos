@@ -1,10 +1,10 @@
 import * as T from "three";
-import { rotateFace, turn, CY } from "./camera.js";
+import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
 
 import { atlas, rows } from "./materials.js";
 import { columns, count } from "./masks.js";
-import { maskId, variant } from "./src/artkeys.js";
+import { maskId, variant } from "../artkeys.js";
 const masks = new T.Texture(atlas);
 let renderer;
 const scene = new T.Scene(),

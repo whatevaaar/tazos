@@ -2,7 +2,7 @@
 // su vista y `paint` la pinta sin saber de qué modo viene.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as tv from "../canal.js";
+import * as tv from "../src/modes/canal99/canal.js";
 import * as hud from "../src/hud.js";
 import { css } from "../src/hud-css.js";
 

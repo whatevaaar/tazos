@@ -9,9 +9,9 @@ import {
   CORTE,
   commercial,
   spots,
-} from "../cortinillas.js";
-import { ads, shows } from "../canal.js";
-import { patterns } from "../haptic-patterns.js";
+} from "../src/modes/canal99/cortinillas.js";
+import { ads, shows } from "../src/modes/canal99/canal.js";
+import { patterns } from "../src/fx/haptic-patterns.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 // Tito keeps the plain cortinilla until its show (fase 69) hooks in.

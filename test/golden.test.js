@@ -14,8 +14,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
-import * as tv from "../canal.js";
-import { seeded as rng } from "../rng.js";
+import * as tv from "../src/modes/canal99/canal.js";
+import { seeded as rng } from "../src/rng.js";
 import { play, saturday, account } from "../tools/campaign.js";
 
 const file = new URL("./fixtures/golden/campaign.json", import.meta.url);

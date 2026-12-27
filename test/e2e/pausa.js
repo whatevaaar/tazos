@@ -11,8 +11,8 @@
 // node test/e2e/pausa.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { episode } from "../../canal.js";
-import { fresh } from "../../collection.js";
+import { episode } from "../../src/modes/canal99/canal.js";
+import { fresh } from "../../src/collection.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href + "?prueba";
 const W = 390,

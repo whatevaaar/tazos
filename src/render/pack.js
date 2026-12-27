@@ -1,7 +1,7 @@
 // A torn pack pours its tazos onto the floor. Real physics (the table's own
 // gravity and discs) drives DOM discs drawn in 3D, so the art stays large.
-import { tumble, normal } from "./physics.js";
-import { still } from "./flight.js";
+import { tumble, normal } from "../match/physics.js";
+import { still } from "../match/flight.js";
 
 const EDGE = ["#246d74", "#dd9721", "#696873"];
 const THICK = 0.068;

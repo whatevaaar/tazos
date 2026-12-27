@@ -14,12 +14,12 @@ index.html
 *.txt
 *.png
 *.webp
-clips.json
+src/fx/clips.json
 package-lock.json
 lcov.info
 coverage.xml
 # Generado por tools/masks.py: npm run masks lo verifica byte a byte.
-masks.js
+src/render/masks.js
 # Fixtures de las pruebas (guardados históricos, golden): son datos.
 test/fixtures/
 # Lo reescribe npm run check:repo -- --update-baseline (JSON.stringify).
