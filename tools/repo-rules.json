@@ -82,7 +82,7 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 4796
+        "lines": 4505
       },
       "index.html": {
         "lines": 4861
@@ -169,7 +169,7 @@
       "game.js": {
         "chuy": 1,
         "gallo": 1,
-        "lola": 5,
+        "lola": 4,
         "memo": 2,
         "profesor": 2,
         "tito": 5,

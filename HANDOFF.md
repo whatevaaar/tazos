@@ -30,9 +30,10 @@
 - En revisión: `ux/3-quick-wins`, base `main`: UX-3, arreglos rápidos de la auditoría UI (CTA fijas abajo en cortinillas, show de Tito y pausa; tutorial que no tapa la torre; contraste del chile en texto chico; «Tú pones»; copy de rendirse; copias numeradas; sobre en espera que responde; botones muertos que pasan a etiqueta; primer arranque con Calentar al frente). Ver «Arreglos rápidos de UI (UX-3)» en §6.
 - En revisión: `arq/m12-assets-por-modo`, base `main`: M12 del ADR 0005, assets por modo. Cada modo declara sus paquetes en `mode.assets` (`src/modes/<id>/index.js`), `tools/build.js` y el cargador los leen del registro, la puerta de cada modo (`con.calle`, `con.canal99`, `ready`/`ensure`) espera con avance, y el Club queda registrado con su paquete pendiente para C4. Se descarga lo mismo y en el mismo momento. Ver «Assets por modo (M12)» en §5.
 - En revisión: `arq/m7-encounter-format`, base `main`: M7 del ADR 0005, encuentros y formatos. `src/match/format.js` (`street`, `budget`, `mangas`, con `hud(m)`), `src/match/encounter.js` (`createMatch`), `src/match/opponent.js` (un solo `Opponent` y `speak`), los encuentros de Canal 99 y de la calle, y el registro sin Rapier. Sin cambio de juego ni de guardado (golden idéntico, con el hash). Ver «Encuentros y formatos (M7)» en §5.
+- En revisión: `arq/m10-pantallas`, base `main`: M10 del ADR 0005, pantallas parametrizables. `src/ui/screens.js` (`matchEndScreen`, `runSheet`, `rewardReveal`) con las vistas puras de cada modo (`src/modes/<id>/view.js`): `results()` y `aired()` son una sola pantalla de fin, y la hoja del Club (REPROBADO, APROBADO, reglas de la primera hoja, elegir un tazo) queda lista como contrato. Sin cambio visual (HTML idéntico). Ver «Pantallas parametrizables (M10)» en §5.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
 - En revisión: `arq/m6-bus-progreso`, base `main`: M6 del ADR 0005, bus de progreso (`src/progress/bus.js`): las maestrías y los logros se suscriben a lo que avisa cada modo (sin `if (m.canal)`), todo tazo entra al álbum por `grant` (idempotente con llave) y el guardado sube a v4 con los contadores de la invitación del Club (`matches.won`, `designs.new`, `runs.canal99`) y el buzón vacío. Sin cambios de juego. Ver «Bus de progreso (M6, ADR 0005)» en §5.
-- Actualizado: 2026-12-27 (M7: encuentros y formatos, ADR 0005).
+- Actualizado: 2026-12-27 (M10: pantallas parametrizables, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -422,6 +423,16 @@ Lo que era `shows.<ep>` más `episode()` y el presupuesto de tiros de `canal.js`
 - **HUD:** `hud.street` y `hud.onAir` toman la cuenta y el marcador de `format.hud(m)`; los nombres, las Chicas y la carga siguen siendo de Canal 99 (M8: el hook `hud` de cada modificador).
 - **El Club como configuración:** `budget` con `side: 6`, `first: "player"`, `tiebreak: "sudden"` (un tiro cada quien sobre la mesa como esté, hasta que alguien saque más; mesa vacía y empate: empate) y `leftover: "owner"` (`result().hands` con `kept`, `gained` y `lost`, si las piezas traen `owner`) se juega sin código del Club (`test/modes.test.js`). `tiebreak: "duel"` (pila nueva idéntica) necesita el `refill` de un modificador.
 - **Contrato:** `test/modes.test.js` (punto 2 de «Verificación»): forma de cada encuentro, `format.kind` conocido, `Opponent` completo, `play(m)` reconoce cada partida, cada encuentro se juega sin render con tres semillas hasta `"end"`, la calle por `createMatch` es `round()`, y el caso del Club.
+
+### Pantallas parametrizables (M10, ADR 0005)
+
+El fin de partida es una sola pantalla para la calle y Canal 99, y cada modo arma su vista con datos. Sin cambio visual: el HTML del panel es idéntico byte a byte al de `main` en las pantallas de fin de la calle (de a mentís, abandono de a devis) y de Canal 99 (ganaste, te rendiste, señal cortada, el sábado, la bolsa y el premio), a 320×568 y 390×844.
+
+- **`src/ui/screens.js`** (puro): `matchEndScreen(view, kit)`, `runSheet(view, kit)` y `rewardReveal(view, kit)` devuelven una página `{ title, body, actions, tone, cue, pick, once }`; `guide(nodos)` y `score(s, tiebreak)` son sus piezas; `bind(actions, on)` ata las acciones (`[texto, id, clase]`) a funciones. Lo de DOM: `wire(root, page, on)` (elegir un tazo con `pick`) y `tear(root, open, torn)` (la tira de la bolsa). El `kit` (`url`, `token`, `lenti`, `icon`, `art`) lo da `game.js`: las vistas nunca importan arte.
+- **`game.js`** pinta con `paint(page, on)` sobre el `screen()` de siempre. `results()`, `aired()`, `prize()`, `unwrap()` y `keepsake()` quedaron en armar la vista, pintarla y sonar (`cue`, la ovación con `cheer`). `closing()` y la guía (`schedule`) pasaron a la vista de Canal 99. `game.js` bajó a 4505 líneas (de 4796).
+- **Vistas por modo** (`modes.<id>.view` en el registro): `src/modes/calle/view.js` (`matchEnd`) y `src/modes/canal99/view.js` (`matchEnd`, `closing`, `guide`, `prizeBag`, `prizeOpen`, `keepsake`).
+- **Para el Club (C3):** `runSheet` es la hoja de expediente (folio, filas como saldo y última prueba, el próximo examinador con su retrato por llave, la credencial con número y rango, y el sello REPROBADO o APROBADO). La primera hoja trae `rules` y `once` (la llave que se guarda antes de mostrarla, para no repetirla). Al aprobar, `rewardReveal` con `pick` deja elegir un tazo del saldo final; el rango lo calcula el modo. Todavía no hay CSS para estas piezas: lo trae C3 con el tema del Club.
+- **Contrato:** `test/screens.test.js` (orden de `matchEndScreen`, las dos vistas con partidas reales y de ejemplo, la bolsa y el premio, y la hoja del Club con datos de ejemplo). Enmienda del 27-dic en el ADR 0005.
 
 ### Carga inicial (UX-1, ADR 0006)
 

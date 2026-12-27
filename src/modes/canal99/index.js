@@ -9,6 +9,9 @@
 // of(m)       el encuentro de una partida guardada, o null si no es de
 //             Canal 99 (hasta M8f el estado no dice su modo: lo dice m.canal)
 //
+// view        (M10) las vistas puras de sus pantallas (view.js, para
+//             src/ui/screens.js): matchEnd, closing, guide, prizeBag,
+//             prizeOpen y keepsake
 // progress    (M6) qué avisa un programa al bus de progreso y cómo lo
 //             anotan sus logros (progress.js)
 //
@@ -17,6 +20,7 @@ import { encounters, episode } from "./encounters.js";
 import { canal99 as rules } from "./match.js";
 import { temas } from "./cortinillas.js";
 import * as progress from "./progress.js";
+import * as view from "./view.js";
 
 export default {
   id: "canal99",
@@ -34,4 +38,5 @@ export default {
     espera: "Sintonizando Canal 99…",
   },
   progress,
+  view,
 };

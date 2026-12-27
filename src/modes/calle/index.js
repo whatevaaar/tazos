@@ -14,11 +14,14 @@
 //                la puerta (src/activos.js) los espera con avance.
 // assets.espera  el texto de la puerta.
 //
+// view           (M10) las vistas puras de sus pantallas (view.js, para
+//                src/ui/screens.js): matchEnd, el fin de una partida.
 // progress       (M6) los eventos que la partida avisa al terminar
 //                (`ended`) y cómo los anotan sus logros (`logros`); los
 //                leen src/mastery.js y src/progress/bus.js.
 import * as progress from "./progress.js";
 import { encounters, of } from "./encounters.js";
+import * as view from "./view.js";
 
 export default {
   id: "calle",
@@ -35,4 +38,5 @@ export default {
     espera: "Juntando los tazos…",
   },
   progress,
+  view,
 };
