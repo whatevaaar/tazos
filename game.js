@@ -85,6 +85,7 @@ import {
   exclusive,
 } from "./collection.js";
 import { loadSave } from "./src/save.js";
+import * as ui from "./src/ui.js";
 // Static keys only: +100 foil, +1000 per mark, +10000 for take B.
 // 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
 // shield already broken (fase 65).
@@ -1454,8 +1455,8 @@ function step() {
 // Only an explicit tap advances the guide. A real throw retires the
 // whole guide, even on a miss. Keep the saved step used by older games.
 const COACH = [
-  "Desliza hacia arriba para tirar.",
-  "Desliza más rápido para pegar más fuerte.",
+  ui.verb + " hacia arriba para tirar.",
+  ui.verb + " más rápido para pegar más fuerte.",
   "Mueve el dedo de lado antes de tirar.",
 ];
 const tutorialOn = () => (state.coach ?? 0) < COACH.length;
@@ -1497,6 +1498,11 @@ function coach() {
   el.querySelector("span").textContent = lesson;
   $("#tip-next").textContent =
     step === COACH.length - 1 ? "Listo" : "Siguiente";
+  // UX-3: under the top HUD, never over the tower (or Calentar's target).
+  const tops = game.pieces.map(
+    (b) => project(b.translation())[1] - S * types[b.kind][0],
+  );
+  ui.seat(el, Math.min(...tops));
 }
 // Notices about turns and powers expire on air.
 const EPHEMERAL = 2600,
@@ -1998,7 +2004,7 @@ function update(e) {
   target = t ? release(t, hand, velocity, W, H) : null;
   $("p").textContent = target
     ? "Regresa para cancelar"
-    : "Desliza hacia arriba";
+    : ui.verb + " hacia arriba";
 }
 let beforeGesture = "";
 function cancel() {
@@ -2300,18 +2306,12 @@ function screen(title, body, actions) {
   $("#corte").hidden = true;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
-  if ($("#grid") || $(".hero-win") || $(".ritual")) {
+  if ($("#grid, .hero-win, .ritual, .regla")) {
     actionsRoot = document.createElement("div");
     actionsRoot.className = "actions";
     panel.append(actionsRoot);
   }
-  for (const [text, fn, cls] of actions) {
-    const b = document.createElement("button");
-    b.textContent = text;
-    b.className = cls || "";
-    b.onclick = fn;
-    actionsRoot.append(b);
-  }
+  actionsRoot.append(...actions.map((a) => ui.action(a)));
 }
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
@@ -2529,8 +2529,7 @@ function inspect(d, flipped = false, browse = null) {
             '" class="' +
             (o === d ? "on" : "") +
             '"><span class="fin">' +
-            finishName(o) +
-            (o.uid === state.launcher ? " · Lanzador" : "") +
+            ui.copyName(o, copies, finishName, state.launcher) +
             '</span><span class="from">' +
             provenance(o, rivals) +
             "</span></button>",
@@ -2539,9 +2538,9 @@ function inspect(d, flipped = false, browse = null) {
       "</div>",
     [
       d.uid === state.launcher
-        ? ["Es tu lanzador", () => {}, "later"]
+        ? [ui.launchWith(d, copies, state.launcher), null, "label"]
         : [
-            "Lanzar con este",
+            ui.launchWith(d, copies, state.launcher),
             () => {
               state.launcher = d.uid;
               save();
@@ -2723,7 +2722,7 @@ function masteryPage() {
     <small>Cada 3 logros ganas un sobre. Alternan holográfico y metálico garantizados.</small>
     <h2>Récords de calle</h2>
     <p>${a.best ?? 0} de un tiro · ${a.run ?? 0} victorias seguidas · ${a.wins ?? 0} ganadas</p>
-    <h2>Maestrías</h2><small>Cumple las tres metas con el mismo acabado contra la CPU en calle. La edición que ganes queda protegida.</small>
+    <h2>Maestrías</h2><small>Cumple las tres metas con el mismo acabado contra Memo, Lola, Toño o Chuy en la calle. La edición que ganes queda protegida.</small>
     ${editions
       .map((e, i) => {
         const copy = state.bag.find((d) => d.edition === i);
@@ -2830,8 +2829,9 @@ function home() {
   countdown(free, (left) => {
     free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
     free.className = left ? "later" : "ready";
-    free.onclick = left ? () => {} : () => openPack();
+    free.onclick = left ? () => soon(free, left) : () => openPack();
   });
+  panel.classList.toggle("novato", ui.novato(state));
   const achievements = document.createElement("button"),
     p = progress(state);
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
@@ -2991,6 +2991,8 @@ function wait() {
   if (packClock(state, Date.now())) save();
   return waitLabel(packWait(state, Date.now()));
 }
+// Tapping the pack before its day shakes it and says how long is left.
+const soon = (b, left) => ui.nudge(b, "Vuelve en " + left, feel);
 // The free pack's button, wherever it is, sets itself from the wait now and
 // keeps counting down: when the day is up it becomes the pack, no reload.
 let packTick;
@@ -3311,7 +3313,7 @@ function collection(scroll = 0) {
   countdown(free, (left) => {
     free.textContent = left ? "Sobre en " + left : "Abrir sobre";
     free.className = left ? "later" : "gold";
-    free.onclick = left ? () => {} : () => openPack();
+    free.onclick = left ? () => soon(free, left) : () => openPack();
   });
   function change(key, value) {
     album[key] = Number(value);
@@ -3469,9 +3471,9 @@ function prepare(real, again = false, quick = false) {
         side(theirs, "theirs", (d) =>
           d.play ? "Sin valor" : owned.has(d.id) ? "&nbsp;" : "¡Te falta!",
         ) +
-        '<b class="vs">VS</b>' +
+        '<b class="vs">VS</b><small>Tú pones</small>' +
         side(mine, "mine", risk) +
-        "<small>Tú pones</small></div>",
+        "</div>",
       [
         ["Mantén para jugar", () => {}, "gold hold"],
         ["Cambiar", choose],
@@ -5044,9 +5046,7 @@ function pause() {
         },
       ],
       [
-        tv.retry(state.canal.tour)
-          ? "Rendirse · gastas la revancha"
-          : "Rendirse · se corta la señal",
+        ui.surrender(tv.retry(state.canal.tour)),
         () => {
           const m = match;
           state.active = match = null;
