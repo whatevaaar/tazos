@@ -1,6 +1,6 @@
-import { lens } from "./canal.js";
-import { exclusive } from "./collection.js";
-import { parseArtKey } from "./src/artkeys.js";
+import { lens } from "../modes/canal99/canal.js";
+import { exclusive } from "../collection.js";
+import { parseArtKey } from "../artkeys.js";
 
 export const finishes = [
   { name: "Plástico", side: "#237973", rim: "#ffe3a8", width: 0.035 },

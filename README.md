@@ -25,7 +25,7 @@ Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclina
 
 ## Arquitectura
 
-Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild (`Tazos.html` autocontenido; el sitio, un HTML liviano con el juego, Rapier y el arte aparte, que el service worker guarda para jugar offline: ADR 0006). `game.js` orquesta; `physics.js`, `gesture.js`, `camera.js`, `discs.js`, `rules.js`, `collection.js`, `rivals.js`, `art.js` y `effects.js` hacen una cosa cada uno.
+Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild (`Tazos.html` autocontenido; el sitio, un HTML liviano con el juego, Rapier y el arte aparte, que el service worker guarda para jugar offline: ADR 0006). `game.js` orquesta; `art.js` y los módulos de `src/` (la partida en `src/match/`, cada modo en `src/modes/`, el render en `src/render/`, sonido y hápticos en `src/fx/`) hacen una cosa cada uno.
 
 ## Comparador de acabados
 
@@ -37,7 +37,7 @@ El selector usa los ID del catálogo. Para los diseños 0–47, las dos muestras
 
 Para altas y reemplazos, sigue el [ADR 0001 y su lista de verificación](docs/adr/0001-mascaras-de-impresion.md).
 
-El juego incluye el atlas generado en `masks.js`. Compilar y jugar no requiere Python ni acceso al modelo. Para regenerarlo al cambiar ilustraciones, usa Python 3.12 en la raíz del repositorio.
+El juego incluye el atlas generado en `src/render/masks.js`. Compilar y jugar no requiere Python ni acceso al modelo. Para regenerarlo al cambiar ilustraciones, usa Python 3.12 en la raíz del repositorio.
 
 ```sh
 python3 -m venv .venv
@@ -47,7 +47,7 @@ npm run masks -- --preview
 npm run build
 ```
 
-En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Para trabajar sin conexión, coloca el modelo verificado en `~/.cache/tazos/u2netp.onnx`. Lee los recortes de `assets/art.txt` y `assets/atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `masks.js` con el arte. Para comprobar que `masks.js` está al día usa `npm run masks -- --check`. La comprobación es exacta para los insumos: `source` guarda un SHA-256 del arte, el orden de `fronts`, las correcciones, el generador y sus dependencias. Los píxeles se comparan con tolerancia porque ONNX Runtime redondea distinto según la CPU (AVX2 o AVX-512) y el WebP con pérdida amplifica esas diferencias. Si falla, el mensaje indica si cambiaron los insumos o qué ID difieren.
+En la primera ejecución el script descarga U²-NetP de los releases de rembg y verifica su SHA-256. Para trabajar sin conexión, coloca el modelo verificado en `~/.cache/tazos/u2netp.onnx`. Lee los recortes de `assets/art.txt` y `assets/atlas.txt` y sigue el orden de `fronts` en `art.js`. Conserva los ID al agregar diseños. Sube el nuevo `src/render/masks.js` con el arte. Para comprobar que `masks.js` está al día usa `npm run masks -- --check`. La comprobación es exacta para los insumos: `source` guarda un SHA-256 del arte, el orden de `fronts`, las correcciones, el generador y sus dependencias. Los píxeles se comparan con tolerancia porque ONNX Runtime redondea distinto según la CPU (AVX2 o AVX-512) y el WebP con pérdida amplifica esas diferencias. Si falla, el mensaje indica si cambiaron los insumos o qué ID difieren.
 
 En la vista de revisión `revision.png`, el azul marca el área que recibe el acabado. La detección combina saliencia, segmentación por color y una estimación de la zona del nombre. Revisa en particular alas, tentáculos y letras que salgan de la franja inferior.
 

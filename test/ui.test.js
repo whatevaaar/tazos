@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { fresh } from "../collection.js";
+import { fresh } from "../src/collection.js";
 import { KEY, loadSave } from "../src/save.js";
-import { seeded } from "../rng.js";
+import { seeded } from "../src/rng.js";
 import * as ui from "../src/ui.js";
 import { addStyles, css } from "../src/ui-css.js";
 

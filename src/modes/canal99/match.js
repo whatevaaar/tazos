@@ -3,8 +3,8 @@
 // copy in tools/campaign.js called them. M8 splits it into one modifier per
 // rule (shields, Pegatodo, Rocco's bank…) with their own state; until then
 // they all read and write m.canal, as today.
-import * as tv from "../../../canal.js";
-import { types, RING } from "../../../physics.js";
+import * as tv from "./canal.js";
+import { types, RING } from "../../match/physics.js";
 
 // The show t.eps[t.at] as a match (tv.episode).
 export const create = (t) => tv.episode(t);

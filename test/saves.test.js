@@ -22,8 +22,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { fresh, pack, packWait, DAY } from "../collection.js";
-import * as tv from "../canal.js";
+import { fresh, pack, packWait, DAY } from "../src/collection.js";
+import * as tv from "../src/modes/canal99/canal.js";
 import {
   loadSave,
   migrate,
@@ -35,7 +35,7 @@ import {
   VERSION,
   WARN,
 } from "../src/save.js";
-import { seeded } from "../rng.js";
+import { seeded } from "../src/rng.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
@@ -97,12 +97,12 @@ test("F4 · game.js arranca con loadSave y ya no migra por su cuenta", () => {
   for (const gone of ["repository(", "tv.upgrade(", "albumSeen ??="])
     assert.ok(!src.includes(gone), gone);
   const canal = fs.readFileSync(
-    new URL("../canal.js", import.meta.url),
+    new URL("../src/modes/canal99/canal.js", import.meta.url),
     "utf8",
   );
   assert.ok(!/export function upgrade/.test(canal));
   const col = fs.readFileSync(
-    new URL("../collection.js", import.meta.url),
+    new URL("../src/collection.js", import.meta.url),
     "utf8",
   );
   assert.ok(!/export function (migrate|repository)/.test(col));

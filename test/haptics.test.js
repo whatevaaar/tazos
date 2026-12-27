@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHaptics } from "../haptics.js";
-import { webDriver } from "../haptic-drivers.js";
+import { createHaptics } from "../src/fx/haptics.js";
+import { webDriver } from "../src/fx/haptic-drivers.js";
 import {
   preferences,
   webPattern,
@@ -11,7 +11,7 @@ import {
   resultCue,
   girlCue,
   patterns,
-} from "../haptic-patterns.js";
+} from "../src/fx/haptic-patterns.js";
 
 function fixture() {
   const calls = [];

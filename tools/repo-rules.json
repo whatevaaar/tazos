@@ -51,31 +51,9 @@
     ],
     "exceptions": [
       "art.js",
-      "camera.js",
-      "canal.js",
-      "clips.json",
-      "collection.js",
-      "compare.js",
-      "cortinillas.js",
-      "discs.js",
       "editions.webp",
-      "effects.js",
-      "finishes.js",
-      "flight.js",
       "game.js",
-      "gesture.js",
-      "haptic-drivers.js",
-      "haptic-patterns.js",
-      "haptics.js",
-      "install.js",
-      "masks.js",
-      "mastery.js",
-      "materials.js",
-      "pack.js",
-      "physics.js",
-      "rivals.js",
-      "rng.js",
-      "rules.js"
+      "install.js"
     ]
   },
   "size": {
@@ -103,20 +81,20 @@
       "assets/canal99/escenarios/gallo.png": {
         "bytes": 850635
       },
-      "canal.js": {
-        "lines": 1240
-      },
       "game.js": {
-        "lines": 4937
+        "lines": 4950
       },
       "index.html": {
         "lines": 4861
       },
+      "src/modes/canal99/canal.js": {
+        "lines": 1240
+      },
       "test/e2e/mobile.js": {
-        "lines": 1524
+        "lines": 1531
       },
       "test/physics.test.js": {
-        "lines": 2772
+        "lines": 2780
       },
       "tools/balance.js": {
         "lines": 693

@@ -15,9 +15,9 @@
 // Order is the contract: every hook runs where the copy in
 // tools/campaign.js ran it, so the seeded draws and the physics steps come
 // out in the same order (golden, `npm run campaign`, balance:quick).
-import { lab, normal, types, dt } from "../../physics.js";
-import { still } from "../../flight.js";
-import { scatter, take } from "../../rules.js";
+import { lab, normal, types, dt } from "./physics.js";
+import { still } from "./flight.js";
+import { scatter, take } from "./rules.js";
 
 const ZERO = { x: 0, y: 0, z: 0 };
 const FACE_UP = { x: 0, y: 0, z: 0, w: 1 };

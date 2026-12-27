@@ -5,9 +5,9 @@
 // la copia vieja de tools/campaign.js la fija golden.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ready, types } from "../physics.js";
-import * as tv from "../canal.js";
-import { seeded as rng } from "../rng.js";
+import { ready, types } from "../src/match/physics.js";
+import * as tv from "../src/modes/canal99/canal.js";
+import { seeded as rng } from "../src/rng.js";
 import {
   open,
   uncovered,

@@ -1,13 +1,18 @@
-import { readyMasks, printFace } from "./materials.js";
-import { discs, finishPrint, hideDiscs, warmDiscs } from "./discs.js";
+import { readyMasks, printFace } from "./src/render/materials.js";
+import {
+  discs,
+  finishPrint,
+  hideDiscs,
+  warmDiscs,
+} from "./src/render/discs.js";
 import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
 import {
   finish as visualFinish,
   finishes,
   updateLens,
   edge,
-} from "./finishes.js";
-import { compare } from "./compare.js";
+} from "./src/render/finishes.js";
+import { compare } from "./src/render/compare.js";
 import {
   editions,
   quests,
@@ -15,7 +20,7 @@ import {
   settleProgress,
   recordShot,
   bonusPack,
-} from "./mastery.js";
+} from "./src/mastery.js";
 import editionSheet from "./editions.webp";
 import { imagen, arranque, conResto, conCanal } from "./src/activos.js";
 import {
@@ -28,10 +33,10 @@ import {
   rehearse,
   hiss,
   sting,
-} from "./effects.js";
-import { commercial, spots, tema } from "./cortinillas.js";
-import { createHaptics } from "./haptics.js";
-import { webDriver } from "./haptic-drivers.js";
+} from "./src/fx/effects.js";
+import { commercial, spots, tema } from "./src/modes/canal99/cortinillas.js";
+import { createHaptics } from "./src/fx/haptics.js";
+import { webDriver } from "./src/fx/haptic-drivers.js";
 import {
   levels,
   preferences,
@@ -40,10 +45,10 @@ import {
   lensState,
   resultCue,
   girlCue,
-} from "./haptic-patterns.js";
-import { follow, turn, rotateFace, CY } from "./camera.js";
-import { still } from "./flight.js";
-import { pour, spot } from "./pack.js";
+} from "./src/fx/haptic-patterns.js";
+import { follow, turn, rotateFace, CY } from "./src/match/camera.js";
+import { still } from "./src/match/flight.js";
+import { pour, spot } from "./src/render/pack.js";
 import {
   lab,
   ready,
@@ -54,16 +59,24 @@ import {
   FORCE,
   RING,
   WALL,
-} from "./physics.js";
+} from "./src/match/physics.js";
 import {
   offer as installable,
   prompt as installPrompt,
   onChange as onInstall,
 } from "./install.js";
-import { flick, aim, grip, release } from "./gesture.js";
-import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
-import { rivals, line, restack } from "./rivals.js";
-import * as tv from "./canal.js";
+import { flick, aim, grip, release } from "./src/match/gesture.js";
+import {
+  round,
+  take,
+  cpu,
+  toss,
+  scatter,
+  regroup,
+  stranded,
+} from "./src/match/rules.js";
+import { rivals, line, restack } from "./src/modes/calle/rivals.js";
+import * as tv from "./src/modes/canal99/canal.js";
 import {
   pack,
   packClock,
@@ -84,7 +97,7 @@ import {
   provenance,
   PACKED,
   exclusive,
-} from "./collection.js";
+} from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as hud from "./src/hud.js";

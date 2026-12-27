@@ -175,12 +175,21 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
 /                 solo lo que tiene que estar ahí (root.allowed en
                   tools/repo-rules.json): index.html, sw.js (su scope),
                   manifest.webmanifest, package.json/lock, configs (eslint,
-                  prettier, vercel, sonar, git), README.md y HANDOFF.md. Más los
-                  módulos del juego de antes del ADR 0003 (root.exceptions: lista
-                  que solo se achica; la mudanza a src/ es una fase aparte)
-src/              módulos nuevos del juego (los importa game.js; esbuild los
-                  empaqueta igual que los de la raíz). Desde UX-1: cargador.js
-                  (va en línea en <head>), activos.js y carga.css (el loader)
+                  prettier, vercel, sonar, git), README.md y HANDOFF.md. Más
+                  root.exceptions (lista que solo se achica; desde M1 solo
+                  game.js, art.js, editions.webp e install.js)
+src/              módulos del juego (los importa game.js; esbuild los
+                  empaqueta). collection.js, mastery.js, rng.js, save.js,
+                  artkeys.js, hud.js y ui.js; desde UX-1: cargador.js (va en
+                  línea en <head>), activos.js y carga.css (el loader)
+src/match/        la partida: engine.js (motor headless), rules.js,
+                  physics.js, flight.js, gesture.js y camera.js
+src/modes/        un directorio por modo: canal99/ (canal.js, cortinillas.js,
+                  match.js) y calle/ (rivals.js)
+src/render/       discs.js, finishes.js, materials.js, masks.js (generado por
+                  tools/masks.py), pack.js y compare.js (#acabados)
+src/fx/           effects.js, clips.json, haptics.js, haptic-drivers.js y
+                  haptic-patterns.js
 assets/           arte: .webp por generación, art.txt y atlas.txt (blobs base64
                   que build.js decodifica a WebP en el paquete inicio);
                   assets/club/, arte del Club en preproducción (aún fuera del
@@ -197,31 +206,37 @@ docs/preproduccion/ guías temporales (markdown.temporary): se borran al
                   implementarse lo que preparan
 ```
 
-Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, no en la raíz (las que ya están en la raíz se quedan hasta la mudanza, en `root.exceptions`); si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`. `npm run check:repo` lo hace cumplir.
+Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, no en la raíz (desde M1 solo quedan en `root.exceptions` `game.js`, `art.js`, `editions.webp` e `install.js`); si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`. `npm run check:repo` lo hace cumplir.
 
 ### Archivos principales
 
 | Archivo | Responsabilidad |
 |---|---|
 | game.js | Orquestación, interacción, renderizado y pantallas |
-| physics.js | Simulación física, colisiones e impulsos |
-| gesture.js | Interpretación del gesto táctil |
-| camera.js | Rotación y seguimiento |
-| discs.js | Renderizado Three.js |
-| flight.js | Detección de reposo |
-| rules.js | Turnos, capturas y comportamiento de la CPU |
-| collection.js | Inventario, sobres y rarezas |
+| src/match/physics.js | Simulación física, colisiones e impulsos |
+| src/match/gesture.js | Interpretación del gesto táctil |
+| src/match/camera.js | Rotación y seguimiento |
+| src/render/discs.js | Renderizado Three.js |
+| src/render/finishes.js / src/render/materials.js / src/render/masks.js | Acabados, impresión de caras y atlas de máscaras (`masks.js` lo genera `tools/masks.py`) |
+| src/render/pack.js | Sobres: caída y apertura |
+| src/match/flight.js | Detección de reposo |
+| src/match/rules.js | Turnos, capturas y comportamiento de la CPU |
+| src/modes/calle/rivals.js | Rivales de la calle |
+| src/collection.js | Inventario, sobres y rarezas |
+| src/mastery.js | Maestrías, logros y ediciones |
 | src/match/engine.js | Motor de partida headless (M4, ADR 0005): mundo, `throw`/`fire`/`step`/`settle`, `uncovered`, eventos; sin DOM, three.js ni reloj. Hoy lo usa `tools/campaign.js`; `game.js` en M5 |
 | src/modes/canal99/match.js | Las reglas de Canal 99 como hooks del motor (un solo adaptador sobre `canal.js` hasta M8) |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
 | src/hud.js / src/hud-css.js | El encabezado de la mesa (UX-2), uno solo para la calle y Canal 99: `street` y `onAir` arman la vista (turno, marcador, cuenta, poder) y `paint` la pinta sin saber el modo; la pausa pendiente al caer el tazo (`pause`/`take`); el globo del poder en pantallas bajas (`globo`, UX-4), y su CSS (`main.mesa`) |
 | src/artkeys.js | Llaves de arte (M3): `artKey`/`parseArtKey`/`variant` (texto con un campo por parte, con aserción de rango), `tazoArt(d)`, `badge(d)` y `maskId`. Solo en memoria: el guardado no guarda llaves |
 | src/ui.js / src/ui-css.js | Piezas de pantalla de UX-3: `novato` (primer arranque), asiento del tutorial, acciones/etiquetas, sacudida del sobre, textos; la tarjeta de la pausa de todos los modos (`pausa`, UX-4); y el CSS de esas pantallas (se inserta al final del body al cargar, porque el build no empaqueta CSS suelto) |
-| canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
-| rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
-| cortinillas.js | Canal 99: tema de cada cortinilla (look, sting, háptico, duraciones); el CSS vive en index.html (lógica pura) |
-| effects.js | Sonido |
-| clips.json | Muestras de audio |
+| src/modes/canal99/canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
+| src/rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
+| src/modes/canal99/cortinillas.js | Canal 99: tema de cada cortinilla (look, sting, háptico, duraciones); el CSS vive en index.html (lógica pura) |
+| src/fx/effects.js | Sonido |
+| src/fx/clips.json | Muestras de audio |
+| src/fx/haptics.js / src/fx/haptic-patterns.js / src/fx/haptic-drivers.js | Hápticos: servicio, catálogo y driver web/no-op |
+| art.js / editions.webp / install.js | Siguen en la raíz (los toca UX-1 o fijan el scope): imports del arte, hoja de ediciones y aviso de instalación |
 | assets/art.txt / assets/atlas.txt | Banqueta y tazos 0–11 (WebP en base64; van al paquete `inicio`) |
 | src/cargador.js | Cargador (UX-1): en `<head>`, baja wasm, juego y paquetes con avance real y mueve la barra del loader |
 | src/activos.js | Activos (UX-1): da a cada imagen su URL cuando llega su paquete, arranque por etapas, `calle`/`canal` tras el primer cuadro, `conResto`/`conCanal` y registro del service worker |
@@ -233,7 +248,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | tools/check-repo.js / tools/repo-rules.json | Reglas del repo (ADR 0003/0004): `.md` permitidos, raíz, tamaños con línea base, tope del build y forma de los ADR (`npm run check:repo`) |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
-| compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
+| src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, hápticos, maestrías, sobres, cortinillas, rng |
 | test/e2e/mobile.js | Pruebas de interacción móvil |
 | test/e2e/pausa.js | UX-4: la pausa de la calle espera al caer el tazo y es la de Canal 99; el globo del poder a 390×660 |
@@ -313,12 +328,20 @@ Sin cambios de juego: el golden de campaña, los guardados, las llaves de arte y
 Tres reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por `tools/check-repo.js` (`npm run check:repo`, también dentro de `npm test` y como primer paso del CI, antes de lint y de los tests largos). Solo mira archivos versionados (`git ls-files`): `node_modules/`, `dist/`, `artifacts/` y lo que no está agregado no cuentan. Cada error dice la regla, el ADR y cómo arreglarlo. El porqué y cómo pedir una excepción: [ADR 0003](docs/adr/0003-reglas-del-repo.md).
 
 - **Markdown:** solo `README.md`, `HANDOFF.md`, `docs/adr/NNNN-titulo.md` y las guías estéticas `docs/estetica/*.md` (una por campaña; `assets/canal99/GUIA-ESTETICA.md` pasó a `docs/estetica/canal99.md` en la enmienda del 26-dic al ADR 0003). Lo demás va a este HANDOFF (estado, guías, pendientes) o a un ADR (decisiones). **Excepciones temporales:** un `.md` que solo hace falta mientras dura algo va en `markdown.temporary` con `path`, `motivo` y `retirar_cuando` obligatorios; el checker las imprime como recordatorio en cada corrida, falla si falta el motivo o la condición, o si el archivo ya no existe, y `--update-baseline` retira las de archivos borrados. Hoy hay una: `docs/preproduccion/club-integracion.md`, hasta que el Club del Último Tazo esté implementado. En el PR del ADR 0003 se fusionaron y borraron `PLAN-MAESTRIAS.md` (→ §6, «Maestrías, logros y ediciones»), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (→ §4.1, «Integrar arte»).
-- **Raíz:** `root.allowed` (lo que debe vivir ahí), `root.dirs` (carpetas de primer nivel: `.github`, `assets`, `docs`, `icons`, `src`, `test`, `tools`) y `root.exceptions` (los 26 módulos y datos del juego que hoy están en la raíz). Un archivo nuevo en la raíz pone el CI en rojo. Un módulo del juego nuevo va en `src/`.
+- **Raíz:** `root.allowed` (lo que debe vivir ahí), `root.dirs` (carpetas de primer nivel: `.github`, `assets`, `docs`, `icons`, `src`, `test`, `tools`) y `root.exceptions` (eran 26 módulos y datos del juego; desde M1 quedan 4: `game.js`, `art.js`, `editions.webp` e `install.js`). Un archivo nuevo en la raíz pone el CI en rojo. Un módulo del juego nuevo va en `src/`.
 - **Tamaño con ratchet:** código JS/CSS/HTML/Python ≤ 600 líneas; pruebas en `test/` ≤ 800; cualquier archivo versionado ≤ 600 KB (614 400 bytes, texto contado con LF). Los que hoy no cumplen están en `size.baseline` con su tamaño actual: si crecen, CI rojo; si bajan, también, hasta fijar la marca nueva con `npm run check:repo -- --update-baseline` (reescribe el JSON, solo baja: quita lo que ya cumple o ya no existe y lo que salió de la raíz). Nada sube sin editar el JSON a mano en el PR. Al mover un archivo de la línea base (p. ej. a `src/`), se renombra su clave a mano con el mismo valor.
 - **Bundle (desde UX-1, ADR 0006):** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 400 KB (hoy ~230 KB), primera descarga (`index.html` + `a/juego` + `a/rapier` + `a/inicio`, sin comprimir) ≤ 6 MiB (hoy ~4.95 MB) y sitio completo (`dist/`, lo que precachea el service worker) ≤ 14 MiB (hoy ~9 MB). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
 - **ADRs ([ADR 0004](docs/adr/0004-como-escribimos-adrs.md)):** `docs/adr/NNNN-titulo.md`, primera línea `# ADR NNNN · Título`, una línea `Estado:` (propuesta, aceptada, reemplazada por NNNN, obsoleta), números sin repetir. Cada regla de `repo-rules.json` cita su ADR, y ese ADR nombra a `tools/check-repo.js` en su sección «Verificación»; el checker lo comprueba.
 - Línea base inicial (26-dic): `game.js` 5090, `index.html` 5220, `canal.js` 1257, `tools/campaign.js` 896, `tools/balance.js` 693 líneas; `test/physics.test.js` 2774 y `test/e2e/mobile.js` 1524 líneas; `assets/canal99/escenarios/` `gallo.png` 2 241 699, `mandibula.png` 639 152, `profesor.png` 632 879, `mugre.png` 624 561 y `rocco.png` 617 231 bytes.
 - **Para las fases del refactor:** una fase que adelgaza `game.js` (F3, F4, F7…) tiene que correr `--update-baseline` y subir el JSON en su PR. Una que agrega un módulo lo pone en `src/` (o, con justificación, lo agrega a mano a `root.exceptions`).
+
+### Mudanza a src/ (M1, ADR 0005)
+
+- **Qué se movió** (`git mv` en un commit propio, sin tocar contenido; `git log --follow` sigue la historia): `rules`, `physics`, `flight`, `gesture` y `camera` a `src/match/`; `canal.js` y `cortinillas.js` a `src/modes/canal99/`; `rivals.js` a `src/modes/calle/`; `collection`, `mastery` y `rng` a `src/`; `discs`, `finishes`, `materials`, `masks`, `pack` y `compare` a `src/render/`; `effects`, `haptics`, `haptic-drivers`, `haptic-patterns` y `clips.json` a `src/fx/`. En la raíz quedan `game.js`, `index.html`, `art.js`, `editions.webp`, `install.js` y `sw.js`.
+- **Solo rutas.** Imports del juego, `tools/`, `test/` y `test/e2e/`; `tools/masks.py` escribe y verifica `src/render/masks.js`; `.prettierignore` y `sonar-project.properties` con las rutas nuevas. `build.js` y `sw.js` no nombran módulos y no cambiaron.
+- **`masks.js`:** la huella `source` incluye los bytes de `tools/masks.py`, así que cambiar su ruta de salida la mueve. Como en F2, se actualizó solo la línea `source` con el mismo algoritmo; los píxeles son los mismos bytes.
+- **Línea base:** la clave `canal.js` pasa a `src/modes/canal99/canal.js` (mismo valor). Prettier parte en varias líneas los imports que con la ruta larga pasan de 80 columnas, así que tres archivos crecieron solo por eso y se subieron a mano: `game.js` 4937 → 4950 (tras UX-4), `test/e2e/mobile.js` 1524 → 1531 y `test/physics.test.js` 2772 → 2780.
+- **Verificación:** `Tazos.html` minificado idéntico byte a byte; sin minificar, solo cambian los 22 comentarios de ruta de esbuild. Golden, unitarias, e2e y `balance:quick` iguales a `main`.
 
 ### Llaves de arte (M3)
 
@@ -855,7 +878,7 @@ Primero entrega tu diagnóstico y propuesta. Espera mi aprobación antes de impl
 
 ## Hápticos (en revisión · fases 1–3)
 
-- Servicio de presentación `haptics.js`, catálogo `haptic-patterns.js`, driver web/no-op.
+- Servicio de presentación `src/fx/haptics.js`, catálogo `src/fx/haptic-patterns.js`, driver web/no-op.
 - Ajustes persistentes independientes del sonido y movimiento reducido; sin
   dependencia nativa ni cambio a la física. Ver [ADR 0002](docs/adr/0002-haptics.md).
 - Combate: agarre, liberación válida, impacto por impulso/material, fallo en piso, una caída secundaria y capturas agrupadas; también en Calentar.
