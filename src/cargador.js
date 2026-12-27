@@ -20,7 +20,6 @@
 // arranque (10 %: física lista, imágenes decodificadas, fuentes).
 const M = globalThis.TAZOS;
 const DIFERIDOS = ["calle", "canal"];
-const MB = (n) => (n / 1e6).toFixed(1).replace(".", ",");
 const pedidos = [];
 const grupos = {},
   pedidoDe = {};
@@ -32,7 +31,9 @@ let etapas = 0,
 function esperaTodo() {
   if (location.hash === "#acabados") return true;
   try {
-    return localStorage.getItem("tazos.v1") != null;
+    // El guardado (tazos.v1) o un respaldo de src/save.js (tazos.backup.*),
+    // del que el arranque puede restaurar.
+    return Object.keys(localStorage).some((k) => k.startsWith("tazos."));
   } catch {
     return true;
   }
@@ -63,13 +64,9 @@ function pintar() {
     if (small)
       small.textContent =
         got < total
-          ? MB(got) +
-            " de " +
-            MB(total) +
-            " MB" +
-            (navigator.serviceWorker?.controller
-              ? ""
-              : " · solo la primera vez")
+          ? navigator.serviceWorker?.controller
+            ? ""
+            : "Solo la primera vez"
           : "Preparando la mesa…";
   });
 }

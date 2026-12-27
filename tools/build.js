@@ -20,7 +20,7 @@ const hash = (buf) =>
 // ediciones); los dos últimos se bajan tras el primer cuadro. La carpeta
 // decide el paquete (GRUPOS, el primero que cumple). src/cargador.js los
 // baja con avance real y src/activos.js les da una URL a cada imagen.
-// Ver ADR 0005 y HANDOFF §5, «Carga inicial (UX-1)».
+// Ver ADR 0006 y HANDOFF §5, «Carga inicial (UX-1)».
 const art = new Map();
 let wasm = null;
 const GRUPOS = {

@@ -1,6 +1,6 @@
-# ADR 0005 · Carga inicial: HTML liviano y paquetes con hash
+# ADR 0006 · Carga inicial: HTML liviano y paquetes con hash
 
-Estado: propuesta
+Estado: aceptada (2026-12-26).
 
 ## Contexto
 
@@ -15,8 +15,8 @@ Restricciones: offline completo tras la primera visita, instalable como PWA, `Ta
 1. **Dos salidas del mismo build** (`tools/build.js`):
    - `dist/` (producción): `index.html` liviano (CSS, marcado, fuentes y el cargador; ~230 KB) y `dist/a/` con archivos inmutables con hash en el nombre: `juego.<hash>.js`, `rapier.<hash>.wasm` y tres paquetes de arte `inicio`, `calle` y `canal` (`.bin`: los WebP concatenados tal cual, sin recomprimir; el manifiesto en el HTML da el desplazamiento de cada uno).
    - `Tazos.html`: el mismo cargador con las mismas entradas como `data:` URL y el JS en línea. Sigue abriéndose sin servidor.
-2. **Qué se espera para abrir:** `wasm` + `juego` + `inicio` (banqueta, tazos 0–11, reversos de Gen I). Un jugador nuevo no ve otra cosa hasta que abre un sobre, juega contra un rival o entra a Canal 99. `calle` (frentes de Gen I y II, reversos de Gen II) y `canal` (Canal 99 y ediciones) se bajan, en ese orden, tras el primer cuadro. Esas pantallas los esperan con un aviso con avance (`conResto`/`conCanal` en `src/activos.js`). Con un guardado en `localStorage` el arranque espera todo, como antes: puede haber de todo desde el primer cuadro, y a quien ya jugó le llega de la caché del service worker.
-3. **Avance real:** `src/cargador.js` corre en `<head>` antes que el CSS y el juego, baja cada entrada con `fetch` leyendo el stream y mueve la barra con los bytes recibidos (90 %) y las etapas del arranque (10 %: física, imágenes decodificadas, fuentes).
+2. **Qué se espera para abrir:** `wasm` + `juego` + `inicio` (banqueta, tazos 0–11, reversos de Gen I). Un jugador nuevo no ve otra cosa hasta que abre un sobre, juega contra un rival o entra a Canal 99. `calle` (frentes de Gen I y II, reversos de Gen II) y `canal` (Canal 99 y ediciones) se bajan, en ese orden, tras el primer cuadro. Esas pantallas los esperan con un aviso con avance (`conResto`/`conCanal` en `src/activos.js`). Con un guardado en `localStorage` (cualquier clave `tazos.*`: el guardado o un respaldo de `src/save.js`) el arranque espera todo, como antes: puede haber de todo desde el primer cuadro, y a quien ya jugó le llega de la caché del service worker.
+3. **Avance real:** `src/cargador.js` corre en `<head>` antes que el CSS y el juego, baja cada entrada con `fetch` leyendo el stream y mueve la barra con los bytes recibidos (90 %) y las etapas del arranque (10 %: física, imágenes decodificadas, fuentes). Debajo, solo «Solo la primera vez» (sin cifra: los bytes sin comprimir no son lo que se transfiere).
 4. **Rapier:** el plugin del build saca el wasm del base64 de `rapier.mjs` (falla el build si no lo encuentra exactamente una vez) y la inicialización recibe los bytes del cargador. En Node (pruebas, balance) Rapier no cambia.
 5. **Service worker:** precachea `./`, manifiesto, íconos y todo `a/` (también `canal`, para jugar Canal 99 offline). Se registra después de que llegan `calle` y `canal`, así su precarga sale de la caché HTTP y no compite con la primera descarga. Un archivo con hash que ya está en una caché anterior se copia sin bajarlo. La caché sigue versionada por el hash del HTML y se borran las viejas al activar.
 6. **`vercel.json`:** `a/*` con `Cache-Control: public, max-age=31536000, immutable`.
@@ -29,6 +29,7 @@ Restricciones: offline completo tras la primera visita, instalable como PWA, `Ta
 
 - Primer tiro en 4G (CPU 4x): de ~8.9 s a ~4.5 s; en 3G rápido, de ~34 s a ~12 s. Transferido hasta el primer tiro: de 6.4 MB a 2.1 MB (números en el PR de UX-1 y en HANDOFF §5).
 - Un deploy que solo cambia código ya no obliga a bajar 6 MB de arte: los paquetes que no cambiaron conservan su hash y se copian de la caché vieja.
+- **Modos (ADR 0005, fase M12):** este es el mecanismo de paquetes que usa `mode.assets`. Un modo con arte propio suma su grupo a `GRUPOS` en `tools/build.js` (por ejemplo `club: /^assets\/club\//`) y a `DIFERIDOS` en `src/cargador.js`; el `ensure(group)` y `ready(group)` que pide el ADR 0005 son `diferido(name)` y `listos.has(name)` de `src/activos.js`, que M12 expone. El service worker lo precachea sin cambios (todo `a/`).
 - Arte nuevo: la carpeta decide el paquete (`GRUPOS` en `tools/build.js`). Una pantalla nueva que muestre tazos que el jugador no tiene, o arte de Canal 99, tiene que ir envuelta en `conResto`/`conCanal`.
 - Riesgo aceptado: si un jugador nuevo pierde la señal antes de que lleguen `calle` o `canal`, esas pantallas muestran «Sin señal · toca para reintentar» (recarga). El resto del juego sigue.
 - Riesgo aceptado: una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados; el aviso recarga a la versión nueva.
