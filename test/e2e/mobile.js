@@ -383,7 +383,7 @@ try {
   assert.equal(await page.locator("#grid .missing").count(), 0);
   assert.ok(await page.locator("#grid .new-copy").count());
   await page.locator('[data-view="1"]').tap();
-  assert.equal(await page.locator("#grid button").count(), names.length);
+  assert.equal(await page.locator("#grid button").count(), names.length - 1); // C5: sin el del Club
   await page.locator('[data-key="group"]').selectOption(String(f));
   assert.equal(await page.locator("#grid button").count(), members(f).length);
   await page.locator('[data-view="2"]').tap();

@@ -449,8 +449,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "../src/collection.js";
-test("57 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 57);
+test("58 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 58);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -573,10 +573,10 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
 test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
   const { roster, family, members, names, families } =
     await import("../src/collection.js");
-  assert.equal(names.length, 57);
-  assert.equal(families.length, 7);
+  assert.equal(names.length, 58);
+  assert.equal(families.length, 8);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(57).keys()]);
+  assert.deepEqual(all, [...Array(58).keys()]); // C5: el Club, [57]
   for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
   // Canal 99: the eight prizes and the farewell piece.
   assert.equal(members(6).length, 9);
@@ -585,7 +585,7 @@ test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y lo
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 57);
+  assert.equal(new Set(names).size, 58);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
@@ -2647,7 +2647,7 @@ test("Lenticulares: transición continua, independiente por cuerpo y por FPS", (
 });
 
 test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
-  assert.equal(maskCount, names.length);
+  assert.equal(maskCount, names.length - 1); // C5: el del Club, sin máscara
   const bytes = Buffer.from(maskData.split(",")[1], "base64");
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);

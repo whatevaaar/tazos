@@ -62,10 +62,22 @@ export const names = [
   "Tito",
   // 56: the farewell piece, given once for discovering all eight above.
   "Elenco de Canal 99",
+  // El Club del Último Tazo (C5): 57, the member's tazo, finished in Eclipse.
+  // Given once, with the membership (src/modes/club/run.js). Never in a
+  // pack, a rival's bag, a starting collection or an examiner's stake.
+  "El Número Cero",
 ];
 // Only these come out of packs and rival top-ups.
 export const PACKED = 48;
 export const exclusive = (id) => id >= PACKED;
+// The Club's tazo (C5): the only one of its family.
+export const MEMBER = 57;
+// The two-take finishes (ADR 0005 §4) belong to the design, like its art:
+// Canal 99 shows take B through a lens as it tilts; the Club's tazo, behind
+// a sweeping shadow (Eclipse). null: a single take.
+export const twoTake = (id) =>
+  id === MEMBER ? "eclipse" : exclusive(id) ? "lenticular" : null;
+export const takeNames = { lenticular: "Lenticular", eclipse: "Eclipse" };
 export const families = [
   "Críptidos",
   "Invasores extraterrestres",
@@ -74,7 +86,19 @@ export const families = [
   "Abisales",
   "Yōkai",
   "Canal 99",
+  "El Club",
 ];
+// The Club stays a secret until its tazo is yours: its design and family
+// are out of the album (slots, totals and the family filter) until then.
+const SECRET = [MEMBER];
+const secret = (bag, id) =>
+  SECRET.includes(id) && !bag.some((d) => d.id === id);
+// How many designs the album counts for this bag.
+export const catalog = (bag) =>
+  names.length - SECRET.filter((id) => secret(bag, id)).length;
+// The families the album offers to filter by.
+export const shownFamilies = (bag) =>
+  secret(bag, MEMBER) ? families.slice(0, -1) : families;
 // Who belongs where, in album order. A fixed table, never a formula, so a
 // new generation never moves a saved tazo to another page. Append only.
 export const roster = [
@@ -85,6 +109,7 @@ export const roster = [
   [32, 33, 34, 35, 36, 37, 38, 39],
   [40, 41, 42, 43, 44, 45, 46, 47],
   [48, 49, 50, 51, 52, 53, 54, 55, 56],
+  [MEMBER],
 ];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
 const where = new Map(home);
@@ -277,6 +302,9 @@ export function provenance(d, rivals) {
   if (g.how === "inicial") return "Protegida";
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
+  if (g.how === "socio") return "Credencial del Club · no se arriesga" + when;
+  // The Club's picks carry their attempt's folio (src/modes/club/run.js).
+  if (g.folio) return "Saldo de un examen del Club" + when;
   if (g.how === "despedida")
     return "Despedida de Canal 99 · no se arriesga" + when;
   const name = rivals[g.who]?.name ?? "un rival";
@@ -289,6 +317,7 @@ export const albumFinish = (d) =>
 export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
   const slots = new Map();
   for (const id of group < 0 ? names.keys() : members(group)) {
+    if (secret(bag, id)) continue;
     if (kind === 5 && ![0, 1, 9, 48].includes(id)) continue;
     if (kind >= 0 && kind !== 5 && exclusive(id) !== (kind === 4)) continue;
     slots.set(id, { id, copies: [], latest: 0 });

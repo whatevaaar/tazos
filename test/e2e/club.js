@@ -11,7 +11,10 @@
 //    cerrarse (armada en Node con el run real: la semilla fija la apuesta y
 //    la mesa; el tiro final se juega en la mesa), con su hoja entre
 //    pruebas, APROBADO con credencial y rango, elegir un tazo del saldo y
-//    recargar sin que se repita.
+//    recargar sin que se repita. C5: el Eclipse entra al aprobar, una vez;
+//    la iniciación lo revela, la credencial se consulta desde el
+//    expediente y el álbum lo muestra con su barrido al arrastrar.
+// 5. C5: un socio de antes de C5 (Eclipse como deuda) lo cobra al entrar.
 // 4. Un intento reprobado por perder: Cero gana su prueba y te vas en cero.
 //
 // node test/e2e/club.js (después de npm run build).
@@ -19,7 +22,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import { fresh } from "../../src/collection.js";
+import { fresh, MEMBER } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded, draw } from "../../src/rng.js";
 import { slot as fmt } from "../../src/match/format.js";
@@ -126,6 +129,14 @@ async function shoot(page) {
   await touch("touchEnd", 0, 0, 0.02);
 }
 const club_ = (s) => s.progress?.club;
+// C5: cuántos tazos del Club hay en el álbum, y capturas (CAPTURAS=dir).
+const eclipses = (s) => s.bag.filter((d) => d.id === MEMBER).length;
+// Con CAPTURAS, espera a que terminen las animaciones de la escena.
+async function snap(page, name) {
+  if (!process.env.CAPTURAS) return;
+  await page.waitForTimeout(2800);
+  await page.screenshot({ path: process.env.CAPTURAS + "/" + name + ".png" });
+}
 const match_ = (s) => club_(s)?.run?.match ?? null;
 
 try {
@@ -452,14 +463,36 @@ try {
       sheet,
       new RegExp("desde " + club.view.fecha(p.member.since), "i"),
     );
-    assert.deepEqual(passed.bag, bag, "el álbum, intacto hasta elegir");
-    // Recargar antes de elegir: el premio sigue esperando en el Club.
+    // C5: al aprobar ya entró el tazo del Club (Eclipse), y nada más.
+    const eclipse = passed.bag.at(-1);
+    assert.deepEqual(passed.bag.slice(0, -1), bag, "solo el Eclipse");
+    assert.deepEqual([eclipse.id, eclipse.safe], [MEMBER, true]);
+    assert.equal(eclipse.got.how, "socio");
+    assert.ok(passed.granted.includes("club:eclipse"));
+    assert.equal(p.member.eclipse.paid, true);
+    await snap(page, "iniciacion-aprobado");
+    // Recargar antes de elegir: el premio sigue esperando en el Club, y el
+    // Eclipse no se repite.
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
     await tap("El Club del Último Tazo");
     await page.locator(".sello").waitFor({ timeout: 30000 });
-    await tap("Elegir tu tazo");
+    assert.equal(eclipses(await read()), 1);
+    await tap("Recibir el tazo del Club");
+    await page.locator(".lenti.eclipse").waitFor();
+    await snap(page, "iniciacion-tazo");
+    // Tocarlo cambia de toma (sin giroscopio).
+    await page.locator(".lenti.eclipse").click();
+    assert.ok(
+      await page
+        .locator(".lenti.eclipse")
+        .evaluate((e) => e.classList.contains("flip")),
+    );
+    await page.waitForTimeout(1000);
+    await snap(page, "iniciacion-tazo-b");
+    assert.equal(eclipses(await read()), 1, "revelar no entrega otro");
+    await tap("Elegir tu tazo del saldo");
     await page.locator("button.premio").first().waitFor();
     assert.equal(
       await page.locator("button.premio").count(),
@@ -468,7 +501,7 @@ try {
     await page.locator("button.premio").nth(1).click();
     await page.getByText("Para tu álbum").waitFor();
     const got = await read();
-    assert.equal(got.bag.length, bag.length + 1);
+    assert.equal(got.bag.length, bag.length + 2);
     const d = got.bag.at(-1);
     assert.equal(d.id, p.run.pool[1].id);
     assert.equal(d.got.how, "club");
@@ -485,10 +518,48 @@ try {
       await page.locator(".credencial.socio").innerText(),
       /Socio Nº 0001/i,
     );
-    assert.equal((await read()).bag.length, bag.length + 1);
+    assert.equal((await read()).bag.length, bag.length + 2);
+    await snap(page, "expediente-socio");
+    // C5: la credencial se vuelve a consultar, con el tazo del Club.
+    await page.locator(".credencial.socio").click();
+    await page.locator(".credencial-grande .lenti.eclipse").waitFor();
+    const card = await page.locator(".credencial-grande").innerText();
+    assert.match(card, /Socio Nº\s*0001/i);
+    assert.match(card, /Permanente/i);
+    assert.match(card, new RegExp(p.member.rank, "i"));
+    await snap(page, "credencial");
+    await tap("Al expediente");
+    await page.locator(".expediente-hub").waitFor();
+    // El Eclipse en el álbum: su vitrina se arrastra para ver la toma B.
+    await page.reload();
+    await page.locator(".dock").waitFor({ timeout: 30000 });
+    assert.equal(eclipses(await read()), 1, "recargar no lo duplica");
+    await page.locator(".dock button").first().click();
+    await page.locator(`#grid [data-id="${MEMBER}"]`).click();
+    await page.locator(".vitrina .lent.eclipse").waitFor();
+    assert.match(await page.locator(".copies").innerText(), /Eclipse/);
+    assert.match(
+      await page.locator(".copies").innerText(),
+      /Credencial del Club/,
+    );
+    await snap(page, "album-eclipse");
+    const disc = await page.locator(".vitrina .disc").boundingBox();
+    await page.mouse.move(disc.x + disc.width / 2, disc.y + disc.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      disc.x + disc.width / 2 + 14,
+      disc.y + disc.height / 2,
+      { steps: 4 },
+    );
+    const t = await page
+      .locator(".vitrina .disc")
+      .evaluate((e) => +getComputedStyle(e).getPropertyValue("--t"));
+    assert.ok(t > 0 && t <= 1, "arrastrar mueve la sombra: " + t);
+    await snap(page, "album-eclipse-arrastre");
+    await page.mouse.up();
     assert.deepEqual(errors, []);
     await context.close();
-    done("intento completo: cuatro pruebas, APROBADO, credencial y premio");
+    done("intento completo: APROBADO, Eclipse, credencial, premio y álbum");
   }
 
   // ── 4. Reprobado por perder: Cero gana y te vas en cero ─────────────────
@@ -525,6 +596,41 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
     done("REPROBADO por perder la última prueba");
+  }
+
+  // ── 5. C5: un socio de antes, con el Eclipse como deuda ─────────────────
+  {
+    const s = veteran();
+    run.begin(s, { seed: 12, now: Date.UTC(2026, 11, 27, 12) });
+    for (let i = 0; i < ORDER.length; i++) {
+      const m = run.match(s);
+      m.won[0].push(...m.table.splice(0));
+      fmt(m).winner = 0;
+      run.commit(s, { now: Date.UTC(2026, 11, 27, 12) });
+    }
+    run.choose(s, 0);
+    // Como quedaba un aprobado antes de C5.
+    s.bag = s.bag.filter((d) => d.id !== MEMBER);
+    s.granted = s.granted.filter((k) => k !== "club:eclipse");
+    club_(s).member.eclipse.paid = false;
+    const { context, page, errors, tap, read } = await open(s);
+    await page.locator(".dock").waitFor({ timeout: 30000 });
+    assert.equal(eclipses(await read()), 0, "la carga no lo paga");
+    await tap("Jugar");
+    await tap("El Club del Último Tazo");
+    await page.locator(".credencial.socio").waitFor({ timeout: 30000 });
+    const paid = await read();
+    assert.equal(eclipses(paid), 1, "entrar al Club paga la deuda");
+    assert.equal(club_(paid).member.eclipse.paid, true);
+    await page.reload();
+    await page.locator(".dock").waitFor({ timeout: 30000 });
+    await tap("Jugar");
+    await tap("El Club del Último Tazo");
+    await page.locator(".credencial.socio").waitFor({ timeout: 30000 });
+    assert.equal(eclipses(await read()), 1, "una sola vez");
+    assert.deepEqual(errors, []);
+    await context.close();
+    done("la deuda del Eclipse se paga al entrar, una vez");
   }
 } finally {
   await browser.close();

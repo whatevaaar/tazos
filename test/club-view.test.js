@@ -292,3 +292,73 @@ test("C3 · el shell: al terminar, liquida y guarda antes de la hoja; rendirse r
     }, 5),
   );
 });
+
+test("C5 · la iniciación: APROBADO, el tazo del Club y luego el saldo", () => {
+  const s = account(),
+    { h, log, last } = host(s),
+    shell = club.shell(h);
+  run.begin(s, { seed: 4, now: Date.UTC(2026, 11, 27, 12) });
+  for (let i = 0; i < ORDER.length; i++) {
+    force(s, true);
+    run.commit(s, { now: Date.UTC(2026, 11, 27, 12) });
+  }
+  const bag = s.bag.length;
+  // Al entrar con el premio por elegir: la hoja de APROBADO.
+  shell.open();
+  assert.match(last().page.body, /aria-label="APROBADO"/);
+  assert.match(last().page.body, /credencial-socio/);
+  assert.deepEqual(
+    last().page.actions.map((a) => a[0]),
+    ["Recibir el tazo del Club"],
+  );
+  last().on.tazo();
+  assert.equal(last().page.title, "El tazo del Club");
+  assert.match(last().page.body, /Eclipse/);
+  assert.equal(s.bag.length, bag, "revelar no entrega nada: ya entró");
+  last().on.pick();
+  assert.equal(last().page.pick, "keep");
+  last().on.keep(0);
+  assert.equal(last().page.title, "Para tu álbum");
+  assert.equal(s.bag.length, bag + 1);
+  // El expediente: la credencial se abre.
+  last().on.hub();
+  assert.match(last().page.body, /data-credencial/);
+  assert.match(last().page.body, /membresía permanente/);
+  assert.ok(log.some(([k]) => k === "save"));
+});
+
+test("C5 · la credencial: número, rango, fecha, permanente y nadie la firma", () => {
+  const s = account();
+  run.begin(s, { seed: 4, now: Date.UTC(2026, 11, 27, 12) });
+  assert.equal(club.socio.credencial(run.slot(s), kit), null, "sin socio");
+  for (let i = 0; i < ORDER.length; i++) {
+    force(s, true);
+    run.commit(s, { now: Date.UTC(2026, 11, 27, 12) });
+  }
+  const p = run.slot(s),
+    seen = [],
+    page = club.socio.credencial(p, {
+      ...kit,
+      lenti: (id, cls) => (seen.push([id, cls]), "<lenti>"),
+    });
+  assert.equal(page.title, "Credencial");
+  assert.match(page.body, /Socio Nº<\/dt><dd>0001/);
+  assert.match(page.body, new RegExp(p.member.rank));
+  assert.match(page.body, /27-12-2026/);
+  assert.match(page.body, /Permanente/);
+  assert.match(page.body, /aria-label="ilegible"/);
+  assert.deepEqual(seen, [[57, "eclipse"]]);
+  assert.deepEqual(
+    page.actions.map((a) => a[1]),
+    ["hub"],
+  );
+  // El tazo del Club, como lo revela la iniciación.
+  const t = club.socio.tazo();
+  assert.equal(t.items[0].lenti, 57);
+  assert.match(t.items[0].cls, /\beclipse\b/);
+  assert.match(t.items[0].note, /Eclipse/);
+  assert.deepEqual(
+    t.actions.map((a) => a[1]),
+    ["pick"],
+  );
+});

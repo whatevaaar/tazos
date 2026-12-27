@@ -72,7 +72,9 @@ import {
   packWait,
   waitLabel,
   names,
-  materials,
+  shownFamilies,
+  catalog,
+  twoTake,
   families,
   family,
   albumSlots,
@@ -276,7 +278,8 @@ function armor(c, broken) {
 }
 function reverse(key) {
   const { id, edition, take } = parseArtKey(key);
-  return take === "b" ? statik : backs[family(editions[edition]?.id ?? id)];
+  const back = backs[family(editions[edition]?.id ?? id)];
+  return take === "b" && twoTake(id) !== "eclipse" ? statik : back;
 }
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
@@ -2305,17 +2308,7 @@ function fly(d, [x, y], size, who, delay) {
 }
 // Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
 // its family's back; every copy says where it came from.
-function finishName(d) {
-  if (d.edition != null)
-    return (
-      "Maestría · " +
-      editions[d.edition].name +
-      " · " +
-      editions[d.edition].material
-    );
-  if (exclusive(d.id)) return "Lenticular";
-  return d.holo ? "Holográfico" : materials[d.k];
-}
+const { finishName } = ui;
 function inspect(d, flipped = false, browse = null) {
   if (!state.albumSeen.includes(d.uid)) {
     state.albumSeen.push(d.uid);
@@ -2348,9 +2341,13 @@ function inspect(d, flipped = false, browse = null) {
       '" style="background-image:url(' +
       url(d) +
       ')">' +
-      // Lenticular: take B shows through as the tazo tilts.
+      // Take B shows through as you drag: stripes or Eclipse (ui-css.js).
       (exclusive(id) && d.edition == null
-        ? '<i class="lent" style="background-image:url(' + flip(id) + ')"></i>'
+        ? '<i class="lent ' +
+          twoTake(id) +
+          '" style="background-image:url(' +
+          flip(id) +
+          ')"></i>'
         : "") +
       '</i><i class="back" style="background-image:url(' +
       backs[family(id)].src +
@@ -2656,7 +2653,7 @@ function home() {
   const dock = document.createElement("div"),
     later = wait(),
     spots = [
-      ["Álbum", owned().size + "/" + names.length, () => collection()],
+      ["Álbum", owned().size + "/" + catalog(state.bag), () => collection()],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
         : ["Sobre", "¡Gratis!", con.calle(() => openPack()), "ready"],
@@ -2670,7 +2667,7 @@ function home() {
       : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
     b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
       <b>${name}</b><span>${note}</span>
-      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${names.length}"></progress>`}`;
+      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${catalog(state.bag)}"></progress>`}`;
     b.onclick = fn;
     dock.append(b);
   }
@@ -3141,7 +3138,7 @@ function collection(scroll = 0) {
     "Álbum",
     `
     <div class="album-tools">
-      <div class="totals">${owned().size}/${names.length} personajes · ${state.bag.length} tazos</div>
+      <div class="totals">${owned().size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
       <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
         .map(
           (label, i) =>
@@ -3150,7 +3147,7 @@ function collection(scroll = 0) {
         .join("")}</div>
       <div class="filters">
         ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial"], 1)}
-        ${select("group", "Familia", ["Familias", ...families], 1)}
+        ${select("group", "Familia", ["Familias", ...shownFamilies(state.bag)], 1)}
         ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
       </div>
       <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
