@@ -1,21 +1,34 @@
 // Canal 99's encounters (ADR 0005 §3.2, fase M7): each show of `shows` as
 // an Encounter, and episode(), the show on now as a match. Most rules of a
-// show still run in one piece (match.js, by the hooks of canal.js) and
-// write in m.canal; the ones already split are modifiers (mods/, M8a),
-// named here by id.
+// show still run in one piece (match.js, on canal.js) and write in
+// m.canal; the ones already split are modifiers (mods/, M8a–b), named here
+// by id.
 import { createMatch } from "../../match/encounter.js";
+import { stack } from "../../match/modifiers.js";
 import {
   shows,
   opponent,
-  hooks,
   plan,
   seedOf,
   fits,
+  install,
   PLAY,
   BOSS,
 } from "./canal.js";
 import { themes } from "./themes.js";
+import { canal99 } from "./match.js";
 import { modifiers, COMMERCIALS } from "./mods/index.js";
+
+// The modifiers of a show, besides the shields (every show, see
+// mods/shields.js): Rocco's bank shot on his show, Itzel, Nina and Vicky
+// on the Chicas', and on Tito's every rule his mangas may draw (plan) that
+// is a modifier already. Each checks the rule on the table (canal.js
+// rule), so on Tito's show it plays only on its manga.
+const own = {
+  rocco: ["bank"],
+  chicas: ["gravity", "magnet", "vicky"],
+  tito: ["bank", "gravity", "magnet"],
+};
 
 const encounter = (ep) => ({
   id: ep,
@@ -30,7 +43,7 @@ const encounter = (ep) => ({
   // Tito always lets you open; the rest is a volado.
   first: ep === "tito" ? "player" : "toss",
   // Every show, not only Mandíbula's: see mods/shields.js (until M8f).
-  modifiers: ["shields"],
+  modifiers: ["shields", ...(own[ep] ?? [])],
   // Its theme (themes.js): floor, cortinilla and cut. Tito's is only his
   // floor; his cortinilla is the live show.
   theme: Object.hasOwn(themes, ep) ? ep : null,
@@ -47,6 +60,17 @@ export const encounters = Object.fromEntries(
 // own. Same list at createMatch and when the match is reopened (play(m)).
 export const commercials = (ep) => COMMERCIALS.filter((ad) => fits(ad, ep));
 
+// Every mod of a show's match, in the engine's order (§3.4): the rules
+// (match.js), the encounter's modifiers and the commercials. The same as
+// play(m) in src/modes/index.js; canal.js counts with it (install).
+export const mods = (m) =>
+  stack(encounters[m.canal.ep], {
+    registry: modifiers,
+    rules: [canal99],
+    extraMods: commercials(m.canal.ep),
+  });
+install(mods);
+
 // The episode on now, as a match. A revancha has its own pile and its own
 // host draws (fase 73), and you open it; Tito reviews the Saturday (plan;
 // a revancha draws a new review, fase 71).
@@ -55,7 +79,7 @@ export function episode(t) {
   return createMatch(encounters[ep], {
     seed: seedOf(t),
     first: t.again === t.at ? 0 : null,
-    mods: [hooks],
+    mods: [canal99],
     registry: modifiers,
     extraMods: commercials(ep),
     tour: t.id,

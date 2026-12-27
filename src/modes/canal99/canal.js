@@ -21,7 +21,7 @@ export const MEMENTO = 56;
 export const SIDE = 6;
 export const RUN = 3;
 // How a show counts (src/match/format.js, M7): the budget of every show
-// but Tito's, and his mangas (BOSS, below), bound to the show's hooks.
+// but Tito's, and his mangas (BOSS, below), bound to the match's mods.
 export const PLAY = {
   kind: "budget",
   side: SIDE,
@@ -489,74 +489,24 @@ export function spots(m) {
   }));
 }
 
-// The show's side of the format (src/match/format.js): what only Canal 99
-// knows, as the hooks the budget and the mangas call, in the order
-// canal.js resolve() always ran them. The engine reaches them through the
-// rules of match.js; resolve() below, through the same formats.
-export const hooks = {
-  init: start,
-  // Fase 69: on Tito's show, Rocco's manga doubles a bank shot and Gallo's
-  // charge is spent.
-  shot(m, { n }) {
-    const c = m.canal;
-    if (!c.tito) return n;
-    n = worth(m, n);
-    c.bank = c.touched = false;
-    c.armed = 0;
-    return n;
-  },
-  // Refresco Relámpago (fase 64): your next turn is on the house, its first
-  // shot spends nothing, hit or miss. On a free shot it waits for the next
-  // turn of yours, where it can make a difference.
-  house(m, { who, emit }) {
-    const c = m.canal;
-    c.gift = !c.free && who === 0 && boost(m) === "refresco";
-    if (c.gift) {
-      c.ad = null;
-      emit?.("gift", { who });
-    }
-    return c.gift;
-  },
-  counted(m, { who, n, uncovered }) {
-    const c = m.canal;
-    // Mugre and Pelusa swap after each of their throws, repeats included.
-    if (c.mp != null && who === 1) c.mp = 1 - c.mp;
-    if (c.turns != null && m.turn !== who) {
-      c.turns++;
-      if (c.ep === "profesor") round(m, uncovered?.());
-    }
-    // Rocco: a bank shot doubles what it flipped.
-    if (c.bonus && c.bank) c.bonus[who] += n;
-    if (c.ep === "rocco") c.bank = c.touched = false;
-    if (c.ep === "gallo") c.armed = 0;
-  },
-  // Points: flips, plus Rocco's doubles.
-  points: (m, i) => score(m, i),
-  // What a side can still add beyond the table: every tazo on it, shields
-  // and Pegatodo's glued ones included; every Profesor copy still to come;
-  // doubled on Rocco's show (and his manga) as if every flip were a bank
-  // shot. Commercials never add tazos beyond the table: Dinamita flips more
-  // with one shot, but only what is on it; Rebobín and Relámpago give a
-  // shot back or leave a turn unspent, and they need a shot of yours to
-  // fire, which throws() already counts. Pegatodo only takes away.
-  reach(m) {
-    const c = m.canal;
-    return {
-      add: c.copies != null ? Math.max(0, shows.profesor.copies - c.copies) : 0,
-      mult: c.bonus || (c.tito && rule(m) === "rocco") ? 2 : 1,
-    };
-  },
-  // Vicky can take a shot back, flips and all, so while she rules nothing
-  // is settled early; a shot thrown under her can still be taken back after
-  // she hands over.
-  holdsOpen(m) {
-    const c = m.canal;
-    return girl(m) === 1 || (c.runner != null && canRewind(m, c.runner));
-  },
-};
-const play = makeFormat(PLAY, { mods: [hooks] }),
-  boss = makeFormat(BOSS, { mods: [hooks], pile: shows.tito.discs }),
-  counting = (m) => (m.canal.tito ? boss : play);
+// The counters of the format, which no rule changes (spent, left, turnOf,
+// pass, Tito's shot of the manga).
+const play = makeFormat(PLAY),
+  boss = makeFormat(BOSS, { pile: shows.tito.discs });
+// What the delegates below count with (M8b): the show's format bound to
+// every mod of the match, in the engine's order (§3.4: match.js, the
+// encounter's modifiers, the commercials), as play(m) in
+// src/modes/index.js. encounters.js installs it: it knows the registry,
+// and importing it from here would be a cycle.
+let modsOf = null;
+export const install = (f) => (modsOf = f);
+function counting(m) {
+  if (!modsOf) throw new Error("canal.js: sin mods (falta encounters.js)");
+  return makeFormat(m.canal.tito ? BOSS : PLAY, {
+    mods: modsOf(m),
+    pile: shows.tito.discs,
+  });
+}
 // Book-keeping once a shot has been resolved by take(): who threw and how
 // many flipped. Returns what the table needs next: "go" (same table),
 // "refill" (a fresh identical pile) or "end" (canal.winner is set).
@@ -570,7 +520,7 @@ const pass = (m) => play.pass(m);
 // not that the tazos on the table were not enough.
 export const throws = (m, i) => counting(m).throws(m, i);
 // The most side i can still add, counted generously so that a doubt never
-// closes a match (hooks.reach). Tito's piles refill, so each of his shots
+// closes a match (the mods' reach). Tito's piles refill, so each of his shots
 // may flip a whole pile.
 export const reach = (m, i) => counting(m).reach(m, i);
 // The side that has already won: the other one cannot even tie any more.
@@ -580,7 +530,7 @@ export const settled = (m) => counting(m).settled(m);
 // tazo still on the table asks for a copy (the game finds the room), and a
 // new original is marked, one with nothing on top when the game says which
 // (open): a target buried in the pile could be neither seen nor hit.
-function round(m, open) {
+export function round(m, open) {
   const c = m.canal;
   if (c.turns % 2) return;
   const marked = m.table.findIndex((d) => d.mark);
@@ -700,7 +650,7 @@ export const girls = [
   },
 ];
 export const WINDOW = 2;
-const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
+export const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
 // Fase 69: on Tito's manga with their rule, Itzel and Nina take a round each
 // (one shot a side), Itzel again on the third; Vicky stays home.
 const ROUNDS = [0, 2, 0];
@@ -725,52 +675,6 @@ export function nextGirl(m) {
   const w = Math.floor(c.turns / WINDOW);
   if (w >= Math.floor((2 * SIDE - 1) / WINDOW)) return null;
   return { girl: (w + 1) % 3, in: WINDOW - (c.turns % WINDOW) };
-}
-export const gravity = (m) => (girl(m) === 0 ? 0.75 : 1);
-// Nina's pull on a moving piece at (x, z): toward the centre, gentle.
-export const pull = (m, x, z) =>
-  girl(m) === 2 ? { x: -x * 0.012, y: 0, z: -z * 0.012 } : null;
-// Vicky: the table just before a side's shot, to bring back once per window.
-// Only a shot thrown under her: any other shot clears that side's copy.
-export function keep(m) {
-  const c = m.canal;
-  if (c.ep !== "chicas") return;
-  const { undo, ...rest } = c;
-  undo[m.turn] =
-    girl(m) === 1 ? JSON.parse(JSON.stringify({ ...m, canal: rest })) : null;
-}
-// The side's last shot was thrown under Vicky and it has not used her in
-// that window. The window is the shot's, not the clock's: the second side's
-// miss hands the turn to Nina, and it may still be taken back.
-export function canRewind(m, who) {
-  const c = m.canal,
-    turns = c.undo?.[who]?.canal.turns;
-  return (
-    c.ep === "chicas" &&
-    turns != null &&
-    girlAt(turns) === 1 &&
-    c.used[who] !== Math.floor(turns / WINDOW)
-  );
-}
-// Undo a side's last shot entirely: table, score, turn and shot count.
-export function rewind(m, who) {
-  const c = m.canal,
-    snap = c.undo[who],
-    win = Math.floor(snap.canal.turns / WINDOW),
-    used = [...c.used];
-  for (const k of Object.keys(m)) delete m[k];
-  Object.assign(m, snap);
-  used[who] = win;
-  m.canal.used = used;
-  m.canal.undo = [null, null];
-}
-
-// Rocco: the launcher touched a wall; it counts only before any tazo.
-export function bank(m) {
-  if (!m.canal.touched) m.canal.bank = true;
-}
-export function touch(m) {
-  if (rule(m) === "rocco") m.canal.touched = true;
 }
 
 // Ultra Gallo Z: give up the shot you are on to store power, two levels at

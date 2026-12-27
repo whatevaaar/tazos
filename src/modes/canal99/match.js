@@ -2,25 +2,63 @@
 // of canal.js not yet split into modifiers, as the engine's hooks, in one
 // object and in the order the copy in tools/campaign.js called them. It
 // runs before the modifiers (src/match/modifiers.js stack): its init
-// builds m.canal. M8a took the shields and Pegatodo out (mods/); M8b–e
-// take out the rest, one rule per modifier. Until M8f they all read and
-// write m.canal, as today. The format (src/match/format.js,
-// M7) counts the shots and closes the show; what it asks of the show
-// (Relámpago, Rocco's doubles, Profesor's rounds, Vicky) is tv.hooks.
+// builds m.canal. M8a took the shields and Pegatodo out (mods/), M8b
+// Rocco's bank shot, Itzel's gravity, Nina's magnet and Vicky; M8c–e take
+// out the rest, one rule per modifier. Until M8f they all read and write
+// m.canal, as today. The format (src/match/format.js, M7) counts the shots
+// and closes the show; what it asks of the show (shot, house, counted,
+// reach) is here too, in the order canal.js resolve() always ran it.
 // No physics here: the registry imports this file (M7).
 import * as tv from "./canal.js";
 
 export const canal99 = {
   id: "canal99",
-  ...tv.hooks,
-  // The pile's layout (Mugre's two towers), Rocco's walls, Itzel's gravity.
-  world: (m) => ({
-    spots: tv.spots(m),
-    walls: tv.walled(m),
-    gravity: tv.gravity(m),
-  }),
-  // Vicky keeps each side's table.
-  onTurn: (m) => tv.keep(m),
+  // The show's pile and m.canal (createMatch).
+  init: tv.start,
+  // Fase 69: on Tito's show, Gallo's charge is spent with the shot (Rocco's
+  // doubles are mods/bank.js, after this).
+  shot(m, { n }) {
+    if (m.canal.tito) m.canal.armed = 0;
+    return n;
+  },
+  // Refresco Relámpago (fase 64): your next turn is on the house, its first
+  // shot spends nothing, hit or miss. On a free shot it waits for the next
+  // turn of yours, where it can make a difference.
+  house(m, { who, emit }) {
+    const c = m.canal;
+    c.gift = !c.free && who === 0 && tv.boost(m) === "refresco";
+    if (c.gift) {
+      c.ad = null;
+      emit?.("gift", { who });
+    }
+    return c.gift;
+  },
+  counted(m, { who, uncovered }) {
+    const c = m.canal;
+    // Mugre and Pelusa swap after each of their throws, repeats included.
+    if (c.mp != null && who === 1) c.mp = 1 - c.mp;
+    // A change of turn: the Chicas' clock (mods/gravity, magnet, vicky)
+    // and Profesor's rounds.
+    if (c.turns != null && m.turn !== who) {
+      c.turns++;
+      if (c.ep === "profesor") tv.round(m, uncovered?.());
+    }
+    if (c.ep === "gallo") c.armed = 0;
+  },
+  // Every Profesor copy still to come (Rocco's doubles: mods/bank.js).
+  // Commercials never add tazos beyond the table: Dinamita flips more with
+  // one shot, but only what is on it; Rebobín and Relámpago give a shot
+  // back or leave a turn unspent, and they need a shot of yours to fire,
+  // which throws() already counts. Pegatodo only takes away.
+  reach(m) {
+    const c = m.canal;
+    return {
+      add:
+        c.copies != null ? Math.max(0, tv.shows.profesor.copies - c.copies) : 0,
+    };
+  },
+  // The pile's layout (Mugre's two towers).
+  world: (m) => ({ spots: tv.spots(m) }),
   // Rebobín tapes your table; Tito hears what you meant.
   onAim(m, intent, who) {
     tv.tape(m);
@@ -47,10 +85,10 @@ export const canal99 = {
   },
   // The host's own launcher (Tito's is metal); yours is the plain one.
   launcher: (m, who) => (who ? tv.host(m).launcher.k : 0),
-  // A hit lets Gallo's charge go (the strike is the shields', mods/).
+  // A hit lets Gallo's charge go (the strike is the shields', mods/; the
+  // touch, Rocco's).
   onContact(m, ev, emit) {
     if (ev.event === "strike") return;
-    tv.touch(m);
     const blast = tv.blast(m);
     if (blast) {
       m.canal.armed = 0;
@@ -58,14 +96,6 @@ export const canal99 = {
     }
     return blast;
   },
-  // Rocco: the launcher off a wall before any tazo.
-  onWall(m) {
-    if (m.canal.bank) return false;
-    tv.bank(m);
-    return !!m.canal.bank;
-  },
-  // Nina pulls moving pieces to the middle.
-  pull: (m, x, z) => tv.pull(m, x, z),
   // After take(), before the format counts the shot: Rebobín takes a miss
   // of yours back. "rebuild": the table was rewritten.
   onResolve(m, { who, n }, emit) {
@@ -91,8 +121,6 @@ export const canal99 = {
     }
     return null;
   },
-  // Vicky, when the side that just threw can take its shot back.
-  offers: (m, who) => (m.turn !== who && tv.canRewind(m, who) ? ["vicky"] : []),
   refill: (m) => tv.refill(m),
   // The host throws (or charges, on Gallo's show).
   cpu(m, pts, { count }, emit) {
@@ -113,16 +141,6 @@ export const canal99 = {
     charge: {
       block: (m) => tv.chargeBlock(m),
       apply: (m) => tv.charge(m),
-    },
-    // Vicky: the side `who` takes its last shot back, table and all.
-    vicky: {
-      block: (m, who) =>
-        m.turn !== who && tv.canRewind(m, who) ? null : "Vicky no está",
-      apply(m, who, emit) {
-        tv.rewind(m, who);
-        emit("rewind", { by: "vicky", who });
-        return "rebuild";
-      },
     },
   },
   // What the presentation can listen to, beyond the engine's events.

@@ -36,7 +36,8 @@
 - En revisión: `arq/m8a-modificadores`, base `main`: M8a del ADR 0005, el registro de modificadores (`src/match/modifiers.js`). Los escudos de Mandíbula y Pegatodo pasan a modificadores de Canal 99 (`src/modes/canal99/mods/`), y `createMatch` acepta `stake` y `extraMods`. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8a)» en §5.
 - En revisión: `arq/m9-presentacion`, base `main`: M9 del ADR 0005, presentación por temas. `cortinillas.js` pasa a `src/modes/canal99/themes.js` con la forma `Theme`, y `src/present/stage.js` aplica el tema (cortinilla, corte, piso, paleta) y conecta el motivo y su firma con los eventos del motor (solo `turn`, `round-end`, `early` y `end`). El Club podrá declarar sus temas y su CSS solo con datos. Sin cambio visible: las capturas de antes y después son idénticas. Ver «Presentación por temas (M9, ADR 0005)» en §5.
 - En revisión: `feat/c1-club-sin-pantalla`, base `main`: C1 del ADR 0005, El Club del Último Tazo sin pantalla. `src/modes/club/` (config, los cuatro examinadores con su regla, el intento con la apuesta total y el slot del guardado), `npm run club` con su gate de balance y `test/club.test.js` con los invariantes y el golden del Club. Nada lo abre desde el juego. Ver «El Club sin pantalla (C1)» en §5.
-- Actualizado: 2026-12-27 (C1: el Club sin pantalla, ADR 0005).
+- En revisión: `arq/m8b-modificadores`, base `main`: M8b del ADR 0005. El rebote de Rocco (`bank`), la gravedad de Itzel (`gravity`), el imán de Nina (`magnet`) y Vicky (`vicky`) pasan a modificadores de Canal 99, y los delegados de `canal.js` cuentan con la pila entera. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8b)» en §5.
+- Actualizado: 2026-12-27 (C1 y M8b: el Club sin pantalla y cuatro modificadores más de Canal 99, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -239,8 +240,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/match/format.js | Formatos de partida (M7): `street`, `budget` y `mangas`; cuentan los tiros, cierran la partida (`after`), `result` y la vista del HUD (`hud`). Puro |
 | src/match/encounter.js / src/match/opponent.js | `createMatch(encounter)` y la forma de un encuentro (M7); el `Opponent` único de la calle y Canal 99 y `speak`. Puros |
 | src/match/modifiers.js | Registro de modificadores (M8a): `HOOKS`, `problems`, `use`, `stack` y `emitted`. Puro |
-| src/modes/canal99/match.js | Las reglas de Canal 99 que todavía no son modificadores, como hooks del motor (un solo adaptador sobre `canal.js` hasta M8b–e); el registro lo expone como `modes.canal99.rules` |
-| src/modes/canal99/mods/ | Los modificadores de Canal 99 por id (M8a: `shields` y `pegatodo`); el registro los expone como `modes.canal99.modifiers` |
+| src/modes/canal99/match.js | Las reglas de Canal 99 que todavía no son modificadores, como hooks del motor (un solo adaptador sobre `canal.js` hasta M8c–e), con los hooks del formato que quedan (`shot`, `house`, `counted`, `reach`); el registro lo expone como `modes.canal99.rules` |
+| src/modes/canal99/mods/ | Los modificadores de Canal 99 por id (M8a: `shields` y `pegatodo`; M8b: `bank`, `gravity`, `magnet` y `vicky`); el registro los expone como `modes.canal99.modifiers` |
 | src/modes/canal99/encounters.js / src/modes/calle/encounters.js | Un encuentro por programa (con `episode(t)`) y uno por rival de la calle (M7) |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
 | src/hud.js / src/hud-css.js | El encabezado de la mesa (UX-2), uno solo para la calle y Canal 99: `street` y `onAir` arman la vista (turno, marcador, cuenta, poder) y `paint` la pinta sin saber el modo; la pausa pendiente al caer el tazo (`pause`/`take`); el globo del poder en pantallas bajas (`globo`, UX-4), y su CSS (`main.mesa`) |
@@ -451,6 +452,18 @@ El contrato completo está en la enmienda M8a del [ADR 0005](docs/adr/0005-modos
 - **`createMatch(encounter, { stake, registry, extraMods, … })`:** `stake = { player, rival }` arma la mesa intercalada con `owner` en cada pieza cuando la pila es `from: "stake"`. Ni la apuesta ni los `extraMods` se guardan en `m`.
 - **Canal 99:** `shields` va en los ocho programas hasta M8f, porque escribe `canal.hit` y `canal.broke` en todos y el hash del golden los cuenta. Pegatodo es un `extraMod`: la programación inyecta cada comercial que cabe en el programa (`commercials(ep)`), y cada uno espera a que `m.canal.ad` sea el suyo. Los dos escriben en `m.canal`, en los mismos campos de siempre.
 - **Receta para M8b–e:** se crea `src/modes/canal99/mods/<id>.js` con los hooks que salen de `match.js` (y de `tv.hooks`, si son del formato). Se registra en `mods/index.js` y se nombra en los encuentros que lo usan (o en `COMMERCIALS`, si es un comercial). Luego se borra de `match.js`. Si el campo se escribe en programas que no usan la regla, el modificador va en todos hasta M8f, como `shields`. El golden con el hash tiene que dar idéntico. Antes de abrir el PR, conviene comprobar que falla si se quita el modificador. `setup`, `lines` y `hud` están permitidos, pero todavía nadie los llama: hay que conectarlos en el PR que los use.
+
+### Modificadores (M8b, ADR 0005)
+
+M8b sigue la receta de M8a con cuatro reglas más. Golden idéntico con el hash (y falla si se quita cualquiera de los cuatro de su programa), `npm run campaign` y `balance:quick` iguales a `main`.
+
+- **`bank`** (`mods/bank.js`, Rocco): `world` (las paredes), `onContact` en `hit` (`touched`), `onWall`, `shot` (el doble en su manga de Tito), `counted` (`bonus`), `points` y `reach` (`mult: 2`). Va en Rocco y en Tito. `tv.hooks.shot` se partió: `match.js` gasta la carga de Gallo (`armed = 0`) y después `bank` dobla y reinicia `bank` y `touched`. El orden de las llaves de `m.canal` no cambia porque `armed` ya existe desde el tiro (`arm`).
+- **`gravity`** (Itzel, `world.gravity`) y **`magnet`** (Nina, `pull`): no escriben nada. Van en las Chicas y en Tito (su manga).
+- **`vicky`**: `onTurn` (`keep`), `offers`, `holdsOpen` y la acción `vicky`. Solo va en las Chicas. `keep`, `canRewind` y `rewind` salieron de `canal.js` a `mods/vicky.js`, y `gravity` y `pull`, a sus mods.
+- **Reloj de las Chicas:** `canal.turns` lo sigue contando `counted` en `match.js`, junto con la ronda del Profesor, y `start` sigue creando `turns`, `used`, `undo` y `bonus`. Se mueven con M8c (Profesor) o con M8f.
+- **`tv.hooks` ya no existe.** Lo que quedaba del formato (`init`, `shot`, `house`, `counted` y `reach` del Profesor) vive en `match.js`, y `episode()` pasa `mods: [canal99]`.
+- **Delegados de `canal.js`** (`resolve`, `throws`, `reach`, `settled` y `tally`): cuentan con la pila entera de la partida (reglas, `encounter.modifiers` y comerciales), la misma de `play(m)`. `encounters.js` la instala con `install(mods)`, porque importarla desde `canal.js` sería un ciclo. Si nadie importó `encounters.js`, lanzan. `spent`, `left`, `turnOf` y `titoTurn` no usan hooks.
+- **Sin `setup`, `lines` ni `hud`:** las líneas de cada chica y la etiqueta del HUD siguen en `canal.js` (`girls`, `say`, `hud.js`).
 
 ### Presentación por temas (M9, ADR 0005)
 
