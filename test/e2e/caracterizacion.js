@@ -5,8 +5,8 @@
 // de turno), nunca un tiempo fijo.
 //
 // 1. Arranque con cada fixture de fixtures/saves/ (el lado del navegador de
-//    saves.test.js): cuáles arrancan, cuáles quedan en memoria sin tocar el
-//    guardado y cuál no arranca (sin bag: F4 lo arregla).
+//    saves.test.js): desde F4 todos arrancan, con el original respaldado; la
+//    colección de los históricos carga y el del futuro no se pisa.
 // 2. Recargar a mitad de tiro: el tiro pendiente se guarda antes de soltarlo
 //    y, al recargar en pleno vuelo, replay() lo resuelve igual que sin
 //    recargar (mismas posiciones, capturas y turno, bit a bit).
@@ -19,6 +19,7 @@ import fs from "node:fs";
 import { episode } from "../../canal.js";
 import { fresh } from "../../collection.js";
 import { draw } from "../../rng.js";
+import { BACKUP, WARN } from "../../save.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href;
 const fixtures = new URL("../fixtures/saves/", import.meta.url);
@@ -66,72 +67,66 @@ const done = (name) => console.log(`✔ ${name} (${Date.now() - t0} ms)`);
 
 try {
   // ── 1. Arranque con cada fixture ────────────────────────────────────────
-  // ok: arranca sin errores. memoria: arranca con una cuenta nueva y no
-  // vuelve a escribir el guardado (store = null). roto: no arranca.
+  // Todos arrancan sin errores (F4). migrada: la colección del guardado
+  // carga, sube a v3 y se escribe al arrancar, con el original respaldado.
+  // reparada / corrupto: arranca con aviso y el original respaldado.
+  // futura: arranca con aviso, en memoria, sin escribir nunca el guardado.
   const EXPECT = {
-    "actual-fase73.json": "ok",
-    "campos-de-mas.json": "ok",
-    "v1-fase6.json": "ok",
-    "v2-antes-album.json": "ok",
-    "v2-fase12-tres-rivales.json": "ok",
-    "v2-tito-sin-plan.json": "ok",
-    "v2-fase7-un-rival.json": "memoria",
-    "campos-de-menos.json": "memoria",
-    "version-3.json": "memoria",
-    "corrupto.txt": "memoria",
-    "sin-bag.json": "roto",
+    "actual-fase73.json": "migrada",
+    "campos-de-mas.json": "migrada",
+    "campos-de-menos.json": "migrada",
+    "v1-fase6.json": "migrada",
+    "v2-antes-album.json": "migrada",
+    "v2-fase12-tres-rivales.json": "migrada",
+    "v2-fase7-un-rival.json": "migrada",
+    "v2-tito-sin-plan.json": "migrada",
+    "sin-bag.json": "reparada",
+    "corrupto.txt": "corrupto",
+    "version-futura.json": "futura",
+  };
+  const WARNING = {
+    reparada: WARN.reparado,
+    corrupto: WARN.corrupto,
+    futura: WARN.futura,
   };
   assert.deepEqual(Object.keys(EXPECT).sort(), fs.readdirSync(fixtures).sort());
+  const saved = (page) =>
+    page.evaluate((prefix) => {
+      const keys = Object.keys(localStorage).filter((k) =>
+        k.startsWith(prefix),
+      );
+      return keys.map((k) => localStorage.getItem(k));
+    }, BACKUP);
   for (const [name, expect] of Object.entries(EXPECT)) {
     const save = raw(name),
       { context, page, errors } = await open(save);
     await page.goto(url);
-    if (expect === "roto") {
-      // Comportamiento actual (F4 lo arregla): game.js revienta en el nivel
-      // superior (state.bag.map), el módulo no termina y la pantalla de
-      // carga se queda; no hay pantalla de recuperación.
-      await page.waitForFunction(() => document.readyState === "complete");
-      await page.waitForFunction(
-        () => document.querySelector("#boot span")?.textContent,
-      );
-      assert.equal(errors.length, 1, name);
-      assert.match(errors[0], /reading 'map'/, name);
-      assert.ok(await page.locator("#boot").isVisible(), "sigue cargando");
-      assert.ok(
-        !(await page.locator("#boot").evaluate((b) => b.matches(".out"))),
-      );
-      assert.equal(await stored(page), save, "el guardado queda intacto");
-    } else {
-      await page.waitForSelector("#boot", { state: "detached" });
-      assert.deepEqual(errors, [], name);
-      if (expect === "memoria") {
-        // Comportamiento actual (F4 lo arregla): se juega con una cuenta
-        // nueva que no se guarda, y el guardado viejo no se respalda.
-        await page.getByText("Jugar", { exact: true }).waitFor();
-        assert.equal(
-          await page.evaluate(() => window.__writes.length),
-          0,
-          name,
-        );
-        assert.equal(await stored(page), save, name);
-        assert.deepEqual(
-          await page.evaluate(() => Object.keys(localStorage)),
-          ["tazos.v1"],
-          "sin copia de respaldo",
-        );
-      } else if (name === "v2-tito-sin-plan.json") {
-        // Fase 69: Tito recibe su plan y se guarda con la siguiente
-        // escritura (turnReady al montar la mesa).
-        await page.waitForFunction(() =>
-          window.__writes.some(
-            (w) => JSON.parse(w).active?.canal?.tito?.plan?.length === 3,
-          ),
-        );
-      } else if (name === "v1-fase6.json") {
+    await page.waitForSelector("#boot", { state: "detached" });
+    assert.deepEqual(errors, [], name);
+    assert.deepEqual(
+      await saved(page),
+      [save],
+      name + ": respaldo del original",
+    );
+    if (expect === "futura") {
+      await page.getByText(WARNING.futura).waitFor();
+      assert.equal(await page.evaluate(() => window.__writes.length), 0);
+      assert.equal(await stored(page), save, "nunca se pisa");
+    } else if (expect === "migrada") {
+      const before = JSON.parse(save),
+        after = JSON.parse(await stored(page));
+      assert.equal(after.version, 3, name);
+      assert.deepEqual(after.bag, before.bag, name + ": la colección sigue");
+      if (before.canal)
+        assert.deepEqual(after.canal.found, before.canal.found, name);
+      if (name === "v2-tito-sin-plan.json")
+        assert.equal(after.active.canal.tito.plan.length, 3);
+      if (name === "v1-fase6.json")
         // La partida v1 a medias se retoma sobre la mesa.
         await page.waitForSelector("footer[hidden]", { state: "attached" });
-        assert.equal(JSON.parse(await stored(page)).version, 2);
-      }
+    } else {
+      await page.getByText(WARNING[expect]).waitFor();
+      assert.equal(JSON.parse(await stored(page)).version, 3, name);
     }
     await context.close();
   }

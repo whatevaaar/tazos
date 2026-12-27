@@ -102,8 +102,9 @@ export const materials = ["Plástico", "Jumbo", "Metálico"];
 export const DAY = 86400000;
 const rivalBag = (rand) =>
   Array.from({ length: 8 }, (_, i) => ({ ...roll(rand), rid: i + 1 }));
+// A new account, already in the shape save.js writes (VERSION there).
 export const fresh = (rand = Math.random) => ({
-  version: 2,
+  version: 3,
   timer: 1,
   next: 9,
   launcher: 1,
@@ -274,38 +275,6 @@ export function provenance(d, rivals) {
   const name = rivals[g.who]?.name ?? "un rival";
   return (g.back ? "Se lo recuperaste a " : "Se lo ganaste a ") + name + when;
 }
-export function migrate(data, rand = Math.random) {
-  if (data.version === 1) {
-    data.version = 2;
-    data.rivals = crew(rand);
-    if (data.active)
-      data.active.table = data.active.table.map((d) =>
-        d.uid ? d : { ...d, play: true },
-      );
-  }
-  if (data.version !== 2) throw Error("Versión desconocida");
-  // The 24 h wait came back after a playtest without it (PR #44): saves from
-  // then arrive with their pack waiting, so nobody loses one on updating.
-  if (!data.timer) {
-    data.timer = 1;
-    data.last = null;
-  }
-  // Rivals added later arrive with their own bag; nobody else's changes.
-  for (const [who, bag] of Object.entries(crew(rand))) data.rivals[who] ??= bag;
-  return data;
-}
-export function repository(storage) {
-  return {
-    read() {
-      const data = JSON.parse(storage.getItem("tazos.v1")) ?? null;
-      return data ? migrate(data) : fresh();
-    },
-    write(data) {
-      storage.setItem("tazos.v1", JSON.stringify(data));
-    },
-  };
-}
-
 // One slot per character. Filtering the copies first lets an owned character
 // still have an empty slot for a finish the player hasn't collected.
 export const albumFinish = (d) =>

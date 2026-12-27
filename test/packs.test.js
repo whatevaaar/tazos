@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import {
   DAY,
   fresh,
-  migrate,
   pack,
   packClock,
   packWait,
-  repository,
   waitLabel,
 } from "../collection.js";
+import { loadSave, migrate } from "../save.js";
 import { bonusPack, progress } from "../mastery.js";
 
 const T = Date.UTC(2026, 11, 26, 12);
@@ -84,17 +83,28 @@ test("sobre gratis: ?prueba se salta la espera", () => {
   assert.equal(packWait(s, T + 2), DAY);
 });
 
-test("sobre gratis: al actualizar, los guardados del playtest tienen su sobre", () => {
-  // A save from the playtest (no timer): a pack opened an hour ago.
-  const old = fresh(() => 0.4);
+// Decisión F4 (conservadora, la revisa el PO): antes, un guardado sin
+// `timer` llegaba con el sobre listo aunque hubiera abierto uno hacía una
+// hora. Ahora se respeta `last`: solo quien nunca abrió un sobre lo tiene.
+test("sobre gratis: al actualizar, un guardado sin timer respeta su último sobre", () => {
+  // A v2 save from the playtest (no timer): a pack opened an hour ago.
+  const old = { ...fresh(() => 0.4), version: 2 };
   delete old.timer;
   old.last = T - H;
   const s = migrate(JSON.parse(JSON.stringify(old)), () => 0.4);
   assert.equal(s.timer, 1);
-  assert.equal(packWait(s, T), 0);
-  assert.equal(pack(s, T).length, 3);
+  assert.equal(s.last, T - H);
+  assert.equal(packWait(s, T), DAY - H);
+  assert.equal(pack(s, T).length, 0);
+  // Never opened one: it is waiting.
+  const never = { ...fresh(() => 0.4), version: 2 };
+  delete never.timer;
+  const n = migrate(never, () => 0.4);
+  assert.equal(n.last, undefined);
+  assert.equal(packWait(n, T), 0);
+  assert.equal(pack(n, T).length, 3);
   // Migrated once: the next load keeps the wait.
-  const again = migrate(JSON.parse(JSON.stringify(s)), () => 0.4);
+  const again = migrate(JSON.parse(JSON.stringify(n)), () => 0.4);
   assert.equal(again.last, T);
   assert.equal(packWait(again, T + H), DAY - H);
 });
@@ -105,11 +115,10 @@ test("sobre gratis: la espera sobrevive a recargar", () => {
       getItem: (k) => data.get(k) ?? null,
       setItem: (k, v) => data.set(k, v),
     },
-    store = repository(storage),
-    s = store.read();
+    { store, state: s } = loadSave(storage);
   pack(s, T);
   store.write(s);
-  const loaded = store.read();
+  const loaded = loadSave(storage).state;
   assert.equal(pack(loaded, T + H).length, 0);
   assert.equal(packWait(loaded, T + H), DAY - H);
 });

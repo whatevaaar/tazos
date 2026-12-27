@@ -64,7 +64,6 @@ import { round, take, cpu, toss, scatter, regroup, stranded } from "./rules.js";
 import { rivals, line, restack } from "./rivals.js";
 import * as tv from "./canal.js";
 import {
-  repository,
   pack,
   packClock,
   packWait,
@@ -77,7 +76,6 @@ import {
   finish4,
   label,
   finish,
-  fresh,
   offer,
   stock,
   risk,
@@ -86,6 +84,7 @@ import {
   PACKED,
   exclusive,
 } from "./collection.js";
+import { loadSave } from "./save.js";
 // Static keys only: +100 foil, +1000 per mark, +10000 for take B.
 // 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
 // shield already broken (fase 65).
@@ -2314,22 +2313,9 @@ function screen(title, body, actions) {
     actionsRoot.append(b);
   }
 }
-let state,
-  store,
-  warning = "";
-try {
-  store = repository(localStorage);
-  state = store.read();
-} catch {
-  state = fresh();
-  store = null;
-  warning = "Sin guardado local";
-}
-// Existing saves start with their current copies already seen.
-state.albumSeen ??= state.bag.map((d) => d.uid);
-// Fase 69: a Tito match saved before the review of the Saturday gets its
-// three rules (saved with the next write).
-tv.upgrade(state);
+// save.js reads, migrates, repairs and backs up the save, and never throws:
+// store is null when this session must not write (HANDOFF, refactor F4).
+let { state, store, warning } = loadSave(() => localStorage);
 const album = { view: 0, group: -1, kind: -1, order: 0 };
 haptics.configure(state.haptics);
 function save() {

@@ -1,10 +1,10 @@
-// Refactor F1 · caracterización de la carga de guardados.
+// Carga de guardados: F1 los caracterizó, F4 (save.js) los arregla.
 //
-// Fija lo que pasa HOY al abrir el juego con cada forma de guardado que
-// existió (fixtures/saves/), incluido lo que está mal. F4 (save.js) va a
-// cambiar varios de estos resultados a propósito: los tests que dicen
-// «comportamiento actual (F4 lo arregla)» son los que se espera reescribir,
-// no los que hay que mantener verdes a toda costa.
+// Cada forma de guardado que existió (fixtures/saves/) pasa por loadSave(),
+// el mismo arranque que usa game.js. F1 fijaba aquí el comportamiento malo
+// de entonces (sin bag no arrancaba; un v2 de la fase 7 o sin rivals se
+// jugaba con una cuenta nueva sin guardar; corrupto y del futuro sin
+// respaldo; sin timer el sobre quedaba listo). Ahora fija el correcto.
 //
 // De dónde sale cada fixture (git log de collection.js y canal.js):
 // - v1-fase6: version 1, antes de 271248a (fase 7). Sin rivales; la mesa de
@@ -14,104 +14,98 @@
 //   `timer` (PR #44 quitó la espera) y sin `albumSeen`.
 // - v2-antes-album: con Chuy y la espera, antes de aa56368 (sin albumSeen).
 // - v2-tito-sin-plan: antes de la fase 69 (3c57052): Tito en curso sin plan.
-// - actual-fase73: la forma de hoy, con Canal 99 a medias.
+// - actual-fase73: la forma de antes de F4, con Canal 99 a medias.
 // - corrupto.txt (JSON cortado), sin-bag, campos-de-mas, campos-de-menos
-//   (sin rivals, next ni launcher) y version-3 (una versión del futuro).
-//
-// game.js arranca en el nivel superior del módulo (no se puede importar en
-// Node), así que `boot` es un espejo de esas líneas; el primer test verifica
-// que el espejo sigue siendo idéntico al código del juego. El arranque real
-// en el navegador con estos mismos fixtures está en e2e/caracterizacion.js.
+//   (sin rivals, next ni launcher) y version-futura (version 99).
+// El arranque real en el navegador con estos fixtures está en
+// e2e/caracterizacion.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { repository, fresh, migrate } from "../collection.js";
+import { fresh, pack, packWait, DAY } from "../collection.js";
 import * as tv from "../canal.js";
+import {
+  loadSave,
+  migrate,
+  backup,
+  backups,
+  KEY,
+  BACKUP,
+  KEEP,
+  VERSION,
+  WARN,
+} from "../save.js";
 import { seeded } from "../rng.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
 const json = (name) => JSON.parse(raw(name));
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const NOW = Date.UTC(2026, 11, 27, 12);
+const HISTORIC = [
+  "v1-fase6.json",
+  "v2-fase7-un-rival.json",
+  "v2-fase12-tres-rivales.json",
+  "v2-antes-album.json",
+  "v2-tito-sin-plan.json",
+  "actual-fase73.json",
+  "campos-de-mas.json",
+  "campos-de-menos.json",
+];
 
-// mulberry32 (rng.js): migrate() y fresh() sortean las bolsas de los rivales con
-// Math.random; con la semilla fija el resultado es reproducible.
-function withRandom(fn, seed = 99) {
-  const real = Math.random;
-  Math.random = seeded(seed);
-  try {
-    return fn();
-  } finally {
-    Math.random = real;
-  }
-}
-// localStorage en memoria; `writes` cuenta las escrituras.
-function storage(value) {
-  const m = new Map(value == null ? [] : [["tazos.v1", value]]);
+// localStorage en memoria, con la API que usa save.js; `writes` cuenta las
+// escrituras de KEY y `fail(k)` decide qué claves no se pueden escribir.
+function storage(value, fail = () => false) {
+  const m = new Map(value == null ? [] : [[KEY, value]]);
   return {
     writes: 0,
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
     getItem: (k) => m.get(k) ?? null,
     setItem(k, v) {
-      this.writes++;
+      if (fail(k)) throw Error("QuotaExceededError");
+      if (k === KEY) this.writes++;
       m.set(k, String(v));
     },
+    removeItem: (k) => m.delete(k),
     keys: () => [...m.keys()],
   };
 }
-
-// Espejo de game.js (arranque, líneas 2313-2328 en F0) y de save().
-const BOOT = `try {
-  store = repository(localStorage);
-  state = store.read();
-} catch {
-  state = fresh();
-  store = null;
-  warning = "Sin guardado local";
-}
-// Existing saves start with their current copies already seen.
-state.albumSeen ??= state.bag.map((d) => d.uid);
-// Fase 69: a Tito match saved before the review of the Saturday gets its
-// three rules (saved with the next write).
-tv.upgrade(state);`;
-const SAVE = `function save() {
-  const kept = new Set(state.bag.map((d) => d.uid));
-  state.albumSeen = state.albumSeen.filter((uid) => kept.has(uid));
-  try {
-    store?.write(state);`;
-function boot(localStorage) {
-  let state,
-    store,
-    warning = "";
-  try {
-    store = repository(localStorage);
-    state = store.read();
-  } catch {
-    state = fresh();
-    store = null;
-    warning = "Sin guardado local";
-  }
-  state.albumSeen ??= state.bag.map((d) => d.uid);
-  tv.upgrade(state);
+// Arranque como en game.js (loadSave) y su save(), con azar fijo.
+function boot(s, now = NOW) {
+  const logged = [],
+    log = { warn: (...a) => logged.push(a), error: (...a) => logged.push(a) },
+    out = loadSave(s, { rand: seeded(99), now, log });
   const save = () => {
-    const kept = new Set(state.bag.map((d) => d.uid));
-    state.albumSeen = state.albumSeen.filter((uid) => kept.has(uid));
-    store?.write(state);
+    const kept = new Set(out.state.bag.map((d) => d.uid));
+    out.state.albumSeen = out.state.albumSeen.filter((uid) => kept.has(uid));
+    out.store?.write(out.state);
   };
-  return { state, store, warning, save };
+  return { ...out, save, logged };
 }
 const load = (name, value = raw(name)) => {
   const s = storage(value);
-  return { s, ...withRandom(() => boot(s)) };
+  return { s, ...boot(s) };
 };
+const backupOf = (s) => backups(s).map((k) => s.getItem(k));
 
-test("F1 · el espejo del arranque es idéntico a game.js", () => {
-  const src = fs
-    .readFileSync(new URL("../game.js", import.meta.url), "utf8")
-    .replaceAll("\r\n", "\n");
-  assert.ok(
-    src.includes(BOOT),
-    "cambió el arranque de game.js: actualiza boot()",
+test("F4 · game.js arranca con loadSave y ya no migra por su cuenta", () => {
+  const src = fs.readFileSync(new URL("../game.js", import.meta.url), "utf8");
+  assert.match(src, /= loadSave\(\(\) => localStorage\);/);
+  for (const gone of ["repository(", "tv.upgrade(", "albumSeen ??="])
+    assert.ok(!src.includes(gone), gone);
+  const canal = fs.readFileSync(
+    new URL("../canal.js", import.meta.url),
+    "utf8",
   );
-  assert.ok(src.includes(SAVE), "cambió save() de game.js: actualiza boot()");
+  assert.ok(!/export function upgrade/.test(canal));
+  const col = fs.readFileSync(
+    new URL("../collection.js", import.meta.url),
+    "utf8",
+  );
+  assert.ok(!/export function (migrate|repository)/.test(col));
 });
 
 test("F1 · los fixtures están todos cubiertos", () => {
@@ -126,15 +120,17 @@ test("F1 · los fixtures están todos cubiertos", () => {
     "v2-fase12-tres-rivales.json",
     "v2-fase7-un-rival.json",
     "v2-tito-sin-plan.json",
-    "version-3.json",
+    "version-futura.json",
   ]);
 });
 
-test("F1 · sin guardado: cuenta nueva y se guarda en el primer save()", () => {
-  const { s, state, store, warning, save } = load(null, null);
+test("sin guardado: cuenta nueva en v3, se guarda en el primer save()", () => {
+  const { s, state, store, warning, status, save } = load(null, null);
+  assert.equal(status, "nueva");
   assert.equal(warning, "");
   assert.ok(store);
-  assert.equal(state.version, 2);
+  assert.equal(state.version, VERSION);
+  assert.equal(fresh().version, VERSION);
   assert.deepEqual(
     state.bag.map((d) => d.id),
     [0, 1, 2, 4, 9, 1, 2, 4],
@@ -144,63 +140,81 @@ test("F1 · sin guardado: cuenta nueva y se guarda en el primer save()", () => {
   assert.equal(s.writes, 0, "leer no escribe");
   save();
   assert.equal(s.writes, 1);
+  assert.deepEqual(s.keys(), [KEY], "sin respaldo: no había nada");
 });
 
-test("F1 · v1 (fase 6): sube a v2, rivales nuevos, la mesa de Lola queda de a mentís", () => {
+test("v1 (fase 6): sube a v3, rivales nuevos, la mesa de Lola queda de a mentís", () => {
   const before = json("v1-fase6.json");
-  const { state, store, warning } = load("v1-fase6.json");
+  const { s, state, store, warning, status } = load("v1-fase6.json");
+  assert.equal(status, "migrada");
   assert.equal(warning, "");
   assert.ok(store);
-  assert.equal(state.version, 2);
+  assert.equal(state.version, 3);
   assert.deepEqual(state.bag, before.bag, "la colección no cambia");
   assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
-  // Sin `timer`: el sobre gratis queda listo (last = null).
+  // Decisión F4: sin `timer` se respeta el último sobre.
   assert.equal(state.timer, 1);
-  assert.equal(state.last, null);
+  assert.equal(state.last, before.last);
   // Los tazos de Lola (sin uid) se juegan de a mentís; los tuyos no.
   assert.deepEqual(
     state.active.table.map((d) => !!d.play),
     [false, true, false, true, false, true],
   );
-  assert.deepEqual(
-    state.active.table.filter((d) => d.uid).map((d) => d.uid),
-    [6, 7, 8],
-  );
   assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 7, 8]);
+  // Respaldo del original y la forma nueva ya escrita.
+  assert.deepEqual(backupOf(s), [raw("v1-fase6.json")]);
+  assert.deepEqual(JSON.parse(s.getItem(KEY)), state);
 });
 
-test("F1 · v2 fase 7 (`rival` sin `rivals`): comportamiento actual (F4 lo arregla) — la colección se ignora y nada se guarda", () => {
-  const { s, state, store, warning, save } = load("v2-fase7-un-rival.json");
-  // migrate() lee data.rivals[who] con rivals undefined: TypeError, cae en
-  // el catch del arranque y se juega con una cuenta nueva en memoria.
-  assert.equal(warning, "Sin guardado local");
-  assert.equal(store, null);
-  assert.equal(state.bag.length, 8, "cuenta nueva, no la del jugador");
-  assert.ok(!state.bag.some((d) => d.id === 5), "su tazo 5 no aparece");
-  save();
-  assert.equal(s.writes, 0, "store = null: no se guarda nada de la sesión");
-  assert.equal(s.getItem("tazos.v1"), raw("v2-fase7-un-rival.json"));
-  assert.throws(
-    () => migrate(json("v2-fase7-un-rival.json"), seeded(1)),
-    TypeError,
-  );
+test("v2 fase 7 (`rival` sin `rivals`): su colección carga y se guarda", () => {
+  const before = json("v2-fase7-un-rival.json");
+  const { s, state, store, warning, status } = load("v2-fase7-un-rival.json");
+  assert.equal(status, "migrada");
+  assert.equal(warning, "");
+  assert.ok(store);
+  assert.deepEqual(state.bag, before.bag, "su colección, con su tazo 5");
+  assert.ok(state.bag.some((d) => d.id === 5));
+  assert.deepEqual(state.rivals.lola, before.rival, "el único rival es Lola");
+  assert.equal(state.rival, undefined);
+  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.equal(state.next, before.next);
+  assert.equal(state.last, before.last);
+  // Persistido: la siguiente carga ya es un v3 sin cambios.
+  assert.deepEqual(backupOf(s), [raw("v2-fase7-un-rival.json")]);
+  const again = boot(s);
+  assert.equal(again.status, "ok");
+  assert.deepEqual(again.state, state);
+  assert.equal(backups(s).length, 1);
 });
 
-test("F1 · v2 fase 12 (tres rivales, sin timer ni albumSeen): llega Chuy, los demás no cambian", () => {
+test("v2 fase 12 (tres rivales, sin timer ni albumSeen): llega Chuy, los demás no cambian", () => {
   const before = json("v2-fase12-tres-rivales.json");
-  const { state, store, warning } = load("v2-fase12-tres-rivales.json");
+  const { state, store, warning, status } = load("v2-fase12-tres-rivales.json");
+  assert.equal(status, "migrada");
   assert.equal(warning, "");
   assert.ok(store);
   for (const who of ["lola", "tono", "memo"])
     assert.deepEqual(state.rivals[who], before.rivals[who]);
   assert.equal(state.rivals.chuy.bag.length, 8);
   assert.equal(state.timer, 1);
-  assert.equal(state.last, null, "sin timer: el sobre queda esperando");
+  assert.equal(state.last, before.last, "abrió un sobre: se respeta");
   assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 8, 9]);
   assert.equal(state.foe, "tono", "los campos que no migra pasan tal cual");
+  assert.equal(state.launcher, 8);
 });
 
-test("F1 · v2 antes del álbum: todo lo que tiene cuenta como visto", () => {
+test("decisión del timer: sin `last` (nunca abrió un sobre) lo tiene listo; con `last`, espera lo que falta", () => {
+  const base = json("v2-fase12-tres-rivales.json");
+  delete base.last;
+  const never = migrate(clone(base), seeded(1));
+  assert.equal(packWait(never, NOW), 0);
+  assert.equal(pack(never, NOW).length, 3);
+  const recent = migrate({ ...clone(base), last: NOW - 3600000 }, seeded(1));
+  assert.equal(packWait(recent, NOW), DAY - 3600000);
+  assert.equal(pack(recent, NOW).length, 0);
+});
+
+test("v2 antes del álbum: todo lo que tiene cuenta como visto", () => {
   const before = json("v2-antes-album.json");
   const { state, warning } = load("v2-antes-album.json");
   assert.equal(warning, "");
@@ -212,91 +226,268 @@ test("F1 · v2 antes del álbum: todo lo que tiene cuenta como visto", () => {
   assert.deepEqual(state.rivals, before.rivals);
 });
 
-test("F1 · v2 Tito sin plan (antes de la fase 69): upgrade le da plan y la partida sigue", () => {
+test("v2 Tito sin plan (antes de la fase 69): recibe plan y la partida sigue", () => {
   const before = json("v2-tito-sin-plan.json");
   assert.equal(before.active.canal.tito.plan, undefined);
-  const { state, warning } = load("v2-tito-sin-plan.json");
+  const { s, state, warning } = load("v2-tito-sin-plan.json");
   assert.equal(warning, "");
   const tito = state.active.canal.tito;
   assert.equal(tito.plan.length, 3);
   assert.deepEqual(tito.plan, tv.plan(before.canal.tour));
   assert.deepEqual(state.active.table, before.active.table, "la mesa sigue");
+  assert.equal(JSON.parse(s.getItem(KEY)).active.canal.tito.plan.length, 3);
 });
 
-test("F1 · actual (fase 73): carga sin cambios", () => {
+test("actual (fase 73): solo sube la versión; ida y vuelta sin cambios", () => {
   const before = json("actual-fase73.json");
-  const { state, warning, s, save } = load("actual-fase73.json");
+  const { state, warning, status, s, save } = load("actual-fase73.json");
+  assert.equal(status, "migrada");
   assert.equal(warning, "");
-  assert.deepEqual(state, before);
+  assert.deepEqual(state, { ...before, version: 3 });
   save();
-  assert.deepEqual(JSON.parse(s.getItem("tazos.v1")), before, "ida y vuelta");
+  assert.deepEqual(JSON.parse(s.getItem(KEY)), state, "save → load");
+  const again = boot(s);
+  assert.equal(again.status, "ok");
+  assert.deepEqual(again.state, state);
 });
 
-test("F1 · campos de más: se conservan tal cual", () => {
+test("campos de más: se conservan tal cual", () => {
   const before = json("campos-de-mas.json");
   const { state, warning, s, save } = load("campos-de-mas.json");
   assert.equal(warning, "");
-  assert.deepEqual(state.futuro, before.futuro);
+  assert.deepEqual(state, { ...before, version: 3 });
   assert.equal(state.bag[0].firma, "Emi");
   assert.deepEqual(state.canal.extra, [1, 2, 3]);
   save();
-  assert.deepEqual(JSON.parse(s.getItem("tazos.v1")), before);
+  assert.deepEqual(JSON.parse(s.getItem(KEY)), { ...before, version: 3 });
 });
 
-test("F1 · campos de menos (sin rivals, next ni launcher): comportamiento actual (F4 lo arregla) — se ignora el guardado", () => {
-  const { s, state, store, warning, save } = load("campos-de-menos.json");
-  assert.equal(warning, "Sin guardado local");
+test("campos de menos (sin rivals, next ni launcher): se completan y la colección carga", () => {
+  const before = json("campos-de-menos.json");
+  const { s, state, store, warning, status } = load("campos-de-menos.json");
+  assert.equal(status, "migrada", "completar no es perder: sin aviso");
+  assert.equal(warning, "");
+  assert.ok(store);
+  assert.deepEqual(state.bag, before.bag);
+  assert.equal(state.next, 9);
+  assert.equal(state.launcher, 1);
+  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.deepEqual(JSON.parse(s.getItem(KEY)), state);
+});
+
+test("versión futura: se respalda y no se pisa nunca", () => {
+  const { s, state, store, warning, status, save, logged } = load(
+    "version-futura.json",
+  );
+  assert.equal(status, "futura");
+  assert.equal(warning, WARN.futura);
   assert.equal(store, null);
-  assert.equal(state.next, 9, "cuenta nueva en memoria");
+  assert.equal(state.version, VERSION, "se juega una cuenta nueva en memoria");
+  assert.deepEqual(backupOf(s), [raw("version-futura.json")]);
+  assert.ok(logged.length);
   save();
   assert.equal(s.writes, 0);
+  assert.equal(s.getItem(KEY), raw("version-futura.json"));
+  // Recargar no amontona respaldos del mismo texto.
+  boot(s, NOW + 1000);
+  assert.equal(backups(s).length, 1);
+  // Y sin poder respaldar, tampoco se pisa.
+  const full = storage(raw("version-futura.json"), (k) => k !== KEY);
+  const r = boot(full);
+  assert.equal(r.status, "futura");
+  assert.equal(r.store, null);
+  assert.equal(full.getItem(KEY), raw("version-futura.json"));
 });
 
-test("F1 · version 3 (del futuro): en memoria, sin sobreescribir", () => {
-  const { s, store, warning, save } = load("version-3.json");
-  assert.equal(warning, "Sin guardado local");
-  assert.equal(store, null);
-  save();
-  assert.equal(s.getItem("tazos.v1"), raw("version-3.json"));
-});
-
-test("F1 · JSON corrupto: comportamiento actual (F4 lo arregla) — en memoria, sin respaldo del blob", () => {
-  const { s, store, warning, state, save } = load("corrupto.txt");
-  assert.equal(warning, "Sin guardado local");
-  assert.equal(store, null);
+test("JSON corrupto: se respalda el texto, se empieza de nuevo y se guarda", () => {
+  const { s, store, warning, status, state } = load("corrupto.txt");
+  assert.equal(status, "corrupto");
+  assert.equal(warning, WARN.corrupto);
+  assert.ok(store);
   assert.equal(state.bag.length, 8);
-  save();
-  assert.equal(s.writes, 0, "no lo pisa");
-  assert.equal(s.getItem("tazos.v1"), raw("corrupto.txt"));
-  // No hay copia de respaldo: la única copia es la que está en tazos.v1.
-  assert.deepEqual(s.keys(), ["tazos.v1"]);
+  const [key] = backups(s);
+  assert.ok(key.startsWith(BACKUP + "2026-12-27T12:00:00"));
+  assert.equal(s.getItem(key), raw("corrupto.txt"));
+  assert.deepEqual(JSON.parse(s.getItem(KEY)), state);
+  assert.equal(boot(s).status, "ok");
+  // Si el respaldo no se puede escribir, el original no se toca.
+  const full = storage(raw("corrupto.txt"), (k) => k !== KEY);
+  const r = boot(full);
+  assert.equal(r.status, "segura");
+  assert.equal(r.store, null);
+  assert.equal(full.getItem(KEY), raw("corrupto.txt"));
 });
 
-test("F1 · sin bag: comportamiento actual (F4 lo arregla) — el arranque revienta fuera del try", () => {
-  // migrate() no valida la forma: lee bien y el TypeError sale después, en
-  // state.bag.map (albumSeen), fuera del try. En el navegador el módulo no
-  // termina de cargar (ver e2e/caracterizacion.js).
-  const s = storage(raw("sin-bag.json"));
-  assert.throws(
-    () => withRandom(() => boot(s)),
-    (e) => e instanceof TypeError && /reading 'map'/.test(e.message),
+test("sin bag: arranca con la colección inicial, conserva los rivales y avisa", () => {
+  const before = json("sin-bag.json");
+  const { s, state, store, warning, status, logged } = load("sin-bag.json");
+  assert.equal(status, "reparada");
+  assert.equal(warning, WARN.reparado);
+  assert.ok(store);
+  assert.deepEqual(
+    state.bag.map((d) => d.id),
+    [0, 1, 2, 4, 9, 1, 2, 4],
   );
-  assert.equal(s.writes, 0);
-  assert.doesNotThrow(() =>
-    withRandom(() => repository(storage(raw("sin-bag.json"))).read()),
-  );
+  assert.deepEqual(state.rivals, before.rivals);
+  assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(backupOf(s), [raw("sin-bag.json")]);
+  assert.match(String(logged[0]), /bag/);
 });
 
-test("F1 · leer nunca escribe y la clave sigue siendo tazos.v1 con version 2", () => {
-  for (const name of fs.readdirSync(dir)) {
-    const s = storage(raw(name));
-    try {
-      withRandom(() => boot(s));
-    } catch {
-      // sin-bag: ya cubierto arriba.
+test("todos los históricos conservan colección, progreso de Canal 99 y partida", () => {
+  for (const name of HISTORIC) {
+    const before = json(name),
+      { state, store, status } = load(name);
+    assert.ok(store, name);
+    assert.equal(status, "migrada", name);
+    assert.equal(state.version, VERSION, name);
+    assert.deepEqual(state.bag, before.bag, name);
+    assert.ok(state.next >= (before.next ?? 0), name);
+    if (before.canal) {
+      const { parked, ...canal } = state.canal;
+      const { parked: was, ...old } = before.canal;
+      assert.deepEqual(canal, old, name);
+      assert.equal(!!parked, !!was, name);
     }
-    assert.equal(s.writes, 0, name);
-    assert.deepEqual(s.keys(), ["tazos.v1"], name);
+    if (before.active)
+      assert.deepEqual(
+        state.active.won,
+        before.active.won,
+        name + ": la partida a medias sigue",
+      );
+    for (const who of Object.keys(before.rivals ?? {}))
+      assert.deepEqual(state.rivals[who], before.rivals[who], name);
   }
-  assert.equal(fresh().version, 2);
+});
+
+test("migrate es idempotente: migrar dos veces da lo mismo que una", () => {
+  for (const name of [...HISTORIC, "sin-bag.json"]) {
+    const once = migrate(json(name), seeded(5)),
+      twice = migrate(clone(once), seeded(6));
+    assert.deepEqual(twice, once, name);
+  }
+  const f = migrate(fresh(seeded(3)));
+  assert.deepEqual(migrate(clone(f)), f);
+});
+
+test("migrate: versiones ilegibles o del futuro lanzan con su motivo", () => {
+  for (const bad of [null, [], "x", {}, { version: "2" }, { version: 0 }])
+    assert.throws(
+      () => migrate(clone(bad)),
+      (e) => e.reason === "corrupto",
+    );
+  assert.throws(
+    () => migrate({ version: VERSION + 1 }),
+    (e) => e.reason === "futura",
+  );
+});
+
+test("reparar campo por campo: tazos ilegibles fuera, uid y next coherentes", () => {
+  const data = {
+    version: 3,
+    timer: 1,
+    next: 2,
+    launcher: 99,
+    bag: [
+      { id: 0, k: 0, uid: 1, safe: true },
+      5,
+      { id: "x" },
+      { id: 999, k: 0, uid: 7 },
+      { id: 3, k: 1 },
+      { id: 4, k: 0, uid: 4 },
+    ],
+    rivals: { lola: "roto", tono: { bag: [{ id: 1, k: 0, rid: 12 }] } },
+    albumSeen: [1],
+    active: { table: "no" },
+    canal: 7,
+  };
+  const text = JSON.stringify(data),
+    lost = [],
+    d = migrate(data, seeded(2), lost);
+  assert.deepEqual(
+    d.bag.map((t) => [t.id, t.uid]),
+    [
+      [0, 1],
+      [3, 5],
+      [4, 4],
+    ],
+  );
+  assert.equal(d.next, 6);
+  assert.equal(d.launcher, 1, "el lanzador vuelve a uno que tienes");
+  assert.equal(d.rivals.lola.bag.length, 8);
+  assert.equal(d.rivals.tono.next, 13);
+  assert.equal(d.active, null);
+  assert.equal(d.canal, undefined);
+  assert.deepEqual(d.albumSeen, [1], "lo visto se respeta");
+  assert.deepEqual(lost, [
+    "tazos ilegibles",
+    "rival lola",
+    "partida en curso",
+    "canal",
+  ]);
+  // Por loadSave: aviso y respaldo.
+  const s = storage(text);
+  const r = boot(s);
+  assert.equal(r.status, "reparada");
+  assert.deepEqual(backupOf(s), [text]);
+});
+
+test("respaldos: un mismo texto una vez, solo los KEEP más nuevos", () => {
+  const s = storage(null);
+  const keys = [];
+  for (let i = 0; i < KEEP + 2; i++)
+    keys.push(backup(s, "guardado " + i, NOW + i * 1000));
+  assert.equal(backup(s, "guardado 6", NOW + 99999), keys.at(-1));
+  assert.deepEqual(backups(s), keys.slice(-KEEP));
+  // Dos en el mismo milisegundo no se pisan.
+  const t = storage(null);
+  const a = backup(t, "a", NOW),
+    b = backup(t, "b", NOW);
+  assert.notEqual(a, b);
+  assert.deepEqual(backupOf(t), ["a", "b"]);
+});
+
+test("sin storage o con un error inesperado: modo seguro en memoria", () => {
+  const log = { warn() {}, error() {} };
+  const none = loadSave(
+    () => {
+      throw Error("SecurityError");
+    },
+    { log },
+  );
+  assert.equal(none.status, "segura");
+  assert.equal(none.store, null);
+  assert.equal(none.warning, WARN.none);
+  assert.equal(none.state.bag.length, 8);
+  // Un fallo dentro de la carga (aquí, el azar) tampoco sale del arranque.
+  const s = storage(null);
+  const odd = loadSave(s, {
+    rand: () => {
+      throw Error("rand");
+    },
+    log,
+  });
+  assert.equal(odd.status, "segura");
+  assert.equal(odd.store, null);
+  // Migrar sin poder respaldar: se juega lo migrado, sin tocar el original.
+  const full = storage(raw("v2-fase7-un-rival.json"), (k) => k !== KEY);
+  const r = boot(full);
+  assert.equal(r.status, "segura");
+  assert.equal(r.store, null);
+  assert.ok(
+    r.state.bag.some((d) => d.id === 5),
+    "su colección, en memoria",
+  );
+  assert.equal(full.getItem(KEY), raw("v2-fase7-un-rival.json"));
+});
+
+test("store.read() relee sin escribir (otra pestaña) y la clave sigue siendo tazos.v1", () => {
+  assert.equal(KEY, "tazos.v1");
+  const s = storage(raw("actual-fase73.json"));
+  const { store } = boot(s);
+  const writes = s.writes,
+    n = backups(s).length;
+  assert.equal(store.read().last, json("actual-fase73.json").last);
+  assert.equal(s.writes, writes);
+  assert.equal(backups(s).length, n);
 });
