@@ -210,6 +210,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | flight.js | Detección de reposo |
 | rules.js | Turnos, capturas y comportamiento de la CPU |
 | collection.js | Inventario, sobres y rarezas |
+| src/match/engine.js | Motor de partida headless (M4, ADR 0005): mundo, `throw`/`fire`/`step`/`settle`, `uncovered`, eventos; sin DOM, three.js ni reloj. Hoy lo usa `tools/campaign.js`; `game.js` en M5 |
+| src/modes/canal99/match.js | Las reglas de Canal 99 como hooks del motor (un solo adaptador sobre `canal.js` hasta M8) |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
 | src/hud.js / src/hud-css.js | El encabezado de la mesa (UX-2), uno solo para la calle y Canal 99: `street` y `onAir` arman la vista (turno, marcador, cuenta, poder) y `paint` la pinta sin saber el modo; la pausa pendiente al caer el tazo (`pause`/`take`), y su CSS (`main.mesa`) |
 | src/ui.js / src/ui-css.js | Piezas de pantalla de UX-3: `novato` (primer arranque), asiento del tutorial, acciones/etiquetas, sacudida del sobre, textos; y el CSS de esas pantallas (se inserta al final del body al cargar, porque el build no empaqueta CSS suelto) |
@@ -337,6 +339,15 @@ Todo lo que lee, migra, repara y respalda el guardado vive en `src/save.js` (ló
 ### Modos de progresión (ADR 0005, propuesta)
 
 [ADR 0005](docs/adr/0005-modos-de-progresion.md): cómo entra un modo nuevo (El Club del Último Tazo) como datos más sus módulos en `src/modes/<id>/`, con Canal 99 como primer consumidor migrado sin cambiar su comportamiento. Los contratos son `Encounter`, `Format`, `Modifier` con hooks, el motor headless, `RunDefinition`, `Theme`, las pantallas parametrizables, el bus de progreso con buzón y `state.progress[modeId]` con versión propia. El plan por fases y lo que choca con UX-1, UX-2 y UX-3 está en su §5; las decisiones de gameplay del Club que el PO tiene que cerrar, en su §6 (las del bloque A bloquean el inicio del Club). Hallazgo de peso: el arte del Club (~2.5 MB, ~3.3 MB en base64) embebido rompe el tope del build, así que el Club depende de la carga diferida de UX-1.
+
+### Motor de partida headless (M4, ADR 0005)
+
+La partida de `tools/campaign.js` (`play`: armar el mundo, turnos, tiro, pasos, volteos, reglas de cada show, Rebobín, Vicky, copias del Profesor, mangas de Tito, cierre) ya no es una copia: vive en `src/match/engine.js`, y las reglas de Canal 99 son hooks en `src/modes/canal99/match.js`. `campaign.js` quedó como el jugador modelado (manos, comerciales, banda de Rocco, marcas del Profesor, Vicky al fallar) más el reporte, y bajó de 896 a 747 líneas (línea base actualizada). `game.js` no cambió. Lo usa en M5.
+
+- **API** (detalle en la enmienda M4 del ADR 0005): `open(m, { mods, on })`; por turno, `ready()`, luego `block`/`act` (`ad`, `charge`, `vicky`), luego `cpu()` o la intención del jugador, luego `throw(intent, rand) → params` (JSON, el `m.pending` de `game.js`), luego `fire(params)`, `step()` hasta `true` y `settle() → { who, ids, n, next, offers }`, más `refill()` cuando `next` es `"refill"`. Sin render, `run(params)` hace `fire`, los pasos y `settle`. Los eventos van por `on(type, data)`.
+- **Estado:** `m` es JSON entre turnos. Reabrir un `m` guardado juega igual que reconstruir el mundo en ese punto. El motor no agrega campos a `m`: el golden calcula un hash de `m` entero.
+- **Red de seguridad:** golden idéntico, `npm run campaign` (muestra completa) y `npm run balance:quick` iguales a `main` byte por byte, salvo la línea del tiempo. `test/engine.test.js` cubre eventos, determinismo, serialización, acciones y `fire` con mano y `yaw`. Con el golden, el motor tiene 100% de líneas cubiertas.
+- **Para M5:** cuatro diferencias medidas entre la copia y `game.js`: el rebuild antes de cada tiro, `tape` antes o después del comercial, el `yaw` en 0 y la gravedad al armar o al tirar. Están en la enmienda del ADR. Las que M5 cambie a propósito mueven el golden y los números de campaña, y el diff va en el PR.
 
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
 

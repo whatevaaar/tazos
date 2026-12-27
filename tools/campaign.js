@@ -3,6 +3,8 @@
 // commercials and the prize. `npm run campaign` prints the full report;
 // balance.js runs a small, seeded slice of it as a gate.
 //
+// The match itself is src/match/engine.js with Canal 99's rules
+// (src/modes/canal99/match.js), the engine game.js moves onto in M5.
 // What is real: the physics (lab, the same impulses and reads), every rule
 // (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
 // pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,
@@ -12,10 +14,10 @@
 // the player's hand (the same novato / aprendiz / experto as balance.js) and
 // the player's choices (below). The camera is fixed (yaw 0): the player
 // throws from +z, the hosts from -z, as in balance.js.
-import { lab, normal, ready, types, WALL, RING, BLAST } from "../physics.js";
-import { still } from "../flight.js";
-import { scatter, take } from "../rules.js";
+import { ready, WALL, RING, BLAST } from "../physics.js";
 import * as tv from "../canal.js";
+import { open } from "../src/match/engine.js";
+import { canal99, create } from "../src/modes/canal99/match.js";
 import { seeded as rng } from "../rng.js";
 
 await ready;
@@ -74,123 +76,70 @@ export const choices = {
 };
 
 const top = (pts) => pts.reduce((a, b) => (b.y > a.y ? b : a));
-const where = (g) =>
-  g.pieces.map((d) => ({ ...d.translation(), r: types[d.kind][0] }));
-// Indices with nothing on top, as game.js uncovered().
-function uncovered(g) {
-  const at = g.pieces.map((b) => b.translation());
-  return at.flatMap((a, i) =>
-    at.some(
-      (q, j) =>
-        j !== i &&
-        q.y > a.y + 0.05 &&
-        Math.hypot(q.x - a.x, q.z - a.z) <
-          types[g.pieces[i].kind][0] + types[g.pieces[j].kind][0] - 0.35,
-    )
-      ? []
-      : [i],
-  );
-}
-
-// One show, played to its end. opts: { who, r (player's random), tour (its
-// slot holds the commercial, used on the first turn it can be), policy,
-// camera (collects the reframing data) }. Returns the match.
+// One show, played to its end on the match engine (src/match/engine.js)
+// with Canal 99's rules (src/modes/canal99/match.js). opts: { who, r
+// (player's random), tour (its slot holds the commercial, used on the first
+// turn it can be), policy, camera (collects the reframing data) }. Returns
+// the match.
 export function play(t, opts) {
   const { who, r, policy = choices[who], camera } = opts,
     hand = hands[who],
-    m = tv.episode(t);
-  let g,
-    // Deuda F0: el null inicial nunca se lee (ver PR de F0).
-    // eslint-disable-next-line no-useless-assignment
-    shot = null;
-  const fb = (event, q, k, at) => {
-    if (event === "strike") tv.struck(m, g.pieces.indexOf(at));
-    if (event === "hit") {
-      tv.touch(m);
-      const blast = tv.blast(m);
-      if (blast) {
-        m.canal.armed = 0;
-        for (const b of g.pieces) {
-          const p = b.translation(),
-            dx = p.x - at.x,
-            dz = p.z - at.z,
-            d = Math.hypot(dx, dz);
-          if (d > blast.r) continue;
-          const f = (blast.s * (1 - d / blast.r)) / Math.max(d, 0.3);
-          b.applyImpulse({ x: dx * f, y: blast.s * 0.5, z: dz * f }, true);
-        }
-      }
-    }
-  };
-  // The world from the saved positions (game.js rebuild), or a fresh pile.
-  const build = () => {
-    g?.w.free();
-    g = lab(
-      m.table.length,
-      m.table.map((d) => d.k),
-      fb,
-      m.positions ? undefined : tv.spots(m),
-      // Rocco's walls: his show, or his manga of Tito's (fase 69).
-      tv.walled(m),
-    );
-    m.positions?.forEach(({ p, q }, i) => {
-      const b = g.pieces[i];
-      b.setTranslation(p, true);
-      b.setRotation(q, true);
-      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    });
-  };
-  const snap = () =>
-    g.pieces.map((b) => ({ p: b.translation(), q: b.rotation() }));
-  build();
-  const stats = {
-    shots: [0, 0],
-    ad: null,
-    fired: false,
-    charged: 0,
-    adFlips: null,
-    flips: [0, 0],
-    // Tito's mangas as they closed: the rule and whether you took it.
-    mangas: [],
-  };
+    m = create(t),
+    stats = {
+      shots: [0, 0],
+      ad: null,
+      fired: false,
+      charged: 0,
+      adFlips: null,
+      flips: [0, 0],
+      // Tito's mangas as they closed: the rule and whether you took it.
+      mangas: [],
+    };
+  // The commercial shaping the shot in flight (the throw event says).
+  let sponsor;
+  const e = open(m, {
+    mods: [canal99],
+    on(type, d) {
+      if (type === "throw") {
+        stats.shots[d.who]++;
+        sponsor = d.sponsor;
+        if (d.spent) stats.fired = true;
+      } else if (type === "glue" || type === "gift") stats.fired = true;
+      else if (type === "rewind" && d.by === "rebobin") stats.fired = true;
+      else if (type === "manga") stats.mangas.push(d);
+    },
+  });
   for (let guard = 0; guard < 400; guard++) {
-    // turnReady
-    m.positions = snap();
-    tv.keep(m);
+    e.ready();
     if (m.turn === 0) {
       // A commercial on the first turn it can go (and before charging).
-      if (opts.tour?.ad && tv.canAd(m, opts.tour)) {
+      if (opts.tour?.ad && !e.block("ad", opts.tour)) {
         stats.ad = opts.tour.ad;
-        tv.useAd(m, opts.tour);
+        e.act("ad", opts.tour);
       }
       if (
         policy.charge &&
         m.canal.ep === "gallo" &&
-        tv.canCharge(m) &&
+        !e.block("charge") &&
         !m.canal.charge[0] &&
         m.canal.ad !== "dinamita" &&
-        g.pieces.length >= 5
+        e.world.pieces.length >= 5
       ) {
-        tv.charge(m);
+        e.act("charge");
         stats.charged++;
         continue;
       }
     }
-    tv.tape(m);
-    const pts = where(g);
-    let plan;
+    let intent;
     if (m.turn === 1) {
-      if (tv.wantsCharge(m, g.pieces.length)) {
-        tv.charge(m);
-        continue;
-      }
-      plan = tv.hostThrow(m, pts, 0);
+      intent = e.cpu();
+      if (!intent) continue;
     } else {
+      const pts = e.pieces();
       let target = top(pts);
       if (policy.mark && tv.rule(m) === "profesor") {
         const i = m.table.findIndex((d) => d.mark);
-        if (i >= 0 && uncovered(g).includes(i)) target = pts[i];
+        if (i >= 0 && e.uncovered().includes(i)) target = pts[i];
       }
       const bank = policy.bank && tv.rule(m) === "rocco" && !m.canal.duel,
         st = bank ? hand.bank : hand,
@@ -202,118 +151,20 @@ export function play(t, opts) {
             ]
           : hand.aim(target, r),
         tilt = mix(st.tilt, r);
-      tv.remember(m, x, z, p, 0, tilt, 0, 0);
-      const sponsor = tv.boost(m),
-        [sx, sz] = sponsor === "rayos" ? [x, z] : scatter(x, z, p, r);
-      plan = [sx, sz, p, 0, tilt];
-      if (camera) camera(g, target);
+      intent = { x, z, p, tilt };
+      if (camera) camera(e.world, target);
     }
-    const thrower = m.turn,
-      onShot = thrower === 0 ? tv.boost(m) : null,
-      blastAd = onShot === "dinamita";
-    tv.arm(m);
-    if (thrower === 0) {
-      const spent = tv.thrown(m);
-      if (spent) stats.fired = true;
-    }
-    stats.shots[thrower]++;
-    g.w.gravity = { x: 0, y: -70 * tv.gravity(m), z: 0 };
-    // The host's own launcher: Tito's is metal (fase 69).
-    shot = g.shoot(
-      thrower ? tv.host(m).launcher.k : 0,
-      ...plan,
-      undefined,
-      blastAd,
-    );
-    let el = 0,
-      fl = 0;
-    for (;;) {
-      g.advance();
-      for (const side of g.sides)
-        g.w.contactPair(side, shot.collider(0), (f) => {
-          if (f.numSolverContacts() && !m.canal.bank) tv.bank(m);
-        });
-      for (const b of g.pieces) {
-        const v = b.linvel(),
-          p = b.translation(),
-          f = Math.hypot(v.x, v.z) > 0.5 && tv.pull(m, p.x, p.z);
-        if (f) b.applyImpulse(f, true);
-      }
-      el += 1 / 240;
-      fl += 1 / 240;
-      if (el > 0.42 && shot.isEnabled() && still(shot)) {
-        shot.setEnabled(false);
-        el = 0;
-        continue;
-      }
-      if ((!shot.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
-        break;
-    }
-    g.w.removeRigidBody(shot);
-    // settle()
-    let ids = g.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
-    const kept = tv.spare(m, ids);
-    ids = kept.ids;
-    if (kept.back != null)
-      g.pieces[kept.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-    const stuck = tv.glue(m, m.turn, ids);
-    if (stuck.back != null) {
-      stats.fired = true;
-      g.pieces[stuck.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-    }
-    ids = stuck.ids;
-    const n = take(m, ids).length;
-    stats.flips[thrower] += n;
-    if (onShot === "dinamita" || onShot === "rayos") stats.adFlips = n;
-    for (const i of [...ids].sort((a, b) => b - a))
-      g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
-    g.corral();
-    // onAir()
-    if (tv.canRewindAd(m, thrower, n)) {
-      tv.rewindAd(m);
-      stats.fired = true;
-      build();
-      continue;
-    }
-    const was = m.canal.tito && {
-        manga: m.canal.tito.manga,
-        mine: m.canal.tito.mangas[0],
-        his: m.canal.tito.mangas[1],
-        rule: tv.rule(m),
-      },
-      next = tv.resolve(m, thrower, n, uncovered(g));
-    if (m.canal.gift) stats.fired = true;
-    const tito = m.canal.tito;
-    if (was && tito.mangas[0] + tito.mangas[1] > was.mine + was.his)
-      stats.mangas.push({ rule: was.rule, won: tito.mangas[0] > was.mine });
-    if (next === "go" && m.canal.spawn) {
-      const at = g.pieces.map((b) => b.translation()),
-        p = tv.room(m, at, types[m.canal.spawn.k][0], RING);
-      m.positions = snap();
-      if (p)
-        m.positions.push({
-          p: { x: p.x, y: 0.091, z: p.z },
-          q: { x: 0, y: 0, z: 0, w: 1 },
-        });
-      tv.placed(m, !!p);
-      build();
-      continue;
-    }
-    if (next === "go" && m.turn !== thrower && tv.canRewind(m, thrower)) {
-      // The rival always takes Vicky; you take her on a miss.
-      if (thrower === 1 || n === 0) {
-        tv.rewind(m, thrower);
-        build();
-      }
-      continue;
-    }
-    if (next === "go") continue;
-    if (next === "end") break;
-    m.table = tv.refill(m);
-    m.positions = null;
-    build();
+    const res = e.run(e.throw(intent, m.turn === 0 ? r : null)),
+      thrower = res.who;
+    stats.flips[thrower] += res.n;
+    if (sponsor === "dinamita" || sponsor === "rayos") stats.adFlips = res.n;
+    // Vicky: the rival always takes her; you take her on a miss.
+    if (res.offers.includes("vicky") && (thrower === 1 || res.n === 0))
+      e.act("vicky", thrower);
+    if (res.next === "end") break;
+    if (res.next === "refill") e.refill();
   }
-  g.w.free();
+  e.close();
   m.stats = stats;
   return m;
 }

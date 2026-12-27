@@ -1,0 +1,343 @@
+// MatchEngine headless (ADR 0005 §3.5, fase M4): one match on the real
+// physics, with no DOM, no three.js and no wall clock. Rapier comes from
+// physics.js (lab); the rules of a mode come in as hook objects (`mods`,
+// the names of ADR 0005 §3.4; see its M4 amendment); the player's random
+// comes in with each throw; time is the fixed step (dt = 1/240), so the
+// caller decides how many steps a frame takes (game.js: rAF and hitstop;
+// tools/campaign.js: straight to rest).
+//
+// State: `m` is the match, plain JSON (table, won, turn, positions, the
+// mode's own fields). Between turns it is all there is: a match saved and
+// reopened plays on exactly as one that rebuilt its world at that point. In
+// flight, `pending` (the params of the shot) plus `m.positions` replay it.
+// The engine never adds fields to `m`.
+//
+// Order is the contract: every hook runs where the copy in
+// tools/campaign.js ran it, so the seeded draws and the physics steps come
+// out in the same order (golden, `npm run campaign`, balance:quick).
+import { lab, normal, types, dt } from "../../physics.js";
+import { still } from "../../flight.js";
+import { scatter, take } from "../../rules.js";
+
+const ZERO = { x: 0, y: 0, z: 0 };
+const FACE_UP = { x: 0, y: 0, z: 0, w: 1 };
+// When a shot is over: the launcher rests for good after LAUNCHER s at
+// rest, the pieces after QUIET s more, and nothing flies past LIMIT s.
+export const LAUNCHER = 0.42,
+  QUIET = 0.16,
+  LIMIT = 14;
+
+// Pieces as the CPU and the player see them: where they are and how big.
+export const where = (pieces) =>
+  pieces.map((d) => ({ ...d.translation(), r: types[d.kind][0] }));
+
+// Indices of the pieces with nothing on top (game.js uncovered(), the
+// Profesor's marks).
+export function uncovered(pieces) {
+  const at = pieces.map((b) => b.translation());
+  return at.flatMap((a, i) =>
+    at.some(
+      (q, j) =>
+        j !== i &&
+        q.y > a.y + 0.05 &&
+        Math.hypot(q.x - a.x, q.z - a.z) <
+          types[pieces[i].kind][0] + types[pieces[j].kind][0] - 0.35,
+    )
+      ? []
+      : [i],
+  );
+}
+
+// A radial push from `at` (Gallo's charge going off).
+export function burst(pieces, at, { r, s }) {
+  for (const b of pieces) {
+    const p = b.translation(),
+      dx = p.x - at.x,
+      dz = p.z - at.z,
+      d = Math.hypot(dx, dz);
+    if (d > r) continue;
+    const f = (s * (1 - d / r)) / Math.max(d, 0.3);
+    b.applyImpulse({ x: dx * f, y: s * 0.5, z: dz * f }, true);
+  }
+}
+
+// open(m, { mods, on, physics }) → engine. mods: hook objects run in order;
+// on(type, data): every event (see EVENTS); physics: lab, swappable in tests.
+export const EVENTS = [
+  "turn",
+  "throw",
+  "contact",
+  "blast",
+  "bank",
+  "capture",
+  "miss",
+  "settle",
+  "refill",
+  "end",
+];
+export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
+  const emit = (type, data = {}) => on(type, data);
+  const each = (hook, ...args) => {
+    for (const mod of mods) mod[hook]?.(m, ...args, emit);
+  };
+  const first = (hook, ...args) => {
+    for (const mod of mods) {
+      const v = mod[hook]?.(m, ...args, emit);
+      if (v != null) return v;
+    }
+    return null;
+  };
+  const world = () => Object.assign({}, ...mods.map((x) => x.world?.(m)));
+  let g = null,
+    shot = null,
+    el = 0,
+    fl = 0;
+
+  // The physics reports contacts while it steps: the launcher's first piece
+  // ("strike", at: that body), the first touch of the pile ("hit", at: the
+  // point), and landings and rubs ("fall", "floor", "roll", "slide").
+  // onContact may answer a blast ({ r, s }): the engine pushes the pieces.
+  function feedback(event, impulse, kind, at) {
+    if (event === "strike") {
+      const i = g.pieces.indexOf(at);
+      each("onContact", { event, i });
+      return emit("contact", { event, impulse, kind, i });
+    }
+    if (event !== "hit") return emit("contact", { event, impulse, kind });
+    let blast = null;
+    for (const mod of mods)
+      blast = mod.onContact?.(m, { event, at }, emit) ?? blast;
+    emit("contact", { event, impulse, kind, at });
+    if (!blast) return;
+    burst(g.pieces, at, blast);
+    emit("blast", { at, ...blast });
+  }
+  // The world from m.positions (game.js rebuild), or a fresh pile.
+  function rebuild() {
+    g?.w.free();
+    const { spots, walls = false } = world();
+    g = physics(
+      m.table.length,
+      m.table.map((d) => d.k),
+      feedback,
+      m.positions ? undefined : spots,
+      walls,
+    );
+    m.positions?.forEach(({ p, q }, i) => {
+      const b = g.pieces[i];
+      b.setTranslation(p, true);
+      b.setRotation(q, true);
+      b.setLinvel(ZERO, true);
+      b.setAngvel(ZERO, true);
+    });
+  }
+  const snap = () =>
+    g.pieces.map((b) => ({ p: b.translation(), q: b.rotation() }));
+
+  const e = {
+    m,
+    // The shot in flight (game.js saves it as m.pending), and steps taken.
+    pending: null,
+    steps: 0,
+    get world() {
+      return g;
+    },
+    rebuild,
+    snap,
+    pieces: () => where(g.pieces),
+    uncovered: () => uncovered(g.pieces),
+    // turnReady: the table as it stands is the turn's snapshot.
+    ready() {
+      m.positions = snap();
+      e.pending = null;
+      each("onTurn", m.turn);
+      emit("turn", { who: m.turn });
+      return { who: m.turn };
+    },
+    // An action of a mod (a commercial, a charge, Vicky's rewind): null when
+    // it can be taken, else why not.
+    block(name, arg) {
+      const a = mods.find((x) => x.actions?.[name])?.actions[name];
+      if (!a) return "no action " + name;
+      return a.block(m, arg) || null;
+    },
+    act(name, arg) {
+      if (e.block(name, arg)) return false;
+      const a = mods.find((x) => x.actions?.[name]).actions[name];
+      if (a.apply(m, arg, emit) === "rebuild") rebuild();
+      emit("act", { name });
+      return true;
+    },
+    // The rival's throw as an intent, or null when it spent the turn on an
+    // action instead (Gallo's charge).
+    cpu() {
+      const pts = where(g.pieces);
+      return first("cpu", pts, { count: g.pieces.length }) || null;
+    },
+    // The shot leaves the hand: the mods record what they need (onAim), the
+    // hand shakes unless a mod holds it steady (rand: the thrower's random;
+    // none for the rival, whose error is already in its intent), then the
+    // mods arm the throw (onThrow). Returns the params fire() takes, plain
+    // JSON (game.js saves them as m.pending before firing).
+    throw(intent, rand) {
+      const who = m.turn;
+      each("onAim", intent, who);
+      let { x, z } = intent;
+      if (rand && !mods.some((x) => x.steady?.(m, who)))
+        [x, z] = scatter(x, z, intent.p, rand);
+      const armed = Object.assign({}, ...mods.map((x) => x.onThrow?.(m, who))),
+        params = {
+          kind: intent.kind ?? first("launcher", who) ?? 0,
+          x,
+          z,
+          p: intent.p,
+          angle: intent.angle ?? 0,
+          tilt: intent.tilt,
+          blast: !!armed.blast,
+        };
+      for (const k of ["yaw", "pos", "rot"])
+        if (intent[k] != null) params[k] = intent[k];
+      emit("throw", { who, params, ...armed });
+      return params;
+    },
+    // Pure physics: the same params give the same shot (replay).
+    fire(params) {
+      const { gravity = 1 } = world();
+      g.w.gravity = { x: 0, y: -70 * gravity, z: 0 };
+      let held;
+      if (params.pos) {
+        held = g.hold(params.kind, params.pos);
+        held.setRotation(params.rot ?? FACE_UP, true);
+      }
+      shot = g.shoot(
+        params.kind,
+        params.x,
+        params.z,
+        params.p,
+        params.angle,
+        params.tilt,
+        held,
+        params.blast,
+      );
+      if (params.yaw != null) {
+        const q = shot.rotation(),
+          cs = Math.cos(params.yaw / 2),
+          sn = Math.sin(params.yaw / 2);
+        shot.setRotation(
+          {
+            x: q.x * cs + q.z * sn,
+            y: -q.w * sn,
+            z: q.z * cs - q.x * sn,
+            w: q.w * cs,
+          },
+          true,
+        );
+      }
+      e.pending = params;
+      el = fl = 0;
+      return shot;
+    },
+    get shot() {
+      return shot;
+    },
+    // One fixed step; true once the launcher and every piece are at rest.
+    step() {
+      g.advance();
+      e.steps++;
+      for (const side of g.sides)
+        g.w.contactPair(side, shot.collider(0), (f) => {
+          if (!f.numSolverContacts()) return;
+          for (const mod of mods)
+            if (mod.onWall?.(m, emit)) emit("bank", { at: shot.translation() });
+        });
+      for (const b of g.pieces) {
+        const v = b.linvel(),
+          p = b.translation(),
+          f = Math.hypot(v.x, v.z) > 0.5 && first("pull", p.x, p.z);
+        if (f) b.applyImpulse(f, true);
+      }
+      el += dt;
+      fl += dt;
+      if (el > LAUNCHER && shot.isEnabled() && still(shot)) {
+        shot.setEnabled(false);
+        el = 0;
+        return false;
+      }
+      return (
+        (!shot.isEnabled() && el > QUIET && g.pieces.every(still)) || fl > LIMIT
+      );
+    },
+    // What the shot did: flips read face down, the mods keep some (onSettle:
+    // a broken shield, Pegatodo), take() moves the rest, the table closes
+    // up, and the mods say what comes next (onResolve).
+    // → { who, ids, n, back, next: "go" | "refill" | "end", offers }
+    settle() {
+      g.w.removeRigidBody(shot);
+      shot = null;
+      e.pending = null;
+      const who = m.turn;
+      let ids = g.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
+      for (const mod of mods) {
+        const kept = mod.onSettle?.(m, ids, who, emit);
+        if (!kept) continue;
+        ids = kept.ids;
+        for (const i of [].concat(kept.back ?? []))
+          g.pieces[i].setRotation(FACE_UP, true);
+      }
+      const n = take(m, ids).length;
+      for (const i of [...ids].sort((a, b) => b - a))
+        g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
+      const back = g.corral();
+      emit(n ? "capture" : "miss", { who, ids, n });
+      const ctx = {
+        who,
+        n,
+        uncovered: () => uncovered(g.pieces),
+        at: () => g.pieces.map((b) => b.translation()),
+        snap,
+      };
+      let next = "go";
+      for (const mod of mods) {
+        const r = mod.onResolve?.(m, ctx, emit);
+        if (r == null) continue;
+        next = r;
+        break;
+      }
+      // A mod that rewrote the table (a rewind, a copy placed) rebuilt it
+      // from m.positions: the same table plays on, no offers.
+      const rebuilt = next === "rebuild";
+      if (rebuilt) {
+        rebuild();
+        next = "go";
+      }
+      const offers =
+        next === "go" && !rebuilt
+          ? mods.flatMap((x) => x.offers?.(m, who, n) ?? [])
+          : [];
+      const res = { who, ids, n, back, next, offers };
+      emit("settle", res);
+      if (next === "end") emit("end", e.result());
+      return res;
+    },
+    // A fresh identical pile (the mods dress it), the world rebuilt.
+    refill() {
+      m.table = first("refill");
+      m.positions = null;
+      rebuild();
+      emit("refill", { n: m.table.length });
+    },
+    // fire + step to rest + settle, for callers with no render.
+    run(params) {
+      e.fire(params);
+      while (!e.step());
+      return e.settle();
+    },
+    result: () => ({ winner: null, ...first("result") }),
+    close() {
+      g?.w.free();
+      g = null;
+    },
+  };
+  rebuild();
+  return e;
+}
