@@ -1,4 +1,5 @@
 import { clearLayer } from "./src/render/layer.js";
+import { thumbnailCache } from "./src/render/thumbnails.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -2167,41 +2168,25 @@ function save() {
 }
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
-const urls = new Map(),
-  making = new Set();
 const printStyle = (d) => (d.holo ? 3 : d.k === 2 ? 2 : 0);
-const faceOf = (d) => artKey({ id: d.id, edition: d.edition });
-const printKey = (d) => faceOf(d) + "#" + printStyle(d);
-const printed2d = (d, face = faceOf(d)) =>
-  finishPrint(artwork(face), maskId(face), printStyle(d)) ??
-  printFace(artwork(face), maskId(face), printStyle(d));
-function url(d) {
-  const key = printKey(d);
-  if (!urls.has(key)) urls.set(key, printed2d(d).toDataURL("image/webp", 0.9));
-  return urls.get(key);
+const { get: thumbnail, printAhead } = thumbnailCache(
+  (d) => artKey({ id: d.id, edition: d.edition }) + "#" + printStyle(d),
+  (d) => {
+    const face = artKey({ id: d.id, edition: d.edition });
+    const args = [artwork(face), maskId(face), printStyle(d)];
+    const printed = finishPrint(...args);
+    return { canvas: printed ?? printFace(...args), rim: !!printed };
+  },
+);
+const url = (d) => thumbnail(d).url;
+function faceBackground(d) {
+  const { url, rim } = thumbnail(d);
+  return `${d.holo ? " foil" : ""}${rim ? " printed" : ""}" style="background-image:url(${url})`;
 }
-// Fase 72: the faces a match can show over the table (piles, a tazo flying
-// to them, the host's portrait) are prepared when it starts, one per idle
-// moment and encoded by toBlob off the main thread. url() made them the
-// first time a capture flew to a pile: a per-pixel metal or foil print and
-// a WebP encode in the middle of the throw (~0.6 s in a desktop profile).
 const idle = (f) =>
   window.requestIdleCallback
     ? requestIdleCallback(f, { timeout: 1500 })
     : setTimeout(f, 80);
-function printAhead(d) {
-  const key = printKey(d);
-  if (urls.has(key) || making.has(key)) return;
-  making.add(key);
-  printed2d(d).toBlob(
-    (blob) => {
-      making.delete(key);
-      if (blob && !urls.has(key)) urls.set(key, URL.createObjectURL(blob));
-    },
-    "image/webp",
-    0.9,
-  );
-}
 function warmUp() {
   const m = match,
     faces = [
@@ -2228,13 +2213,7 @@ function warmUp() {
   };
   idle(next);
 }
-const face = (d) =>
-  '<i class="face k' +
-  d.k +
-  (d.holo ? " foil" : "") +
-  '" style="background-image:url(' +
-  url(d) +
-  ')"></i>';
+const face = (d) => '<i class="face k' + d.k + faceBackground(d) + '"></i>';
 const token = (d, note = "") =>
   '<span class="token">' +
   face(d) +
@@ -2332,10 +2311,8 @@ function inspect(d, flipped = false, browse = null) {
     '<div id="inspect" class="vitrina"><div class="disc' +
       (d.k === 2 ? " metal" : "") +
       '"><i class="front' +
-      (d.holo ? " foil" : "") +
-      '" style="background-image:url(' +
-      url(d) +
-      ')">' +
+      faceBackground(d) +
+      '">' +
       // Take B shows through as you drag: stripes or Eclipse (ui-css.js).
       (exclusive(id) && d.edition == null
         ? '<i class="lent ' +
@@ -2930,10 +2907,8 @@ function openPack(bonus = false) {
       '<div class="disc' +
       (d.k === 2 ? " metal" : "") +
       '"><i class="front' +
-      (d.holo ? " foil" : "") +
-      '" style="background-image:url(' +
-      url(d) +
-      ')"></i></div><h2>' +
+      faceBackground(d) +
+      '"></i></div><h2>' +
       names[d.id] +
       '</h2><span class="sub">' +
       finishName(d) +
