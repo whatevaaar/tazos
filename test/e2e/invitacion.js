@@ -198,7 +198,7 @@ try {
     await snap(page, `carta-${W}x${H}-4-abierta`);
     assert.match(
       await page.locator(".hoja").innerText(),
-      /Tu nombre apareció en el registro\.\s*Preséntate con un solo tazo\.\s*Todo lo que ganes volverás a ponerlo en juego\.\s*El Club del Último Tazo/i,
+      /Hemos estado observando tus partidas\.\s*Trae un tazo\.\s*Ven solo\.\s*El Club del Último Tazo/i,
     );
     // La hoja cabe en la pantalla, sobre los botones.
     const [hoja, boton] = await Promise.all([

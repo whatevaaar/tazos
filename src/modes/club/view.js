@@ -33,7 +33,7 @@ export const papel = {
   carpeta: "assets/club/papel/carpeta.webp",
 };
 const tazos = (n) => n + (n === 1 ? " tazo" : " tazos");
-const folio = (p) =>
+export const folio = (p) =>
   p.run?.folio ?? String((p.attempts ?? 0) + 1).padStart(4, "0");
 // Una fecha como la escribe un sello: 27-12-2026.
 export const fecha = (t) => {

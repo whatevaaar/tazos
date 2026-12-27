@@ -114,9 +114,9 @@ export const INVITE = {
 // del Club: nadie firma con nombre.
 export const LETTER = {
   lines: [
-    "Tu nombre apareció en el registro.",
-    "Preséntate con un solo tazo.",
-    "Todo lo que ganes volverás a ponerlo en juego.",
+    "Hemos estado observando tus partidas.",
+    "Trae un tazo.",
+    "Ven solo.",
   ],
   sign: "El Club del Último Tazo",
 };

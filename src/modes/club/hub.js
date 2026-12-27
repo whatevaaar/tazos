@@ -287,7 +287,7 @@ export function shell(host) {
     unlock.deliver(s(), now());
     host.save();
     let open = () => {};
-    paint(carta.page(host.kit), {
+    paint(carta.page(host.kit, { folio: view.folio(slot()) }), {
       open: () => open(),
       later: host.home,
     });
@@ -304,12 +304,16 @@ export function shell(host) {
       },
       // Al terminar, la misma carta quieta con sus acciones (si el jugador
       // no se fue a otra pantalla mientras se abría).
-      shown: () => host.panel.contains(el) && unfolded(),
+      shown: () => {
+        if (!host.panel.contains(el)) return;
+        unfolded();
+        host.sound?.(1, 0.28, 0.4);
+      },
     });
   }
   // La carta abierta, quieta: «Presentarse» lleva al expediente.
   function unfolded() {
-    paint(carta.page(host.kit, { open: true }), {
+    paint(carta.page(host.kit, { open: true, folio: view.folio(slot()) }), {
       enter: () => (assets() ? assets()(open)() : open()),
       home: host.home,
     });

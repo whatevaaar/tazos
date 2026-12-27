@@ -414,12 +414,9 @@ test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente",
   await new Promise((ok) => setTimeout(ok, club.carta.ABRE + 50));
   assert.match(last().page.body, /data-estado="leida"/);
   assert.doesNotMatch(last().page.body, /class="lacre"/);
-  assert.match(last().page.body, /Tu nombre apareció en el registro\./);
-  assert.match(last().page.body, /Preséntate con un solo tazo\./);
-  assert.match(
-    last().page.body,
-    /Todo lo que ganes volverás a ponerlo en juego\./,
-  );
+  assert.match(last().page.body, /Hemos estado observando tus partidas\./);
+  assert.match(last().page.body, /Trae un tazo\./);
+  assert.match(last().page.body, /Ven solo\./);
   assert.match(last().page.body, /El Club del Último Tazo/);
   last().on.enter();
   assert.ok(
