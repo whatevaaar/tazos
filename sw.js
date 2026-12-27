@@ -53,7 +53,12 @@ async function guardar(request) {
   const r = await fetch(request);
   if (r.ok) {
     const copia = r.clone();
-    caches.open(CACHE).then((c) => c.put(request, copia));
+    // Sin esperar: la respuesta sigue su curso; si no se guarda, se pide
+    // otra vez la próxima.
+    caches
+      .open(CACHE)
+      .then((c) => c.put(request, copia))
+      .catch(() => {});
   }
   return r;
 }
