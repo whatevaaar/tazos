@@ -103,7 +103,8 @@ test("C3 · la hoja entre pruebas: reglas una vez, saldo y próximo", () => {
   let v = view.between(run.between(s), run.slot(s));
   assert.equal(v.once, "rules");
   assert.equal(v.rules.items.length, 3);
-  assert.deepEqual(v.rows.at(-2), ["Saldo", "1 tazo"]);
+  assert.equal(v.pool.label, "Saldo 1 tazo");
+  assert.deepEqual(v.rows[0], ["Prueba 1 de 4", "Rival · 2 tazos"]);
   assert.match(v.next.name, /El Coleccionista/);
   assert.equal(v.next.portrait, "assets/club/fichas/coleccionista.webp");
   const page = screens.runSheet(v, kit);

@@ -228,9 +228,11 @@ export function runSheet(v, kit) {
             .join("") +
           "</dl>"
         : "") +
-      (v.pool ? haul([{ ...v.pool, tone: "saldo" }], kit) : "") +
       (n
         ? '<div class="proximo">' +
+          (n.inspect
+            ? '<button type="button" data-pick="0" aria-label="Ver la ficha">'
+            : "") +
           (n.portrait
             ? '<i style="background-image:url(' +
               kit.art(n.portrait) +
@@ -239,8 +241,23 @@ export function runSheet(v, kit) {
           "<b>" +
           n.name +
           "</b>" +
+          (n.inspect ? "<span>Ver ficha ↗</span></button>" : "") +
           (n.note ? "<small>" + n.note + "</small>" : "") +
           "</div>"
+        : "") +
+      (v.pool
+        ? haul(
+            [{ ...v.pool, tone: "saldo" }],
+            n?.inspect
+              ? {
+                  ...kit,
+                  token: (d, note) =>
+                    '<button type="button" class="pieza" aria-pressed="false">' +
+                    kit.token(d, note) +
+                    "</button>",
+                }
+              : kit,
+          )
         : "") +
       (c
         ? '<div class="credencial-socio"><b>Socio Nº ' +

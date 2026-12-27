@@ -159,19 +159,30 @@ export function shell(host) {
       sealed(
         screens.runSheet(view.between(b, slot()), host.kit),
         slot().run.log,
+        false,
+        b.folio,
       ),
       {
+        enter,
         intro,
         hub: () => hub(),
       },
     );
+    const pieces = host.panel.querySelectorAll?.(".pieza") ?? [];
+    for (const piece of pieces)
+      piece.onclick = () => {
+        const open = piece.getAttribute("aria-pressed") !== "true";
+        for (const other of pieces)
+          other.setAttribute("aria-pressed", String(open && piece === other));
+        host.sound?.(1, 0.2, 0.85);
+      };
   }
   function intro() {
     const r = slot().run;
     if (!r || r.match || r.done) return hub();
     paint(screens.introScreen(view.intro(r), host.kit), {
       enter,
-      hub: () => hub(),
+      sheet,
     });
     // C4: la ficha vestida con el tema del examinador (stage.intro la
     // vuelve cortinilla; sigue siendo papel del expediente).
@@ -215,7 +226,16 @@ export function shell(host) {
       retry: begin,
       home: host.home,
     });
-    host.feel("defeat", { ui: true });
+    const impact = () => {
+      host.sound?.(2, 0.55, 0.62);
+      host.feel("defeat", { ui: true });
+    };
+    const stamp = host.panel.querySelector?.(".sello");
+    if (
+      stamp?.getAnimations?.().some((a) => a.animationName === "club-golpe")
+    ) {
+      stamp.addEventListener("animationstart", impact, { once: true });
+    } else impact();
   }
   // APROBADO, la iniciación (C5, socio.js): la hoja recibe el sello, se
   // perfora la credencial y entra a la carpeta; luego el tazo del Club y,
