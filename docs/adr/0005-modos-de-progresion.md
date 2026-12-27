@@ -675,3 +675,10 @@ M8b y M8c pasan a modificadores el rebote de Rocco (`bank`), la gravedad de Itze
 M8d pasa a modificadores a Dinamita, Rayos X, Relámpago y Rebobín, que se suman a Pegatodo como `extraMods` que inyecta la programación. No cambia ningún número: el golden da idéntico con el hash, y `npm run campaign` y `balance:quick` dan iguales a `main`. La decisión no cambia. El contrato se ajusta en un punto:
 
 - **`onThrow(m, who, intent)`**, con la intención del tiro. Los `extraMods` corren después de todo lo demás, y la cinta de Rebobín (`onAim`) tiene que guardar la mesa de antes de que Tito anote tu tiro. Por eso lo que oye Tito pasó de `onAim` a `onThrow`, después del temblor. `remember` no usa el azar, así que no se mueve ninguna extracción.
+
+### 2026-12-27 · M8e: Tito y las líneas, como quedaron
+
+M8e pasa a un modificador (`tito`) las mangas de Tito con el plan del sábado y sus comentarios, y conecta `lines`. No cambia ningún número: el golden da idéntico con el hash, y `npm run campaign` y `balance:quick` dan iguales a `main`. La decisión no cambia. Así quedó el contrato:
+
+- **`lines(m, event, rng) → línea | null`.** `say()` es uno solo (§3.3): pregunta a los mods del encuentro en su orden, y la primera línea gana. Si ninguno contesta, habla el `Opponent` (`speak`). Tito comenta tu lado y cada chica habla con su voz desde su mod.
+- **El plan viaja en el `ctx` de `createMatch`** (`review`). El `init` del mod lo guarda en el estado de la partida, y la regla de cada manga la lee cualquier mod con `rule(m)`. El formato `mangas` sigue siendo de Tito solo (§3.3).
