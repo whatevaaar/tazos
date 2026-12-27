@@ -172,18 +172,21 @@ export function play(t, opts) {
 // A whole Saturday: tune in, a break before each show after the first (the
 // pick by RANK), each show with its revancha, the prize at the end. s is the
 // account (canal state and bag), kept across schedules.
+// It runs on the channel's RunDefinition (src/modes/canal99/run.js, M11).
 export function saturday(s, who, seed, opts = {}) {
-  const r = rng(seed ^ 0x51ed27),
-    t = tv.tune(s, seed),
+  const run = modes.canal99.run,
+    r = rng(seed ^ 0x51ed27),
+    p = tv.canalOf(s),
+    t = run.start(p, { s, seed }),
     log = [];
   const rank = opts.rank ?? RANK;
   for (;;) {
-    if (tv.due(t)) {
-      const on = tv.offer(t),
-        best = opts.noAds
-          ? null
-          : [...on].sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0];
-      tv.tuneIn(
+    const cut = run.between(t);
+    if (cut) {
+      const best = opts.noAds
+        ? null
+        : [...cut.offer].sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0];
+      run.choose(
         t,
         best && (!t.ad || rank.indexOf(best) < rank.indexOf(t.ad))
           ? best
@@ -203,25 +206,18 @@ export function saturday(s, who, seed, opts = {}) {
       fired: m.stats.fired,
       mangas: m.stats.mangas,
     });
-    if (!won) {
-      if (tv.lose(s) === "off") return { done: false, log, eps: t.eps };
-      continue;
-    }
-    if (tv.advance(s)) continue;
-    const p = tv.award(s, 0, r);
+    const outcome = run.commit(p, t, { won }, { s, now: 0, r });
+    if (outcome === "fail") return { done: false, log, eps: t.eps };
+    if (outcome !== "complete") continue;
     return {
       done: true,
       log,
       eps: t.eps,
-      prize: s.bag.find((d) => d.uid === p.uid).id,
+      prize: s.bag.find((d) => d.uid === p.prize.uid).id,
     };
   }
 }
-export const account = () => ({
-  bag: [],
-  next: 1,
-  canal: { tours: 0, wins: 0, found: [], tour: null, prize: null },
-});
+export const account = () => ({ bag: [], next: 1 });
 
 // The pure layer over measured show odds: how many schedules until the eight
 // designs, with lineup() and award() as they are. odds(ep, again) is the
@@ -236,7 +232,7 @@ export function collect(odds, runs = 2000, cap = 400, seed = 7) {
   for (let k = 0; k < runs; k++) {
     const s = account();
     let n = 0;
-    while (n < cap && s.canal.found.length < 8) {
+    while (n < cap && tv.canalOf(s).found.length < 8) {
       n++;
       const t = tv.tune(s, Math.floor(r() * 2 ** 31));
       let alive = true;
@@ -246,7 +242,7 @@ export function collect(odds, runs = 2000, cap = 400, seed = 7) {
         } else alive = tv.lose(s) === "rematch";
       }
     }
-    if (s.canal.found.length === 8) {
+    if (tv.canalOf(s).found.length === 8) {
       got++;
       total += n;
       tally.push(n);
@@ -374,7 +370,7 @@ export function job(j) {
   if (j.kind === "account") {
     const s = account(),
       runs = [];
-    while (runs.length < j.cap && s.canal.found.length < 8) {
+    while (runs.length < j.cap && tv.canalOf(s).found.length < 8) {
       const res = saturday(s, j.who, (j.seed * 7919 + runs.length) | 0, j);
       runs.push({
         done: res.done,
@@ -385,8 +381,8 @@ export function job(j) {
     }
     return {
       runs,
-      all: s.canal.found.length === 8,
-      memento: !!s.canal.memento,
+      all: tv.canalOf(s).found.length === 8,
+      memento: !!tv.canalOf(s).memento,
     };
   }
   const t = { id: 1, seed: j.seed, eps: [j.ep], at: 0 },

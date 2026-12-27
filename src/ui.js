@@ -13,12 +13,13 @@ import { editions } from "./mastery.js";
 // sintonizado, estadísticas de maestrías, o un tazo que no sea de los
 // iniciales ni de un sobre (los de antes de la procedencia no traen `got`).
 export function novato(s) {
-  const c = s.canal;
+  // Canal 99's slot (state.progress.canal99): the only one with these.
+  const c = Object.values(s.progress ?? {});
   return (
     !s.warmed &&
     !s.coach &&
     !s.active &&
-    !(c && (c.tour || c.parked || c.tours || c.wins || c.aired)) &&
+    !c.some((p) => p?.tour || p?.parked || p?.tours || p?.wins || p?.aired) &&
     !Object.keys(s.mastery?.stats ?? {}).length &&
     (s.bag ?? []).every(
       (d) => d.got?.how === "inicial" || d.got?.how === "sobre",

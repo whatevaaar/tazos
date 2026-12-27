@@ -25,6 +25,9 @@
 //   canal.parked. Los jugó tools/campaign.js (play con stop) sobre M8e;
 //   fixtures/a-medias.json dice con qué mano, semilla, comercial y tras
 //   cuántos tiros. Fijan el paso 4→5 (M8f).
+// - v5-m8f-*: la forma de v5 (M8f), con state.canal: Rocco esperando en
+//   parked («Salir y seguir después») y Tito en la mesa con un premio ya
+//   abierto; los dos con el canal ya enseñado (told). Fijan el paso 5→6.
 // El arranque real en el navegador con estos fixtures está en
 // e2e/caracterizacion.js.
 import { test } from "node:test";
@@ -66,7 +69,9 @@ const HISTORIC = [
 const HALF = JSON.parse(
   fs.readFileSync(new URL("./fixtures/a-medias.json", import.meta.url), "utf8"),
 );
-HISTORIC.push(...Object.keys(HALF));
+// M11: v5 (M8f), state.canal todavía fuera de su slot.
+const V5 = ["v5-m8f-salir-y-seguir.json", "v5-m8f-tito.json"];
+HISTORIC.push(...Object.keys(HALF), ...V5);
 
 // localStorage en memoria, con la API que usa save.js; `writes` cuenta las
 // escrituras de KEY y `fail(k)` decide qué claves no se pueden escribir.
@@ -137,6 +142,7 @@ test("F1 · los fixtures están todos cubiertos", () => {
     "v2-tito-sin-plan.json",
     "v3-m5-maestrias.json",
     ...Object.keys(HALF).sort(),
+    ...V5,
     "version-futura.json",
   ]);
 });
@@ -276,13 +282,24 @@ const progressOf = (designs, runs = 0) => ({
   granted: [],
 });
 
+// M11 (v6): state.canal pasa a su slot, progress.canal99, con versión y
+// told en flags (el adopt de src/modes/canal99/save.js).
+function slotted({ canal, ...rest }) {
+  if (!canal) return rest;
+  const { told, ...c } = canal;
+  return {
+    ...rest,
+    progress: { canal99: { v: 1, ...c, flags: told ? { told } : {} } },
+  };
+}
+
 test("actual (fase 73): sube la versión y llega el progreso; ida y vuelta sin cambios", () => {
   const before = json("actual-fase73.json");
   const { state, warning, status, s, save } = load("actual-fase73.json");
   assert.equal(status, "migrada");
   assert.equal(warning, "");
   assert.deepEqual(state, {
-    ...before,
+    ...slotted(before),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   });
@@ -298,13 +315,13 @@ test("campos de más: se conservan tal cual", () => {
   const { state, warning, s, save } = load("campos-de-mas.json");
   assert.equal(warning, "");
   const after = {
-    ...before,
+    ...slotted(before),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   };
   assert.deepEqual(state, after);
   assert.equal(state.bag[0].firma, "Emi");
-  assert.deepEqual(state.canal.extra, [1, 2, 3]);
+  assert.deepEqual(state.progress.canal99.extra, [1, 2, 3]);
   save();
   assert.deepEqual(JSON.parse(s.getItem(KEY)), after);
 });
@@ -391,8 +408,11 @@ test("todos los históricos conservan colección, progreso de Canal 99 y partida
     assert.deepEqual(state.bag, before.bag, name);
     assert.ok(state.next >= (before.next ?? 0), name);
     if (before.canal) {
-      const { parked, ...canal } = state.canal;
-      const { parked: was, ...old } = before.canal;
+      // M11: el slot es state.canal con su versión, y told va a flags.
+      const { parked, v, flags, ...canal } = state.progress.canal99;
+      const { parked: was, told, ...old } = before.canal;
+      assert.equal(v, 1, name);
+      assert.deepEqual(flags, told ? { told } : {}, name);
       assert.deepEqual(canal, old, name);
       assert.equal(!!parked, !!was, name);
     }
@@ -550,7 +570,7 @@ test("v3 (M5) → v4 (M6): rondas en 0, diseños del álbum sin variantes, progr
   // Chupacabra holo de edición cuentan una vez cada uno, los exclusivos sí
   // cuentan); las programaciones completas, de canal.wins (3 > tours 2).
   assert.deepEqual(state, {
-    ...before,
+    ...slotted(before),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48, 52, 56], 3),
   });
@@ -626,9 +646,10 @@ test("v4 → v5 (M8f): un programa a medias de cada show sigue igual", () => {
       { state, warning, status } = load(name);
     assert.equal(status, "migrada", name);
     assert.equal(warning, "", name);
-    const m = c.where === "parked" ? state.canal.parked : state.active;
+    const m =
+      c.where === "parked" ? state.progress.canal99.parked : state.active;
     assert.equal(
-      c.where === "parked" ? state.active : state.canal.parked,
+      c.where === "parked" ? state.active : state.progress.canal99.parked,
       null,
     );
     assert.equal(m.canal, undefined, name);
@@ -654,4 +675,23 @@ test("v4 → v5 (M8f): un programa a medias de cada show sigue igual", () => {
       assert.equal(m.fmt.series.manga, +name.at(-6) - 1, name + ": su manga");
   }
   assert.deepEqual([...shows].sort(), Object.keys(tv.shows).sort());
+});
+
+// M11 (v5 → v6): state.canal pasa a progress.canal99 tal cual, con su
+// versión y told en flags; la partida en la mesa y la que espera no cambian
+// (ya tenían la forma de M8f), y vuelven a cargar igual.
+test("v5 → v6 (M11): el canal pasa a su slot y la partida sigue", () => {
+  for (const name of V5) {
+    const before = json(name),
+      { state, warning, status, s, save } = load(name);
+    assert.equal(status, "migrada", name);
+    assert.equal(warning, "", name);
+    assert.equal(state.canal, undefined, name);
+    assert.deepEqual(state.progress.canal99, slotted(before).progress.canal99);
+    assert.equal(state.progress.canal99.flags.told, true, name);
+    assert.deepEqual(state.active, before.active, name);
+    save();
+    assert.equal(boot(s).status, "ok", name);
+    assert.deepEqual(boot(s).state, state, name);
+  }
 });

@@ -80,7 +80,7 @@ const done = (name) => console.log(`✔ ${name} (${Date.now() - t0} ms)`);
 try {
   // ── 1. Arranque con cada fixture ────────────────────────────────────────
   // Todos arrancan sin errores (F4). migrada: la colección del guardado
-  // carga, sube a v5 y se escribe al arrancar, con el original respaldado.
+  // carga, sube a v6 y se escribe al arrancar, con el original respaldado.
   // reparada / corrupto: arranca con aviso y el original respaldado.
   // futura: arranca con aviso, en memoria, sin escribir nunca el guardado.
   const EXPECT = {
@@ -106,6 +106,9 @@ try {
     "v4-a-medias-tito-manga-3.json": "migrada",
     "sin-bag.json": "reparada",
     "corrupto.txt": "corrupto",
+    // M11: v5 (M8f), con state.canal todavía fuera de su slot.
+    "v5-m8f-salir-y-seguir.json": "migrada",
+    "v5-m8f-tito.json": "migrada",
     "version-futura.json": "futura",
   };
   const WARNING = {
@@ -139,10 +142,14 @@ try {
     } else if (expect === "migrada") {
       const before = JSON.parse(save),
         after = JSON.parse(await stored(page));
-      assert.equal(after.version, 5, name);
+      assert.equal(after.version, 6, name);
       assert.deepEqual(after.bag, before.bag, name + ": la colección sigue");
       if (before.canal)
-        assert.deepEqual(after.canal.found, before.canal.found, name);
+        assert.deepEqual(
+          after.progress.canal99.found,
+          before.canal.found,
+          name,
+        );
       if (name === "v2-tito-sin-plan.json")
         assert.equal(after.active.mods.tito.plan.length, 3);
       if (name === "v1-fase6.json")
@@ -150,7 +157,7 @@ try {
         await page.waitForSelector("footer[hidden]", { state: "attached" });
     } else {
       await page.getByText(WARNING[expect]).waitFor();
-      assert.equal(JSON.parse(await stored(page)).version, 5, name);
+      assert.equal(JSON.parse(await stored(page)).version, 6, name);
     }
     await context.close();
   }
@@ -164,7 +171,14 @@ try {
     m = episode(tour);
   m.turn = 0;
   s.coach = 3;
-  s.canal = { tours: 1, wins: 0, found: [], tour, prize: null };
+  (s.progress ??= {}).canal99 = {
+    v: 1,
+    tours: 1,
+    wins: 0,
+    found: [],
+    tour,
+    prize: null,
+  };
   s.active = m;
   const start = JSON.stringify(s);
   async function shoot(page) {
@@ -285,7 +299,14 @@ try {
     m.won = [m.table.slice(1), []];
     m.table = m.table.slice(0, 1);
     s.coach = 3;
-    s.canal = { tours: 1, wins: 0, found: [], tour, prize: null };
+    (s.progress ??= {}).canal99 = {
+      v: 1,
+      tours: 1,
+      wins: 0,
+      found: [],
+      tour,
+      prize: null,
+    };
     s.active = m;
     const { context, page, errors } = await open(JSON.stringify(s), 1);
     await page.goto(url);

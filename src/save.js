@@ -14,10 +14,10 @@
 // - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
 import { crew, fresh, names, STARTER } from "./collection.js";
-import { canal99, modes } from "./modes/index.js";
+import { modes } from "./modes/index.js";
 
 export const KEY = "tazos.v1";
-export const VERSION = 5;
+export const VERSION = 6;
 export const BACKUP = "tazos.backup.";
 // Respaldos que se conservan (los más nuevos). Un mismo texto se respalda
 // una sola vez, así que un guardado del futuro no los llena al recargar.
@@ -69,6 +69,13 @@ const steps = {
       if (isObject(m))
         for (const mode of Object.values(modes)) mode.reshape?.(m);
   },
+  // v5 → v6 (M11, ADR 0005 §3.10): el progreso de cada modo va a su slot
+  // en d.progress (el adopt de su save): state.canal pasa a
+  // progress.canal99. Sube la versión global porque cambia de lugar: un
+  // código de antes lo vería como un guardado sin Canal 99.
+  5(d) {
+    for (const mode of Object.values(modes)) mode.save?.adopt?.(d);
+  },
 };
 
 // El progreso de un guardado que todavía no lo tenía, desde lo que se puede
@@ -77,15 +84,18 @@ const steps = {
 // PO: `STARTER` nunca cuenta, ni en cuentas nuevas ni en perfiles viejos;
 // los iniciales que un perfil viejo perdió tampoco se restan de más). Los
 // iniciales cuentan como vistos en toda cuenta: recuperar uno nunca es
-// nuevo. Las programaciones de Canal 99 completas salen
-// de `canal.wins` (o de la maestría `tours`, la mayor). No se infieren
+// nuevo. Las programaciones de Canal 99 completas salen de las ganadas en
+// su slot (o de la maestría `tours`, la mayor). No se infieren
 // rondas ganadas de partidas empezadas: `matches.won` empieza en 0. Corre
 // con la colección ya reparada.
 function history(d) {
   const designs = [...new Set([...STARTER, ...d.bag.map((t) => t.id)])].sort(
     (a, b) => a - b,
   );
-  const runs = [d.canal?.wins, d.mastery?.stats?.tours].filter(isCount);
+  const runs = [
+    d.progress?.[modes.canal99.id]?.wins,
+    d.mastery?.stats?.tours,
+  ].filter(isCount);
   return {
     stats: {
       "matches.won": 0,
@@ -94,22 +104,6 @@ function history(d) {
     },
     designs,
   };
-}
-
-// Una partida de Tito guardada antes de la fase 69 no tenía plan: recibe el
-// que su programación sortea hoy (la manga en la mesa sigue, con la regla
-// nueva desde su siguiente pila). Devuelve si cambió algo.
-export function upgradeTito(s) {
-  const t = s?.canal?.tour;
-  let changed = false;
-  for (const m of [s?.active, s?.canal?.parked]) {
-    const tito = canal99.boss(m) ? m.mods.tito : null;
-    if (!tito || tito.plan) continue;
-    const { tour, seed } = canal99.own(m);
-    tito.plan = canal99.plan(t && t.id === tour ? t : { seed, eps: [] });
-    changed = true;
-  }
-  return changed;
 }
 
 // Valores por defecto seguros, campo por campo, en vez de descartar el
@@ -169,7 +163,6 @@ function normalize(d, rand, lost) {
   }
   progress(d, lost);
   slots(d, lost);
-  upgradeTito(d);
   return d;
 }
 
@@ -224,7 +217,7 @@ function slots(d, lost) {
       save.steps[at](p);
       p.v = at + 1;
     }
-    save.fill?.(p);
+    save.fill?.(p, d);
   }
 }
 

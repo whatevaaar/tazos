@@ -291,7 +291,12 @@ test("la rival tira desde su lado al borde de la pieza más alta", () => {
   assert.equal(cpu(table, rand)[3], Math.PI);
 });
 import { fresh, pack, finish } from "../src/collection.js";
-import { migrate, upgradeTito } from "../src/save.js";
+import { migrate } from "../src/save.js";
+import { upgradeTito } from "../src/modes/canal99/save.js";
+// A save with the channel's slot (M11: state.progress.canal99).
+const slot = (c) => ({ progress: { canal99: c } });
+const saved = (c, active = null) =>
+  JSON.parse(JSON.stringify({ ...slot(c), active }));
 test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
   const s = fresh();
   const cards = pack(s, 0);
@@ -399,7 +404,7 @@ test("guardado v1 migra a la versión de hoy sin perder colección", () => {
     },
   };
   const s = migrate(old);
-  assert.equal(s.version, 5);
+  assert.equal(s.version, 6);
   assert.equal(s.rivals.lola.bag.length, 8);
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
@@ -1232,9 +1237,7 @@ test("Canal 99: la revancha de Tito sortea un repaso nuevo", () => {
   // a reload mid-revancha never draws again.
   const t = { ...saturday(41, eps), again: 4 },
     m = episode(t),
-    s = JSON.parse(
-      JSON.stringify({ canal: { tour: t, parked: null }, active: m }),
-    );
+    s = saved({ tour: t, parked: null }, m);
   assert.deepEqual(m.mods.tito.plan, tv.plan(t));
   assert.equal(upgradeTito(s), false);
   assert.deepEqual(s.active.mods.tito.plan, tv.plan(t));
@@ -1249,17 +1252,15 @@ test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", 
     m = episode(t);
   m.mods.tito.plan = first.slice();
   Object.assign(m.fmt.series, { manga: 1, pts: [1, 0], mangas: [1, 0] });
-  const s = JSON.parse(
-    JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
-  );
+  const s = saved({ tour: t, parked: m });
   // Nothing to migrate: the match in progress keeps its rules.
   assert.equal(upgradeTito(s), false);
-  assert.deepEqual(s.canal.parked.mods.tito.plan, first);
-  assert.equal(tv.rule(s.canal.parked), first[1]);
+  assert.deepEqual(tv.slotOf(s).parked.mods.tito.plan, first);
+  assert.equal(tv.rule(tv.slotOf(s).parked), first[1]);
   // A revancha saved before fase 69 (no review at all) gets the new one.
-  delete s.canal.parked.mods.tito.plan;
+  delete tv.slotOf(s).parked.mods.tito.plan;
   assert.equal(upgradeTito(s), true);
-  assert.deepEqual(s.canal.parked.mods.tito.plan, tv.plan(t));
+  assert.deepEqual(tv.slotOf(s).parked.mods.tito.plan, tv.plan(t));
   assert.notDeepEqual(tv.plan(t).slice(0, 2), first.slice(0, 2));
 });
 
@@ -1325,13 +1326,11 @@ test("Canal 99: recargar a media revancha no vuelve a sortear", () => {
   for (let k = 0; k < 5; k++) tv.draw(m.fmt.box);
   Object.assign(m.fmt.series, { manga: 1, pts: [0, 1], mangas: [1, 0] });
   for (const where of ["active", "parked"]) {
-    const s = JSON.parse(
-        JSON.stringify({
-          canal: { tour: t, parked: where === "parked" ? m : null },
-          active: where === "active" ? m : null,
-        }),
+    const s = saved(
+        { tour: t, parked: where === "parked" ? m : null },
+        where === "active" ? m : null,
       ),
-      back = s[where] ?? s.canal.parked;
+      back = s[where] ?? tv.slotOf(s).parked;
     assert.equal(upgradeTito(s), false);
     assert.equal(back.mods.canal99.seed, m.mods.canal99.seed);
     assert.deepEqual(back.fmt.box, m.fmt.box);
@@ -1350,13 +1349,11 @@ test("Canal 99: una revancha guardada en las fases 69–72 sigue con su pila", (
   m.fmt.box = { s: 12345 };
   m.table = tv.dress("tito", old, m.mods.tito.plan[0]);
   Object.assign(m.fmt.series, { manga: 1, pts: [1, 1], mangas: [0, 1] });
-  const s = JSON.parse(
-    JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
-  );
+  const s = saved({ tour: t, parked: m });
   // Nothing to migrate and nothing breaks: the match finishes on its own
   // seed; only a new revancha gets the new one.
   assert.equal(upgradeTito(s), false);
-  const back = s.canal.parked;
+  const back = tv.slotOf(s).parked;
   assert.equal(back.mods.canal99.seed, old);
   assert.deepEqual(tv.refill(back), tv.dress("tito", old, tv.rule(back)));
   assert.equal(typeof tv.draw(back.fmt.box), "number");
@@ -1485,7 +1482,7 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
     pts: [1, 0],
     mangas: [1, 0],
   });
-  const s = { canal: { tour: t, parked: null }, active: m },
+  const s = { ...slot({ tour: t, parked: null }), active: m },
     stored = JSON.parse(JSON.stringify(s));
   assert.equal(upgradeTito(stored), true);
   assert.deepEqual(stored.active.mods.tito.plan, tv.plan(t));
@@ -1496,12 +1493,10 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
   assert.equal(upgradeTito(stored), false);
   // Parked ones too (Salir y seguir después), and a parked match from a
   // schedule that is gone still gets a review from its own seed.
-  const parked = {
-    canal: { tour: null, parked: JSON.parse(JSON.stringify(m)) },
-  };
-  delete parked.canal.parked.mods.tito.plan;
+  const parked = saved({ tour: null, parked: m });
+  delete tv.slotOf(parked).parked.mods.tito.plan;
   assert.equal(upgradeTito(parked), true);
-  assert.equal(parked.canal.parked.mods.tito.plan.length, 3);
+  assert.equal(tv.slotOf(parked).parked.mods.tito.plan.length, 3);
   // A save round trip keeps the plan and the rule.
   const again = JSON.parse(JSON.stringify(stored));
   assert.equal(tv.rule(again.active), tv.rule(stored.active));
@@ -1589,7 +1584,7 @@ test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta 
   );
   const lost = episode(t);
   assert.equal(tv.lose(s), "rematch");
-  assert.equal(s.canal.tour, t);
+  assert.equal(tv.slotOf(s).tour, t);
   const again = episode(t);
   assert.notDeepEqual(again.table, lost.table);
   assert.deepEqual(episode(t).table, again.table);
@@ -1605,14 +1600,14 @@ test("Canal 99: una revancha por programa; la segunda derrota en el mismo corta 
   // Each show has its own revancha: a loss in the next one still gets one.
   t.at = 0;
   assert.ok(!tv.retry(t), "Pancho ya gastó la suya");
-  assert.equal(tv.lose({ canal: { tour: { ...t, at: 1 } } }), "rematch");
+  assert.equal(tv.lose(slot({ tour: { ...t, at: 1 } })), "rematch");
   // A second loss in the same show cuts the signal.
   assert.equal(tv.lose(s), "off");
-  assert.equal(s.canal.tour, null);
+  assert.equal(tv.slotOf(s).tour, null);
   // A new schedule, a new revancha; winning moves on to Tito.
   tv.tune(s, 4);
-  assert.equal(s.canal.tour.id, 2);
-  for (const ep of s.canal.tour.eps.slice(1))
+  assert.equal(tv.slotOf(s).tour.id, 2);
+  for (const ep of tv.slotOf(s).tour.eps.slice(1))
     assert.equal(tv.advance(s), tv.shows[ep]);
   assert.equal(tv.advance(s), null);
 });
@@ -1629,7 +1624,7 @@ test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo
     got.push(d.id);
     // The prize keeps the schedule it crowns, for the victory screen.
     assert.deepEqual(p, { tour: i + 1, uid: d.uid, opened: false, eps });
-    assert.equal(s.canal.tour, null);
+    assert.equal(tv.slotOf(s).tour, null);
     assert.match(provenance(d, rivals), /^Premio de Canal 99 · 26 dic/);
     // Asking again after the write returns the same prize, no second tazo.
     assert.equal(tv.award(s, 0), p);
@@ -1637,8 +1632,8 @@ test("Canal 99: el premio se decide una vez, entra al álbum y prefiere lo nuevo
   // Never a design twice while the shows played still hold a new one, and
   // always one of those shows (fase 66).
   assert.equal(new Set(got).size, 3);
-  assert.deepEqual(s.canal.found, got);
-  assert.equal(s.canal.wins, 3);
+  assert.deepEqual(tv.slotOf(s).found, got);
+  assert.equal(tv.slotOf(s).wins, 3);
 });
 
 test("Canal 99: el premio sale de los programas jugados y prefiere lo nuevo siempre (fase 66)", async () => {
@@ -1684,15 +1679,15 @@ test("Canal 99: los ocho diseños se pueden ganar (cada programa sale en alguna 
   assert.deepEqual([...aired].sort(), [...tv.SERIES].sort());
   // Winning every schedule, the eight come in the fewest wins possible: one
   // new design per win while the lineups allow it, and the farewell after.
-  const s = { bag: [], next: 1, canal: tv.canalOf({}) };
+  const s = { bag: [], next: 1, ...slot(tv.canalOf({})) };
   let n = 0;
-  while (s.canal.found.length < 8 && n < 60) {
+  while (tv.slotOf(s).found.length < 8 && n < 60) {
     n++;
     tv.tune(s, 7 * n);
     tv.award(s, 0, () => 0.5);
   }
   assert.ok(n <= 20, n + " programaciones");
-  assert.equal(new Set(s.canal.found).size, 8);
+  assert.equal(new Set(tv.slotOf(s).found).size, 8);
   assert.ok(
     s.bag.some((d) => d.id === tv.MEMENTO),
     "despedida",
@@ -1702,8 +1697,7 @@ test("Canal 99: los ocho diseños se pueden ganar (cada programa sale en alguna 
 test("Canal 99: dos programas de cada bloque, por hora, y Tito al cierre", async () => {
   for (let seed = 0; seed < 30; seed++) {
     const s = await freshState();
-    if (seed % 2)
-      s.canal = { tours: 4, wins: 0, found: [], tour: null, prize: null };
+    if (seed % 2) tv.canalOf(s).tours = 4;
     const { eps } = tv.tune(s, seed);
     assert.equal(eps.at(-1), "tito");
     assert.equal(eps.length, 5);
@@ -1978,7 +1972,7 @@ test("Canal 99: con siete programas la programación cambia de una vez a otra", 
   const seen = new Set();
   for (let seed = 0; seed < 40; seed++) {
     const s = await freshState();
-    s.canal = { tours: 3, wins: 0, found: [], tour: null, prize: null };
+    tv.canalOf(s).tours = 3;
     seen.add(tv.tune(s, seed).eps.join());
   }
   assert.ok(seen.size >= 8, seen.size + " programaciones");
@@ -2429,7 +2423,7 @@ test("Canal 99: un comercial gris dice por qué, y el que no se usó se conserva
   assert.match(tv.adBlock(m, { ad: "pegatodo" }), /Rayos X ya está al aire/);
   // The show ends before it went off: back to the slot, never lost.
   const s = await freshState();
-  s.canal = { tours: 1, wins: 0, found: [], prize: null, tour: t };
+  Object.assign(tv.canalOf(s), { tours: 1, tour: t });
   assert.equal(tv.unspent(s, m), "rayos");
   assert.equal(t.ad, "rayos");
   assert.equal(m.mods.canal99.ad, null);
@@ -2516,32 +2510,35 @@ test("Canal 99: descubrir los ocho da el Elenco una sola vez, protegido", async 
   assert.equal(tv.SERIES.length, 8);
   assert.ok(!tv.SERIES.includes(tv.MEMENTO), "nunca sale como premio");
   // Seven found: nothing yet.
-  s.canal = {
-    tours: 7,
-    wins: 7,
-    found: tv.SERIES.slice(0, 7),
-    tour: null,
-    prize: null,
-  };
+  Object.assign(
+    s,
+    slot({
+      tours: 7,
+      wins: 7,
+      found: tv.SERIES.slice(0, 7),
+      tour: null,
+      prize: null,
+    }),
+  );
   assert.equal(tv.memento(s, 1), null);
   assert.ok(!s.bag.some((d) => d.id === tv.MEMENTO));
   // The eighth, through a real win: the prize and the Elenco together.
-  s.canal.tour = { id: 8, seed: 1, eps: ["tito"], at: 1 };
+  tv.slotOf(s).tour = { id: 8, seed: 1, eps: ["tito"], at: 1 };
   const last = tv.SERIES[7];
   tv.award(s, 2, () => 0.99);
-  assert.ok(s.canal.found.includes(last));
+  assert.ok(tv.slotOf(s).found.includes(last));
   const elenco = s.bag.filter((d) => d.id === tv.MEMENTO);
   assert.equal(elenco.length, 1);
   assert.equal(elenco[0].safe, true);
   assert.equal(elenco[0].got.how, "despedida");
   assert.deepEqual(tv.memento(s, 3), { uid: elenco[0].uid, shown: false });
   // Shown once; asking again never adds another.
-  s.canal.memento.shown = true;
+  tv.slotOf(s).memento.shown = true;
   assert.equal(tv.memento(s, 4), null);
   assert.equal(s.bag.filter((d) => d.id === tv.MEMENTO).length, 1);
   // Later prizes come only from the eight.
   for (let i = 0; i < 20; i++)
-    assert.ok(tv.SERIES.includes(tv.pick(s.canal, () => i / 20)));
+    assert.ok(tv.SERIES.includes(tv.pick(tv.slotOf(s), () => i / 20)));
 });
 
 // ——— Fase 63: HUD y claridad ———
@@ -2607,10 +2604,10 @@ test("Canal 99: la cortinilla dice cómo se gana y Tito cuenta sus tiros por man
 test("Canal 99: ganar un programa queda contado (deja de enseñar a tirar)", async () => {
   const s = await freshState();
   tv.tune(s, 3);
-  assert.equal(s.canal.aired, undefined);
+  assert.equal(tv.slotOf(s).aired, undefined);
   tv.advance(s);
   tv.advance(s);
-  assert.equal(s.canal.aired, 2);
+  assert.equal(tv.slotOf(s).aired, 2);
 });
 
 test("Acabados: las marcas no cambian el material", () => {

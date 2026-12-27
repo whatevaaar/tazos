@@ -750,3 +750,44 @@ test("M8e · Canal 99: Tito es un modificador y lines habla primero", () => {
   );
   assert.equal(c.rules.lines, undefined);
 });
+
+test("M11 · Canal 99: la programación es un RunDefinition y su cuenta, un slot", () => {
+  const c = modes.canal99,
+    { run } = c;
+  for (const k of ["start", "nodes", "encounter", "between", "commit"])
+    assert.equal(typeof run[k], "function", k);
+  for (const k of ["rewards", "view", "choose"])
+    assert.equal(typeof run[k], "function", k);
+  // El slot nace al sintonizar, con su versión (mode.save).
+  const s = { bag: [], next: 1 },
+    t = run.start(tv.canalOf(s), { s, seed: 7 }),
+    p = s.progress.canal99;
+  assert.equal(p.v, c.save.version);
+  assert.equal(p.tour, t);
+  assert.deepEqual(
+    run.nodes(t).map((n) => n.state),
+    ["now", "next", "next", "next", "next"],
+  );
+  const { encounter, match, extraMods } = run.encounter(t);
+  assert.equal(encounter.id, t.eps[0]);
+  assert.equal(match.enc, t.eps[0]);
+  assert.deepEqual(extraMods, c.extras(match));
+  assert.equal(run.between(t), null);
+  // commit delega en canal.js: ganar avanza y abre el corte; perder gasta
+  // la revancha y, la segunda vez, apaga la programación.
+  assert.equal(run.commit(p, t, { won: true }, { s }), "next");
+  assert.ok(run.between(t).offer.length);
+  run.choose(t, null);
+  assert.equal(run.between(t), null);
+  assert.equal(run.commit(p, t, { won: false }, { s }), "retry");
+  assert.equal(run.commit(p, t, { won: false }, { s }), "fail");
+  assert.equal(p.tour, null);
+  // Una programación ganada entera deja su premio, el de award.
+  const u = run.start(p, { s, seed: 8 });
+  let out;
+  for (let k = 0; k < u.eps.length; k++)
+    out = run.commit(p, u, { won: true }, { s, now: 1, r: () => 0 });
+  assert.equal(out, "complete");
+  assert.equal(run.rewards(p)[0].uid, p.prize.uid);
+  assert.equal(p.wins, 1);
+});
