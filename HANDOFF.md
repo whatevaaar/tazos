@@ -4,6 +4,10 @@
 
 ## 1. Proyecto
 
+**Club v2 · 27 dic 2026.** Esta actualización sustituye las condiciones de avance históricas de C1. Se exige al menos un volteo y saldo positivo en cada prueba. En la final se exige también victoria. Cero usa la apuesta de entrada para fijar su puntería durante esa mesa. Ver la enmienda del ADR 0005 y la guía de estética. La primera ceremonia queda registrada en `progress.club.once`. Al volver a aprobar se elige directamente una pieza después del sello.
+
+Verificar con `npm run club`, `npm test` y la apertura en iPhone. En Chromium se reprodujo el recorte al restablecer la transformación 2D con DPR 2 y 3. Sigue pendiente confirmar el desencadenante en Safari físico.
+
 - Repositorio: https://github.com/whatevaaar/tazos
 - Producción: https://tazos-sooty.vercel.app/
 - Últimos PR integrados:

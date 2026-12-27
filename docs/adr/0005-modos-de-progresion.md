@@ -748,3 +748,11 @@ C2 implementa §3.9 para el Club y lo abre a los jugadores. Golden de calle, Can
 - **§3.11, ajuste: un paquete puede no precargarse para todos.** `mode.assets.precarga: false` (el Club). `tools/build.js` escribe en el manifiesto `aPedido` (el cargador no los baja tras el primer cuadro) y en `sw.js` `OPCIONALES` (no se precachean al instalar; se guardan cuando el juego los pide y pasan de una caché vieja a la nueva sin bajarse). `con.<id>.precarga()` los suma al final de la precarga: el Club lo pide con una carta pendiente o entregada, o siendo socio. Así el Club sigue funcionando sin red después de pedirse una vez, como pedía §3.11, sin que todos bajen 2.27 MB.
 
 Verificación: `test/invitacion.test.js`, `test/e2e/invitacion.js` (nuevo en `test:e2e`) y `test/e2e/carga.js` (sección 5); golden de calle, Canal 99 y el Club idéntico; `balance:quick` igual a `main`; e2e `mobile.js`, `caracterizacion.js`, `pausa.js`, `carga.js` y `club.js` en verde; capturas de la carta (cerrada, gesto y abierta) a 320×568 y 390×844 fuera del repo. Con C2 se retiró la guía temporal `docs/preproduccion/club-integracion.md` (ADR 0003, `markdown.temporary`); lo vigente pasó al HANDOFF (§4.1).
+
+## Enmienda · Examen del Club v2 (27 dic 2026)
+
+La liquidación en `run.commit` exige saldo positivo y al menos un volteo del aspirante por mesa. Se suman marcador y desempate. En las primeras tres mesas se admite perder por puntos. Ante Cero solo se admite la victoria. El saldo de un intento reprobado puede ser positivo y queda en el historial. La colección permanente permanece intacta.
+
+Cero fija la precisión al iniciar la prueba. Con siete piezas propias o más se guarda `fullStake` en la partida y se aplica la variante de puntería precisa. Con menos piezas se emplea la variante normal. Las partidas antiguas sin esa marca usan la variante normal. Las pruebas liquidadas no se vuelven a evaluar. En la muestra determinista de 100 intentos por perfil, las aprobaciones fueron 9, 34 y 78 para novato, aprendiz y experto. El simulador registra el veredicto del motor para cada mesa.
+
+El sello de primera iniciación se guarda en `once` antes de pintar la ceremonia. La entrega del Eclipse conserva su llave independiente. Una recarga deja disponible la elección y las victorias siguientes omiten el revelado. Las animaciones carecen de autoridad sobre el inventario.

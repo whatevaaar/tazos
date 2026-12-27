@@ -11,7 +11,7 @@ El Club archiva todo. La invitación lleva una huella incompleta, las fichas rec
 ## Dos superficies
 
 - Tazos y retratos. Tinta casi negra, sombras duras en dos valores, siluetas asimétricas, color saturado, trama gruesa localizada. El arte llega al borde circular. Sin marco ornamental, rótulos, volumen 3D ni destellos pintados. Variar vestuario, pose, dirección y fondo. Evitar sonrisas de mascota y solemnidad uniforme.
-- Documentos. Papelería de oficina de los noventa con sellos, dobleces, papel carbón y fichas perforadas. Marfil #F5E7CA, tinta #191722, borgoña #641C38, sello #B82426, insignia #FFD21A. Valores propuestos. Titulares condensados, folios monoespaciados y texto normal legible con las fuentes locales del juego. Usar acentos y texto vivo. Nada de estática televisiva, pergaminos, oro ornamental ni paneles de fantasía.
+- Documentos. Papelería de oficina de los noventa con sellos, dobleces, papel carbón y fichas perforadas. Marfil #F5E7CA, tinta #191722, borgoña #641C38, sello #B82426, insignia #FFD21A. Valores propuestos. Titulares condensados, folios monoespaciados y texto normal legible con las fuentes locales del juego. Usar acentos y texto vivo. Nada de estática televisiva, pergaminos, paneles de fantasía ni orlas doradas en el expediente. Reservar el latón para la puerta y la cubierta del sobre.
 
 ## Los cuatro expedientes
 
@@ -26,9 +26,9 @@ Las transformaciones son propuestas. Mantener encuadre y anclas para superponer 
 
 ## Gramática de una prueba
 
-Cada examinador recibe una ficha con retrato, frase corta, regla y apuesta, una cortinilla propia, una superficie jugable, un motivo que reacciona durante el duelo, un remate visual al resolverlo y una firma sonora y háptica. El motivo puede subrayar un cambio de turno, nunca simular un impacto ni cubrir la trayectoria. Propuestas respectivas de sonido y movimiento: clic de lupa y barrido, roce de ala y pliegue, tintineo y fisura, golpe amortiguado y cierre de iris. Respetar ajustes. Sin espera obligatoria para jugar.
+Cada examinador recibe una ficha con retrato, frase corta y apuesta, una cortinilla propia, una superficie jugable, un motivo que reacciona durante el duelo, un remate visual al resolverlo y una firma sonora y háptica. El motivo puede subrayar un cambio de turno, nunca simular un impacto ni cubrir la trayectoria. Propuestas respectivas de sonido y movimiento: clic de lupa y barrido, roce de ala y pliegue, tintineo y fisura, golpe amortiguado y cierre de iris. Respetar ajustes. Sin espera obligatoria para jugar.
 
-Si se conservan las dos primeras pruebas de aspirantes, ubicarlas en la misma sala de admisión con fichas anónimas de distinto folio. No revelar a los cuatro examinadores en la pantalla de inicio.
+La carta tiene dos mitades que giran sobre el doblez y un folio estampado. El pacto ocupa tres líneas. Las reglas completas se consultan en pausa. Cero anuncia su condición de victoria antes de entrar. La mesa muestra saldo y una señal breve por evento. El expediente acumula marcas y la primera admisión reúne los sellos con la cerradura. Con movimiento reducido aparecen los estados finales directamente. No revelar a los cuatro examinadores en la pantalla de inicio.
 
 ## Revisión de arte
 
