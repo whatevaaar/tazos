@@ -283,7 +283,8 @@ test("la rival tira desde su lado al borde de la pieza más alta", () => {
   assert.ok(Math.abs(x - 6) < 0.1 && Math.abs(z - 1.14) < 0.1);
   assert.equal(cpu(table, rand)[3], Math.PI);
 });
-import { fresh, pack, finish, repository } from "../collection.js";
+import { fresh, pack, finish } from "../collection.js";
+import { migrate, upgradeTito } from "../src/save.js";
 test("protección por ejemplar, lanzador, pérdidas y liquidación única", () => {
   const s = fresh();
   const cards = pack(s, 0);
@@ -327,7 +328,7 @@ test("la liquidación separa ganados, perdidos, recuperados y a salvo", () => {
   );
   assert.ok(r.gained[0].uid && !r.gained[0].rid);
 });
-import { offer, stock, migrate } from "../collection.js";
+import { offer, stock } from "../collection.js";
 test("apostar solo protegidos no puede ganar nada", () => {
   const s = fresh();
   stock(s);
@@ -374,7 +375,7 @@ test("lo que pierdes vuelve en la oferta de revancha", () => {
   assert.equal(back.id, 7);
   assert.equal(back.from, "you");
 });
-test("guardado v1 migra a v2 sin perder colección", () => {
+test("guardado v1 migra a v3 sin perder colección", () => {
   const old = {
     version: 1,
     next: 9,
@@ -391,7 +392,7 @@ test("guardado v1 migra a v2 sin perder colección", () => {
     },
   };
   const s = migrate(old);
-  assert.equal(s.version, 2);
+  assert.equal(s.version, 3);
   assert.equal(s.rivals.lola.bag.length, 8);
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
@@ -434,12 +435,9 @@ test("un tiro comprometido se repite idéntico desde la foto guardada", () => {
   assert.equal(play(), play());
 });
 test("mentís no cambia inventario y la partida sobrevive recarga", () => {
-  const s = fresh();
+  const s = migrate(fresh());
   s.active = round(s.bag.slice(1, 4), [{}, {}, {}]);
-  let raw;
-  const db = repository({ getItem: () => raw, setItem: (_, v) => (raw = v) });
-  db.write(s);
-  assert.deepEqual(db.read(), s);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))), s);
   finish(s, true);
   assert.equal(s.bag.length, 8);
 });
@@ -1229,7 +1227,7 @@ test("Canal 99: la revancha de Tito sortea un repaso nuevo", () => {
       JSON.stringify({ canal: { tour: t, parked: null }, active: m }),
     );
   assert.deepEqual(m.canal.tito.plan, tv.plan(t));
-  assert.equal(tv.upgrade(s), false);
+  assert.equal(upgradeTito(s), false);
   assert.deepEqual(s.active.canal.tito.plan, tv.plan(t));
   assert.equal(tv.rule(s.active), tv.plan(t)[0]);
 });
@@ -1246,12 +1244,12 @@ test("Canal 99: una revancha de Tito guardada antes de la fase 71 sigue igual", 
     JSON.stringify({ canal: { tour: t, parked: m }, active: null }),
   );
   // Nothing to migrate: the match in progress keeps its rules.
-  assert.equal(tv.upgrade(s), false);
+  assert.equal(upgradeTito(s), false);
   assert.deepEqual(s.canal.parked.canal.tito.plan, first);
   assert.equal(tv.rule(s.canal.parked), first[1]);
   // A revancha saved before fase 69 (no review at all) gets the new one.
   delete s.canal.parked.canal.tito.plan;
-  assert.equal(tv.upgrade(s), true);
+  assert.equal(upgradeTito(s), true);
   assert.deepEqual(s.canal.parked.canal.tito.plan, tv.plan(t));
   assert.notDeepEqual(tv.plan(t).slice(0, 2), first.slice(0, 2));
 });
@@ -1328,7 +1326,7 @@ test("Canal 99: recargar a media revancha no vuelve a sortear", () => {
         }),
       ),
       back = s[where] ?? s.canal.parked;
-    assert.equal(tv.upgrade(s), false);
+    assert.equal(upgradeTito(s), false);
     assert.equal(back.canal.seed, m.canal.seed);
     assert.deepEqual(back.canal.box, m.canal.box);
     assert.deepEqual(tv.refill(back), tv.refill(m));
@@ -1351,14 +1349,14 @@ test("Canal 99: una revancha guardada en las fases 69–72 sigue con su pila", (
   );
   // Nothing to migrate and nothing breaks: the match finishes on its own
   // seed; only a new revancha gets the new one.
-  assert.equal(tv.upgrade(s), false);
+  assert.equal(upgradeTito(s), false);
   const back = s.canal.parked;
   assert.equal(back.canal.seed, old);
   assert.deepEqual(tv.refill(back), tv.dress("tito", old, tv.rule(back)));
   assert.equal(typeof tv.draw(back.canal.box), "number");
   // Older still (fase 69 without a plan): it gets one and keeps its seed.
   delete back.canal.tito.plan;
-  assert.equal(tv.upgrade(s), true);
+  assert.equal(upgradeTito(s), true);
   assert.equal(back.canal.seed, old);
   assert.equal(tv.refill(back).length, back.table.length);
 });
@@ -1483,25 +1481,25 @@ test("Canal 99: una partida de Tito guardada antes del repaso recibe su repaso",
   });
   const s = { canal: { tour: t, parked: null }, active: m },
     stored = JSON.parse(JSON.stringify(s));
-  assert.equal(tv.upgrade(stored), true);
+  assert.equal(upgradeTito(stored), true);
   assert.deepEqual(stored.active.canal.tito.plan, tv.plan(t));
   // The manga keeps its count; the next pile already has the new rule.
   assert.deepEqual(stored.active.canal.tito.pts, [1, 0]);
   assert.equal(tv.rule(stored.active), tv.plan(t)[1]);
   // Already upgraded: nothing changes.
-  assert.equal(tv.upgrade(stored), false);
+  assert.equal(upgradeTito(stored), false);
   // Parked ones too (Salir y seguir después), and a parked match from a
   // schedule that is gone still gets a review from its own seed.
   const parked = {
     canal: { tour: null, parked: JSON.parse(JSON.stringify(m)) },
   };
   delete parked.canal.parked.canal.tito.plan;
-  assert.equal(tv.upgrade(parked), true);
+  assert.equal(upgradeTito(parked), true);
   assert.equal(parked.canal.parked.canal.tito.plan.length, 3);
   // A save round trip keeps the plan and the rule.
   const again = JSON.parse(JSON.stringify(stored));
   assert.equal(tv.rule(again.active), tv.rule(stored.active));
-  assert.equal(tv.upgrade({}), false);
+  assert.equal(upgradeTito({}), false);
 });
 
 test("Canal 99: Tito tira con lanzador metálico y la mejor puntería del canal", () => {

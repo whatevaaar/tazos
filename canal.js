@@ -319,23 +319,6 @@ export const walled = (m) => !!shows[rule(m)]?.walls;
 // Tito's show (his own show keeps the doubles apart, in canal.bonus).
 export const worth = (m, n) =>
   m.canal.tito && rule(m) === "rocco" && m.canal.bank ? 2 * n : n;
-// Saves from before fase 69: a Tito match in progress had no plan. It gets
-// the one its schedule draws now; the manga on the table goes on, with the
-// new rule from its next pile.
-export function upgrade(s) {
-  const t = s?.canal?.tour;
-  let changed = false;
-  for (const m of [s?.active, s?.canal?.parked]) {
-    const tito = m?.canal?.tito;
-    if (!tito || tito.plan) continue;
-    tito.plan = plan(
-      t && t.id === m.canal.tour ? t : { seed: m.canal.seed, eps: [] },
-    );
-    changed = true;
-  }
-  return changed;
-}
-
 // Seeded randomness (rng.js) whose cursor lives in the saved match, so a
 // reload replays the same choices (a revancha has its own seed: seedOf).
 export { draw, stream };

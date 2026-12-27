@@ -1508,8 +1508,8 @@ try {
       () => JSON.parse(localStorage.getItem("tazos.v1")).last <= Date.now(),
     ),
   );
-  // A save from the playtest without the wait updates with its pack ready.
-  await edit("delete s.timer; s.last = now - 3600000");
+  // F4: a v2 save without timer that never opened a pack has it ready.
+  await edit("s.version = 2; delete s.timer; delete s.last");
   assert.equal(await free.getAttribute("class"), "ready");
   // The album opens it too.
   await timed.locator(".dock button").first().tap();

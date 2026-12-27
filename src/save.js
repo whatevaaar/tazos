@@ -1,0 +1,280 @@
+// Guardado (refactor F4): el único camino para leer, migrar, reparar y
+// respaldar la partida. Lógica pura, sin DOM: el storage llega como
+// argumento (localStorage en el juego, un Map en las pruebas).
+//
+// Política de datos (ver HANDOFF, «Guardado robusto (refactor F4)»):
+// - Una sola clave, KEY ("tazos.v1": el nombre es histórico; la versión del
+//   esquema va en `version`, no en la clave).
+// - Antes de cambiar lo que hay en KEY (migrar, reparar o empezar de nuevo
+//   sobre un guardado dañado), el texto crudo se copia tal cual a
+//   BACKUP + fecha ISO. Si el respaldo falla, KEY no se toca y la sesión
+//   corre en memoria.
+// - Un guardado de una versión más nueva que este código se respalda y no
+//   se pisa nunca: se juega en memoria hasta que el juego se actualice.
+// - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
+//   una partida nueva en memoria (modo seguro) y se registra en la consola.
+import { crew, fresh, names } from "../collection.js";
+import { plan } from "../canal.js";
+
+export const KEY = "tazos.v1";
+export const VERSION = 3;
+export const BACKUP = "tazos.backup.";
+// Respaldos que se conservan (los más nuevos). Un mismo texto se respalda
+// una sola vez, así que un guardado del futuro no los llena al recargar.
+export const KEEP = 5;
+
+const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const isCount = (n) => Number.isInteger(n) && n >= 0;
+
+// Un paso por versión: steps[v] lleva un guardado de v a v + 1. Cada paso
+// hace solo lo que cambió en esa versión; los valores por defecto de cada
+// campo los pone normalize(), que corre siempre.
+const steps = {
+  // v1 → v2 (fase 7, 271248a): llegan los rivales; en una partida a medias
+  // los tazos de Lola (sin uid) se juegan de a mentís.
+  1(d, rand) {
+    d.rivals = crew(rand);
+    if (isObject(d.active) && Array.isArray(d.active.table))
+      d.active.table = d.active.table.map((t) =>
+        t?.uid ? t : { ...t, play: true },
+      );
+  },
+  // v2 → v3 (F4). La v2 duró de la fase 7 a la 73 y cambió de forma sin
+  // subir de versión; esto la deja en la forma que el juego espera.
+  2(d) {
+    // Fase 7: un solo rival en `rival`, que era Lola.
+    if (isObject(d.rival) && !isObject(d.rivals)) {
+      d.rivals = { lola: d.rival };
+      delete d.rival;
+    }
+    // La espera del sobre gratis volvió en 8d9b15e (`timer`). Decisión F4
+    // (conservadora, para que la revise el PO): `last` se respeta, así que
+    // quien abrió un sobre en las últimas 24 h espera lo que le falta; solo
+    // quien nunca abrió uno (sin `last`) lo tiene listo.
+    d.timer ??= 1;
+  },
+};
+
+// Una partida de Tito guardada antes de la fase 69 no tenía plan: recibe el
+// que su programación sortea hoy (la manga en la mesa sigue, con la regla
+// nueva desde su siguiente pila). Devuelve si cambió algo.
+export function upgradeTito(s) {
+  const t = s?.canal?.tour;
+  let changed = false;
+  for (const m of [s?.active, s?.canal?.parked]) {
+    const tito = m?.canal?.tito;
+    if (!tito || tito.plan) continue;
+    tito.plan = plan(
+      t && t.id === m.canal.tour ? t : { seed: m.canal.seed, eps: [] },
+    );
+    changed = true;
+  }
+  return changed;
+}
+
+// Valores por defecto seguros, campo por campo, en vez de descartar el
+// guardado entero. Lo que se completa (un rival que llegó después, el álbum
+// visto, el lanzador) no se reporta; lo que se pierde o se reemplaza va a
+// `lost`, que pide avisar al jugador (el original queda en el respaldo).
+function normalize(d, rand, lost) {
+  if (!Array.isArray(d.bag)) {
+    lost.push("bag");
+    d.bag = fresh(rand).bag;
+  }
+  const bag = d.bag.filter(
+    (t) => isObject(t) && isCount(t.id) && t.id < names.length,
+  );
+  if (bag.length !== d.bag.length) lost.push("tazos ilegibles");
+  d.bag = bag;
+  const top = Math.max(0, ...bag.map((t) => (isCount(t.uid) ? t.uid : 0)));
+  if (!isCount(d.next) || d.next <= top) d.next = top + 1;
+  for (const t of bag) if (!isCount(t.uid) || t.uid === 0) t.uid = d.next++;
+  if (!bag.some((t) => t.uid === d.launcher))
+    d.launcher = (bag.find((t) => t.safe) ?? bag[0])?.uid ?? 1;
+
+  if (!isObject(d.rivals)) {
+    if (d.rivals !== undefined) lost.push("rivals");
+    d.rivals = {};
+  }
+  for (const [who, fallback] of Object.entries(crew(rand))) {
+    const r = d.rivals[who];
+    if (isObject(r) && Array.isArray(r.bag)) {
+      const top = Math.max(
+        0,
+        ...r.bag.map((t) => (isCount(t?.rid) ? t.rid : 0)),
+      );
+      if (!isCount(r.next) || r.next <= top) r.next = top + 1;
+      continue;
+    }
+    if (r !== undefined) lost.push("rival " + who);
+    d.rivals[who] = fallback;
+  }
+
+  // Lo que ya tenías cuando llegó el álbum cuenta como visto.
+  if (!Array.isArray(d.albumSeen)) d.albumSeen = bag.map((t) => t.uid);
+  if (
+    d.active != null &&
+    !(
+      isObject(d.active) &&
+      Array.isArray(d.active.table) &&
+      Array.isArray(d.active.won)
+    )
+  ) {
+    lost.push("partida en curso");
+    d.active = null;
+  }
+  if (d.canal != null && !isObject(d.canal)) {
+    lost.push("canal");
+    delete d.canal;
+  }
+  upgradeTito(d);
+  return d;
+}
+
+// Un error de carga con su motivo: "corrupto" (no es JSON o no tiene forma
+// de guardado) o "futura" (version mayor que VERSION).
+class SaveError extends Error {
+  constructor(reason, message) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+// Lleva un guardado (ya parseado) a VERSION y lo normaliza. Muta y devuelve
+// `data`. Idempotente: migrar lo migrado no cambia nada. Lanza SaveError si
+// no se puede leer o es de una versión más nueva. Lo que se perdió al
+// reparar se agrega a `lost`.
+export function migrate(data, rand = Math.random, lost = []) {
+  if (!isObject(data)) throw new SaveError("corrupto", "No es un guardado");
+  const v = data.version;
+  if (!Number.isInteger(v) || v < 1)
+    throw new SaveError("corrupto", "Versión ilegible: " + v);
+  if (v > VERSION) throw new SaveError("futura", "Guardado de la versión " + v);
+  for (let at = v; at < VERSION; at++) {
+    steps[at](data, rand);
+    data.version = at + 1;
+  }
+  return normalize(data, rand, lost);
+}
+
+// Copia el texto crudo a BACKUP + fecha, salvo que ese mismo texto ya esté
+// respaldado. Deja solo los KEEP más nuevos. Devuelve la clave o lanza.
+export function backup(storage, raw, now = Date.now()) {
+  const keys = backups(storage);
+  const same = keys.find((k) => storage.getItem(k) === raw);
+  if (same) return same;
+  let key = BACKUP + new Date(now).toISOString();
+  for (let i = 2; storage.getItem(key) != null; i++)
+    key = BACKUP + new Date(now).toISOString() + "-" + i;
+  storage.setItem(key, raw);
+  if (storage.getItem(key) !== raw) throw Error("El respaldo no quedó");
+  for (const old of [...keys, key].sort(byText).slice(0, -KEEP))
+    storage.removeItem(old);
+  return key;
+}
+// Fecha ISO en la clave: el orden de los textos es el orden en el tiempo.
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Las claves de respaldo, de la más vieja a la más nueva.
+export function backups(storage) {
+  const keys = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k?.startsWith(BACKUP)) keys.push(k);
+  }
+  return keys.sort(byText);
+}
+
+const repository = (storage) => ({
+  // Relee el guardado sin escribir nada (otra pestaña pudo cambiarlo).
+  read: () => migrate(JSON.parse(storage.getItem(KEY))),
+  write: (data) => storage.setItem(KEY, JSON.stringify(data)),
+});
+
+export const WARN = {
+  none: "Sin guardado local",
+  corrupto: "Tu guardado estaba dañado: quedó una copia y empiezas de nuevo",
+  futura:
+    "Tu guardado es de una versión más nueva: recarga para actualizar (esta sesión no se guarda)",
+  reparado: "Se reparó tu guardado: quedó una copia del original",
+};
+
+// El arranque. Nunca lanza. Devuelve { state, store, warning, status }:
+// `store` es null cuando la sesión no debe escribir (sin storage, guardado
+// del futuro o respaldo imposible). `status`: nueva, ok, migrada, reparada,
+// corrupto, futura o segura (algo falló: partida nueva en memoria).
+// `storage` puede ser una función: leer `localStorage` lanza en algunos
+// modos privados.
+export function loadSave(
+  storage,
+  { rand = Math.random, now = Date.now(), log = console } = {},
+) {
+  // Modo seguro: con Math.random, por si lo que falló fue `rand`.
+  const safe = (status, warning = WARN.none) => ({
+    state: migrate(fresh()),
+    store: null,
+    warning,
+    status,
+  });
+  let raw;
+  try {
+    storage = typeof storage === "function" ? storage() : storage;
+    raw = storage.getItem(KEY);
+  } catch (e) {
+    log.warn?.("Guardado: sin storage", e);
+    return safe("segura");
+  }
+  try {
+    const store = repository(storage);
+    if (raw == null)
+      return {
+        state: migrate(fresh(rand), rand),
+        store,
+        warning: "",
+        status: "nueva",
+      };
+    let data,
+      lost = [];
+    try {
+      data = migrate(JSON.parse(raw), rand, lost);
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof SaveError)) throw e;
+      const reason = e.reason ?? "corrupto";
+      let key = null;
+      try {
+        key = backup(storage, raw, now);
+      } catch (b) {
+        log.error?.("Guardado: no se pudo respaldar", b);
+      }
+      log.warn?.(`Guardado ${reason} (${e.message}): respaldo ${key}`);
+      // Del futuro: nunca se pisa, haya respaldo o no.
+      if (reason === "futura") return safe("futura", WARN.futura);
+      if (!key) return safe("segura");
+      // Dañado: se empieza de nuevo y se guarda ya, con el original a salvo.
+      const state = migrate(fresh(rand), rand);
+      store.write(state);
+      return { state, store, warning: WARN.corrupto, status: "corrupto" };
+    }
+    if (JSON.stringify(data) === JSON.stringify(JSON.parse(raw)))
+      return { state: data, store, warning: "", status: "ok" };
+    // Migrado o reparado: primero el respaldo, después la forma nueva. Si
+    // algo de eso falla, se juega lo migrado en memoria sin tocar KEY.
+    try {
+      const key = backup(storage, raw, now);
+      store.write(data);
+      if (lost.length)
+        log.warn?.(
+          `Guardado reparado (${lost.join(", ")}): original en ${key}`,
+        );
+    } catch (e) {
+      log.error?.("Guardado: no se pudo respaldar ni migrar", e);
+      return { state: data, store: null, warning: WARN.none, status: "segura" };
+    }
+    return lost.length
+      ? { state: data, store, warning: WARN.reparado, status: "reparada" }
+      : { state: data, store, warning: "", status: "migrada" };
+  } catch (e) {
+    // Un respaldo imposible o un error inesperado: no se toca nada.
+    log.error?.("Guardado: modo seguro", e);
+    return safe("segura");
+  }
+}
