@@ -290,7 +290,7 @@ export function approved(p) {
       ["Saldo final", tazos(n)],
       ["Rango", esc(m.rank)],
     ],
-    pool: { label: "Tu saldo final", items: run.pool.map(item) },
+    pool: null,
     next: null,
     credential: {
       number: esc(m.number),

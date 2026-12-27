@@ -245,7 +245,7 @@ section.expediente .pestanas .hidden {
 }
 
 /* La hoja del intento (runSheet): folio, reglas, filas, próximo, sello. */
-.hoja {
+section.expediente .hoja {
   position: relative;
   padding: 14px 14px 10px;
   background: #fffaf0;
@@ -407,5 +407,16 @@ section.expediente .hero-win small {
 #sintoniza[data-modo="club"] span {
   color: #191722;
   font-family: ui-monospace, "Courier New", monospace;
+}
+
+@media (max-height: 670px) {
+  section.expediente:has(.expediente-hub) h1 {
+    position:absolute; clip-path:inset(50%); height:1px; width:1px;
+  }
+  .expediente-hub .ficha {padding:6px;grid-template-columns:30% 1fr}
+  .expediente-hub .ficha b {font-size:20px}
+  .expediente-hub .credencial.vacia {padding-block:5px;margin:6px 0}
+  .expediente-hub .disponibles {margin-top:4px}
+  .expediente-hub .portada {padding-block:6px}
 }
 `;
