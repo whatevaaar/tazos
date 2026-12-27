@@ -30,7 +30,8 @@
 - En revisión: `ux/3-quick-wins`, base `main`: UX-3, arreglos rápidos de la auditoría UI (CTA fijas abajo en cortinillas, show de Tito y pausa; tutorial que no tapa la torre; contraste del chile en texto chico; «Tú pones»; copy de rendirse; copias numeradas; sobre en espera que responde; botones muertos que pasan a etiqueta; primer arranque con Calentar al frente). Ver «Arreglos rápidos de UI (UX-3)» en §6.
 - En revisión: `arq/m12-assets-por-modo`, base `main`: M12 del ADR 0005, assets por modo. Cada modo declara sus paquetes en `mode.assets` (`src/modes/<id>/index.js`), `tools/build.js` y el cargador los leen del registro, la puerta de cada modo (`con.calle`, `con.canal99`, `ready`/`ensure`) espera con avance, y el Club queda registrado con su paquete pendiente para C4. Se descarga lo mismo y en el mismo momento. Ver «Assets por modo (M12)» en §5.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-27 (M12: assets por modo, ADR 0005).
+- En revisión: `arq/m6-bus-progreso`, base `main`: M6 del ADR 0005, bus de progreso (`src/progress/bus.js`): las maestrías y los logros se suscriben a lo que avisa cada modo (sin `if (m.canal)`), todo tazo entra al álbum por `grant` (idempotente con llave) y el guardado sube a v4 con los contadores de la invitación del Club (`matches.won`, `designs.new`, `runs.canal99`) y el buzón vacío. Sin cambios de juego. Ver «Bus de progreso (M6, ADR 0005)» en §5.
+- Actualizado: 2026-12-27 (M6: bus de progreso, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -363,7 +364,7 @@ Reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por `tool
 
 Todo lo que lee, migra, repara y respalda el guardado vive en `src/save.js` (lógica pura, sin DOM; se prueba en Node). Es el primer módulo del juego en `src/` (ADR 0003): no está en `root.exceptions`. `game.js` arranca con una línea, `let { state, store, warning } = loadSave(() => localStorage)`, y ya no migra por su cuenta: se fueron `collection.migrate`/`repository`, `tv.upgrade` (ahora `upgradeTito` en `src/save.js`) y el `albumSeen ??=` del arranque. `save()` de `game.js` no cambió.
 
-- **Clave y versión.** La clave sigue siendo `tazos.v1` (el nombre es histórico; mudarla no aportaba nada y agregaba un punto de pérdida). El esquema va en `version`, que pasa a **3** (`VERSION` en `src/save.js`; `fresh()` ya nace en 3).
+- **Clave y versión.** La clave sigue siendo `tazos.v1` (el nombre es histórico; mudarla no aportaba nada y agregaba un punto de pérdida). El esquema va en `version`, que pasa a **3** (`VERSION` en `src/save.js`; `fresh()` ya nace en 3). M6 la sube a **4** (ver «Bus de progreso (M6)»).
 - **Migraciones, un paso por versión** (`steps[v]` lleva de v a v + 1): **1→2** (fase 7) llegan los rivales y los tazos de Lola en una partida a medias se juegan de a mentís. **2→3** (F4) el `rival` singular de la fase 7 pasa a `rivals.lola`, y `timer` (ver decisión abajo). Después de los pasos, `normalize()` corre **siempre** (cualquier versión): valores por defecto seguros campo por campo en vez de tirar el guardado entero. Completa sin avisar: rivales que llegaron después (Chuy) o faltantes, `next` (> el uid más alto), uids que falten, `launcher` (si no apunta a un tazo tuyo, el primero protegido), `albumSeen` (lo que ya tienes cuenta como visto) y el plan de Tito anterior a la fase 69. Repara avisando («Se reparó tu guardado…»): `bag` ausente o ilegible (vuelve la colección inicial), tazos sin `id` válido (se quitan), un rival ilegible (uno nuevo), una partida en curso o un `canal` sin forma (se descartan). `migrate()` es idempotente.
 - **Política de datos (nunca perder un guardado).** Antes de cambiar lo que hay en `tazos.v1` (migrar, reparar o empezar de nuevo), el texto crudo se copia **tal cual** a `tazos.backup.<fecha ISO>`. Un mismo texto se respalda una vez (recargar no los amontona) y se guardan los 5 más nuevos (`KEEP`). Si el respaldo no se puede escribir, `tazos.v1` no se toca y la sesión corre en memoria. Por caso:
   - Sin guardado: cuenta nueva; se escribe en el primer `save()`.
@@ -393,6 +394,16 @@ La partida de `tools/campaign.js` (`play`: armar el mundo, turnos, tiro, pasos, 
 - **Las cuatro diferencias de M4** se resolvieron hacia `game.js` (detalle en la enmienda M5 del ADR 0005): `fire` reconstruye desde `m.positions` antes de cada tiro; Rebobín graba al tirar (ya pasaba así en el juego, porque usar el comercial volvía a llamar a `turnReady`); el giro de `yaw` y la pieza en la mano se aplican siempre (reescribir la pose en Rapier no es gratis: cambia la simulación); la gravedad al tirar (equivalente). El golden y `npm run campaign` se movieron a propósito: los números quedan en el ruido de la muestra (tabla en el PR de M5).
 
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
+
+### Bus de progreso (M6, ADR 0005)
+
+Contrato completo en la enmienda M6 del [ADR 0005](docs/adr/0005-modos-de-progresion.md). Lo que hay que saber para tocarlo:
+
+- **`src/progress/bus.js`** (sin DOM, síncrono): `on(type, fn)`, `emit(s, event)`, `stat(s, key)`, `inbox(s)` y `grant(s, pieces, key?)`. Eventos de hoy: `match:end`, `run:complete` y `tazo:added`. El bus escribe sus contadores en `s.stats` antes de llamar a los suscriptores.
+- **Cada modo avisa y anota lo suyo** en `src/modes/<id>/progress.js`: `ended(m, outcome)` arma los eventos y `logros` dice qué logros son del modo (`quests`) y cómo anota una partida (`match`) o una programación completa (`run`). `game.js` llama a `settleProgress(state, m, modos.<id>, outcome)` (`src/mastery.js`) al terminar una partida de calle o un programa (también al rendirse: las mangas de Tito ganadas cuentan) y guarda enseguida, antes de mostrar nada. Las maestrías son suscriptores del bus. `questsOf(id)` es el gancho para la pantalla de logros por modo (el PR #102, cerrado, se rehace encima).
+- **Al álbum solo por `grant`**: sobres, sobres de logro, la reta, ediciones, premio y despedida de Canal 99. Con llave (`mastery:edition:<i>`, `canal99:tour:<id>`, `canal99:memento`, en `s.granted`) entrega una vez, aunque se pida otra vez tras recargar.
+- **Guardado v4** (`VERSION` 4 en `src/save.js`; `fresh()` nace en 4): `stats`, `designs` (diseños que alguna vez entraron al álbum), `inbox` y `granted`. El paso 3→4 no escribe: `normalize()` los completa desde el historial. Decisión del PO: `matches.won` (rondas ganadas: calle contra la CPU, programas de Canal 99 y mangas de Tito) empieza en **0** para todos; `designs.new` cuenta los diseños del álbum, sin variantes ni acabados, también en perfiles viejos (una cuenta nueva empieza con los 5 de la colección inicial). `runs.canal99` sale de `canal.wins` (o de la maestría `tours`, la mayor). Respaldo antes de migrar y el guardado del futuro sin pisar, como en F4. Fixture nuevo: `v3-m5-maestrias.json`.
+- **Pendiente para C2:** `unlock.js` con las condiciones, encolar la carta en `inbox` una vez y vaciarla en un punto seguro. Riesgos en la enmienda M6 y en el PR.
 
 ### Carga inicial (UX-1, ADR 0006)
 
