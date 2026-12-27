@@ -1,7 +1,9 @@
 // El Club del Último Tazo (ADR 0005, §3.1). C1 lo dejó completo sin
 // pantalla; C3 le da el expediente, las hojas del intento y la partida en
-// vivo. Hasta la invitación (C2) solo se abre con ?club en la URL
-// (hub.js `visible`): ningún jugador lo ve.
+// vivo. C2 lo abre a los jugadores: se entra por la carta de invitación
+// (unlock.js, carta.js) y, una vez abierta, desde «Jugar» para siempre.
+// ?club en la URL sigue como flag de desarrollo y de los e2e (hub.js
+// `dev`): un jugador sin carta nunca lo ve.
 //
 // encounters  los cuatro examinadores (encounters.js), en el orden de
 //             config.js ORDER
@@ -21,14 +23,21 @@
 // socio       (C5) la iniciación, el tazo del Club y la credencial
 //             (socio.js: vistas puras, su CSS y el gesto del Eclipse)
 // shell       (C3) el expediente y la partida en vivo sobre la mesa de
-//             game.js (hub.js)
+//             game.js (hub.js); (C2) la entrega de la carta y el acceso
+// unlock      (C2) la invitación: la condición que vigila el registro
+//             (unlock.js, con src/progress/conditions.js)
+// carta       (C2) la carta: su vista, el gesto del lacre y su CSS
+//             (carta.js)
 //
 // Assets (M12, §3.11; C3): el arte se nombra por su llave (la ruta,
 // «assets/club/…»), no con import, y entra con `llaves`: tools/build.js lo
 // junta en el paquete `club`, fuera del HTML y de la primera descarga. Los
 // tazos del pool son del catálogo de sobres: el registro le suma el paquete
 // de la calle (`tambien`). `arranque: false`: el arranque con guardado no
-// espera este paquete (~2.7 MB); solo lo espera la puerta del Club.
+// espera este paquete (~2.3 MB); solo lo espera la puerta del Club.
+// `precarga: false` (C2): tampoco se baja en segundo plano tras el primer
+// cuadro para todos. Lo pide el shell cuando hay una carta por mostrar o
+// el jugador es socio (unlock.js `wanted`), y la puerta al entrar.
 //
 // C5: el tazo del socio es del catálogo (collection.js MEMBER) y se ve en
 // el álbum sin pasar por la puerta, así que sus dos tomas y el reverso de
@@ -50,6 +59,8 @@ import { css as quebranto } from "./temas/quebranto.js";
 import { css as cero } from "./temas/cero.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
+import { invitation } from "./unlock.js";
+import * as carta from "./carta.js";
 
 const PAQUETE = /^assets\/club\/(?!fronts\/|eclipse\/|papel\/forro\.webp$)/;
 
@@ -67,15 +78,19 @@ export default {
   themes,
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
   // iniciación (C5, socio.js).
-  css: papel + coleccionista + fortuna + quebranto + cero + socio.css,
+  css:
+    papel + coleccionista + fortuna + quebranto + cero + socio.css + carta.css,
   view,
   socio,
   shell,
+  unlock: invitation,
+  carta,
   assets: {
     grupos: { club: PAQUETE },
     llaves: PAQUETE,
     usa: ["club"],
     arranque: false,
+    precarga: false,
     // La espera propia del Club: un papel en blanco (texto aprobado por el
     // PO en C4).
     espera: "Abriendo el expediente…",

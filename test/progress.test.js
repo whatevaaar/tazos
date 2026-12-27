@@ -38,7 +38,7 @@ test("emit: el bus cuenta antes que los suscriptores, en orden, y se dan de baja
   assert.equal(stat(s, "matches.won"), 5);
   emit(s, { type: "run:complete", mode: "x", run: {} });
   assert.equal(stat(s, "runs.x"), 1);
-  assert.deepEqual(inbox(s), [], "el buzón espera a C2");
+  assert.deepEqual(inbox(s), [], "5 rondas no traen la invitación (C2)");
 });
 
 test("la capa genérica no crea campos: sin progreso (campaign.js), no cuenta ni anota", () => {

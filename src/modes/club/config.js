@@ -99,3 +99,25 @@ export const REWARD = {
   // El tazo con acabado Eclipse: el del último examinador que aprobaste.
   eclipse: { finish: "eclipse" },
 };
+
+// La invitación (C2): llega con la PRIMERA de estas condiciones, un
+// contador del bus de progreso (src/progress/bus.js) y su umbral. Decisión
+// del PO (27-dic): completar Canal 99 (toma el historial), 10 rondas
+// ganadas (empieza en 0 para todos) o 10 tazos nuevos (sin la colección
+// inicial). Varias a la vez dan una sola carta.
+export const INVITE = {
+  "runs.canal99": 1,
+  "matches.won": 10,
+  "designs.new": 10,
+};
+
+// El texto de la carta (la spec, docs/estetica/club.md). La firma es la
+// del Club: nadie firma con nombre.
+export const LETTER = {
+  lines: [
+    "Tu nombre apareció en el registro.",
+    "Preséntate con un solo tazo.",
+    "Todo lo que ganes volverás a ponerlo en juego.",
+  ],
+  sign: "El Club del Último Tazo",
+};

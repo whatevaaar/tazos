@@ -13,6 +13,7 @@ import club from "./club/index.js";
 import { makeFormat } from "../match/format.js";
 import { stack } from "../match/modifiers.js";
 import { look } from "../present/stage.js";
+import { watch } from "../progress/conditions.js";
 
 // Un modo que también muestra tazos de otro espera sus paquetes antes que
 // los propios. Lo decide el registro, el único que conoce a los dos.
@@ -30,6 +31,15 @@ export const modes = {
   canal99: tambien(canal, calle),
   club: tambien(club, calle),
 };
+
+// C2 (§3.9): la condición de desbloqueo de cada modo (`unlock`, hoy solo la
+// invitación del Club) se evalúa después de cada evento del bus que mueve
+// un contador, y encola su entrada en el buzón una sola vez.
+watch(
+  Object.values(modes)
+    .map((m) => m.unlock)
+    .filter(Boolean),
+);
 
 // Qué se juega en una partida guardada (M7): su encuentro, sus mods, su
 // formato y su tema (M9: el Theme que nombra el encuentro entre los del

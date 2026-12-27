@@ -13,6 +13,10 @@
 //    primera visita, cada modo abre por su puerta con lo de la caché; y la
 //    puerta de un modo cuyos assets no llegan espera con su aviso y abre al
 //    llegar. Con guardado, el arranque no espera el paquete del Club.
+// 5. C2: el paquete del Club no se precarga para todos (ni el cargador ni
+//    el service worker lo bajan). Con una invitación pendiente se pide en
+//    segundo plano tras el primer cuadro, el service worker lo guarda al
+//    pasar y, sin red, la carta sale y el expediente abre desde la caché.
 //
 // node test/e2e/carga.js (después de npm run build).
 import { chromium } from "playwright";
@@ -21,6 +25,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fresh } from "../../src/collection.js";
+import { migrate } from "../../src/save.js";
 
 const dist = fileURLToPath(new URL("../../dist/", import.meta.url));
 const viejo = fileURLToPath(new URL("../fixtures/sw-viejo/", import.meta.url));
@@ -66,6 +72,20 @@ const diferidos = JSON.parse(
   )[1],
 );
 assert.deepEqual(diferidos.slice(0, 2), ["calle", "canal"]);
+// C2: los que solo se bajan si se piden (el Club).
+const aPedido = JSON.parse(
+  /"aPedido":(\[.*?\])/.exec(
+    fs.readFileSync(path.join(dist, "index.html"), "utf8"),
+  )[1],
+);
+assert.deepEqual(aPedido, ["club"]);
+const opcionales = JSON.parse(
+  /const OPCIONALES = (\[.*?\]);/.exec(
+    fs.readFileSync(path.join(dist, "sw.js"), "utf8"),
+  )[1],
+);
+assert.ok(opcionales.length === 1 && /^a\/club\./.test(opcionales[0]));
+assert.ok(!activos.some((f) => f.startsWith("a/club.")), "no se precachea");
 const cacheNueva = /const CACHE = "(tazos-[0-9a-f]+)"/.exec(
   fs.readFileSync(path.join(dist, "sw.js"), "utf8"),
 )[1];
@@ -129,12 +149,13 @@ try {
       );
     await precargado(page);
     // Lo diferido se pidió una sola vez: el service worker lo copió de la
-    // caché HTTP en vez de volver a la red.
+    // caché HTTP en vez de volver a la red. Lo que es a pedido (el Club),
+    // ninguna: un jugador sin invitación no lo baja.
     for (const g of diferidos)
       assert.equal(
         pedidos.filter((p) => p.t >= t0 && p.f.startsWith(`/a/${g}.`)).length,
-        1,
-        `${g} se baja una sola vez`,
+        aPedido.includes(g) ? 0 : 1,
+        `${g} se baja ${aPedido.includes(g) ? "solo si se pide" : "una sola vez"}`,
       );
 
     // 2. Offline: recarga sin red, juego y Canal 99 desde la caché.
@@ -222,6 +243,48 @@ try {
     soltar();
     await aviso.waitFor({ state: "detached" });
     await page.locator(".expediente-hub").waitFor();
+    await ctx.close();
+  }
+
+  // 5. C2: con una invitación pendiente, el Club se pide tras el primer
+  // cuadro, el service worker lo guarda y sin red la carta y el expediente
+  // abren desde la caché.
+  {
+    const { ctx, page } = await contexto();
+    const t0 = Date.now();
+    await page.goto(base);
+    await page.locator(".dock").waitFor();
+    await precargado(page);
+    assert.equal(
+      pedidos.filter((p) => p.t >= t0 && p.f.startsWith("/a/club.")).length,
+      0,
+    );
+    // La invitación llega (como la dejaría el bus): pendiente.
+    const s = { ...migrate(fresh()), warmed: true, coach: 9 };
+    s.inbox.push({ id: "club:invite", state: "pending", at: 1 });
+    await page.evaluate(
+      (save) => localStorage.setItem("tazos.v1", save),
+      JSON.stringify(s),
+    );
+    const t1 = Date.now();
+    await page.reload();
+    await page.locator(".carta").waitFor({ timeout: 60000 });
+    const club = pedidos.filter((p) => p.t >= t1 && p.f.startsWith("/a/club."));
+    assert.equal(club.length, 1, "el Club se pide una vez");
+    await hasta(
+      page,
+      async function clubGuardado([name, f]) {
+        return !!(await (await caches.open(name)).match(f));
+      },
+      [cacheNueva, opcionales[0]],
+    );
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.locator(".carta").waitFor({ timeout: 60000 });
+    await page.getByText("Abrir la carta", { exact: true }).tap();
+    await page.getByText("Presentarse", { exact: true }).tap();
+    await page.locator(".expediente-hub").waitFor({ timeout: 30000 });
+    assert.equal(await page.locator("#sintoniza.failed").count(), 0);
     await ctx.close();
   }
 

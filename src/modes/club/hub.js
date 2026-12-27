@@ -22,7 +22,24 @@
 //   back()        la lista de modos («A jugar»)
 //   escena        (C4) el escenario (src/present/stage.js): viste la ficha
 //                 de la prueba con el tema del examinador y hace su corte
+//   con           (C2) las puertas de src/activos.js: con[ID](abre) envuelve
+//                 una pantalla del Club; con[ID].ready() y .precarga()
+//   sound(i, v, r)  (C2) un sonido del juego (fx/effects.js)
 // }
+//
+// La invitación (C2, unlock.js y carta.js):
+// - Se evalúa tras cada evento del bus (el registro) y además en mail(),
+//   que game.js llama desde home(): el punto seguro, después de los
+//   resultados y de un premio de Canal 99 sin abrir. Un perfil de antes de
+//   C2 que ya cumplía recibe la carta así, en el inicio.
+// - La carta solo se muestra con el paquete del Club listo (con[ID].ready):
+//   abrirla y no poder entrar sería peor. Mientras tanto, con una carta por
+//   mostrar o siendo socio, se pide en segundo plano (precarga); si llega
+//   con el jugador en el inicio, la carta aparece ahí.
+// - Se guarda entregada antes de pintarla y abierta antes de animar la
+//   apertura. Entregada y sin abrir, sale una vez por sesión en el inicio y
+//   siempre en «Jugar» («Una carta para ti»). Abierta, el Club queda en
+//   «Jugar» para siempre.
 //
 // Guardado (riesgos de C1 y M10):
 // - La prueba se guarda con la mesa lista para el turno: turnReady (ready()
@@ -36,6 +53,8 @@
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
 import { look } from "../../present/stage.js";
+import { on } from "../../progress/bus.js";
+import { EVENTS } from "../../progress/conditions.js";
 import { HOUSE, ORDER } from "./config.js";
 import { ID, of } from "./match.js";
 import { encounters } from "./encounters.js";
@@ -43,6 +62,15 @@ import { themes } from "./themes.js";
 import * as run from "./run.js";
 import * as view from "./view.js";
 import * as socio from "./socio.js";
+import * as unlock from "./unlock.js";
+import * as carta from "./carta.js";
+
+// ?club en la URL: el flag de desarrollo y de los e2e (C3). Abre el Club
+// sin invitación; un jugador no lo tiene.
+const dev = () =>
+  new URLSearchParams(globalThis.location?.search ?? "").has(ID);
+const reduced = () =>
+  !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export function shell(host) {
   const s = () => host.state(),
@@ -53,7 +81,9 @@ export function shell(host) {
     seed = () => (Math.random() * 0x7fffffff) | 0;
   let notes = [],
     wait = null,
-    ending = null;
+    ending = null,
+    // La carta entregada ya salió sola en esta sesión (después, en «Jugar»).
+    shown = false;
   const paint = (page, on) => {
     clearTimeout(wait);
     host.paint(page, on);
@@ -218,6 +248,87 @@ export function shell(host) {
     });
   }
 
+  // ── La invitación (C2) ─────────────────────────────────────────────────
+  const assets = () => host.con?.[ID];
+  // ¿Toca mostrar la carta en el inicio? Pendiente, o entregada y todavía
+  // no mostrada en esta sesión.
+  function due() {
+    const k = unlock.status(s());
+    return k === "pending" || (k === "delivered" && !shown);
+  }
+  // En el inicio (el menú pintado, sin una puerta esperando).
+  const atHome = () =>
+    !host.panel.hidden &&
+    !!host.panel.querySelector(":scope > .dock") &&
+    !host.panel.ownerDocument.getElementById("sintoniza");
+  // El paquete del Club, en segundo plano, solo si hace falta: una carta
+  // por mostrar o un socio. Si llega con el jugador en el inicio y la carta
+  // espera, aparece ahí.
+  function prefetch() {
+    if (!unlock.wanted(s())) return;
+    assets()
+      ?.precarga?.()
+      ?.then(
+        () => due() && atHome() && host.home(),
+        () => {},
+      );
+  }
+  // Pide el paquete en cuanto se cumple la condición (al terminar la
+  // partida o la adquisición), para que esté al volver al inicio.
+  for (const type of EVENTS) on(type, () => prefetch());
+  // Desde home(): ¿se pintó la carta? (si no, home() sigue con el menú).
+  function mail() {
+    if (unlock.check(s(), now())) host.save();
+    prefetch();
+    if (!due() || !assets()?.ready?.()) return false;
+    letter();
+    return true;
+  }
+  // La carta cerrada. Se guarda entregada antes de pintarla.
+  function letter() {
+    shown = true;
+    if (unlock.opened(s())) return unfolded();
+    unlock.deliver(s(), now());
+    host.save();
+    let open = () => {};
+    paint(carta.page(host.kit), {
+      open: () => open(),
+      later: host.home,
+    });
+    const el = host.panel.querySelector(".carta");
+    open = carta.wire(host.panel, {
+      reduced: reduced(),
+      // Abierta antes de animarse: recargar a media apertura ya no la
+      // vuelve a cerrar.
+      broke() {
+        unlock.open(s(), now());
+        host.save();
+        host.sound?.(2, 0.35, 0.7);
+        host.feel("tear", { ui: true });
+      },
+      // Al terminar, la misma carta quieta con sus acciones (si el jugador
+      // no se fue a otra pantalla mientras se abría).
+      shown: () => host.panel.contains(el) && unfolded(),
+    });
+  }
+  // La carta abierta, quieta: «Presentarse» lleva al expediente.
+  function unfolded() {
+    paint(carta.page(host.kit, { open: true }), {
+      enter: () => (assets() ? assets()(open)() : open()),
+      home: host.home,
+    });
+  }
+  // El acceso en «Jugar»: el Club, una vez abierta la carta (o con ?club);
+  // la carta, mientras esté entregada sin abrir.
+  function menu() {
+    const k = unlock.status(s()),
+      via = (fn) => (assets() ? assets()(fn) : fn);
+    if (k === "opened" || dev())
+      return [["El Club del Último Tazo", via(open)]];
+    if (k === "delivered") return [["Una carta para ti", via(letter)]];
+    return [];
+  }
+
   // ── La mesa ────────────────────────────────────────────────────────────
   const owns = (m) => !!of(m);
   // Lo que la regla del examinador hizo en el tiro: se dice al llegar el
@@ -299,9 +410,10 @@ export function shell(host) {
   }
 
   return {
-    // Hasta la invitación (C2), el Club solo se abre con ?club en la URL.
-    visible: () =>
-      new URLSearchParams(globalThis.location?.search ?? "").has(ID),
+    // C2: se ve con la carta abierta; ?club lo abre para desarrollo.
+    visible: () => dev() || unlock.opened(s()),
+    menu,
+    mail,
     live,
     open,
     resume,
