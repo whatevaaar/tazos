@@ -395,7 +395,7 @@ try {
       0.28 * 568,
   );
   await page.screenshot({ path: capture("inspeccion.png") });
-  await tap("Lanzar con este");
+  await page.getByText(/^Lanzar con (este|la copia \d+)$/).tap();
   await tap("Volver al álbum");
   assert.equal(
     await page.locator('[data-key="kind"]').inputValue(),
