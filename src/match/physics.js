@@ -1,4 +1,4 @@
-import { slide, readImpact, columnTarget } from "./impact.js";
+import { returnSpot, slide, readImpact, columnTarget } from "./impact.js";
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
@@ -14,10 +14,11 @@ export function normal(b) {
   return 1 - 2 * (x * x + z * z);
 }
 // Collision groups (membership << 16 | filter). A piece in the air after a
-// kick only meets the floor, so neighbours cannot spoil a good hit.
+// flip still meets solid neighbours. Only simultaneous flips ignore each other.
 const FLOOR = 0x0004ffff,
   SOLID = 0x0001ffff;
-export const AIR = 0x00020004;
+export const AIR = 0x00020005;
+const REBOUND = 0x00080004;
 const ramp = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
 // Trapezoid: 0 outside [a, d], 1 inside [b, c].
 const band = (v, a, b, c, d) => Math.min(ramp(v, a, b), 1 - ramp(v, c, d));
@@ -246,8 +247,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         c = d.linearDamping(),
         speed = (dist * c) / (1 - Math.exp(-c * air));
       landed.push({ x: spot.x, z: spot.z, r });
-      // A flipping piece only meets the floor in the air; its landing spot is
-      // free.
+      // Flips share a takeoff window without blocking the next piece.
       d.collider(0).setCollisionGroups(AIR);
       airborne.push({ d, from: age, until: age + Math.round(air * 240) + 6 });
       d.setAngularDamping(0.2);
@@ -358,8 +358,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         else strike(d, point, point, total, true);
       }
       for (let i = airborne.length - 1; i >= 0; i--)
-        // Solid again once it comes back down near the floor: whatever drifted
-        // into its landing gets bumped instead of passed through.
+        // Restore contact with other flips and brake on landing.
         if (
           airborne[i].until <= age ||
           (airborne[i].d.isValid() &&
@@ -387,7 +386,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           true,
         );
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        b.collider(0).setCollisionGroups(AIR);
+        b.collider(0).setCollisionGroups(REBOUND);
         airborne.push({ d: b, from: age, until: age + 240 });
       }
       if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
@@ -495,30 +494,15 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
   function corral() {
     let moved = 0;
     for (const b of pieces) {
-      const q = b.translation(),
-        r = types[b.kind][0],
-        d = Math.hypot(q.x, q.z);
-      if (d + r * 0.5 <= RING) continue;
-      const ux = q.x / d,
-        uz = q.z / d;
-      for (let t = RING - r; t > 0; t -= 0.15) {
-        const x = ux * t,
-          z = uz * t,
-          free = pieces.every((o) => {
-            if (o === b) return true;
-            const p = o.translation();
-            return Math.hypot(p.x - x, p.z - z) > r + types[o.kind][0] - 0.05;
-          });
-        if (free || t <= 0.2) {
-          // Captures already left the table, so what is left lies face up.
-          b.setTranslation({ x, y: 0.1, z }, true);
-          b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-          b.setLinvel({ x: 0, y: 0, z: 0 }, true);
-          b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-          moved++;
-          break;
-        }
-      }
+      const q = b.translation();
+      if (Math.hypot(q.x, q.z) <= RING) continue;
+      const pos = returnSpot(b, pieces, types, RING);
+      if (!pos) continue;
+      b.setTranslation(pos, true);
+      b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      moved++;
     }
     return moved;
   }

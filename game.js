@@ -48,6 +48,8 @@ import {
   girlCue,
 } from "./src/fx/haptic-patterns.js";
 import {
+  departed,
+  finishMiss,
   recoilTransform,
   follow,
   turn,
@@ -690,6 +692,7 @@ let c = table,
   Z,
   eng,
   shot,
+  resolving = false,
   shotArt = artKey({ id: 0 }),
   kind = 0,
   count = 0,
@@ -1035,9 +1038,6 @@ function studio() {
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
-// Fase 72: a soft gradient ellipse, not shadowBlur. Each blurred shadow was a
-// Gaussian pass of the GPU per tazo and per frame (pancho's throw 61 -> 38 ms
-// with the CPU at 4x without them). The fade is as wide as the blur was.
 function shade(x, y, rx, blur) {
   // shadowBlur counted device pixels and spread about twice its sigma.
   const soft = blur / (cv.width / W),
@@ -1091,7 +1091,7 @@ function render() {
     return 0.8 * q.y + 0.6 * q.z;
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
-  if (!shot) {
+  if (!shot && !resolving) {
     const a = target?.angle || 0,
       h = drag ? hand.tilt / 2 : 0;
     // The rival holds its tazo on the far side, across the circle.
@@ -1263,6 +1263,7 @@ function status() {
 // What the pieces on screen show while a Canal 99 pile is being replaced.
 let shown = null;
 function reset() {
+  resolving = false;
   haptics.stop();
   shown = null;
   yaw = 0;
@@ -1275,8 +1276,6 @@ function reset() {
   held = null;
   // A face still rising belongs to the tower being thrown away.
   reveal = null;
-  // A match plays on the engine from its saved table (src/match/engine.js,
-  // Canal 99 with its rules); Calentar is a tower of five on the same one.
   eng?.close();
   eng = openMatch(match ?? CALENTAR(), {
     ...(match && registro.play(match)),
@@ -1301,8 +1300,6 @@ const CALENTAR = () => ({
   won: [[], []],
   turn: 0,
 });
-// The engine throws; this is what the screen needs of it. The tazo drawn in
-// the hand leaves the world first: the shot is thrown from where it was.
 function fire(o) {
   if (held) eng.world.w.removeRigidBody(held);
   held = null;
@@ -1382,7 +1379,7 @@ function fade(el, ms = EPHEMERAL) {
 let challenge = null,
   down = new Set();
 function land() {
-  // A match leaves the shot to engine.settle(); Calentar keeps its tower.
+  resolving = !!match;
   if (!match) eng.world.w.removeRigidBody(shot);
   shot = null;
   fuse = null;
@@ -1490,12 +1487,11 @@ let windup = null,
   ghost = null;
 const WIND = 320;
 function launch(x, z, p, a, tilt) {
-  if (shot || windup) return;
+  if (shot || windup || resolving) return;
   $("#stack").hidden = $("#ad").hidden = true;
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
-  // The rival's tazo does not vanish: it is seen lifting to its throw first.
   if (
     rival &&
     held &&
@@ -1588,6 +1584,8 @@ function launch(x, z, p, a, tilt) {
       acc -= dt;
       if ((done = eng.step()) || freeze > 0) break;
     }
+    if (!done && !lastHit && departed(eng, project, W, H, S, types[kind][0]))
+      done = finishMiss(eng, () => lastHit);
     const old = [X, Z, S];
     fit();
     sinceImpact += delta;
@@ -1696,7 +1694,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       render();
     };
     cv.onpointerdown = (e) => {
-      if (asking || airing) return;
+      if (asking || airing || resolving) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -3435,6 +3433,7 @@ function board() {
   }
 }
 function turnReady() {
+  resolving = false;
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready();
