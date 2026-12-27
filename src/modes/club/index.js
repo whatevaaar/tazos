@@ -15,8 +15,11 @@
 // themes      (C3) la sala de admisión, el tema base; (C4) uno por
 //             examinador: mesa, ficha, corte, motivo y firma (themes.js)
 // css         (C3) las pantallas del expediente (css.js); (C4) más el de
-//             cada examinador (temas/<id>.js)
+//             cada examinador (temas/<id>.js); (C5) la iniciación y la
+//             credencial (socio.js)
 // view        (C3) las vistas puras: expediente, hojas, HUD (view.js)
+// socio       (C5) la iniciación, el tazo del Club y la credencial
+//             (socio.js: vistas puras, su CSS y el gesto del Eclipse)
 // shell       (C3) el expediente y la partida en vivo sobre la mesa de
 //             game.js (hub.js)
 //
@@ -26,6 +29,12 @@
 // tazos del pool son del catálogo de sobres: el registro le suma el paquete
 // de la calle (`tambien`). `arranque: false`: el arranque con guardado no
 // espera este paquete (~2.7 MB); solo lo espera la puerta del Club.
+//
+// C5: el tazo del socio es del catálogo (collection.js MEMBER) y se ve en
+// el álbum sin pasar por la puerta, así que sus dos tomas y el reverso de
+// su familia (fronts/, eclipse/ y papel/forro) los importa art.js y van en
+// `inicio`. Las caras de los otros examinadores no tienen tazo todavía: no
+// entran a ningún paquete.
 import * as config from "./config.js";
 import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
@@ -35,8 +44,11 @@ import { save } from "./save.js";
 import { themes } from "./themes.js";
 import { css as papel } from "./css.js";
 import { css as coleccionista } from "./temas/coleccionista.js";
+import * as socio from "./socio.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
+
+const PAQUETE = /^assets\/club\/(?!fronts\/|eclipse\/|papel\/forro\.webp$)/;
 
 export default {
   id: ID,
@@ -50,13 +62,15 @@ export default {
   save,
   config,
   themes,
-  // El papel del expediente (C3) y el de cada examinador (C4, temas/).
-  css: papel + coleccionista,
+  // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
+  // iniciación (C5, socio.js).
+  css: papel + coleccionista + socio.css,
   view,
+  socio,
   shell,
   assets: {
-    grupos: { club: /^assets\/club\// },
-    llaves: /^assets\/club\//,
+    grupos: { club: PAQUETE },
+    llaves: PAQUETE,
     usa: ["club"],
     arranque: false,
     // Provisional: la espera propia del Club es un papel en blanco.

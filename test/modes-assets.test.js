@@ -58,15 +58,41 @@ test("la calle y Canal 99 bajan lo mismo que con UX-1", () => {
   assert.deepEqual(modes.canal99.assets.usa, ["calle", "canal"]);
 });
 
-test("el arte del Club va a su paquete, fuera de inicio", () => {
-  const club = webp.filter((k) => k.startsWith("assets/club/"));
+// C5: el tazo del socio (sus dos tomas) y el reverso de su familia son del
+// catálogo: los importa art.js y van con la primera descarga, porque el
+// álbum los muestra sin pasar por la puerta del Club.
+const socio = [
+  "assets/club/fronts/cero.webp",
+  "assets/club/eclipse/cero.webp",
+  "assets/club/papel/forro.webp",
+];
+test("el arte del Club va a su paquete, fuera de inicio (salvo el tazo del socio)", async () => {
+  const club = webp.filter(
+    (k) => k.startsWith("assets/club/") && !/\/(fronts|eclipse)\//.test(k),
+  );
   assert.ok(club.length);
-  for (const key of club) assert.equal(grupoDe(key), "club", key);
+  for (const key of club)
+    assert.equal(grupoDe(key), socio.includes(key) ? "inicio" : "club", key);
+  const art = (await import("node:fs")).readFileSync("art.js", "utf8");
+  for (const key of socio) {
+    assert.equal(grupoDe(key), "inicio", key);
+    assert.ok(art.includes('"./' + key + '"'), key + " lo importa art.js");
+    assert.ok(!modes.club.assets.llaves.test(key), key);
+  }
+  // Las caras de los otros examinadores no tienen tazo: fuera de todo paquete.
+  for (const k of webp.filter((k) =>
+    /^assets\/club\/(fronts|eclipse)\//.test(k),
+  ))
+    assert.ok(socio.includes(k) || !modes.club.assets.llaves.test(k), k);
   // C3: el pool son tazos del catálogo, así que su puerta espera también
   // la calle (la suma el registro, como en Canal 99).
   assert.deepEqual(modes.club.assets.usa, ["calle", "club"]);
   // C3: su arte entra por llave, sin import.
-  assert.ok(club.every((k) => modes.club.assets.llaves.test(k)));
+  assert.ok(
+    club
+      .filter((k) => !socio.includes(k))
+      .every((k) => modes.club.assets.llaves.test(k)),
+  );
 });
 
 test("C3: el arranque con guardado no espera el paquete del Club", () => {

@@ -1,10 +1,12 @@
 import { discs } from "./discs.js";
 import { finishes, updateLens } from "./finishes.js";
 import { CY } from "../match/camera.js";
-import { PACKED, names } from "../collection.js";
-import { artKey } from "../artkeys.js";
+import { PACKED, MEMBER, names, twoTake, takeNames } from "../collection.js";
+import { artKey, parseArtKey } from "../artkeys.js";
 
 // Open Tazos.html#acabados. Use real game materials and the same projection.
+// Rows: the four materials, the lenticular (Canal 99) and, since C5, the
+// Eclipse (the Club's tazo), each two-take finish turning both ways.
 export function compare(artwork, reverse, render = discs) {
   const root = document.createElement("div");
   root.style.cssText =
@@ -26,7 +28,7 @@ export function compare(artwork, reverse, render = discs) {
   const canvas = shadow.querySelector("canvas"),
     ctx = canvas.getContext("2d"),
     inputs = [...shadow.querySelectorAll("input")],
-    items = [0, 3, 2, 1, 0, 0].map((style, n) => ({
+    items = [0, 3, 2, 1, 0, 0, 0, 0].map((style, n) => ({
       b: { kind: style === 3 ? 0 : style },
       style,
       n,
@@ -46,7 +48,7 @@ export function compare(artwork, reverse, render = discs) {
     shadow.querySelector("span").textContent = names[id];
     const w = canvas.clientWidth,
       row = Math.min(214, w / 2 + 24, size * 1.1 + 52),
-      h = 3 * row,
+      h = 4 * row,
       scale = Math.min(2, devicePixelRatio);
     if (!w) return;
     canvas.width = Math.round(w * scale);
@@ -56,10 +58,10 @@ export function compare(artwork, reverse, render = discs) {
       unit = Math.min(size, w / 2 - 18) / 2;
     for (const item of items) {
       const { n, b, style } = item,
-        a = (n === 5 ? -angle * 1.8 : angle) * rad,
+        a = (n % 2 && n > 3 ? -angle * 1.8 : angle) * rad,
         t = spin * rad;
       item.i = artKey({
-        id: n >= 4 && id < PACKED ? PACKED : id,
+        id: n >= 6 ? MEMBER : n >= 4 && id < PACKED ? PACKED : id,
         holo: style === 3,
       });
       item.slide = undefined;
@@ -89,12 +91,13 @@ export function compare(artwork, reverse, render = discs) {
       ctx.fillText("Esta vista requiere WebGL 2", w / 2, 50);
       return;
     }
-    for (const { n, style, b, slide } of items)
+    for (const { n, style, b, slide, i } of items)
       ctx.fillText(
         n < 4
           ? finishes[style].name
-          : (id < PACKED ? names[PACKED] + " " : "Lenticular ") +
-              (n === 4 ? "↻ " : "↺ ") +
+          : (n < 6 && id < PACKED ? names[PACKED] + " · " : "") +
+              takeNames[twoTake(parseArtKey(i).id)] +
+              (n % 2 ? " ↺ " : " ↻ ") +
               Math.round(slide * 100) +
               "%",
         b.translation().x * unit,

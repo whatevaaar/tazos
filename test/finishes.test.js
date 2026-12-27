@@ -109,17 +109,21 @@ test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebG
   });
   assert.deepEqual(
     group.map((d) => d.i),
-    ["c48", "c48+holo", "c48", "c48", "c48", "c48"],
+    ["c48", "c48+holo", "c48", "c48", "c48", "c48", "c57", "c57"],
   );
   assert.ok(group[4].slide < group[5].slide);
-  assert.equal(labels.length, 6);
+  // C5: la fila del Eclipse (el tazo del Club), también por inclinación.
+  assert.ok(group[6].slide < group[7].slide);
+  assert.equal(labels.length, 8);
+  assert.match(labels[4], /Lenticular ↻/);
+  assert.match(labels[6], /^Eclipse ↻ \d+%$/);
   inputs[3].value = 0;
   inputs[2].value = 48;
   repaint();
   assert.equal(elements.span.textContent, "Yeti");
   assert.deepEqual(
     group.map((d) => d.i),
-    ["c0", "c0+holo", "c0", "c0", "c48", "c48"],
+    ["c0", "c0+holo", "c0", "c0", "c48", "c48", "c57", "c57"],
   );
   assert.ok(group[3].r > group[0].r);
   available = false;

@@ -2,6 +2,8 @@
 // Lo puro (quién es nuevo, dónde cabe el coach, textos) se prueba en Node;
 // lo de DOM recibe sus elementos como argumento. Sus estilos, en ui-css.js.
 import "./ui-css.js";
+import { materials, takeNames, twoTake } from "./collection.js";
+import { editions } from "./mastery.js";
 
 // Primer arranque: mientras no se juega Calentar, el inicio deja que
 // Calentar lleve la mano (Canal 99 y el sobre gratis se atenúan). `warmed`
@@ -44,6 +46,16 @@ export const surrender = (retry) =>
 
 // La fila de una copia en la vista del tazo: numerada si hay más de una,
 // para que dos copias iguales no se vean idénticas.
+// El acabado de un tazo, en palabras. Los de dos tomas (Canal 99 y, desde
+// C5, el del Club) lo traen en el diseño.
+export function finishName(d) {
+  const e = d.edition != null && editions[d.edition];
+  if (e) return "Maestría · " + e.name + " · " + e.material;
+  const two = twoTake(d.id);
+  if (two) return takeNames[two];
+  return d.holo ? "Holográfico" : materials[d.k];
+}
+
 export const copyName = (d, copies, finish, launcher) =>
   (copies.length > 1 ? "Copia " + (copies.indexOf(d) + 1) + " · " : "") +
   finish(d) +

@@ -42,6 +42,7 @@ import { encounters } from "./encounters.js";
 import { themes } from "./themes.js";
 import * as run from "./run.js";
 import * as view from "./view.js";
+import * as socio from "./socio.js";
 
 export function shell(host) {
   const s = () => host.state(),
@@ -87,6 +88,16 @@ export function shell(host) {
     });
     for (const b of host.panel.querySelectorAll("[data-tab]"))
       b.onclick = () => hub(+b.dataset.tab);
+    for (const b of host.panel.querySelectorAll("[data-credencial]"))
+      b.onclick = credencial;
+  }
+  // C5: la credencial del socio, para volver a consultarla.
+  function credencial() {
+    paper();
+    const page = socio.credencial(slot(), host.kit);
+    if (!page) return hub();
+    paint(page, { hub: () => hub() });
+    socio.wire(host.panel);
   }
   // Entrar al Club (ya pasada su puerta): el expediente, o el premio que
   // quedó por elegir.
@@ -171,12 +182,23 @@ export function shell(host) {
     });
     host.feel("defeat", { ui: true });
   }
+  // APROBADO, la iniciación (C5, socio.js): la hoja recibe el sello, se
+  // perfora la credencial y entra a la carpeta; luego el tazo del Club y,
+  // al final, el tazo del saldo. La membresía y el Eclipse ya se guardaron
+  // al liquidar (run.commit): recargar en cualquier paso vuelve aquí y no
+  // entrega nada otra vez.
   function approved() {
     paper();
     const p = slot();
     if (!p.run?.done) return hub();
-    paint(screens.runSheet(view.approved(p), host.kit), { pick });
+    paint(screens.runSheet(view.approved(p), host.kit), { tazo });
     host.feel("victory", { ui: true });
+  }
+  function tazo() {
+    if (!slot().run?.done) return hub();
+    paint(screens.rewardReveal(socio.tazo(), host.kit), { pick });
+    socio.wire(host.panel);
+    host.feel("reveal", { ui: true });
   }
   function pick() {
     const p = slot();

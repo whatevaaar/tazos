@@ -200,6 +200,59 @@ section.novato .dock .ready svg {
     outline-offset: 2px;
   }
 }
+
+/* Eclipse (C5, el tazo del Club; el render de la mesa está en
+   src/render/finishes.js). La toma B entra detrás de una sombra redonda que
+   cruza la cara, con borde de tinta y una corona amarilla: nunca por
+   franjas, como el lenticular. --t la mueve: arrastrar en la vitrina,
+   tocar en las hojas del Club (.flip). Con movimiento reducido, el toque
+   cambia de toma sin barrido. */
+.vitrina .lent.eclipse,
+.lenti.eclipse .b {
+  --luna: calc(var(--t) * 125% - 75%) calc(30% + var(--t) * 20%);
+  -webkit-mask: radial-gradient(60% 60% at var(--luna), #000 calc(100% + 3px), #0000 calc(100% + 4px));
+  mask: radial-gradient(60% 60% at var(--luna), #000 calc(100% + 3px), #0000 calc(100% + 4px));
+}
+.vitrina .lent.eclipse::after,
+.lenti.eclipse .b::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    60% 60% at var(--luna),
+    #19172200 calc(100% - 14px),
+    #19172266 calc(100% - 4px),
+    #191722 calc(100% - 3px) 100%,
+    #ffd21a 100% calc(100% + 3px),
+    #0000 calc(100% + 3px)
+  );
+  mix-blend-mode: normal;
+}
+.lenti.eclipse::after {
+  display: none;
+}
+.lenti.eclipse {
+  box-shadow:
+    0 0 0 3px #191722,
+    0 0 22px #ffd21a66,
+    6px 8px 0 #191722;
+  transition: --t 0.9s cubic-bezier(0.5, 0, 0.3, 1);
+}
+.lenti.eclipse.spin {
+  animation: eclipse 4.2s ease-in-out infinite alternate;
+}
+@keyframes eclipse {
+  0%, 25% { --t: 0; }
+  75%, 100% { --t: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lenti.eclipse {
+    transition: none;
+  }
+  .lenti.eclipse.spin {
+    animation: none;
+  }
+}
 `;
 
 // Se agrega una sola vez, al final del body (en Node no hay document).

@@ -6,7 +6,7 @@
 //
 // Todo texto que llega de datos se escapa (esc): hoy ninguno lo escribe el
 // jugador, pero el slot viene del guardado y un guardado se puede editar.
-import { names, exclusive, materials } from "../../collection.js";
+import { names, materials, takeNames, twoTake } from "../../collection.js";
 import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT, STAKE } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
@@ -46,7 +46,11 @@ export const fecha = (t) => {
 // en el Club se juega todo) ni su id temporal.
 const shown = ({ play, tid, owner, funda, ...d }) => d;
 export const finish = (d) =>
-  exclusive(d.id) ? "Lenticular" : d.holo ? "Holográfico" : materials[d.k];
+  twoTake(d.id)
+    ? takeNames[twoTake(d.id)]
+    : d.holo
+      ? "Holográfico"
+      : materials[d.k];
 // El kit ya escribe el nombre y el acabado de cada tazo.
 const item = (d) => ({ tazo: shown(d) });
 
@@ -87,8 +91,8 @@ export function tabs(p) {
   }));
 }
 
-// La credencial: la del socio, o el hueco que espera desde el primer
-// intento.
+// La credencial: la del socio (C5: se abre, socio.js credencial), o el
+// hueco que espera desde el primer intento.
 function credential(p) {
   const m = p.member;
   if (!m)
@@ -97,14 +101,14 @@ function credential(p) {
       "<b>Credencial</b><small>Espacio reservado. Se perfora al aprobar.</small></div>"
     );
   return (
-    '<div class="credencial socio">' +
+    '<button type="button" class="credencial socio" data-credencial>' +
     svg(cerradura, "cerradura") +
     "<b>Socio Nº " +
     esc(m.number) +
     "</b><small>" +
     esc(m.rank ?? "") +
     (m.since ? " · desde " + fecha(m.since) : "") +
-    "</small></div>"
+    " · membresía permanente · ver credencial</small></button>"
   );
 }
 
@@ -304,7 +308,8 @@ export function approved(p) {
       rank: esc(m.rank),
       since: fecha(m.since),
     },
-    actions: [["Elegir tu tazo", "pick", "gold"]],
+    // C5: la iniciación sigue con el tazo del Club (socio.js tazo).
+    actions: [["Recibir el tazo del Club", "tazo", "gold"]],
   };
 }
 

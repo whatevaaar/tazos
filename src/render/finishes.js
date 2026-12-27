@@ -1,5 +1,5 @@
 import { canal99 } from "../modes/index.js";
-import { exclusive } from "../collection.js";
+import { twoTake } from "../collection.js";
 import { parseArtKey } from "../artkeys.js";
 
 export const finishes = [
@@ -20,7 +20,9 @@ export function updateLens(list, now = performance.now()) {
   for (const item of list) {
     const { b, i } = item,
       { id, edition } = parseArtKey(i);
-    if (edition != null || !exclusive(id)) continue;
+    // Both two-take finishes follow the tilt on the table: the lenticular
+    // and the Eclipse (the album drags it instead).
+    if (edition != null || !twoTake(id)) continue;
     const target = canal99.lens(b.rotation()),
       prev = states.get(b);
     const dt = prev ? Math.min((now - prev.time) / 1000, 0.05) : 0;
@@ -45,6 +47,7 @@ export function surface(material) {
     styleId: { value: 0 },
     rimColor: { value: material.color.clone() },
     pancho: { value: false },
+    eclipse: { value: false },
     inspection: { value: [0, 0, 0] },
     rimWidth: { value: 0 },
   };
@@ -66,7 +69,7 @@ export function surface(material) {
       uniform vec4 cell;
       uniform float slide, styleId, rimWidth;
       uniform vec3 rimColor;
-      uniform bool pancho;
+      uniform bool pancho, eclipse;
 float facetHash(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
 float band(float x,float w){return exp(-x*x/(w*w));}
 vec3 spectrum(float z){vec3 v=.5+.5*cos(z+vec3(0.,2.094,4.189));return .025+v*v;}
@@ -81,7 +84,18 @@ vec3 spectrum(float z){vec3 v=.5+.5*cos(z+vec3(0.,2.094,4.189));return .025+v*v;
       float aa = max(.001, fwidth(radius));
       float ridge = vMapUv.x * 76.0;
       float footprint = fwidth(ridge);
-      if (slide > 0.0) {
+      if (slide > 0.0 && eclipse) {
+        // Eclipse (Club, C5): a round shadow crosses the face from the left
+        // and leaves take B behind it, with a hard ink edge and a thin gold
+        // corona. No stripes, so it never reads as the lenticular.
+        vec2 o = mix(vec2(-2.3, .5), vec2(0.), slide);
+        float d = length(p - o) - 1.1, w = max(.002, fwidth(d));
+        vec3 day = diffuseColor.rgb * (1. - .72 * band(max(d, 0.), .3));
+        vec3 night = texture2D(alternate, vMapUv).rgb * (1. - .45 * band(min(d, 0.), .14));
+        vec3 sky = mix(night, day, smoothstep(-w, w, d));
+        sky = mix(sky, vec3(.007, .006, .012), 1. - smoothstep(w, 2.5 * w, abs(d + 1.5 * w)));
+        diffuseColor.rgb = mix(sky, vec3(1., .64, .01), band(d - 3.5 * w - .01, .012 + w));
+      } else if (slide > 0.0) {
         // Integrate a repeating stripe over the pixel footprint. At a
         // distance the stripes merge without aliasing or a moire pattern.
         float a = ridge - footprint * .5, b = ridge + footprint * .5;

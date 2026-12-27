@@ -182,3 +182,45 @@ test("M3 · nadie arma ni deshace llaves con aritmética", () => {
   // La toma B del lenticular sale de la llave, no de un sumando.
   assert.match(sources[1], /variant\(key, \{ take: "b" \}\)/);
 });
+
+test("C5 · Eclipse: el tazo del Club pide su segunda imagen con @b", async () => {
+  const { MEMBER, PACKED, twoTake } = await import("../src/collection.js");
+  // Una cara del catálogo como cualquier otra, de plástico y sin marca.
+  const a = tazoArt({ id: MEMBER, k: 0 }),
+    b = variant(a, { take: "b" });
+  assert.equal(a, "c" + MEMBER);
+  assert.equal(b, "c" + MEMBER + "@b");
+  assert.deepEqual(parseArtKey(b), {
+    id: MEMBER,
+    edition: null,
+    holo: false,
+    mark: 0,
+    take: "b",
+  });
+  assert.equal(variant(b, { take: "a" }), a);
+  assert.equal(maskId(b), MEMBER);
+  assert.equal(finish(b, 0), 0, "Eclipse no es un material: plástico");
+  assert.equal(edge(b, "x"), "x");
+  // El acabado lo dice el diseño, no la llave: la misma toma B sirve al
+  // lenticular y al Eclipse (ADR 0005 §4), cada uno con su render.
+  assert.equal(twoTake(parseArtKey(b).id), "eclipse");
+  assert.equal(
+    twoTake(parseArtKey(variant(b, { id: PACKED })).id),
+    "lenticular",
+  );
+  assert.notEqual(b, variant(artKey({ id: PACKED }), { take: "b" }));
+  // Sin sumandos: art.js pone sus dos tomas donde el id las busca, la A en
+  // fronts[57 - 12] (fuera de la lista que lee tools/masks.py) y la B en
+  // flips[57 - 48], justo después de la última de Canal 99.
+  const art = fs.readFileSync(new URL("../art.js", import.meta.url), "utf8");
+  assert.ok(!/\b10000\b/.test(art));
+  assert.match(art, /c9bcanal99,\s+k0eclipse,\s+\]\.map\(load\)/);
+  assert.match(art, /c9canal99,\s+\]\.map\(load\)/, "fronts: 12…56");
+  assert.match(art, /fronts\.push\(load\(k0front\)\)/);
+  // El render de la mesa reconoce el diseño (discs.js → uniforme eclipse).
+  const discs = fs.readFileSync(
+    new URL("../src/render/discs.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(discs, /u\.eclipse\.value = twoTake\(id\) === "eclipse"/);
+});

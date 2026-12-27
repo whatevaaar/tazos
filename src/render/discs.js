@@ -5,6 +5,7 @@ import { finish, finishes, surface, edge } from "./finishes.js";
 import { atlas, rows } from "./materials.js";
 import { columns, count } from "./masks.js";
 import { maskId, variant } from "../artkeys.js";
+import { twoTake } from "../collection.js";
 const masks = new T.Texture(atlas);
 let renderer;
 const scene = new T.Scene(),
@@ -73,6 +74,7 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
   u.pancho.value = id === 48;
+  u.eclipse.value = twoTake(id) === "eclipse";
   u.rimColor.value.copy(tint(finishes[style].rim));
   u.rimWidth.value = finishes[style].width;
 }

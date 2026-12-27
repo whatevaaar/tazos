@@ -162,13 +162,14 @@
       "eclipse": {
         "from": "cero",
         "finish": "eclipse",
-        "paid": false
+        "paid": true
       }
     },
     "added": [
+      "57:0",
       "7:2"
     ],
-    "state": "f3748867c6f918a0"
+    "state": "9ed239df5a1aca4c"
   },
   {
     "who": "aprendiz",
@@ -333,12 +334,13 @@
       "eclipse": {
         "from": "cero",
         "finish": "eclipse",
-        "paid": false
+        "paid": true
       }
     },
     "added": [
+      "57:0",
       "28:1"
     ],
-    "state": "2eed1e9abc4e5732"
+    "state": "52def04cdfa7f611"
   }
 ]

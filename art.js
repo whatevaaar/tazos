@@ -76,6 +76,12 @@ import a9pegatodo from "./assets/canal99/ads/chicles-pegatodo.webp";
 import a9refresco from "./assets/canal99/ads/refresco-relampago.webp";
 import a9rayos from "./assets/canal99/ads/lentes-rayos-x.webp";
 import a9rebobin from "./assets/canal99/ads/videoclub-rebobin.webp";
+// El Club (C5): the member's tazo, its Eclipse take and the family's back.
+// They ship with the first download, not in the Club's own deferred
+// bundle: the album shows them whenever the tazo is yours.
+import k0front from "./assets/club/fronts/cero.webp";
+import k0eclipse from "./assets/club/eclipse/cero.webp";
+import k0back from "./assets/club/papel/forro.webp";
 // UX-1: each import is the asset's key; src/activos.js makes the image and
 // sets its src when its bundle arrives (inicio, or resto for Canal 99).
 const load = imagen;
@@ -134,8 +140,10 @@ export const backs = [
   b2abisales,
   b2yokai,
   c9reverso,
+  k0back,
 ].map(load);
-// Take B of each Canal 99 tazo, in ID order (48 onward), and the static back.
+// Take B of each two-take tazo, in ID order (48 onward: Canal 99 and the
+// Club's Eclipse), and Canal 99's static back.
 export const flips = [
   c9bsuperPancho,
   c9bmugreYPelusa,
@@ -146,8 +154,13 @@ export const flips = [
   c9bultraGalloZ,
   c9btito,
   c9bcanal99,
+  k0eclipse,
 ].map(load);
 export const statik = load(c9estatica);
+// The Club's tazo (57) goes after the list on purpose: tools/masks.py builds
+// the subject atlas from the list as written, and a plastic Eclipse needs no
+// mask (src/render/discs.js skips ids past the atlas). Still fronts[id - 12].
+fronts.push(load(k0front));
 export { loaded };
 // Canal 99: each show plays on its own floor, a seamless tile drawn in the
 // world (see game.js). Shows without one keep the banqueta. Keyed by the

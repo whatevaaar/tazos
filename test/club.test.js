@@ -15,7 +15,23 @@ import { createHash } from "node:crypto";
 import { ready } from "../src/match/physics.js";
 import { open } from "../src/match/engine.js";
 import { modes, play } from "../src/modes/index.js";
-import { fresh, PACKED } from "../src/collection.js";
+import {
+  fresh,
+  PACKED,
+  MEMBER,
+  names,
+  families,
+  family,
+  members,
+  twoTake,
+  exclusive,
+  roll,
+  rollAs,
+  albumSlots,
+  catalog,
+  shownFamilies,
+  provenance,
+} from "../src/collection.js";
 import { migrate } from "../src/save.js";
 import { slot as fmt } from "../src/match/format.js";
 import { seeded } from "../src/rng.js";
@@ -196,11 +212,18 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
     number: "0001",
     since: 6,
     rank: run.rankOf(final),
-    eclipse: { from: "cero", finish: "eclipse", paid: false },
+    eclipse: { from: "cero", finish: "eclipse", paid: true },
   });
   assert.equal(s.stats["runs.club"], 1);
   assert.deepEqual(run.rewards(s).pick, club.config.REWARD.pick);
-  assert.deepEqual(s.bag, bag, "hasta elegir, nada entra al álbum");
+  // C5: al aprobar entra el tazo Eclipse (y nada más hasta elegir).
+  const eclipse = s.bag.at(-1);
+  assert.deepEqual(s.bag.slice(0, -1), bag, "hasta elegir, solo el Eclipse");
+  assert.deepEqual(
+    [eclipse.id, eclipse.k, eclipse.safe, eclipse.got],
+    [MEMBER, 0, true, { how: "socio", number: "0001", at: 6 }],
+  );
+  assert.ok(s.granted.includes("club:eclipse"));
   // Rendirse con el premio por elegir no reprueba.
   assert.equal(run.quit(s), null);
   // Recarga antes de elegir: el saldo sigue ahí.
@@ -213,7 +236,7 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
     [got[0].id, got[0].k, got[0].got],
     [pick.id, pick.k, { how: "club", folio: "0001", at: 7 }],
   );
-  assert.deepEqual(t.bag, [...bag, got[0]], "solo el grant del premio");
+  assert.deepEqual(t.bag, [...bag, eclipse, got[0]], "solo los grant");
   assert.ok(t.granted.includes("club:pick:0001"));
   assert.equal(t.progress.club.run, null);
   assert.equal(t.progress.club.last.outcome, "complete");
@@ -229,8 +252,8 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   const stale = reload(s);
   stale.granted = [...t.granted];
   assert.deepEqual(run.choose(stale, 4), []);
-  // Segunda aprobación: número y fecha se conservan, el Eclipse se debe una
-  // vez, el récord es el mejor y entra otro tazo (otro folio).
+  // Segunda aprobación: número y fecha se conservan, el Eclipse no se repite,
+  // el récord es el mejor y entra otro tazo (otro folio).
   run.begin(u, { seed: 13, now: 50 });
   for (let i = 0; i < 4; i++) {
     const m = force(u, true);
@@ -244,9 +267,96 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   assert.equal(q.member.number, "0001");
   assert.equal(q.member.since, 6);
   assert.equal(q.member.rank, run.rankOf(final));
-  assert.deepEqual(q.member.eclipse.paid, false);
+  assert.deepEqual(q.member.eclipse.paid, true);
+  assert.equal(u.bag.filter((d) => d.id === MEMBER).length, 1);
   assert.equal(run.choose(u, 0).length, 1);
-  assert.equal(u.bag.length, bag.length + 2);
+  assert.equal(u.bag.length, bag.length + 3);
+});
+
+// C5: un socio de antes (C1 dejó el Eclipse como deuda, `paid: false`).
+function debtor() {
+  const s = account();
+  run.begin(s, { seed: 12, now: 5 });
+  for (let i = 0; i < 4; i++) (force(s, true), run.commit(s, { now: 6 }));
+  run.choose(s, 0, { now: 7 });
+  // Como quedaba un aprobado antes de C5: sin el tazo, sin la llave.
+  s.bag = s.bag.filter((d) => d.id !== MEMBER);
+  s.granted = s.granted.filter((k) => k !== run.ECLIPSE);
+  s.progress.club.member.eclipse.paid = false;
+  return JSON.parse(JSON.stringify(s));
+}
+
+test("C5 · la deuda del Eclipse se paga al entrar al Club, una vez", () => {
+  const old = debtor(),
+    bag = clone(old.bag),
+    s = reload(old);
+  // La carga no la paga ni toca el slot: el álbum queda igual.
+  assert.deepEqual(s.bag, bag);
+  assert.equal(s.progress.club.member.eclipse.paid, false);
+  // Entrar al Club (slot) la paga: el tazo del socio, protegido.
+  const p = run.slot(s);
+  assert.equal(p.member.eclipse.paid, true);
+  const added = s.bag.slice(bag.length);
+  assert.deepEqual(
+    added.map(({ id, k, safe, got }) => [id, k, safe, got.how, got.number]),
+    [[MEMBER, 0, true, "socio", "0001"]],
+  );
+  assert.equal(added[0].got.at, p.member.since, "con la fecha de su aprobado");
+  assert.ok(s.granted.includes("club:eclipse"));
+  // Otra vez, recargando, y aprobando de nuevo: nunca otro.
+  run.slot(s);
+  const t = reload(s);
+  run.slot(t);
+  run.begin(t, { seed: 40, now: 70 });
+  for (let i = 0; i < 4; i++) (force(t, true), run.commit(t, { now: 71 }));
+  assert.equal(t.bag.filter((d) => d.id === MEMBER).length, 1);
+  assert.equal(t.progress.club.passed, 2);
+  // La llave ya estaba pero `paid` no (otra pestaña guardó a medias):
+  // se marca sin entregar otro.
+  const u = reload(t);
+  u.progress.club.member.eclipse.paid = false;
+  assert.deepEqual(run.pay(u, u.progress.club), []);
+  assert.equal(u.progress.club.member.eclipse.paid, true);
+  assert.equal(u.bag.filter((d) => d.id === MEMBER).length, 1);
+  // Sin membresía no hay nada que pagar.
+  const none = account();
+  run.slot(none);
+  assert.ok(!none.bag.some((d) => d.id === MEMBER));
+});
+
+test("C5 · el tazo del socio está en el catálogo y la carga lo respeta", () => {
+  const s = account();
+  run.begin(s, { seed: 12, now: 5 });
+  for (let i = 0; i < 4; i++) (force(s, true), run.commit(s, { now: 6 }));
+  const t = reload(s),
+    lost = [];
+  migrate(JSON.parse(JSON.stringify(t)), seeded(3), lost);
+  assert.deepEqual(lost, [], "no es un tazo ilegible");
+  assert.equal(t.bag.filter((d) => d.id === MEMBER).length, 1);
+  assert.equal(names[MEMBER], "El Número Cero");
+  assert.equal(families[family(MEMBER)], "El Club");
+  assert.deepEqual(members(family(MEMBER)), [MEMBER]);
+  assert.equal(twoTake(MEMBER), "eclipse");
+  assert.equal(twoTake(PACKED), "lenticular");
+  assert.equal(twoTake(0), null);
+  assert.ok(exclusive(MEMBER), "nunca en sobres");
+  // Ninguna otra fuente lo da: sobres, rivales, la apuesta del examinador.
+  const r = seeded(9);
+  for (let i = 0; i < 2000; i++) {
+    assert.notEqual(roll(r).id, MEMBER);
+    assert.notEqual(rollAs(i % 3, false, r).id, MEMBER);
+  }
+  for (const who of Object.keys(fresh().rivals))
+    assert.ok(!fresh().rivals[who].bag.some((d) => d.id === MEMBER));
+  // Secreto hasta tenerlo: fuera del álbum, del total y del filtro.
+  const before = account();
+  assert.ok(!albumSlots(before.bag).some((x) => x.id === MEMBER));
+  assert.equal(catalog(before.bag), names.length - 1);
+  assert.ok(!shownFamilies(before.bag).includes("El Club"));
+  assert.ok(albumSlots(t.bag).some((x) => x.id === MEMBER));
+  assert.equal(catalog(t.bag), names.length);
+  assert.ok(shownFamilies(t.bag).includes("El Club"));
+  assert.match(provenance(t.bag.at(-1), {}), /^Credencial del Club/);
 });
 
 test("C1 · la hoja entre pruebas: saldo, próximo examinador y reglas una vez", () => {
@@ -374,7 +484,7 @@ test("C1 · golden: intentos del Club con semilla fija", () => {
     // El invariante del álbum, también en la física: solo el premio entra.
     const added = s.bag.slice(bag.length);
     assert.deepEqual(s.bag.slice(0, bag.length), bag, who + " " + seed);
-    assert.equal(added.length, a.passed ? 1 : 0);
+    assert.equal(added.length, a.passed ? 2 : 0, "el Eclipse y el elegido");
     return {
       who,
       seed,
