@@ -443,7 +443,7 @@ try {
           !document.querySelector("section").hidden ||
           !document.querySelector("#ask").hidden ||
           /Tu turno|Vuelves|empiezas tú/.test(
-            document.querySelector("p").innerText,
+            document.querySelector("#turno").textContent,
           ),
         null,
         { timeout: 60000 },

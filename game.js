@@ -87,6 +87,7 @@ import {
 } from "./collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
+import * as hud from "./src/hud.js";
 // Static keys only: +100 foil, +1000 per mark, +10000 for take B.
 // 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
 // shield already broken (fase 65).
@@ -1185,156 +1186,31 @@ function unblock(l, r, t, b) {
   else if (room >= 110) el.style.maxWidth = room + "px";
   else el.style.top = b + 6 - base + "px";
 }
-// Canal 99 (fase 63): whose turn it is never shares a line with what a
-// power, a sponsor or Tito says; it sits where the corner logo was.
-function turno() {
-  const el = $("#turno"),
-    c = match?.canal;
-  el.hidden = !c;
-  if (!c) return;
-  // Fase 67: while a new pile or manga is coming (`airing`) no one may throw,
-  // so the sign does not say «Tu turno» yet: on Tito it did, under the
-  // «¡Manga para ti!» card, and the throw was ignored without a word. While
-  // Vicky offers to repeat, the sign is hers, not the next girl's.
-  const mine = !match.turn && !airing && !offering;
-  el.classList.toggle("mine", mine && c.winner == null);
-  el.textContent =
-    c.winner != null
-      ? "Fin del programa"
-      : offering
-        ? "Vicky: ¿repites?"
-        : airing
-          ? c.duel
-            ? "Desempate"
-            : c.tito
-              ? "Manga " + (c.tito.manga + 1)
-              : "Mesa nueva"
-          : c.duel
-            ? // Short, so the header still fits at 390 px (fase 65).
-              "Desempate · " + (!match.turn ? "tú" : "rival")
-            : mine
-              ? "Tu turno"
-              : // Fase 68: the rival is named once, in the score, where
-                // their side lights up on their turn.
-                "Su turno";
-}
-// Small, fixed artwork for the HUD. Keep names and counts as real text.
-const bolt = `<svg class="ink-icon bolt" viewBox="0 0 24 24" role="img" aria-label="Carga">
-  <path fill="#ffd34d" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="M11 1h11l-9 9h7L3 23l6-10H3Z"/>
-  <path fill="#fff8ce" d="M12 3h5l-8 7Z"/>
-</svg>`;
+// UX-2: one header for every match (src/hud.js): the street and Canal 99
+// build their view of it; Calentar keeps its own count.
 const medal = `<svg class="ink-icon" viewBox="0 0 24 24" role="img" aria-label="Logro">
   <path fill="#ffd34d" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="m12 1 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>
   <path fill="#ff8744" d="m12 12 7-2-4 4 2 5-5-3Z"/>
 </svg>`;
 const sponsorArt = (id) =>
   `<img class="sponsor-art" alt="" src="${brands[id]}">`;
-// Ultra Gallo Z's charge: stored/maximum.
-const charged = (i) => match.canal.charge[i] + "/" + tv.CHARGE;
 function status() {
-  if (match) {
-    // One scoreboard: both counts, whose turn it is, and what is left.
-    const c = match.canal,
-      t = c?.tito,
-      score = (i) =>
-        c?.duel
-          ? (c.duel.got[i] ?? "–")
-          : t
-            ? t.pts[i]
-            : c
-              ? tv.tally(match).score[i]
-              : match.won[i].length,
-      side = (i) =>
-        '<span class="' +
-        (match.turn === i ? "on" : "") +
-        '">' +
-        // Fase 68: the girls' side is the team's; whoever rules is named
-        // once, in the chip with her power. Where the chip gives way (short
-        // phones), the score names her instead (CSS swaps the two).
-        (i && c?.ep === "chicas"
-          ? '<span class="team">' +
-            tv.team(c.ep).toUpperCase() +
-            '</span><span class="girl">' +
-            (c.winner != null || c.duel
-              ? tv.team(c.ep)
-              : tv.girls[offering ? 1 : tv.girl(match)].name
-            ).toUpperCase() +
-            "</span>"
-          : named(i).toUpperCase()) +
-        " " +
-        score(i) +
-        // Ultra Gallo Z: each side's charge sits by its own score, only
-        // while there is one (fase 68: the chip repeated both).
-        (c?.charge?.[i] ? " " + bolt + charged(i) : "") +
-        "</span>";
-    turno();
-    if (!c) {
-      $("output").innerHTML =
-        side(0) + " · " + side(1) + "<br>EN LA MESA " + match.table.length;
-      piles();
-      return;
-    }
-    // Canal 99 counts what decides the episode: shots left, the manga, or
-    // the tiebreak. The score reads first; the rule in play sits apart.
-    const over = c.winner != null,
-      next = tv.turnOf(match),
-      // Vicky's offer is about the shot thrown under her (fase 67).
-      g = over ? -1 : offering ? 1 : tv.girl(match),
-      soon = over || offering ? null : tv.nextGirl(match),
-      // Fase 67: short, so the chip keeps to one line at 390 px; the same
-      // words as the Profesor's pin («COPIA EN 1 TURNO»).
-      turns = (k) => "en " + k + (k > 1 ? " turnos" : " turno"),
-      // Fase 68: the chip is only for a power that changes from round to
-      // round (the girls). Gallo's charge is by the score, the Profesor's
-      // countdown on his pin, Rocco's double on the wall itself, and
-      // Pancho's cannon is the rule: the chip only repeated them.
-      rule = [
-        g >= 0 ? tv.girls[g].name + ": " + tv.girls[g].tag : "",
-        // Fase 65: who comes on next, and when.
-        soon ? "sigue " + tv.girls[soon.girl].name + " " + turns(soon.in) : "",
-      ].filter(Boolean);
-    $("output").innerHTML =
-      '<span class="marca">' +
-      side(0) +
-      " · " +
-      side(1) +
-      '</span><br><span class="cuenta">' +
-      (c.duel
-        ? (c.tied ? "EMPATE " + c.tied.join("–") : "MANGA EMPATADA") +
-          " · UNO Y UNO"
-        : c.tied
-          ? "DESEMPATE " + tv.tally(match).tb.join("–")
-          : t
-            ? "MANGA " +
-              (t.manga + 1) +
-              "/3 · " +
-              t.mangas[0] +
-              "–" +
-              t.mangas[1] +
-              (over ? "" : " · TIRO " + tv.titoTurn(match) + "/" + tv.PER_MANGA)
-            : over
-              ? "FINAL"
-              : "TIRO " +
-                next.n +
-                "/" +
-                tv.SIDE +
-                (next.free
-                  ? " · EXTRA " + next.extra + "/" + (tv.RUN - 1)
-                  : "")) +
-      "</span>" +
-      (rule.length && !c.duel
-        ? '<br><span class="activa">' + rule.join(" · ") + "</span>"
-        : "");
-    piles();
-    return;
-  }
+  hud.paint(
+    match &&
+      (match.canal
+        ? hud.onAir(match, { airing, offering, named })
+        : hud.street(match, named)),
+    $("#turno"),
+    $("output"),
+  );
   piles();
-  $("output").innerText =
-    "TIROS  " +
-    count +
-    "\nVOLTEADOS  " +
-    game.pieces.filter((b) => normal(b) < 0).length +
-    " / 5";
+  if (!match)
+    $("output").innerText =
+      "TIROS  " +
+      count +
+      "\nVOLTEADOS  " +
+      game.pieces.filter((b) => normal(b) < 0).length +
+      " / 5";
 }
 // What the pieces on screen show while a Canal 99 pile is being replaced.
 let shown = null;
@@ -2280,6 +2156,7 @@ function fitSay() {
 let match, timer;
 const panel = $("section");
 function screen(title, body, actions) {
+  hud.take($("#home"));
   haptics.stop();
   clearTimeout(timer);
   atHome = false;
@@ -2738,7 +2615,7 @@ function home() {
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   $("#tv").classList.remove("tito", "fin");
   $("#turno").hidden = true;
-  $("main").classList.remove("onair");
+  $("main").classList.remove("onair", "mesa");
   $("nav").prepend($("#home"));
   match = state.active;
   if (match) {
@@ -2752,7 +2629,8 @@ function home() {
   const mine = launcher(),
     tour = state.canal?.tour,
     show = tour && tv.showing(tour),
-    sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id));
+    sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id)),
+    novice = ui.novato(state);
   screen(
     "TAZOS",
     (warning ? "<small>" + warning + "</small>" : "") +
@@ -2769,9 +2647,12 @@ function home() {
       '<div class="grow"></div>',
     [
       // First time here, the warm-up leads: it is where the throw is taught.
-      // After that it waits with the other ways to play.
-      ...(state.warmed ? [] : [["Calentar · aprende a tirar", warm, "gold"]]),
-      ["Jugar", modes, state.warmed ? "gold play" : "play"],
+      // After that it waits with the other ways to play. UX-2: a veteran
+      // from before `warmed` is not new (ui.novato): Jugar leads.
+      ...(state.warmed
+        ? []
+        : [["Calentar · aprende a tirar", warm, novice && "gold"]]),
+      ["Jugar", modes, novice ? "play" : "gold play"],
     ],
   );
   const hero = $(".hero");
@@ -2793,7 +2674,8 @@ function home() {
       }</small>
     </span><i aria-hidden="true">›</i></button>`;
   channel.firstElementChild.onclick = conCanal(canal);
-  panel.insertBefore(channel, panel.querySelector("button"));
+  // UX-2: someone new reads Calentar first, then the campaign.
+  panel.insertBefore(channel, panel.querySelector(novice ? ".play" : "button"));
   // Places to visit sit in a dock under the thumb. New ones join the dock
   // instead of pushing the column down.
   const dock = document.createElement("div"),
@@ -2823,7 +2705,7 @@ function home() {
     free.className = left ? "later" : "ready";
     free.onclick = left ? () => soon(free, left) : conResto(() => openPack());
   });
-  panel.classList.toggle("novato", ui.novato(state));
+  panel.classList.toggle("novato", novice);
   const achievements = document.createElement("button"),
     p = progress(state);
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
@@ -2959,7 +2841,7 @@ function sfx(on) {
 const soundRow = (back) => [
   "Sonido: " + (state.quiet ? "no" : "sí"),
   () => (sfx(!!state.quiet), back()),
-  "small",
+  "small sound" + (state.quiet ? " off" : ""),
 ];
 // Safari has no install dialog: show the taps it takes.
 const share =
@@ -3565,11 +3447,10 @@ function board() {
   if (match?.canal?.tito) $("#tv").style.setProperty("--estatica", snow());
   $("#rating").hidden = true;
   $("main").classList.toggle("onair", !!match?.canal);
-  $("#turno").hidden = !match?.canal;
-  // Fase 68: on the air the menu is a compact button that opens the header
-  // row, on the same line as the turn sign; off the air it stays in the nav.
-  if (match?.canal) $("header").prepend($("#home"));
-  else $("nav").prepend($("#home"));
+  // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
+  // as the turn sign; off the table (Calentar) it stays in the nav.
+  $("main").classList.toggle("mesa", !!match);
+  $(match ? "header" : "nav").prepend($("#home"));
   $("#reset").hidden = !!match;
   kind = match ? shooter().k : 0;
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
@@ -3596,7 +3477,7 @@ function turnReady() {
   }
   signal();
   save();
-
+  if (hud.take($("#home"))) return menu();
   status();
   sponsorButton();
   // Canal 99 never restacks: its piles come and go with the show's rules.
@@ -3606,7 +3487,7 @@ function turnReady() {
   const power = match.canal?.ep === "gallo" && !match.turn && !match.canal.duel,
     block = power && tv.chargeBlock(match);
   // Fase 68: what you have stored shows by your score, not here too.
-  $("#stack").innerHTML = power ? "Cargar " + bolt : "Proponer torre";
+  $("#stack").innerHTML = power ? "Cargar " + hud.bolt : "Proponer torre";
   $("#stack").classList.toggle("off", !!block);
   $("#stack").setAttribute("aria-disabled", String(!!block));
   $("#stack").hidden =
@@ -3616,15 +3497,14 @@ function turnReady() {
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
-  // Fase 68: on the air the sign already says whose turn it is; the line
-  // is only for what just happened.
-  $("p").textContent = match.canal
-    ? ""
-    : match.duo
-      ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
-      : match.turn
-        ? foe().name + " prepara el tiro… · toca para acelerar"
-        : "Tu turno";
+  // Fase 68 (UX-2, also on the street): the sign already says whose turn
+  // it is; the line is only for what just happened, or what to do.
+  $("p").textContent =
+    match.canal || !(match.turn || match.duo)
+      ? ""
+      : match.duo
+        ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
+        : foe().name + " prepara el tiro… · toca para acelerar";
   fitSay();
   if (!cpuTurn()) hurry = false;
   coach();
@@ -4968,8 +4848,8 @@ function results(m, r, owned, silent = false) {
   if (!silent) feel(m.quit ? "defeat" : resultCue(lead, m.duo));
 }
 function menu() {
-  // Mid pile change the outcome is already saved: nothing to pause.
-  if (shot || drag || airing) return;
+  // UX-2: mid throw or pile change the pause waits for the tazo to land.
+  if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
   if (!match) return home();
   if (match.canal) return pause();
   screen("Pausa", "<small>Tres tazos por lado. Si volteas, repites.</small>", [
@@ -5049,6 +4929,8 @@ function pause() {
       ],
     ],
   );
+  // UX-2 (PO): Continuar leads; Salir and Rendirse share a row.
+  panel.classList.add("pausa");
 }
 function propose() {
   if (!match || match.turn || shot) return;

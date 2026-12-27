@@ -241,3 +241,35 @@ test("ui-css: estilos al final del body, una regla por arreglo", () => {
   ])
     assert.ok(css.includes(rule), rule);
 });
+
+test("seat: si solo cabe sin el diálogo, el diálogo se calla (UX-2)", () => {
+  globalThis.MutationObserver = class {
+    observe() {}
+  };
+  const header = el("header", { bottom: 60 }),
+    say = el("div", { bottom: 120 }),
+    canvas = el("canvas", { top: 0 }),
+    main = el("main", { top: 0 }),
+    coach = el("div");
+  main.querySelector = (q) => (q === "#say" ? say : canvas);
+  main.querySelectorAll = (q) => (q === "#say" ? [say] : [header]);
+  coach.parentElement = main;
+  coach.offsetHeight = 90;
+  // Bajo el diálogo no cabe (120 + 90 + 16 > 200); bajo el encabezado sí.
+  ui.seat(coach, 200);
+  assert.equal(coach.style.top, "68px");
+  assert.ok(say.classList.contains("tapado"));
+  // Con el diálogo oculto ya cabe sin callarlo.
+  say.hidden = true;
+  ui.seat(coach, 200);
+  assert.equal(coach.style.top, "68px");
+  assert.ok(!say.classList.contains("tapado"));
+  // Si cabe con el diálogo, se queda.
+  say.hidden = false;
+  ui.seat(coach, 300);
+  assert.equal(coach.style.top, "128px");
+  assert.ok(!say.classList.contains("tapado"));
+  delete globalThis.MutationObserver;
+  assert.ok(css.includes("#say.tapado"));
+  assert.ok(css.includes("section.pausa .actions"));
+});
