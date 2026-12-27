@@ -413,8 +413,36 @@ export function ratchet(rules, entries) {
   return { rules: next, changes };
 }
 
-export function checkBundle(rules, statSize) {
+// files: tope por archivo. groups (UX-1): tope de la suma de los archivos de
+// `dir` cuya ruta (relativa a dir, con /) cumple `match`: la primera
+// descarga y el sitio completo que precachea el service worker.
+export function checkBundle(rules, statSize, list = () => []) {
   const out = [];
+  for (const g of rules.bundle?.groups ?? []) {
+    const files = list(g.dir).filter((f) => test(g.match, f));
+    const size = files.reduce((a, f) => a + statSize(`${g.dir}/${f}`), 0);
+    if (!files.length)
+      out.push(
+        problem(
+          "bundle",
+          rules,
+          `${g.dir}/ (${g.label})`,
+          "no hay archivos.",
+          "Corre `npm run build` antes de `check:repo -- --bundle`.",
+        ),
+      );
+    else if (size > g.max)
+      out.push(
+        problem(
+          "bundle",
+          rules,
+          `${g.dir}/ (${g.label})`,
+          `${fmt("bytes", size)} en ${files.length} archivos; el tope es ${fmt("bytes", g.max)}.`,
+          "Mueve arte fuera del primer tiro (paquetes calle/canal en " +
+            `tools/build.js) o comprímelo; subir el tope es una decisión (${EXCEPTION}).`,
+        ),
+      );
+  }
   for (const [file, max] of Object.entries(rules.bundle?.files ?? {})) {
     const size = statSize(file);
     if (size == null)
@@ -482,10 +510,21 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const rules = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
 
   if (argv.includes("--bundle")) {
-    const problems = checkBundle(rules, (file) => {
-      const full = path.join(root, file);
-      return fs.existsSync(full) ? fs.statSync(full).size : null;
-    });
+    const problems = checkBundle(
+      rules,
+      (file) => {
+        const full = path.join(root, file);
+        return fs.existsSync(full) ? fs.statSync(full).size : null;
+      },
+      (dir) => {
+        const full = path.join(root, dir);
+        if (!fs.existsSync(full)) return [];
+        return fs
+          .readdirSync(full, { recursive: true })
+          .map((f) => f.replaceAll("\\", "/"))
+          .filter((f) => fs.statSync(path.join(full, f)).isFile());
+      },
+    );
     report(problems, log);
     if (!problems.length) log("check:repo --bundle: el build cabe en su tope.");
     return problems.length ? 1 : 0;

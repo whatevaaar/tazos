@@ -312,6 +312,31 @@ test("check-repo: --bundle revisa el tope del build", () => {
   );
 });
 
+test("check-repo: --bundle suma los grupos del build (UX-1)", () => {
+  const r = rules();
+  r.bundle.groups = [
+    { label: "primera", dir: "dist", match: "^(index\\.html|a/x)", max: 300 },
+  ];
+  const sizes = { "dist/index.html": 100, "dist/a/x.1.js": 150, "dist/a/y": 9 };
+  const list = () => Object.keys(sizes).map((f) => f.slice(5));
+  assert.deepEqual(
+    checkBundle(r, (f) => sizes[f], list),
+    [],
+  );
+  sizes["dist/a/x.1.js"] = 201;
+  const [over] = checkBundle(r, (f) => sizes[f], list);
+  assert.match(over.message, /301 bytes .* en 2 archivos/);
+  assert.match(over.file, /primera/);
+  assert.match(
+    checkBundle(
+      r,
+      (f) => sizes[f],
+      () => [],
+    )[0].fix,
+    /build/,
+  );
+});
+
 // De punta a punta: un repo git de verdad, solo con lo agregado al índice.
 function tmpRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-repo-"));

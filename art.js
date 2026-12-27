@@ -1,3 +1,4 @@
+import { imagen, url, loaded } from "./src/activos.js";
 // Fronts for IDs 12 onward (append-only) and one back per family.
 import nessie from "./assets/gen1/fronts/nessie.webp";
 import jersey from "./assets/gen1/fronts/jersey-devil.webp";
@@ -75,11 +76,9 @@ import a9pegatodo from "./assets/canal99/ads/chicles-pegatodo.webp";
 import a9refresco from "./assets/canal99/ads/refresco-relampago.webp";
 import a9rayos from "./assets/canal99/ads/lentes-rayos-x.webp";
 import a9rebobin from "./assets/canal99/ads/videoclub-rebobin.webp";
-const load = (src) => {
-  const i = new Image();
-  i.src = src;
-  return i;
-};
+// UX-1: each import is the asset's key; src/activos.js makes the image and
+// sets its src when its bundle arrives (inicio, or resto for Canal 99).
+const load = imagen;
 export const fronts = [
   nessie,
   jersey,
@@ -149,9 +148,7 @@ export const flips = [
   c9bcanal99,
 ].map(load);
 export const statik = load(c9estatica);
-export const loaded = Promise.all(
-  [...fronts, ...backs, ...flips, statik].map((i) => i.decode()),
-);
+export { loaded };
 // Canal 99: each show plays on its own floor, a seamless tile drawn in the
 // world (see game.js). Shows without one keep the banqueta.
 export const floors = Object.fromEntries(
@@ -166,11 +163,17 @@ export const floors = Object.fromEntries(
     tito: f9tito,
   }).map(([ep, src]) => [ep, load(src)]),
 );
-// Canal 99 sponsors, keyed as canal.js names them. Plain URLs: shown as <img>.
-export const brands = {
-  dinamita: a9dinamita,
-  pegatodo: a9pegatodo,
-  refresco: a9refresco,
-  rayos: a9rayos,
-  rebobin: a9rebobin,
-};
+// Canal 99 sponsors, keyed as canal.js names them. Plain URLs: shown as
+// <img>, read when a screen is drawn (after the rest of the art is in).
+export const brands = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    Object.entries({
+      dinamita: a9dinamita,
+      pegatodo: a9pegatodo,
+      refresco: a9refresco,
+      rayos: a9rayos,
+      rebobin: a9rebobin,
+    }).map(([k, key]) => [k, { get: () => url(key), enumerable: true }]),
+  ),
+);

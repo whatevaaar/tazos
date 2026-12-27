@@ -101,28 +101,16 @@
     ],
     "baseline": {
       "assets/canal99/escenarios/gallo.png": {
-        "bytes": 2241699
-      },
-      "assets/canal99/escenarios/mandibula.png": {
-        "bytes": 639152
-      },
-      "assets/canal99/escenarios/mugre.png": {
-        "bytes": 624561
-      },
-      "assets/canal99/escenarios/profesor.png": {
-        "bytes": 632879
-      },
-      "assets/canal99/escenarios/rocco.png": {
-        "bytes": 617231
+        "bytes": 850635
       },
       "canal.js": {
         "lines": 1240
       },
       "game.js": {
-        "lines": 5076
+        "lines": 5068
       },
       "index.html": {
-        "lines": 5165
+        "lines": 5033
       },
       "test/e2e/mobile.js": {
         "lines": 1524
@@ -139,10 +127,24 @@
     }
   },
   "bundle": {
-    "adr": "0003",
+    "adr": "0005",
     "files": {
-      "dist/index.html": 14680064
-    }
+      "dist/index.html": 409600
+    },
+    "groups": [
+      {
+        "label": "primera descarga",
+        "dir": "dist",
+        "match": "^(index\\.html|a/(juego|rapier|inicio)\\.[0-9a-f]+\\.(js|wasm|bin))$",
+        "max": 6291456
+      },
+      {
+        "label": "sitio completo, lo que precachea el service worker",
+        "dir": "dist",
+        "match": ".",
+        "max": 14680064
+      }
+    ]
   },
   "adrs": {
     "adr": "0004",
