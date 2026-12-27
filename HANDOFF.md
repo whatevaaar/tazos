@@ -22,8 +22,9 @@
 - En revisión: `refactor/f2-orden`, base `refactor/f1-caracterizacion` (apilado sobre F1): fase F2, orden del repo (herramientas a `tools/`, pruebas a `test/`, `art.txt`/`atlas.txt` a `assets/`), imports de `game.js` arriba, `rng.js` único, fuera `read.js` y `probe.js`, el gancho `__discs` fuera de producción, `balance:quick` en PRs y Vercel solo construye `main` o commits con `[preview]`. Sin cambios de juego. Ver «Orden del repo, rng único y CI (refactor F2)» en §5.
 - En revisión: `repo/adr-reglas`, base `main`: reglas del repo con ADR y checker en CI. ADR 0003 (solo cuatro clases de `.md`, raíz con allowlist, tamaño de archivo con ratchet y tope del build) y ADR 0004 (cómo se escriben y hacen cumplir los ADR); `tools/check-repo.js` + `tools/repo-rules.json` (`npm run check:repo`, primer paso del CI). Se fusionaron y borraron `PLAN-MAESTRIAS.md` y los `.md` de `assets/`. Sin cambios de juego. Ver «Reglas del repo y ADRs» en §5.
 - Branch principal: main
+- En revisión: `ux/3-quick-wins`, base `main`: UX-3, arreglos rápidos de la auditoría UI (CTA fijas abajo en cortinillas, show de Tito y pausa; tutorial que no tapa la torre; contraste del chile en texto chico; «Tú pones»; copy de rendirse; copias numeradas; sobre en espera que responde; botones muertos que pasan a etiqueta; primer arranque con Calentar al frente). Ver «Arreglos rápidos de UI (UX-3)» en §6.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26 (reglas del repo, ADR 0003/0004).
+- Actualizado: 2026-12-26 (UX-3, arreglos rápidos de UI).
 
 ## 2. Visión de producto
 
@@ -204,6 +205,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | rules.js | Turnos, capturas y comportamiento de la CPU |
 | collection.js | Inventario, sobres y rarezas |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
+| src/ui.js / src/ui-css.js | Piezas de pantalla de UX-3: `novato` (primer arranque), asiento del tutorial, acciones/etiquetas, sacudida del sobre, textos; y el CSS de esas pantallas (se inserta al final del body al cargar, porque el build no empaqueta CSS suelto) |
 | canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
 | rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
 | cortinillas.js | Canal 99: tema de cada cortinilla (look, sting, háptico, duraciones); el CSS vive en index.html (lógica pura) |
@@ -590,6 +592,22 @@ Pendiente, en orden sugerido:
 6. De la 65 queda: probar el rebote de Rocco con personas en teléfonos (la tasa medida es con deslizadas sintéticas y modelos de dedo); decidir si Rocco debe rebotar a veces; una palanca real para Pancho, si se quiere más que legibilidad; la etiqueta de regla se oculta en pantallas de menos de 750 px de alto (fase 67), así que ahí el «sigue Nina en…» y la cuenta de la copia solo están en el «?» y en la diana.
 4. El cierre anticipado de Tito por manga casi nunca se da, porque se cuenta una pila entera por tiro. Si se quiere más agresivo, habría que acotar lo que puede voltear un solo tiro, y eso ya no es seguro.
 5. Balance con jugadores reales en teléfonos, sobre todo Profesor, Rocco y Tito, y el uso real de los comerciales.
+
+### Arreglos rápidos de UI (UX-3)
+
+Hallazgos «QW» de la auditoría UI del 26-dic (`tazos-auditoria-ui/REPORTE-UI.md`, fuera del repo). Capturas antes/después en 320×568, 390×844, 430×932 y 1280×800: `C:\Users\emili\Código\tazos-ux3-capturas\` (`antes/`, `despues/`, y `cap.mjs`, el recorrido que las toma). No toca el HUD de calle, el poder de las Chicas ni la pausa durante el vuelo (UX-2), ni el loader, el build o el service worker (UX-1).
+
+- **CTA bajo el pliegue (320×568).** `screen()` pone sus acciones en `.actions` también cuando la pantalla trae `.regla` (cortinillas, el show en vivo de Tito y la pausa de Canal 99), y `src/ui-css.js` las fija abajo como en el álbum (sticky, con áreas seguras), en columna y con un velo oscuro que sirve en cualquier tema. El contenido de arriba scrollea detrás.
+- **Tutorial (`#coach`).** Ya no va a `bottom: 46%` (caía sobre la pila): `ui.seat()` lo sienta bajo el HUD de arriba (encabezado, fila 2 y el diálogo del anfitrión) si cabe antes de la torre, medida con `project()` sobre las piezas (lo que dibuja el aro del reto de Calentar). Si no cabe, prueba una versión compacta de una fila («Apagar» visible, nombre accesible «Apagar tutorial»); si ni así, se pega arriba de la torre y tapa el borde del diálogo, nunca la torre. Se vuelve a sentar cuando el diálogo aparece después (MutationObserver sobre `#say`). El CSS de `#coach` se mudó de `index.html` a `src/ui-css.js`.
+- **Contraste.** `--chili-text: #b8401c` (4.65:1 sobre `--paper`, 5.06:1 sobre `#fff4d5`; el chile da 3.16:1) solo en texto chico sobre papel: etiqueta de regla del HUD (`.activa`), «La regla»/«Cómo se gana», «MANGAS», el programa actual del repaso, `#flash small`, los pies `.token em` y el ×N del álbum. Sombras, bordes y superficies siguen en `--chili`.
+- **¿Va?** «Tú pones» va arriba de su fila, en espejo de «Memo pone». El encime era durante la entrada (la fila sube 70 px desde abajo); al final ya no se tocaban.
+- **Rendirse.** Con revancha pendiente, perder te lleva a ella (`tv.lose` → `rematch`): la pausa dice «Rendirse · vas a tu revancha». Sin revancha sigue «se corta la señal».
+- **Copias repetidas.** Con más de una copia, las filas dicen «Copia N · acabado» y el botón dice el efecto: «Lanzar con la copia N»; si la que ves ya es tu lanzador, una etiqueta (no un botón) «Lanzas con la copia N» (o «Es tu lanzador» con una sola).
+- **Botones muertos.** Una acción sin función ahora es etiqueta (`ui.action`: `<span class="label">`). El sobre en espera (dock del inicio y botón del álbum) se sacude, vibra con el háptico de menú y dice «Vuelve en …» 1.8 s; con movimiento reducido no se mueve: destello de contorno. «Toca un producto» se ve como instrucción (sin fondo ni borde) hasta elegir.
+- **Menores.** Descripciones de rival 10 → 12 px y pies de tazo al elegir 11 → 12 px; «¿Cómo pone?» con 44 px de área táctil (padding y margen negativo, el texto no se mueve); Logros dice «contra Memo, Lola, Toño o Chuy en la calle»; con mouse (`pointer: fine`) el tutorial y la línea de apuntado dicen «Arrastra».
+- **Primer arranque (decisión del PO).** Mientras `ui.novato(state)`, la tarjeta de Canal 99 y el sobre gratis se atenúan (se ven y se tocan, sin brillo ni animación) y Calentar es el único llamado dorado. Bandera: `state.warmed` (la pone Calentar al entrar; no hay un «completado» de Calentar). Como `warmed` es más nueva que casi todos los guardados, `novato` también exige que no haya rastro de juego: tutorial avanzado o apagado (`coach`), partida a medias, un programa de Canal 99 sintonizado o ganado, estadísticas de maestrías, o un tazo que no sea inicial ni de sobre (los de antes de la procedencia no traen `got`). Abrir el sobre gratis o asomarse a la guía de Canal 99 no lo quita. `test/ui.test.js` lo prueba con los fixtures históricos de `test/fixtures/saves/` por `loadSave`. El botón «Calentar · aprende a tirar» sigue dependiendo solo de `warmed`, como antes.
+- **Tamaño (ADR 0003).** `game.js` queda en 5076 (el bucle de botones de `screen()` y los textos salen a `src/ui.js`); `index.html` baja a 5165 (sale el CSS de `#coach`), línea base actualizada.
+- **Para el PO.** (1) A 320×568 en Canal 99 no hay hueco entre el diálogo del anfitrión y la torre: el tutorial tapa unos píxeles del diálogo. ¿Ocultar el diálogo mientras está el tutorial o bajar el encuadre? (2) La pausa de Canal a 320×568 apila cuatro botones fijos (media pantalla): ¿«Sonido» se va a Ajustes, o Salir y Rendirse en una fila secundaria? (3) Las copias iniciales repetidas dicen todas «De los primeros cinco»: ¿mostrar «Protegida»/«Repe» en la fila? (4) ¿`novato` también debería decidir el botón de Calentar? Hoy un veterano con guardado viejo (sin `warmed`) sigue viendo «Calentar · aprende a tirar» en dorado. (5) La tarjeta de Canal 99 sigue antes que Calentar en el orden de lectura (solo se atenúa). (6) «Desliza el dedo sobre la tira» del sobre no cambia con mouse.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

@@ -1446,64 +1446,6 @@
       #ask .yes {
         background: #ffd34d;
       }
-      #coach {
-        position: absolute;
-        left: 50%;
-        bottom: 46%;
-        transform: translateX(-50%);
-        display: grid;
-        grid-template-columns: auto 1fr;
-        align-items: center;
-        gap: 6px 9px;
-        width: min(88%, 330px);
-        padding: 9px 10px 6px;
-        color: var(--ink);
-        background: var(--paper);
-        border: 2px solid var(--ink);
-        border-radius: 12px;
-        box-shadow: 3px 3px var(--ink);
-        font: 700 clamp(15px, 4vw, 18px)/1.12 "Barlow Condensed", sans-serif;
-        pointer-events: none;
-      }
-      #coach .tips {
-        grid-column: 1 / -1;
-        display: flex;
-        gap: 6px;
-      }
-      #coach button {
-        pointer-events: auto;
-        flex: 1;
-        padding: 2px;
-        min-height: 44px;
-        background: var(--sun);
-        color: var(--ink);
-        font: 700 15px "Barlow Condensed", sans-serif;
-        border: 2px solid var(--ink);
-      }
-      #coach #tip-off {
-        background: transparent;
-        border-color: #17211e33;
-      }
-      #coach svg {
-        flex: none;
-        width: 28px;
-        height: 28px;
-        border-radius: 7px;
-        background: var(--sun);
-        stroke: currentColor;
-        stroke-width: 2.4;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        fill: none;
-      }
-      #coach path {
-        display: none;
-      }
-      #coach[data-step="0"] path:nth-child(1),
-      #coach[data-step="1"] path:nth-child(2),
-      #coach[data-step="2"] path:nth-child(3) {
-        display: block;
-      }
       .tabs {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -1802,7 +1744,7 @@
       }
       .foes button small {
         margin: 0;
-        font-size: 10px;
+        font-size: 12px;
         line-height: 1.2;
       }
       .foes .face {
@@ -1966,6 +1908,7 @@
         --paper: #f6ead0;
         --sun: #ffd34d;
         --chili: #e2552b;
+        --chili-text: #b8401c; /* texto < 18 px sobre papel: 4.65:1, AA */
         --deep: #123c38;
       }
       section {
@@ -2028,7 +1971,7 @@
       }
       #grid .token em,
       .foes .token em {
-        color: var(--chili);
+        color: var(--chili-text);
       }
       #grid .missing {
         background: #e4d6b4;
@@ -2036,7 +1979,7 @@
         color: #16130f88;
       }
       .count {
-        color: var(--chili);
+        color: var(--chili-text);
       }
       .pip {
         border-color: #16130f66;
@@ -2923,7 +2866,7 @@
       }
       .regla b {
         display: block;
-        color: var(--chili);
+        color: var(--chili-text);
         -webkit-text-stroke: 0;
         text-shadow: none;
         font:
@@ -2987,7 +2930,7 @@
       .marcador em {
         flex-basis: 100%;
         text-align: center;
-        color: var(--chili);
+        color: var(--chili-text);
         font:
           normal 800 14px/1.2 "Barlow Condensed",
           sans-serif;
@@ -3107,7 +3050,7 @@
         border: 2px solid var(--ink);
         border-radius: 6px;
         background: var(--paper);
-        color: var(--chili);
+        color: var(--chili-text);
         text-shadow: none;
         font-size: 13px;
         line-height: 1.25;
@@ -3323,7 +3266,7 @@
       }
       #flash small {
         display: block;
-        color: var(--chili);
+        color: var(--chili-text);
         font:
           800 15px "Barlow Condensed",
           sans-serif;
@@ -3474,7 +3417,7 @@
         color: #4b4a43;
       }
       .repaso .now {
-        color: var(--chili);
+        color: var(--chili-text);
       }
       .repaso .done {
         opacity: 0.55;
@@ -3664,11 +3607,13 @@
         width: min(100%, 460px);
         margin: 0;
       }
+      /* Sin producto elegido es una instrucción, no un botón (UX-3). */
       section.comerciales > button.gold:disabled {
         opacity: 1;
-        background: #d8cfed;
-        color: #3e3359;
-        box-shadow: 0 3px #080623;
+        background: none;
+        color: #fff4d5;
+        border-color: transparent;
+        box-shadow: none;
       }
       section.comerciales > button.small {
         margin-bottom: auto;
