@@ -11,8 +11,9 @@ import { marcas } from "../arte.js";
 export const uri = (svg) =>
   'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 
-// La marca de un examinador, con su tinta cambiada por otro color.
-export const marca = (id, from, to) => uri(marcas[id].replaceAll(from, to));
+// La marca de un examinador, tal cual o con un color cambiado por otro.
+export const marca = (id, from, to) =>
+  uri(from ? marcas[id].replaceAll(from, to) : marcas[id]);
 
 // Una lupa construida en código (no es arte entregado): aro de tinta, vidrio
 // con brillo y mango. El centro del vidrio queda en 40 % · 40 % de su caja.
@@ -46,5 +47,21 @@ section.expediente.${css} .regla {
 }
 section.expediente.${css} .regla b {
   color: var(--c-borgona);
+}
+`;
+
+// Las cuatro esquinas del borde entregado (assets/club/bordes/<id>.webp, un
+// atlas 2×2) sobre la mesa: border-image pone cada cuadrante en su esquina,
+// bajo el encabezado. --b es el lado de cada esquina: los pseudoelementos
+// del motivo se ubican con él (el centro de la pila, 45 % de la pantalla
+// por CY de src/match/camera.js, queda en `calc(45% - 0.1 * var(--b))`).
+export const esquinas = (css, id) => `
+.motivo-mesa.${css} {
+  position: absolute;
+  inset: 0;
+  --b: clamp(112px, 36vmin, 190px);
+  border: var(--b) solid #0000;
+  border-image: var(--club-borde-${id}, none) 50% / 1 / 0 stretch;
+  opacity: 0.92;
 }
 `;
