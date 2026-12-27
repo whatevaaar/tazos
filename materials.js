@@ -8,7 +8,7 @@ export const rows = Math.ceil(count / columns);
 // Canvas fallback and collection. Preserve dark outlines even if the
 // segmentation includes ink in the background.
 export function printFace(original, id, style) {
-  if (style < 2 || id >= count) return original;
+  if (style < 2 || id == null || id >= count) return original;
   const canvas = document.createElement("canvas");
   const w = (canvas.width = canvas.height = original.width);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });

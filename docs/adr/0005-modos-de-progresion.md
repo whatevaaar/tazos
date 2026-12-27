@@ -23,7 +23,7 @@ F0–F4 ya se integraron. Las líneas se movieron y algunas cosas cambiaron:
 | mulberry32 copiado | **Resuelto por F2** (`rng.js`) |
 | `finishes.js` depende de `canal.js` (`lens`) | Sigue igual |
 | Maestrías y logros (`mastery.settleProgress`) se bifurcan con `if (m.canal)` | Sigue igual (`mastery.js:61`). El PR #102 (logros por modo) sigue abierto, pero es anterior a F2 y toca `mobile.js` en la raíz |
-| Llaves de arte en enteros; chocan a partir del ID 80 | Sigue igual (`game.js:91-97`, `discs.js:179`). `test/artkeys.test.js` (F1) avisa cuando ya no cabe otra familia de 8 (hoy 57 + 8 = 65) |
+| Llaves de arte en enteros; chocan a partir del ID 80 | **Resuelto por M3.** Llaves de texto con un campo por parte en `src/artkeys.js`; la toma B es un campo. `test/artkeys.test.js` fija el contrato |
 
 ### Restricciones
 

@@ -4,6 +4,7 @@ import { finish, finishes, surface, edge } from "./finishes.js";
 
 import { atlas, rows } from "./materials.js";
 import { columns, count } from "./masks.js";
+import { maskId, variant } from "./src/artkeys.js";
 const masks = new T.Texture(atlas);
 let renderer;
 const scene = new T.Scene(),
@@ -56,6 +57,7 @@ function texture(image) {
   }
   return cache.get(image);
 }
+// id: the face's cell in the masks atlas; null (an edition) has none.
 function face(material, image, alternate, slide, style, id = 0) {
   const u = material.userData.optics;
   material.map = texture(image);
@@ -66,7 +68,7 @@ function face(material, image, alternate, slide, style, id = 0) {
     columns,
     rows,
   ];
-  if (id >= count) style = 0;
+  if (id == null || id >= count) style = 0;
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
@@ -99,7 +101,7 @@ function makePrinter() {
   };
 }
 export function finishPrint(image, id, style, x = 0, y = 0) {
-  if (style < 2 || id >= count) return null;
+  if (style < 2 || id == null || id >= count) return null;
   if (printer === undefined) printer = makePrinter();
   return printer?.(image, id, style, x, y) ?? null;
 }
@@ -141,7 +143,7 @@ export function warmDiscs(keys, artwork, reverse) {
   const [key] = keys,
     { disc, line } = slot(0);
   if (key == null) return;
-  face(disc.material[1], artwork(key), null, 0, 0, key % 100);
+  face(disc.material[1], artwork(key), null, 0, 0, maskId(key));
   face(disc.material[2], reverse(key), null, 0, 0);
   disc.visible = line.visible = true;
   renderer.compile(scene, cam);
@@ -171,20 +173,21 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
-      key = i - (i % 1000) + (i % 100);
+      key = variant(i, { holo: false }),
+      second = slide && variant(key, { take: "b" });
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));
     face(
       disc.material[1],
       artwork(key),
-      slide ? artwork(key + 10000) : null,
+      slide ? artwork(second) : null,
       slide,
       style,
-      i % 100,
+      maskId(i),
     );
     face(
       disc.material[2],
       reverse(key),
-      slide ? reverse(key + 10000) : null,
+      slide ? reverse(second) : null,
       slide,
       0,
     );
