@@ -441,3 +441,194 @@ test("check-repo: main --bundle", (t) => {
   const r = run("--bundle");
   assert.equal(r.code, 0, r.out);
 });
+
+// --- Regla modes (ADR 0005) -------------------------------------------------
+
+const ADR5 =
+  "# ADR 0005 · Modos\n\nEstado: aceptada.\n\nVerificación: tools/check-repo.js\n";
+const modal = (baseline = {}) => ({
+  ...rules(),
+  modes: {
+    adr: "0005",
+    dir: "src/modes",
+    registry: "src/modes/index.js",
+    allow: ["test/", "tools/"],
+    files: "\\.(js|mjs|cjs|html|css|json)$",
+    classPrefix: "c-",
+    tokens: {
+      calle: ["calle", "lola"],
+      canal99: ["canal99", "pancho", "tito"],
+      club: ["club", "cero"],
+    },
+    baseline,
+  },
+});
+const src = (file, text) => ({ path: file, lines: 1, bytes: 10, text });
+const modesRepo = (...extra) => [
+  ...repo().map((e) =>
+    e.path === "game.js" ? { ...e, text: 'if (ep === "tito") x();\n' } : e,
+  ),
+  { path: "docs/adr/0005-modos.md", lines: 5, bytes: 90, text: ADR5 },
+  src("src/modes/canal99/canal.js", 'export const ep = "pancho";\n'),
+  src("src/modes/index.js", 'export * as canal99 from "./canal99/canal.js";\n'),
+  ...extra,
+];
+const base = () => ({ "game.js": { tito: 1 } });
+
+test("check-repo modes: un id de modo solo vive en su modo, test/ y tools/", () => {
+  assert.deepEqual(check(modal(base()), modesRepo()), []);
+  const problems = check(
+    modal(base()),
+    modesRepo(
+      src("src/hud.js", 'const a = "pancho", b = `club`;\n'),
+      // De otro modo también falla: Canal 99 no nombra rivales de la calle.
+      src("src/modes/canal99/x.js", 'rival("lola");\n'),
+      src("test/a.test.js", 'assert("pancho");\n'),
+      src("tools/campaign.js", 'run("tito");\n'),
+      src("src/data.json", '{ "who": "lola" }\n'),
+    ),
+  );
+  assert.deepEqual(only(problems).sort(), [
+    "modes src/data.json",
+    "modes src/hud.js",
+    "modes src/modes/canal99/x.js",
+  ]);
+  const hud = problems.find((p) => p.file === "src/hud.js");
+  assert.equal(hud.adr, "0005");
+  assert.match(hud.message, /"pancho" ×1, "club" ×1/);
+  assert.match(hud.fix, /src\/modes\/index\.js/);
+});
+
+test("check-repo modes: sin falsos positivos por prosa, comentarios o rutas", () => {
+  const text = [
+    "// La partida de \"tito\" va en `tito`, y la 'calle' también.",
+    '/* "cero" en un comentario */',
+    'const a = "Te quedaste en cero", b = "en la calle";',
+    'const c = "assets/canal99/x.png", d = "c-" + ep, e = "tito fin";',
+    'const f = `Vas ${n} a cero`, g = /"cero"/.test(s) ? 1 : 2 / 3;',
+    "const h = { tito: 1, cero: 2 }; h.tito; const cero = 0;",
+  ].join("\n");
+  assert.deepEqual(check(modal(base()), modesRepo(src("src/x.js", text))), []);
+  // Un literal completo en cualquier forma sí cuenta: comillas, plantilla
+  // sin ${…}, el lado de una comparación, el trozo de una regex no.
+  const bad =
+    'x === "cero" || y === \'tito\' || z === `club` || /"x"/.test(w);';
+  const [p] = check(modal(base()), modesRepo(src("src/x.js", bad)));
+  assert.match(p.message, /"cero" ×1, "tito" ×1, "club" ×1/);
+});
+
+test("check-repo modes: la clase c-<ep> cuenta en HTML, CSS y literales", () => {
+  const html = [
+    "<!-- .c-tito en un comentario no cuenta -->",
+    "<style> section.c-pancho h1 { x: 1 } .c-pancho-x, .xc-pancho {} </style>",
+    '<div class="lola"></div><p>Ve a la calle.</p>',
+  ].join("\n");
+  const css = "/* .c-tito */ .c-tito .motivo { color: red }\n";
+  const js = 'el.className = "c-" + ep; s = ".c-pancho { }";\n';
+  const problems = check(
+    modal(base()),
+    modesRepo(
+      src("index.html", html),
+      src("src/a.css", css),
+      src("src/b.js", js),
+    ),
+  );
+  const msg = (f) =>
+    problems.find((p) => p.file === f && p.rule === "modes").message;
+  assert.match(msg("index.html"), /"lola" ×1, "pancho" ×1 de más/);
+  assert.match(msg("src/a.css"), /"tito" ×1 de más/);
+  assert.match(msg("src/b.js"), /"pancho" ×1 de más/);
+});
+
+test("check-repo modes: imports de un modo solo por el registro", () => {
+  const problems = check(
+    modal(base()),
+    modesRepo(
+      src("src/save.js", 'import { plan } from "./modes/canal99/canal.js";\n'),
+      src("src/ok.js", 'import { canal99 } from "./modes/index.js";\n'),
+      src(
+        "src/modes/club/run.js",
+        'export * from "../canal99/canal.js";\nimport("../club/x.js");\n',
+      ),
+      src("src/modes/canal99/a.js", 'import { b } from "./b.js";\n'),
+      src("test/x.test.js", 'import "../src/modes/canal99/canal.js";\n'),
+      src("tools/t.js", 'import "../src/modes/calle/rivals.js";\n'),
+      src("src/lazy.js", 'const m = await import("./modes/calle/x.js");\n'),
+      // Un comentario no es un import.
+      src("src/c.js", '// import { x } from "./modes/canal99/canal.js";\n'),
+    ),
+  );
+  assert.deepEqual(only(problems).sort(), [
+    "modes src/lazy.js",
+    "modes src/modes/club/run.js",
+    "modes src/save.js",
+  ]);
+  assert.match(
+    problems.find((p) => p.file === "src/save.js").message,
+    /importa src\/modes\/canal99\/canal\.js/,
+  );
+});
+
+test("check-repo modes: ratchet de la línea base de tokens", () => {
+  const two = 'if (ep === "tito" || ep === "tito") x();\n';
+  const r = modal({ "game.js": { tito: 2 } });
+  const at = (text) =>
+    modesRepo().map((e) => (e.path === "game.js" ? { ...e, text } : e));
+  assert.deepEqual(check(r, at(two)), []);
+
+  // Sube (o cambia un token por otro): falla y --update-baseline no lo sube.
+  const up = check(r, at(two + 'y("tito", "lola");\n'));
+  assert.deepEqual(only(up), ["modes game.js"]);
+  assert.match(up[0].message, /"tito" ×1, "lola" ×1 de más/);
+  const same = ratchet(r, at(two + 'y("tito");\n'));
+  assert.deepEqual(same.changes, []);
+  assert.deepEqual(same.rules.modes.baseline, { "game.js": { tito: 2 } });
+  assert.match(
+    check(r, at('if (ep === "tito" || ep === "lola") x();\n'))[0].message,
+    /"lola" ×1 de más/,
+  );
+
+  // Baja: falla hasta fijar la marca; a cero, sale de la línea base.
+  const down = at('if (ep === "tito") x();\n');
+  const [p] = check(r, down);
+  assert.match(p.message, /bajaron .*"tito" ×1 menos/);
+  assert.match(p.fix, /--update-baseline/);
+  let next = ratchet(r, down);
+  assert.deepEqual(next.rules.modes.baseline, { "game.js": { tito: 1 } });
+  assert.deepEqual(next.changes, ['game.js (modes "tito"): 2 → 1']);
+  assert.deepEqual(check(next.rules, down), []);
+  next = ratchet(r, at("x();\n"));
+  assert.deepEqual(next.rules.modes.baseline, {});
+  // Un archivo de la línea base que ya no existe también baja.
+  const gone = modesRepo().filter((e) => e.path !== "game.js");
+  const [g] = check(r, gone).filter((q) => q.rule === "modes");
+  assert.match(g.message, /bajaron/);
+  assert.deepEqual(ratchet(r, gone).rules.modes.baseline, {});
+});
+
+test("check-repo modes: main lee el código versionado", (t) => {
+  const { dir, write, add, run, rulesNow } = tmpRepo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const r = modal({ "game.js": { tito: 1 } });
+  r.size.baseline = { "game.js": { lines: 700 } };
+  r.size.bytes[0].max = 100000;
+  r.root.allowed.push(".gitignore");
+  write("tools/repo-rules.json", `${JSON.stringify(r, null, 2)}\n`);
+  write("docs/adr/0005-modos.md", ADR5);
+  write("game.js", 'if (ep === "tito") x();\n'.repeat(700));
+  add("tools/repo-rules.json", "docs/adr/0005-modos.md", "game.js");
+  let out = run();
+  assert.equal(out.code, 1);
+  assert.match(out.out, /\[modes · ADR 0005\] game\.js: .*"tito" ×699 de más/);
+  write("game.js", 'if (ep === "tito") x();\n' + "x();\n".repeat(699));
+  add("game.js");
+  out = run();
+  assert.equal(out.code, 0, out.out);
+  write("game.js", "x();\n".repeat(700));
+  add("game.js");
+  assert.equal(run().code, 1);
+  out = run("--update-baseline");
+  assert.equal(out.code, 0, out.out);
+  assert.match(out.out, /game\.js \(modes "tito"\): 1 → 0/);
+  assert.deepEqual(rulesNow().modes.baseline, {});
+});

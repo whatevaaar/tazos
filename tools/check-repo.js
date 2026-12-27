@@ -1,4 +1,5 @@
-// Reglas del repo (ADR 0003) y forma de los ADR (ADR 0004).
+// Reglas del repo (ADR 0003), forma de los ADR (ADR 0004) y modos (ADR 0005,
+// en tools/check-modes.js).
 //
 //   npm run check:repo                       revisa los archivos versionados
 //   npm run check:repo -- --update-baseline  baja la línea base (nunca la sube)
@@ -11,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkModes, ratchetModes } from "./check-modes.js";
 
 export const RULES = "tools/repo-rules.json";
 const UPDATE = "npm run check:repo -- --update-baseline";
@@ -364,13 +366,15 @@ export function check(rules, entries) {
     ...checkRoot(rules, entries),
     ...checkSize(rules, entries),
     ...checkAdrs(rules, entries),
+    ...checkModes(rules, entries),
   ];
 }
 
 // --update-baseline: solo baja. Fija la marca de lo que se achicó, quita lo
 // que ya cumple o ya no existe, lo que salió de la raíz y las excepciones
-// temporales de .md que ya se borraron. Lo que creció o es
-// nuevo no lo toca: eso se edita a mano, a la vista en el PR.
+// temporales de .md que ya se borraron, y los ids de modo (modes.baseline)
+// que bajaron. Lo que creció o es nuevo no lo toca: eso se edita a mano, a la
+// vista en el PR.
 export function ratchet(rules, entries) {
   const next = structuredClone(rules);
   const changes = [];
@@ -410,6 +414,7 @@ export function ratchet(rules, entries) {
       return false;
     });
   }
+  ratchetModes(next, entries, changes);
   return { rules: next, changes };
 }
 
@@ -478,7 +483,8 @@ export function checkBundle(rules, statSize, list = () => []) {
 const GIT = { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
 const git = (args, cwd) => execFileSync("git", args, { ...GIT, cwd }); // NOSONAR
 
-export function load(root) {
+export function load(root, rules = {}) {
+  const scan = rules.modes?.files ? new RegExp(rules.modes.files) : null;
   const list = git(["ls-files", "-z"], root);
   const entries = [];
   for (const file of list.split("\0")) {
@@ -488,7 +494,8 @@ export function load(root) {
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
     const buf = fs.readFileSync(full);
     const entry = { path: file, ...measure(buf) };
-    if (file.endsWith(".md") && file.startsWith("docs/"))
+    const doc = file.endsWith(".md") && file.startsWith("docs/");
+    if (doc || (scan?.test(file) && entry.lines != null))
       entry.text = buf.toString("utf8").replace(/\r\n/g, "\n");
     entries.push(entry);
   }
@@ -530,7 +537,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
     return problems.length ? 1 : 0;
   }
 
-  const entries = load(root);
+  const entries = load(root, rules);
   let current = rules;
   if (argv.includes("--update-baseline")) {
     const { rules: next, changes } = ratchet(rules, entries);
