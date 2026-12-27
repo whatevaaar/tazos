@@ -35,6 +35,7 @@ import {
   sting,
 } from "./src/fx/effects.js";
 import * as registro from "./src/modes/index.js";
+import { createStage, look, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
 import {
@@ -94,7 +95,7 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv, commercial, spots, tema } = registro;
+const { canal99: tv, commercial, spots } = registro;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
 const specialArt = imagen(editionSheet);
@@ -281,6 +282,32 @@ const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
   return !quiet && !document.hidden && haptics.play(event, options);
 }
+// M9 (ADR 0005, §3.7): an encounter's theme on screen (src/present/stage.js).
+// The motif goes over the table, under the HUD; a mode's CSS, after ours.
+const escena = createStage({
+  floor: (key) => ground(key)?.src,
+  sting,
+  feel,
+  mount: (el) => document.getElementById("tv").before(el),
+});
+styles(modos, document);
+// A theme's floor by its key: art.js has Canal 99's; the Club's, its package.
+const grounds = {};
+function ground(key) {
+  return key ? (grounds[key] ??= floors[key] ?? imagen(key)) : undefined;
+}
+// A Canal 99 show's theme, by its id.
+const looks = (ep) => look(modos.canal99.themes, ep);
+// The theme of the match on the table, worked out once per match.
+let scene = null,
+  sceneOf;
+function themeOf(m) {
+  if (m !== sceneOf) {
+    sceneOf = m;
+    scene = (m && registro.play(m)?.theme) ?? null;
+  }
+  return scene;
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) haptics.stop();
 });
@@ -306,6 +333,7 @@ let charged = false,
   pre = null;
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
+  escena.on(type, d);
   if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
   else if (type === "charge-blast") charged = true;
   else if (type === "throw") {
@@ -947,10 +975,10 @@ function tile(img) {
   t.getContext("2d").drawImage(img, 0, 0);
   return t;
 }
-function stage(ep) {
-  const img = floors[ep];
+function stage(t) {
+  const img = ground(t?.floor);
   if (!img?.complete || !img.naturalWidth) return false;
-  const p = (patterns[ep] ??= c.createPattern(tile(img), "repeat")),
+  const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
     cos = Math.cos(yaw) * S,
     sin = Math.sin(yaw) * S;
   p.setTransform(
@@ -980,7 +1008,7 @@ function stage(ep) {
   v.addColorStop(1, "#0d1818b0");
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
-  if (ep === "tito") studio();
+  if (match.canal?.ep === "tito") studio();
   return true;
 }
 // Fase 69: El Show de Tito is a studio set, not a floor: a warm key light on
@@ -1028,7 +1056,7 @@ function render() {
   c = table;
   c.clearRect(0, 0, W, H);
   overlay.clearRect(0, 0, W, H);
-  if (!(match?.canal && stage(match.canal.ep))) {
+  if (!stage(themeOf(match))) {
     c.drawImage(texture, 0, 0);
     joints();
   }
@@ -1250,6 +1278,7 @@ function reset() {
     ...(match && registro.play(match)),
     on: heard,
   });
+  escena.play(themeOf(match));
   shot = null;
   count = 0;
   lastHit = null;
@@ -2082,8 +2111,7 @@ function screen(title, body, actions) {
   panel.scrollTop = 0;
   // A cortinilla's dress (fase 70, and Tito's envivo) never carries over
   // to the next screen.
-  panel.className = "";
-  panel.style.removeProperty("--piso");
+  escena.clear(panel);
   $("#corte").hidden = true;
   panel.innerHTML = "<h1>" + title + "</h1>" + body;
   let actionsRoot = panel;
@@ -3816,11 +3844,7 @@ function adBreak() {
     // Share the channel's non-interactive layer. An immediate tap on Play
     // cancels this cut and starts the episode's own transition.
     if (reduce.matches) return;
-    const cut = $("#corte");
-    clearTimeout(corteTimer);
-    cut.className = "regreso";
-    cut.hidden = false;
-    corteTimer = setTimeout(() => (cut.hidden = true), 500);
+    escena.cover($("#corte"), "regreso", 500);
   };
   screen(
     "Corte comercial",
@@ -4186,46 +4210,20 @@ function bumper() {
   lentis();
   dress(ep);
 }
-// Fase 70: each show dresses its cortinilla (cortinillas.js and the
+// Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
 // `section.c-<ep>` looks in index.html): its floor behind the set, the
 // title word by word for its lettering, its motif, the channel's frame, a
-// sting and one haptic. The text is the same. A show without a theme (Tito,
-// for now) keeps the plain cortinilla.
+// sting and one haptic. The text is the same. Since M9 the dress is
+// src/present/stage.js (`intro`). A show without a cortinilla in its theme
+// (Tito, for now) keeps the plain one.
 function dress(ep) {
-  const t = tema(ep),
-    h = panel.querySelector("h1");
-  if (!t) return;
-  panel.className = "cortinilla c-" + ep;
-  if (floors[ep])
-    panel.style.setProperty("--piso", "url(" + floors[ep].src + ")");
-  h.innerHTML = h.textContent
-    .split(" ")
-    .map((w) => "<span>" + w + "</span>")
-    .join(" ");
-  panel.insertAdjacentHTML(
-    "afterbegin",
-    '<div class="tele" aria-hidden="true"><i class="motivo"></i><i class="motivo2"></i><span class="live">En vivo</span><span class="bug">99</span></div>',
-  );
-  sting(t.sting);
-  feel(t.feel, { ui: true });
+  escena.intro(panel, looks(ep));
 }
 // The show's own cut from its cortinilla to the table: over everything for
-// under half a second, and it never takes a touch.
-let corteTimer;
+// under half a second, and it never takes a touch. The cortinilla
+// underneath is gone; so is its dress.
 function corte(ep) {
-  const t = tema(ep),
-    el = $("#corte");
-  clearTimeout(corteTimer);
-  el.hidden = true;
-  // The cortinilla underneath is gone; so is its dress.
-  panel.className = "";
-  panel.style.removeProperty("--piso");
-  if (!t) return;
-  el.className = "c-" + ep;
-  if (floors[ep]) el.style.setProperty("--piso", "url(" + floors[ep].src + ")");
-  void el.offsetWidth;
-  el.hidden = false;
-  corteTimer = setTimeout(() => (el.hidden = true), t.corte);
+  escena.cut($("#corte"), looks(ep), panel);
 }
 // Fase 69: Tito's cortinilla is a live show. The host of the channel
 // presents the best of your Saturday: the studio lights up, the audience

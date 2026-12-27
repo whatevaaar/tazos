@@ -149,7 +149,7 @@ export function hiss(volume = 0.15, ms = 450) {
   s.stop(t0 + ms / 1000 + 0.05);
 }
 
-// A cortinilla's sting (cortinillas.js): synth notes, filtered noise and
+// A theme's sting (src/modes/<id>/themes.js): synth notes, filtered noise and
 // recorded clips at another pitch, all scheduled at once. Once per show.
 export function sting(notes) {
   if (!enabled || !ctx) return;

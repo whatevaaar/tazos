@@ -150,18 +150,20 @@ export const flips = [
 export const statik = load(c9estatica);
 export { loaded };
 // Canal 99: each show plays on its own floor, a seamless tile drawn in the
-// world (see game.js). Shows without one keep the banqueta.
+// world (see game.js). Shows without one keep the banqueta. Keyed by the
+// art's key (its path, which is what an import gives after the build): a
+// theme names its floor by that key (M9, src/present/stage.js).
 export const floors = Object.fromEntries(
-  Object.entries({
-    pancho: f9pancho,
-    mugre: f9mugre,
-    chicas: f9chicas,
-    mandibula: f9mandibula,
-    rocco: f9rocco,
-    profesor: f9profesor,
-    gallo: f9gallo,
-    tito: f9tito,
-  }).map(([ep, src]) => [ep, load(src)]),
+  [
+    f9pancho,
+    f9mugre,
+    f9chicas,
+    f9mandibula,
+    f9rocco,
+    f9profesor,
+    f9gallo,
+    f9tito,
+  ].map((key) => [key, load(key)]),
 );
 // Canal 99 sponsors, keyed as canal.js names them. Plain URLs: shown as
 // <img>, read when a screen is drawn (after the rest of the art is in).
