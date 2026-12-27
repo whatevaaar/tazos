@@ -111,6 +111,7 @@ section:has(.regla) .actions button {
 section.pausa .actions {
   flex-flow: row wrap;
   gap: 8px;
+  background: none;
 }
 section.pausa .actions button {
   flex: 1 1 0;

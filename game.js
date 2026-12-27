@@ -1,3 +1,4 @@
+import { clearLayer } from "./src/render/layer.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -692,13 +693,9 @@ function resize() {
   W = cv.clientWidth;
   H = cv.clientHeight;
   const d = Math.min(2, devicePixelRatio);
-  for (const [layer, g] of [
-    [cv, table],
-    [over, overlay],
-  ]) {
+  for (const layer of [cv, over]) {
     layer.width = W * d;
     layer.height = H * d;
-    g.scale(d, d);
   }
   texture = concrete(W, H);
   // Tito's studio washes (CSS) reach 90% of the table's width.
@@ -1062,8 +1059,9 @@ let settleFrame;
 function render() {
   cancelAnimationFrame(settleFrame);
   c = table;
-  c.clearRect(0, 0, W, H);
-  overlay.clearRect(0, 0, W, H);
+  if (!W || !H) return;
+  clearLayer(table, W, H);
+  clearLayer(overlay, W, H);
   if (!stage(themeOf(match))) {
     c.drawImage(texture, 0, 0);
     joints();
@@ -1688,6 +1686,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       if (tv.isOn(match) && notice.textContent) fade(notice);
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
+    for (const layer of [cv, over])
+      layer.addEventListener("contextrestored", render);
     window.onresize = () => {
       cancel();
       resize();
