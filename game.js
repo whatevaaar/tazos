@@ -47,10 +47,8 @@ import {
   girlCue,
 } from "./src/fx/haptic-patterns.js";
 import { follow, turn, rotateFace, CY } from "./src/match/camera.js";
-import { still } from "./src/match/flight.js";
 import { pour, spot } from "./src/render/pack.js";
 import {
-  lab,
   ready,
   dt,
   types,
@@ -66,15 +64,8 @@ import {
   onChange as onInstall,
 } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
-import {
-  round,
-  take,
-  cpu,
-  toss,
-  scatter,
-  regroup,
-  stranded,
-} from "./src/match/rules.js";
+import { round, cpu, toss, regroup, stranded } from "./src/match/rules.js";
+import { open as openMatch, uncovered } from "./src/match/engine.js";
 import {
   pack,
   packClock,
@@ -103,7 +94,7 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv, commercial, spots, tema } = registro;
+const { canal99: tv, commercial, spots, tema, rules99 } = registro;
 const { rivals, line, restack } = registro;
 const specialArt = imagen(editionSheet);
 const images = new Map();
@@ -304,13 +295,46 @@ let quiet = false,
   lastHit = null,
   slow = 0,
   landedHaptic = false;
+// Gallo's charge goes off on this hit: the engine says so just before it.
+// thrown: the throw event of the shot in flight; rewound, spawned and pre:
+// what settle() did before game.js gets to show it.
+let charged = false,
+  thrown = null,
+  rewound = false,
+  spawned = null,
+  pre = null;
+// What the engine reports, for the eyes and ears: the rules already ran.
+function heard(type, d) {
+  if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
+  else if (type === "charge-blast") charged = true;
+  else if (type === "throw") {
+    thrown = d;
+    // The charge leaves the HUD as it goes into the throw.
+    if (match?.canal?.armed) status();
+    // Spent on this throw; Rayos X shows where it lands, exactly.
+    if (d.spent === "rayos") exact(d.params);
+  } else if (type === "capture" || type === "miss") scored(d);
+  else if (type === "rewind" && d.by === "rebobin") rewound = true;
+  else if (type === "spawn") spawned = d;
+  else if (type === "blast") {
+    // Gallo's charge lets go where everyone can see it (fase 65).
+    sponsorMark("zap", d.at);
+    if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
+  } else if (type === "bank") {
+    // Rocco: the bank that counts shows where it happened.
+    sponsorMark("bank", d.at);
+    if (!quiet) sound(cue("hit", 1), 0.5, 1.4);
+    feel("bank");
+  } else if (type === "glue") {
+    // Chicles Pegatodo: the rival's first flip stays stuck, face up.
+    glued = true;
+    sponsorMark("gum", eng.world.pieces[d.i].translation());
+    sound(5, 0.55, 0.5);
+  }
+}
 function feedback(event, impulse, k, at) {
   let power = null;
-  // The launcher's first contact, even while replaying a shot after a reload.
-  if (event === "strike" && match?.canal)
-    tv.struck(match, game.pieces.indexOf(at));
-  if (event === "hit" && match?.canal) {
-    tv.touch(match);
+  if (event === "hit") {
     // Cereales Dinamita goes off on the first piece it meets.
     if (fuse) {
       fuse = null;
@@ -318,23 +342,8 @@ function feedback(event, impulse, k, at) {
       sound(cue("hit", 2), 0.9, 0.5);
       power = "dynamite";
     }
-    const blast = tv.blast(match);
-    if (blast) {
-      power = "blast";
-      // Gallo's charge lets go where everyone can see it (fase 65).
-      sponsorMark("zap", at);
-      if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
-      match.canal.armed = 0;
-      for (const b of game.pieces) {
-        const p = b.translation(),
-          dx = p.x - at.x,
-          dz = p.z - at.z,
-          d = Math.hypot(dx, dz);
-        if (d > blast.r) continue;
-        const f = (blast.s * (1 - d / blast.r)) / Math.max(d, 0.3);
-        b.applyImpulse({ x: dx * f, y: blast.s * 0.5, z: dz * f }, true);
-      }
-    }
+    if (charged) power = "blast";
+    charged = false;
   }
   if (quiet) return;
   if (event === "hit") {
@@ -634,12 +643,11 @@ let c = table,
   S,
   X,
   Z,
-  game,
+  eng,
   shot,
   shotArt = artKey({ id: 0 }),
   kind = 0,
   count = 0,
-  elapsed = 0,
   texture,
   drag = null,
   target = null;
@@ -826,8 +834,8 @@ function circle() {
 function fit() {
   X = Z = 0;
   S = Math.min(W * 0.16, H * 0.075);
-  if (!game.pieces.length) return;
-  const pts = game.pieces.map((b) => turn(b.translation(), yaw));
+  if (!eng.world.pieces.length) return;
+  const pts = eng.world.pieces.map((b) => turn(b.translation(), yaw));
   const xs = pts.map((q) => q.x),
     zs = pts.map((q) => q.z);
   X = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -1024,7 +1032,7 @@ function render() {
     joints();
   }
   circle();
-  let list = game.pieces.map((b, i) => ({
+  let list = eng.world.pieces.map((b, i) => ({
     b,
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
     r: types[b.kind][0],
@@ -1079,8 +1087,8 @@ function render() {
     // was drawn on Tito's metal body (and his on your plastic one).
     const thrower = shooter();
     if (!held || held.kind !== thrower.k) {
-      if (held) game.w.removeRigidBody(held);
-      held = game.hold(thrower.k, pos);
+      if (held) eng.world.w.removeRigidBody(held);
+      held = eng.world.hold(thrower.k, pos);
     }
     held.setTranslation(pos, true);
     held.setRotation(
@@ -1120,7 +1128,7 @@ function marked() {
   // Fase 67: after the third copy there is nothing left to wait for.
   if (!tv.copying(match)) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
-    b = game.pieces[i];
+    b = eng.world.pieces[i];
   if (!b) return;
   const p = b.translation(),
     [x, y] = project(p),
@@ -1216,7 +1224,7 @@ function status() {
       "TIROS  " +
       count +
       "\nVOLTEADOS  " +
-      game.pieces.filter((b) => normal(b) < 0).length +
+      eng.world.pieces.filter((b) => normal(b) < 0).length +
       " / 5";
 }
 // What the pieces on screen show while a Canal 99 pile is being replaced.
@@ -1234,8 +1242,13 @@ function reset() {
   held = null;
   // A face still rising belongs to the tower being thrown away.
   reveal = null;
-  game?.w.free();
-  game = match ? arena() : lab(5, [1, 0, 2, 0, 0], feedback);
+  // A match plays on the engine from its saved table (src/match/engine.js,
+  // Canal 99 with its rules); Calentar is a tower of five on the same one.
+  eng?.close();
+  eng = openMatch(match ?? CALENTAR(), {
+    mods: match?.canal ? [rules99] : [],
+    on: heard,
+  });
   shot = null;
   count = 0;
   lastHit = null;
@@ -1249,91 +1262,22 @@ function reset() {
   coach();
   render();
 }
-// A match's world: Canal 99 adds Rocco's walls and Itzel's lighter gravity.
-function arena() {
-  const g = lab(
-    match.table.length,
-    match.table.map((d) => d.k),
-    feedback,
-    match.positions ? undefined : tv.spots(match),
-    // Fase 69: on Tito's show, the walls stand on Rocco's manga.
-    !!match.canal && tv.walled(match),
-  );
-  if (match.canal) g.w.gravity = { x: 0, y: -70 * tv.gravity(match), z: 0 };
-  return g;
-}
-// Matches rebuild the world from the saved snapshot before every shot, so a
-// committed shot replays to the same result after a reload.
-function rebuild() {
-  game.w.free();
-  held = null;
-  game = arena();
-  const zero = { x: 0, y: 0, z: 0 };
-  match.positions?.forEach(({ p, q }, i) => {
-    const b = game.pieces[i];
-    b.setTranslation(p, true);
-    b.setRotation(q, true);
-    b.setLinvel(zero, true);
-    b.setAngvel(zero, true);
-  });
-}
-let flight = 0;
+const CALENTAR = () => ({
+  table: [1, 0, 2, 0, 0].map((k) => ({ k })),
+  won: [[], []],
+  turn: 0,
+});
+// The engine throws; this is what the screen needs of it. The tazo drawn in
+// the hand leaves the world first: the shot is thrown from where it was.
 function fire(o) {
+  if (held) eng.world.w.removeRigidBody(held);
+  held = null;
   kind = o.kind;
   shotArt = art(shooter());
-  const b = game.hold(o.kind, o.pos);
-  b.setRotation(o.rot, true);
-  shot = game.shoot(o.kind, o.x, o.z, o.p, o.angle, o.tilt, b, !!o.blast);
+  shot = eng.fire(o);
   coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
   fuse = o.blast && !quiet ? [] : null;
-  const q = shot.rotation(),
-    cs = Math.cos(o.yaw / 2),
-    sn = Math.sin(o.yaw / 2);
-  shot.setRotation(
-    {
-      x: q.x * cs + q.z * sn,
-      y: -q.w * sn,
-      z: q.z * cs - q.x * sn,
-      w: q.w * cs,
-    },
-    true,
-  );
-  elapsed = flight = 0;
-}
-// One fixed step; true once the shot and every piece are at rest.
-function step() {
-  game.advance();
-  if (match?.canal) {
-    for (const side of game.sides)
-      game.w.contactPair(side, shot.collider(0), (f) => {
-        if (!f.numSolverContacts() || match.canal.bank) return;
-        tv.bank(match);
-        // Rocco: the bank that counts shows where it happened.
-        if (match.canal.bank) {
-          sponsorMark("bank", shot.translation());
-          if (!quiet) sound(cue("hit", 1), 0.5, 1.4);
-          feel("bank");
-        }
-      });
-    for (const b of game.pieces) {
-      const v = b.linvel(),
-        p = b.translation(),
-        f = Math.hypot(v.x, v.z) > 0.5 && tv.pull(match, p.x, p.z);
-      if (f) b.applyImpulse(f, true);
-    }
-  }
-  elapsed += dt;
-  flight += dt;
-  if (elapsed > 0.42 && shot.isEnabled() && still(shot)) {
-    shot.setEnabled(false);
-    elapsed = 0;
-    return false;
-  }
-  return (
-    (!shot.isEnabled() && elapsed > 0.16 && game.pieces.every(still)) ||
-    flight > 14
-  );
 }
 // Only an explicit tap advances the guide. A real throw retires the
 // whole guide, even on a miss. Keep the saved step used by older games.
@@ -1382,7 +1326,7 @@ function coach() {
   $("#tip-next").textContent =
     step === COACH.length - 1 ? "Listo" : "Siguiente";
   // UX-3: under the top HUD, never over the tower (or Calentar's target).
-  const tops = game.pieces.map(
+  const tops = eng.world.pieces.map(
     (b) => project(b.translation())[1] - S * types[b.kind][0],
   );
   ui.seat(el, Math.min(...tops));
@@ -1403,13 +1347,14 @@ function fade(el, ms = EPHEMERAL) {
 let challenge = null,
   down = new Set();
 function land() {
-  game.w.removeRigidBody(shot);
+  // A match leaves the shot to engine.settle(); Calentar keeps its tower.
+  if (!match) eng.world.w.removeRigidBody(shot);
   shot = null;
   fuse = null;
   fit();
   status();
   if (match) return settle();
-  const flipped = game.pieces.filter((b) => normal(b) < 0),
+  const flipped = eng.world.pieces.filter((b) => normal(b) < 0),
     newly = flipped.filter((b) => !down.has(b));
   celebrate(newly.map((b) => project(b.translation())));
   feel(captureCue(newly.length));
@@ -1422,7 +1367,7 @@ function target_() {
   // Leaving a match for the menu clears `match` but keeps its world until
   // the next reset(), with fewer pieces: any render() there (a resize, the
   // lens loop) threw "reading 'translation'" (the mobile.js flake).
-  const b = !match && !shot && game.pieces[challenge?.target];
+  const b = !match && !shot && eng.world.pieces[challenge?.target];
   if (b) {
     const [x, y] = project(b.translation()),
       r = S * types[b.kind][0];
@@ -1478,20 +1423,9 @@ function showFace(b, i) {
 // Calentar: a named target piece and a streak. Only tazos you can see from
 // above are named: one buried in the tower can't be aimed at.
 function pickTarget() {
-  const up = game.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : []));
-  const covered = (i) => {
-    const a = game.pieces[i].translation(),
-      ra = types[game.pieces[i].kind][0];
-    return game.pieces.some((o, j) => {
-      if (j === i) return false;
-      const q = o.translation();
-      return (
-        q.y > a.y + 0.05 &&
-        Math.hypot(q.x - a.x, q.z - a.z) < ra + types[o.kind][0] - 0.35
-      );
-    });
-  };
-  const seen = up.filter((i) => !covered(i)),
+  const up = eng.world.pieces.flatMap((b, i) => (normal(b) > 0 ? [i] : [])),
+    clear = uncovered(eng.world.pieces);
+  const seen = up.filter((i) => clear.includes(i)),
     open = seen.length ? seen : up;
   challenge = {
     ...challenge,
@@ -1500,9 +1434,9 @@ function pickTarget() {
 }
 function warmup(flipped) {
   const was = challenge.target,
-    hit = flipped.includes(game.pieces[was]);
+    hit = flipped.includes(eng.world.pieces[was]);
   challenge.streak = hit ? challenge.streak + 1 : 0;
-  if (hit) showFace(game.pieces[was], artKey({ id: (was + 2) % 3 }));
+  if (hit) showFace(eng.world.pieces[was], artKey({ id: (was + 2) % 3 }));
   pickTarget();
   const next =
     challenge.target < 0
@@ -1526,43 +1460,6 @@ function launch(x, z, p, a, tilt) {
   $("p").textContent = "";
   // People miss too: the rival's error is already inside its numbers.
   const rival = cpuTurn();
-  // Canal 99: the throw you meant, for Tito to copy and comment on.
-  if (match?.canal && !rival)
-    tv.remember(
-      match,
-      x,
-      z,
-      p,
-      a,
-      tilt,
-      yaw,
-      hand ? Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12))) : 0,
-    );
-  // Canal 99 sponsors: Rayos X takes the shake out of your hand; Dinamita
-  // leaves the throw alone and blows up on the first piece it meets.
-  const sponsor = match?.canal && !rival ? tv.boost(match) : null;
-  if (!rival && sponsor !== "rayos") [x, z] = scatter(x, z, p);
-  const pt = turn({ x, z }, -yaw),
-    angle = a + yaw,
-    params = {
-      kind,
-      x: pt.x,
-      z: pt.z,
-      p,
-      angle,
-      tilt,
-      yaw,
-      // The rival's tazo is drawn high on the far side, but physically that
-      // spot hangs over the near side: it throws from across the circle, as
-      // the balance harness models it, or it drops backwards and whiffs.
-      pos: (!rival && held?.translation()) || {
-        x: pt.x - Math.sin(angle) * 15,
-        y: 12,
-        z: pt.z + Math.cos(angle) * 15,
-      },
-      rot: (!rival && held?.rotation()) || { x: 0, y: 0, z: 0, w: 1 },
-      blast: sponsor === "dinamita",
-    };
   // The rival's tazo does not vanish: it is seen lifting to its throw first.
   if (
     rival &&
@@ -1570,8 +1467,14 @@ function launch(x, z, p, a, tilt) {
     !wound &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
+    // It throws from across the circle (engine.fire), 15 out along its
+    // angle: the lift leans a touch away from there.
     const from = held.translation(),
-      to = params.pos,
+      pt = turn({ x, z }, -yaw),
+      to = {
+        x: pt.x - Math.sin(a + yaw) * 15,
+        z: pt.z + Math.cos(a + yaw) * 15,
+      },
       t0 = performance.now(),
       m = match;
     const lift = (windup = (now) => {
@@ -1607,23 +1510,25 @@ function launch(x, z, p, a, tilt) {
     setLesson(COACH.length);
   lastHit = null;
   landedHaptic = false;
-  down = new Set(game.pieces.filter((b) => normal(b) < 0));
+  down = new Set(eng.world.pieces.filter((b) => normal(b) < 0));
+  // What you meant, in the camera's frame: the engine shakes the hand (the
+  // rival's error is already inside its numbers) and runs the rules (Tito
+  // hears it, Rayos X steadies it, Dinamita and the charge go in). Yours
+  // leaves from the tazo in your hand; the rival's, from across the circle.
+  const intent = { x, z, p, angle: a, tilt, yaw, kind };
+  if (!rival && held)
+    Object.assign(intent, { pos: held.translation(), rot: held.rotation() });
+  // Canal 99: the side you threw from, for Tito to copy.
+  if (hand)
+    intent.side = Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12)));
+  const params = eng.throw(intent, rival ? null : Math.random);
   if (match) {
-    if (match.canal) {
-      tv.arm(match);
-      // The charge leaves the HUD as it goes into the throw.
-      if (match.canal.armed) status();
-      // Spent on this throw; Rayos X shows where it lands, exactly.
-      if (!rival && tv.thrown(match) === "rayos") exact(params);
-    }
     match.pending = params;
     save();
-    rebuild();
-  } else if (held) game.w.removeRigidBody(held);
-  held = null;
+  }
   fire(params);
   if (!rival)
-    feel(sponsor === "rayos" ? "xray" : "release", {
+    feel(thrown.sponsor === "rayos" ? "xray" : "release", {
       strength: Math.min(1, p),
     });
   count++;
@@ -1647,7 +1552,7 @@ function launch(x, z, p, a, tilt) {
     let done = false;
     while (acc >= dt) {
       acc -= dt;
-      if ((done = step()) || freeze > 0) break;
+      if ((done = eng.step()) || freeze > 0) break;
     }
     const old = [X, Z, S];
     fit();
@@ -1666,9 +1571,8 @@ function launch(x, z, p, a, tilt) {
 // A shot interrupted by a reload resolves exactly as it would have.
 function replay() {
   quiet = true;
-  rebuild();
   fire(match.pending);
-  while (!step());
+  while (!eng.step());
   land();
   quiet = false;
   render();
@@ -2040,7 +1944,7 @@ function guide() {
   );
   const top = Math.max(
     0,
-    ...game.pieces.map((d) => {
+    ...eng.world.pieces.map((d) => {
       let q = d.translation();
       return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
         ? q.y + 0.09
@@ -3465,7 +3369,6 @@ function board() {
   reset();
   if (match) {
     if (match.pending) return replay();
-    rebuild();
     fit();
     turnReady();
     render();
@@ -3474,15 +3377,9 @@ function board() {
 }
 function turnReady() {
   kind = shooter().k;
-  match.positions = game.pieces.map((b) => ({
-    p: b.translation(),
-    q: b.rotation(),
-  }));
+  // The table as it stands is the turn's snapshot (and Vicky keeps it).
+  eng.ready();
   match.pending = null;
-  if (match.canal) {
-    tv.keep(match);
-    tv.tape(match);
-  }
   signal();
   save();
   if (hud.take($("#home"))) return menu();
@@ -3519,12 +3416,12 @@ function turnReady() {
   if (cpuTurn()) {
     rivalGo = () => {
       rivalGo = null;
-      const coords = game.pieces.map((b) => ({
+      const coords = eng.world.pieces.map((b) => ({
         ...turn(b.translation(), yaw),
         r: types[b.kind][0],
       }));
       if (!match.canal) return launch(...cpu(coords, Math.random, foe()));
-      if (tv.wantsCharge(match, game.pieces.length)) return powerUp();
+      if (tv.wantsCharge(match, eng.world.pieces.length)) return powerUp();
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
       const plan = tv.hostThrow(match, coords, yaw);
@@ -3534,68 +3431,30 @@ function turnReady() {
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
 }
+// What the shot did, as the engine settles it: flips read face down, the
+// rules keep some (Mandíbula's shield, Pegatodo) and take() moves the rest.
+// On Canal 99 the show's rules then run too (Rebobín, resolve, Tito's
+// mangas, the Profesor's copy): see onAir().
 function settle() {
-  let ids = game.pieces.flatMap((b, i) => (normal(b) < 0 ? [i] : []));
-  // Capitán Mandíbula: a shield broken on this shot keeps its tazo from
-  // scoring; flipped or not, it lies face up where it settled.
-  if (match.canal) {
-    const kept = tv.spare(match, ids);
-    ids = kept.ids;
-    if (kept.back != null)
-      game.pieces[kept.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-    // Chicles Pegatodo: the rival's first flip stays stuck, face up.
-    const stuck = tv.glue(match, match.turn, ids);
-    ids = stuck.ids;
-    if (stuck.back != null) {
-      game.pieces[stuck.back].setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-      glued = true;
-      sponsorMark("gum", game.pieces[stuck.back].translation());
-      sound(5, 0.55, 0.5);
-    }
-  }
+  rewound = false;
+  spawned = pre = null;
+  const res = eng.settle(),
+    { who, n } = res;
   match.declined = false;
-  const who = match.turn;
-  celebrate(
-    ids.map((i) => project(game.pieces[i].translation())),
-    ids.length >= 3 && ids.length === match.table.length,
-  );
-  ids.forEach((i, j) => {
-    const b = game.pieces[i];
-    fly(
-      match.table[i],
-      project(b.translation()),
-      2 * S * types[b.kind][0],
-      who,
-      j * 180,
-    );
-  });
-  const n = take(match, ids).length;
   if (!who && !match.canal && !match.duo) recordShot(match, n);
   if (glued) feel("glue");
   else feel(captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  game.pieces.splice(
-    0,
-    game.pieces.length,
-    ...game.pieces.filter((b, i) => {
-      if (!ids.includes(i)) return true;
-      game.w.removeRigidBody(b);
-      return false;
-    }),
-  );
-  const back = game.corral();
-  fit();
-  // Profesor redraws the pin during say(). The physical pieces must
-  // already match the remaining faces after take().
-  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
-  if (match.canal) return onAir(who, n, ids.length);
+  if (match.canal) return onAir(res);
+  const ids = res.ids,
+    back = res.back;
   status();
   // The last tazo nobody can flip goes home; the match ends there.
   if (stranded(match)) {
     match.stranded = names[match.table[0].id];
     match.table = [];
-    for (const b of game.pieces.splice(0)) game.w.removeRigidBody(b);
+    for (const b of eng.world.pieces.splice(0)) eng.world.w.removeRigidBody(b);
   }
   if (!match.table.length) {
     const owned = new Set(state.bag.map((d) => d.id)),
@@ -3619,6 +3478,40 @@ function settle() {
       " · " +
       (back > 1 ? back + " tazos regresaron" : "un tazo regresó") +
       " al círculo";
+}
+// The engine's capture or miss: the pieces are off the table and the show's
+// rules have not run yet. What flew is celebrated, the host speaks, and
+// Canal 99 notes what onAir() shows against (the girl, Tito's manga, the
+// shot's worth).
+function scored({ who, n, from, tazos }) {
+  const m = match;
+  celebrate(from.map(project), n >= 3 && !m.table.length);
+  tazos.forEach((d, j) =>
+    fly(d, project(from[j]), 2 * S * types[d.k][0], who, j * 180),
+  );
+  fit();
+  if (m.canal) {
+    const t = m.canal.tito;
+    pre = {
+      girl: tv.girl(m),
+      // Fase 67: the manga's own score, for its card. resolve() clears it as
+      // soon as the manga closes, so it is taken now, with this shot added.
+      was: t && {
+        manga: t.manga,
+        mine: t.mangas[0],
+        duel: !!m.canal.duel,
+        pts: (m.canal.duel?.got ?? t.pts).map((v, i) =>
+          i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
+        ),
+      },
+      banked: m.canal.bonus?.[who] ?? 0,
+      // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
+      worth: t ? tv.worth(m, n) : n,
+    };
+  }
+  // Profesor redraws the pin during say(). The physical pieces must
+  // already match the remaining faces after take().
+  if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
 }
 let asking = false,
   answer = null;
@@ -3664,15 +3557,14 @@ let glued = false,
   offering = false;
 // After each shot: the same table, a fresh identical pile, or the end. The
 // outcome is saved before anything is shown, so a reload never loses a win.
-function onAir(who, n, flown) {
+function onAir({ who, n, ids, next, offers }) {
   const m = match,
     silent = quiet,
-    girl = tv.girl(m),
+    { girl, was, banked, worth } = pre,
     stuck = glued;
   glued = false;
   // Videoclub Rebobín: a miss of yours is taken back, table and all.
-  if (tv.canRewindAd(m, who, n)) {
-    tv.rewindAd(m);
+  if (rewound) {
     save();
     board();
     feel("rewind");
@@ -3680,27 +3572,13 @@ function onAir(who, n, flown) {
     $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
     return;
   }
-  const was = m.canal.tito && {
-      manga: m.canal.tito.manga,
-      mine: m.canal.tito.mangas[0],
-      duel: !!m.canal.duel,
-      // Fase 67: the manga's own score, for its card. resolve() clears it as
-      // soon as the manga closes, so it is taken now, with this shot added.
-      pts: (m.canal.duel?.got ?? m.canal.tito.pts).map((v, i) =>
-        i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
-      ),
-    },
-    banked = m.canal.bonus?.[who] ?? 0,
-    // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
-    worth = m.canal.tito ? tv.worth(m, n) : n,
-    next = tv.resolve(m, who, n, uncovered()),
-    // Rocco: a bank doubles what it flipped, and the line says so.
-    plus =
+  // Rocco: a bank doubles what it flipped, and the line says so.
+  const plus =
       m.canal.bonus && m.canal.bonus[who] > banked
         ? "+" + (n + m.canal.bonus[who] - banked) + " ¡de rebote!"
         : "+" + n,
     gift = !!m.canal.gift,
-    wait = 300 + 180 * flown + 900;
+    wait = 300 + 180 * ids.length + 900;
   // Fase 67: a new pile or manga is on its way: nobody can throw yet, and
   // the sign must not say so (status() reads `airing`).
   if (next !== "go") airing = true;
@@ -3711,9 +3589,8 @@ function onAir(who, n, flown) {
   if (gift) adFx("rayo", "TURNO DE REGALO");
   if (gift) feel("lightning");
   else feel(girlCue(girl, tv.girl(m)));
-  if (next === "go" && m.canal.spawn) return copy(m, n, who);
-  if (next === "go" && m.turn !== who && tv.canRewind(m, who))
-    return who ? vicky(m, 1) : offerVicky(m);
+  if (spawned) return copy(m, n, who, spawned.placed);
+  if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
   if (next === "go" && gift) {
     turnReady();
     $("p").textContent =
@@ -3769,8 +3646,7 @@ function onAir(who, n, flown) {
   // The pieces still on screen keep their faces until the new pile is built:
   // the fresh pile can be smaller (Profesor's copies) or simply different.
   shown = m.table;
-  m.table = tv.refill(m);
-  m.positions = null;
+  eng.refill(false);
   save();
   // Tito: a manga nobody could turn around closes before its last shot.
   if (m.canal.early != null) $("p").textContent = closing(m).line;
@@ -3816,44 +3692,15 @@ function signOff(m, end) {
   m.lost = state.canal.tour ? null : held;
   return outcome;
 }
-// Indices of the tazos with nothing on top (fase 65: Profesor marks one of
-// these, never one buried in the pile).
-function uncovered() {
-  return game.pieces.flatMap((b, i) => {
-    const a = b.translation(),
-      r = types[b.kind][0];
-    return game.pieces.some((o, j) => {
-      if (j === i) return false;
-      const q = o.translation();
-      return (
-        q.y > a.y + 0.05 &&
-        Math.hypot(q.x - a.x, q.z - a.z) < r + types[o.kind][0] - 0.35
-      );
-    })
-      ? []
-      : [i];
-  });
-}
-// Profesor Desastre: the copy appears in free room inside the circle, or the
-// attempt is cancelled. Either way the table is saved and rebuilt.
-function copy(m, n, who) {
-  const at = game.pieces.map((b) => b.translation()),
-    p = tv.room(m, at, types[m.canal.spawn.k][0], RING);
-  m.positions = game.pieces.map((b) => ({
-    p: b.translation(),
-    q: b.rotation(),
-  }));
-  if (p)
-    m.positions.push({
-      p: { x: p.x, y: 0.091, z: p.z },
-      q: { x: 0, y: 0, z: 0, w: 1 },
-    });
-  tv.placed(m, !!p);
+// Profesor Desastre: the copy appeared in free room inside the circle, or
+// the attempt was cancelled (the engine placed it). Either way the table is
+// saved and rebuilt.
+function copy(m, n, who, placed) {
   save();
   board();
-  if (p) feel("duplicate");
+  if (placed) feel("duplicate");
   $("p").textContent =
-    (p
+    (placed
       ? "¡El duplicador hizo una copia!"
       : "El duplicador falló: no hay espacio") +
     (n && m.turn === who ? " · +" + n : "");
@@ -3867,7 +3714,7 @@ function powerUp() {
     return;
   }
   const who = match.turn;
-  tv.charge(match);
+  eng.act("charge");
   feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
@@ -3924,7 +3771,7 @@ function offerAd() {
     asking = false;
     [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
     if (!use) return coach();
-    tv.useAd(match, t);
+    eng.act("ad", t);
     save();
     [0, 90].forEach((ms, i) =>
       setTimeout(() => sound(4, 0.4, 1.2 + 0.4 * i), ms),
@@ -4000,7 +3847,7 @@ function adBreak() {
 const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
 // Vicky: the shot is undone, table and all, and thrown again.
 function vicky(m, who) {
-  tv.rewind(m, who);
+  eng.act("vicky", who);
   save();
   board();
   feel("rewind");
@@ -4126,7 +3973,7 @@ function signal() {
   let l = W,
     r = W,
     top = H;
-  for (const b of game.pieces) {
+  for (const b of eng.world.pieces) {
     const [x, y] = project(b.translation()),
       rad = types[b.kind][0] * S + 12;
     l = Math.min(l, x - rad);

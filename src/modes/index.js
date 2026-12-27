@@ -22,5 +22,7 @@ const tambien = (modo, ...otros) => ({
 export const modes = { calle, canal99: tambien(canal, calle), club };
 
 export * as canal99 from "./canal99/canal.js";
+// Las reglas de Canal 99 como hooks del motor (src/match/engine.js, M5).
+export { canal99 as rules99 } from "./canal99/match.js";
 export { commercial, spots, tema } from "./canal99/cortinillas.js";
 export { rivals, line, restack } from "./calle/rivals.js";
