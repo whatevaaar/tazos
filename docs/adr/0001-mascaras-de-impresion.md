@@ -1,5 +1,7 @@
 # ADR 0001 · Máscaras de impresión por ID
 
+Estado: aceptada.
+
 Decisión adoptada para los acabados holográfico y metálico.
 
 ## Contexto

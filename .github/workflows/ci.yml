@@ -25,11 +25,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # Reglas del repo (ADR 0003): .md, raíz y tamaños con ratchet. Menos de
+      # un segundo, antes que todo lo demás.
+      - run: npm run check:repo
       - run: npm run lint
       - run: npm run format:check
       # Unit tests, una sola vez y con cobertura (lcov.info para Sonar).
       - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info test/*.test.js
       - run: npm run build
+      # Tope del build (ADR 0003): dist/index.html es la primera descarga.
+      - run: npm run check:repo -- --bundle
       - run: npx playwright install --with-deps chromium
       # Los recorridos en navegador (la parte de Playwright de npm test).
       - run: npm run test:e2e

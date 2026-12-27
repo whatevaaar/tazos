@@ -22,3 +22,5 @@ coverage.xml
 masks.js
 # Fixtures de las pruebas (guardados históricos, golden): son datos.
 test/fixtures/
+# Lo reescribe npm run check:repo -- --update-baseline (JSON.stringify).
+tools/repo-rules.json

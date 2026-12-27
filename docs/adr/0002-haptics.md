@@ -1,5 +1,7 @@
 # ADR 0002 · Hápticos como efectos de presentación
 
+Estado: aceptada.
+
 ## Decisión
 
 Centralizar los eventos semánticos en `haptics.js`, con catálogo puro y driver
