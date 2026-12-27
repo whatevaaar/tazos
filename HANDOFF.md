@@ -20,9 +20,10 @@
 - En revisión: `refactor/f0-tooling`, base `main`: fase F0 del plan de refactor de la auditoría de calidad (26-dic): Prettier y ESLint en CI, devtools a `devDependencies`, CI sin doble disparo y con caché, capturas a `artifacts/` y `npm run balance:quick`. Sin cambios de comportamiento (`Tazos.html` idéntico byte a byte). Ver «Herramientas y CI (refactor F0)» en §5.
 - En revisión: `refactor/f1-caracterizacion`, base `refactor/f0-tooling` (apilado sobre F0): fase F1, tests de caracterización (guardados históricos, golden de campaña, recarga a mitad de tiro, límite de llaves de arte) y el arreglo del flake de `mobile.js` («reading 'translation'»). Ver «Tests de caracterización (refactor F1)» en §5.
 - En revisión: `refactor/f2-orden`, base `refactor/f1-caracterizacion` (apilado sobre F1): fase F2, orden del repo (herramientas a `tools/`, pruebas a `test/`, `art.txt`/`atlas.txt` a `assets/`), imports de `game.js` arriba, `rng.js` único, fuera `read.js` y `probe.js`, el gancho `__discs` fuera de producción, `balance:quick` en PRs y Vercel solo construye `main` o commits con `[preview]`. Sin cambios de juego. Ver «Orden del repo, rng único y CI (refactor F2)» en §5.
+- En revisión: `repo/adr-reglas`, base `main`: reglas del repo con ADR y checker en CI. ADR 0003 (solo cuatro clases de `.md`, raíz con allowlist, tamaño de archivo con ratchet y tope del build) y ADR 0004 (cómo se escriben y hacen cumplir los ADR); `tools/check-repo.js` + `tools/repo-rules.json` (`npm run check:repo`, primer paso del CI). Se fusionaron y borraron `PLAN-MAESTRIAS.md` y los `.md` de `assets/`. Sin cambios de juego. Ver «Reglas del repo y ADRs» en §5.
 - Branch principal: main
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26 (refactor F2).
+- Actualizado: 2026-12-26 (reglas del repo, ADR 0003/0004).
 
 ## 2. Visión de producto
 
@@ -114,7 +115,7 @@ Por ahora no queremos niveles, experiencia, monedas ni progresión artificial.
 
 ### 4.1 Arte generado y cómo pedir imágenes nuevas
 
-Las imágenes nuevas se generan con ChatGPT y se integran aquí. **La fuente de verdad estética es [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md)**: tabla de poses A/B por programa, construcción del frente, reglas de la segunda toma lenticular y checklist de entrega. Consérvala y actualízala cuando se apruebe un estilo nuevo; no la reemplaces. [`assets/canal99/INTEGRACION-ASSETS.md`](assets/canal99/INTEGRACION-ASSETS.md) dice qué archivo va con qué programa y qué revisar al integrarlo.
+Las imágenes nuevas se generan con ChatGPT y se integran aquí. **La fuente de verdad estética es [`assets/canal99/GUIA-ESTETICA.md`](assets/canal99/GUIA-ESTETICA.md)**: tabla de poses A/B por programa, construcción del frente, reglas de la segunda toma lenticular y checklist de entrega. Consérvala y actualízala cuando se apruebe un estilo nuevo; no la reemplaces. Qué archivo va con qué programa y qué revisar al integrarlo está abajo, en «Integrar arte» (antes `assets/canal99/INTEGRACION-ASSETS.md`).
 
 Reglas que valen para cualquier pedido:
 
@@ -136,6 +137,18 @@ Inventario de Canal 99 (rama de la fase 61):
 
 Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. Cada programa de Canal 99 tiene su propio escenario.
 
+#### Integrar arte
+
+Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` quedó aquí (sus pendientes de integración ya están hechos y se descartaron).
+
+- **Pisos de Canal 99:** el archivo se llama como el `ep` del programa (`m.canal.ep` en `canal.js`): `escenarios/<ep>.png` como fuente y `floors/<ep>.webp` en el juego. Solo imagen, nunca geometría ni colisiones; el área de juego queda legible y las marcas de reglas van encima del piso.
+- **Marcas ficticias:** se dibujan con *contain*, conservando proporciones y transparencia. No cambian mecánicas.
+- **Logo de Canal 99:** es la toma A del conmemorativo (`conmemorativo/canal-99-A.png`), tal cual; no se duplica ni se redibuja. La toma B es solo para el lenticular.
+- **Gen I (IDs 12–23) y Gen II (IDs 24–47):** frentes WebP RGBA de 294 × 294, recorte circular centrado, y un reverso por familia (`assets/gen1/backs`, `assets/gen2/backs`) que comparten sus ocho integrantes y no revela criatura, material ni rareza. Los acabados se aplican encima del arte: nunca una textura por material. `assets/gen*/manifest.json` (rutas relativas a su carpeta) es la metadata de la entrega; el juego no lo lee, importa los WebP en `art.js`.
+- **IDs:** solo se agregan al final. La familia de cada ID sale de la tabla fija `roster` de `collection.js`, nunca de una fórmula, para que una generación nueva no mueva un tazo guardado de página.
+- **QA al integrar:** carga y sin costuras con repetición 2 × 2 (pisos); contraste de tazos y controles en móvil (Pancho y Chicas tienen marcas centrales fuertes); halos de recorte de las marcas sobre fondo claro y oscuro; alpha y encuadre sobre el cilindro; el fallback de un asset ausente sigue funcionando; sobres, álbum, inspección, render 2D/3D y colecciones guardadas; `npm test` y el recorrido móvil.
+- **Tamaño:** ninguna imagen versionada pasa de 600 KB (ADR 0003). Los PNG fuente de 1024 px se guardan optimizados (paleta o `oxipng`/`pngquant`); `gallo.png` (2.2 MB) y cuatro escenarios más están en la línea base y solo pueden bajar.
+
 ## 5. Arquitectura técnica
 
 - JavaScript ES Modules.
@@ -149,13 +162,17 @@ Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. 
 - Playwright para pruebas móviles.
 - GitHub Actions y Vercel.
 
-### Estructura del repo (desde F2)
+### Estructura del repo (desde F2; reglas desde el ADR 0003)
 
 ```
-/                 el juego: lo que empaqueta esbuild desde game.js (módulos .js,
-                  index.html, clips.json, editions.webp, masks.js), más sw.js,
-                  manifest.webmanifest, icons/ y la configuración (package.json,
-                  vercel.json, eslint.config.js, sonar-project.properties)
+/                 solo lo que tiene que estar ahí (root.allowed en
+                  tools/repo-rules.json): index.html, sw.js (su scope),
+                  manifest.webmanifest, package.json/lock, configs (eslint,
+                  prettier, vercel, sonar, git), README.md y HANDOFF.md. Más los
+                  módulos del juego de antes del ADR 0003 (root.exceptions: lista
+                  que solo se achica; la mudanza a src/ es una fase aparte)
+src/              módulos nuevos del juego (los importa game.js; esbuild los
+                  empaqueta igual que los de la raíz)
 assets/           arte: .webp por generación, art.txt y atlas.txt (blobs base64
                   que build.js mete en el HTML), guía estética de Canal 99
 test/             *.test.js (node --test) y test/fixtures/ (guardados, golden)
@@ -166,7 +183,7 @@ tools/            herramientas de desarrollo, nunca van al bundle: build.js,
 docs/adr/         decisiones de arquitectura
 ```
 
-Regla: si `game.js` lo importa (directa o indirectamente), vive en la raíz; si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`.
+Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, no en la raíz (las que ya están en la raíz se quedan hasta la mudanza, en `root.exceptions`); si solo lo corre un desarrollador o el CI, va a `tools/`; si es prueba, a `test/`. `npm run check:repo` lo hace cumplir.
 
 ### Archivos principales
 
@@ -190,6 +207,7 @@ Regla: si `game.js` lo importa (directa o indirectamente), vive en la raíz; si 
 | tools/build.js | Compilación de `Tazos.html` (con ganchos de prueba) y del sitio `dist/` (producción, sin ellos) |
 | manifest.webmanifest | Manifest de la PWA |
 | sw.js | Service worker: precache y juego offline |
+| tools/check-repo.js / tools/repo-rules.json | Reglas del repo (ADR 0003/0004): `.md` permitidos, raíz, tamaños con línea base, tope del build y forma de los ADR (`npm run check:repo`) |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
@@ -202,7 +220,8 @@ Regla: si `game.js` lo importa (directa o indirectamente), vive en la raíz; si 
 ```bash
 npm ci
 npx playwright install chromium
-npm test            # test:unit + build + test:e2e
+npm test            # check:repo + test:unit + build + test:e2e
+npm run check:repo  # reglas del repo (ADR 0003): .md, raíz y tamaños, <1 s
 npm run build
 npm run lint        # ESLint
 npm run format:check  # Prettier (npm run format para aplicarlo)
@@ -264,6 +283,18 @@ Sin cambios de juego: el golden de campaña, los guardados, las llaves de arte y
 - **Cómo pedir un preview:** que el último commit del push lleve `[preview]` en el mensaje (título o cuerpo, en minúsculas). Si el trabajo ya está empujado: `git commit --allow-empty -m "Pide preview [preview]"` y `git push`. Vercel solo mira el último commit: un push posterior sin `[preview]` vuelve a saltarse (el preview anterior sigue en su URL). Los commits de los agentes no llevan `[preview]` salvo que el dueño lo pida. Cuenta en cualquier parte del mensaje, también en el cuerpo: un commit que solo *explica* la marca y la escribe literal también construye (le pasó al primer push de F2).
 - **Bundle:** `Tazos.html` contra F1, sin minificar, cambia solo en dónde queda `draw`/`stream` (ahora en el módulo `rng.js`, antes dentro de `canal.js`; son declaraciones, así que da igual). `dist/index.html` además pierde la línea de `__discs`.
 
+### Reglas del repo y ADRs (ADR 0003 y 0004)
+
+Tres reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por `tools/check-repo.js` (`npm run check:repo`, también dentro de `npm test` y como primer paso del CI, antes de lint y de los tests largos). Solo mira archivos versionados (`git ls-files`): `node_modules/`, `dist/`, `artifacts/` y lo que no está agregado no cuentan. Cada error dice la regla, el ADR y cómo arreglarlo. El porqué y cómo pedir una excepción: [ADR 0003](docs/adr/0003-reglas-del-repo.md).
+
+- **Markdown:** solo `README.md`, `HANDOFF.md`, `docs/adr/NNNN-titulo.md` y `assets/canal99/GUIA-ESTETICA.md`. Lo demás va a este HANDOFF (estado, guías, pendientes) o a un ADR (decisiones). En el PR del ADR 0003 se fusionaron y borraron `PLAN-MAESTRIAS.md` (→ §6, «Maestrías, logros y ediciones»), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (→ §4.1, «Integrar arte»).
+- **Raíz:** `root.allowed` (lo que debe vivir ahí), `root.dirs` (carpetas de primer nivel: `.github`, `assets`, `docs`, `icons`, `src`, `test`, `tools`) y `root.exceptions` (los 26 módulos y datos del juego que hoy están en la raíz). Un archivo nuevo en la raíz pone el CI en rojo. Un módulo del juego nuevo va en `src/`.
+- **Tamaño con ratchet:** código JS/CSS/HTML/Python ≤ 600 líneas; pruebas en `test/` ≤ 800; cualquier archivo versionado ≤ 600 KB (614 400 bytes, texto contado con LF). Los que hoy no cumplen están en `size.baseline` con su tamaño actual: si crecen, CI rojo; si bajan, también, hasta fijar la marca nueva con `npm run check:repo -- --update-baseline` (reescribe el JSON, solo baja: quita lo que ya cumple o ya no existe y lo que salió de la raíz). Nada sube sin editar el JSON a mano en el PR. Al mover un archivo de la línea base (p. ej. a `src/`), se renombra su clave a mano con el mismo valor.
+- **Bundle:** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 14 MiB (14 680 064 bytes; hoy 11 602 536, ~11.1 MiB; es la primera descarga). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
+- **ADRs ([ADR 0004](docs/adr/0004-como-escribimos-adrs.md)):** `docs/adr/NNNN-titulo.md`, primera línea `# ADR NNNN · Título`, una línea `Estado:` (propuesta, aceptada, reemplazada por NNNN, obsoleta), números sin repetir. Cada regla de `repo-rules.json` cita su ADR, y ese ADR nombra a `tools/check-repo.js` en su sección «Verificación»; el checker lo comprueba.
+- Línea base inicial (26-dic): `game.js` 5090, `index.html` 5220, `canal.js` 1257, `tools/campaign.js` 896, `tools/balance.js` 693 líneas; `test/physics.test.js` 2774 y `test/e2e/mobile.js` 1524 líneas; `assets/canal99/escenarios/` `gallo.png` 2 241 699, `mandibula.png` 639 152, `profesor.png` 632 879, `mugre.png` 624 561 y `rocco.png` 617 231 bytes.
+- **Para las fases del refactor:** una fase que adelgaza `game.js` (F3, F4, F7…) tiene que correr `--update-baseline` y subir el JSON en su PR. Una que agrega un módulo lo pone en `src/` (o, con justificación, lo agrega a mano a `root.exceptions`).
+
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
 
 ## 6. Trabajo realizado
@@ -300,6 +331,15 @@ La última entrega reunió 12 commits mediante PRs apilados y un único merge a 
 La fase 46 (PR #66) convirtió el juego en PWA instalable y jugable offline. Se verificó en Chromium: manifest sin errores, instalable, recarga offline sin errores y archivos servidos en producción. Pendiente: probar la instalación en un iPhone y un Android reales.
 
 Hay 154 pruebas automatizadas (lógica, físicas, acabados, hápticos, maestrías, sobres y cortinillas), además del recorrido de Playwright, el harness de balance (`npm run balance`) y la simulación de campañas (`npm run campaign`).
+
+### Maestrías, logros y ediciones (#99)
+
+Lo vigente del plan que vivía en `PLAN-MAESTRIAS.md` (implementado en #99; el archivo se borró con el ADR 0003):
+
+- **Impacto:** plástico, jumbo, metal y foil suenan distinto (audio sintetizado en capas, con variación por golpe) y se ven distinto. Los volteos se gradúan; el remate se reserva para barrer una torre de tres o más. En el último desempate de calle, la cámara lenta dura un poco más. Respeta silencio y movimiento reducido. Sin voces ni ambiente.
+- **Logros y récords:** van en la misma partida local. Tiros propios de calle contra la CPU y programas ganados se cuentan por separado. Práctica, reta local y tiros rebobinables de campaña no cuentan para récords de lanzamiento. Los premios se resuelven antes de guardar el resultado. El álbum histórico se conserva y las variantes protegidas se ven en la ficha del personaje. No cambia la fecha del sobre gratuito.
+- **Maestrías:** cuatro rutas por lanzador (precisión, cantidad, victorias) y una edición ilustrada por ruta, sin mejoras de potencia. Los valores iniciales son hipótesis de balance: revisarlos tras probar con jugadores que tengan los cuatro acabados. Sin retos diarios.
+- **Qué volver a probar si se tocan:** guardado anterior, recarga, entrega única, abandono, cambio de material, sobres y filtros; la portada en 320 × 568 y 390 × 844; móvil con sonido apagado y movimiento reducido; las ediciones en mesa y en álbum.
 
 ### Canal 99 · TeleTazos (fases 54–69)
 
@@ -649,6 +689,9 @@ Cuando se autorice una implementación:
 - Evitar consumir builds innecesarios de Vercel.
 - Mantener las decisiones artísticas aprobadas.
 - Actualizar este HANDOFF en cada fase: estado, decisiones y pendientes.
+- Correr `npm run check:repo` antes de empujar. Si el PR adelgaza un archivo de la línea base, `npm run check:repo -- --update-baseline` y subir `tools/repo-rules.json` en el mismo PR.
+- No crear `.md` nuevos: el estado va aquí; una decisión de arquitectura o una regla del repo, en un ADR (`docs/adr/`, ver ADR 0004). Una regla verificable se agrega a `tools/repo-rules.json`/`tools/check-repo.js` en el mismo PR que su ADR.
+- Módulos nuevos del juego en `src/`, no en la raíz. Ningún archivo de código pasa de 600 líneas (ADR 0003).
 
 ## 10. Brief de la primera auditoría (histórico)
 
