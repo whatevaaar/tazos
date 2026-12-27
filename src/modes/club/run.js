@@ -188,7 +188,7 @@ export const rankOf = (n) =>
   REWARD.ranks.reduce((a, r) => (n >= r.min ? r.rank : a), null);
 
 // Liquida la prueba que terminó (RunDefinition.commit): el pool pasa a ser
-// lo que conservaste más lo que ganaste. → "next", "fail" (pool vacío:
+// lo que conservaste más lo que ganaste. → "next", "fail" (sin saldo, sin volteos o sin victoria final:
 // REPROBADO) o "complete" (aprobó las cuatro), o null si no hay prueba
 // terminada que liquidar (llamarlo dos veces no hace nada).
 export function commit(s, { now = 0 } = {}) {
@@ -202,7 +202,10 @@ export function commit(s, { now = 0 } = {}) {
   run.log.push({ enc, start, end: pool.length, winner: res.winner });
   run.pool = pool;
   run.match = null;
-  if (!pool.length) return close(p, "fail", now);
+  // El formato separa los volteos del desempate de los del marcador.
+  const flips = res.score[0] + (res.tb?.[0] ?? 0);
+  if (!pool.length || !flips || (enc === "cero" && res.winner !== 0))
+    return close(p, "fail", now);
   run.at++;
   if (run.at < ORDER.length) return "next";
   run.done = true;

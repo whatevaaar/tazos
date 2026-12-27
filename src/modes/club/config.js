@@ -56,12 +56,10 @@ export const RARITY = {
 // rangos de fuerza e inclinación. De referencia: Memo 0.7, Lola 0.5, Chuy
 // 0.15 con [0.6, 0.72] y [0.6, 0.9].
 export const STYLE = {
-  coleccionista: { aim: 0.6, power: [0.45, 0.75], tilt: [0.45, 1] },
-  fortuna: { aim: 0.45, power: [0.35, 0.95], tilt: [0.35, 1.05] },
-  quebranto: { aim: 0.3, power: [0.7, 0.95], tilt: [0.4, 0.9] },
-  // C3: más certero que en C1 (0.3 · 0.35–1 · 0.4–1), porque con `rivalMax`
-  // la última mesa del experto es más chica y Cero perdía su filo.
-  cero: { aim: 0.2, power: [0.4, 1], tilt: [0.5, 1] },
+  coleccionista: { aim: 0.95, power: [0.45, 0.75], tilt: [0.45, 1] },
+  fortuna: { aim: 0.7, power: [0.35, 0.95], tilt: [0.35, 1.05] },
+  quebranto: { aim: 0.6, power: [0.7, 0.95], tilt: [0.4, 0.9] },
+  cero: { aim: 0.84, power: [0.4, 1], tilt: [0.5, 1] },
 };
 export const LAUNCHER = {
   coleccionista: { id: 33, k: 0 },
@@ -79,6 +77,7 @@ export const RULES = {
   // Cada `every` tiros tuyos en blanco, Quebranto se queda uno de tus
   // tazos de la mesa.
   quebranto: { id: "quiebre", every: 1 },
+  // Cero exige una victoria además de conservar saldo.
   // Si Cero gana la prueba, el aspirante pierde todo lo que apostó.
   cero: { id: "vacio" },
 };

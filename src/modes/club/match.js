@@ -26,13 +26,25 @@ export const rules = {
   init(m, { encounter }) {
     m.mode = ID;
     m.enc = encounter.id;
+    // La apuesta inicial fija la puntería para toda la mesa y sus recargas.
+    if (m.enc === "cero" && m.table.filter((d) => d.owner === 0).length >= 7)
+      m.fullStake = true;
   },
   launcher: (m, who) =>
     who ? (encounters[m.enc]?.opponent.launcher.k ?? 0) : HOUSE.k,
 };
 
 // El encuentro de una partida guardada, o null si no es del Club.
-export const of = (m) => (m?.mode === ID ? (encounters[m.enc] ?? null) : null);
+export function of(m) {
+  if (m?.mode !== ID) return null;
+  const e = encounters[m.enc];
+  if (!m.fullStake || m.enc !== "cero") return e ?? null;
+  const opponent = {
+    ...e.opponent,
+    style: { aim: 0.12, power: [0.58, 0.72], tilt: [0.6, 0.9] },
+  };
+  return { ...e, opponent };
+}
 
 // Una prueba nueva: el examinador `id`, la apuesta de los dos lados
 // (stake: { player, rival }, piezas del pool y del catálogo) y la semilla.
