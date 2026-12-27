@@ -19,15 +19,20 @@ import { themes } from "./themes.js";
 import { canal99 } from "./match.js";
 import { modifiers, COMMERCIALS } from "./mods/index.js";
 
-// The modifiers of a show, besides the shields (every show, see
-// mods/shields.js): Rocco's bank shot on his show, Itzel, Nina and Vicky
-// on the Chicas', and on Tito's every rule his mangas may draw (plan) that
-// is a modifier already. Each checks the rule on the table (canal.js
-// rule), so on Tito's show it plays only on its manga.
+// The modifiers of a show, between the shields (first, on every show: see
+// mods/shields.js) and the host's throw (last, on every show: mods/host.js):
+// Mugre's towers, the Chicas' three, Rocco's bank shot, Profesor's copies,
+// Gallo's charge, and on Tito's every rule his mangas may draw (plan). Each
+// checks the rule on the table (canal.js rule), so on Tito's show it plays
+// only on its manga. On Tito's, the charge goes before the bank shot: on a
+// hit and on a shot they run in the order they always did.
 const own = {
-  rocco: ["bank"],
+  mugre: ["towers"],
   chicas: ["gravity", "magnet", "vicky"],
-  tito: ["bank", "gravity", "magnet"],
+  rocco: ["bank"],
+  profesor: ["copies"],
+  gallo: ["charge"],
+  tito: ["towers", "charge", "bank", "gravity", "magnet"],
 };
 
 const encounter = (ep) => ({
@@ -43,7 +48,7 @@ const encounter = (ep) => ({
   // Tito always lets you open; the rest is a volado.
   first: ep === "tito" ? "player" : "toss",
   // Every show, not only Mandíbula's: see mods/shields.js (until M8f).
-  modifiers: ["shields", ...(own[ep] ?? [])],
+  modifiers: ["shields", ...(own[ep] ?? []), "host"],
   // Its theme (themes.js): floor, cortinilla and cut. Tito's is only his
   // floor; his cortinilla is the live show.
   theme: Object.hasOwn(themes, ep) ? ep : null,
@@ -62,12 +67,13 @@ export const commercials = (ep) => COMMERCIALS.filter((ad) => fits(ad, ep));
 
 // Every mod of a show's match, in the engine's order (§3.4): the rules
 // (match.js), the encounter's modifiers and the commercials. The same as
-// play(m) in src/modes/index.js; canal.js counts with it (install).
-export const mods = (m) =>
-  stack(encounters[m.canal.ep], {
+// play(m) in src/modes/index.js; canal.js counts and dresses the pile with
+// it (install).
+export const mods = (ep) =>
+  stack(encounters[ep], {
     registry: modifiers,
     rules: [canal99],
-    extraMods: commercials(m.canal.ep),
+    extraMods: commercials(ep),
   });
 install(mods);
 

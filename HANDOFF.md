@@ -37,7 +37,8 @@
 - En revisión: `arq/m9-presentacion`, base `main`: M9 del ADR 0005, presentación por temas. `cortinillas.js` pasa a `src/modes/canal99/themes.js` con la forma `Theme`, y `src/present/stage.js` aplica el tema (cortinilla, corte, piso, paleta) y conecta el motivo y su firma con los eventos del motor (solo `turn`, `round-end`, `early` y `end`). El Club podrá declarar sus temas y su CSS solo con datos. Sin cambio visible: las capturas de antes y después son idénticas. Ver «Presentación por temas (M9, ADR 0005)» en §5.
 - En revisión: `feat/c1-club-sin-pantalla`, base `main`: C1 del ADR 0005, El Club del Último Tazo sin pantalla. `src/modes/club/` (config, los cuatro examinadores con su regla, el intento con la apuesta total y el slot del guardado), `npm run club` con su gate de balance y `test/club.test.js` con los invariantes y el golden del Club. Nada lo abre desde el juego. Ver «El Club sin pantalla (C1)» en §5.
 - En revisión: `arq/m8b-modificadores`, base `main`: M8b del ADR 0005. El rebote de Rocco (`bank`), la gravedad de Itzel (`gravity`), el imán de Nina (`magnet`) y Vicky (`vicky`) pasan a modificadores de Canal 99, y los delegados de `canal.js` cuentan con la pila entera. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8b)» en §5.
-- Actualizado: 2026-12-27 (C1 y M8b: el Club sin pantalla y cuatro modificadores más de Canal 99, ADR 0005).
+- En revisión: `arq/m8c-modificadores`, base `main`: M8c del ADR 0005. Las torres de Mugre (`towers`), las copias del Profesor (`copies`), la carga de Gallo (`charge`) y el tiro del anfitrión (`host`) pasan a modificadores, y `setup` marca la pila. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8c)» en §5.
+- Actualizado: 2026-12-27 (C1, M8b y M8c: el Club sin pantalla y los modificadores de Canal 99, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -240,8 +241,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/match/format.js | Formatos de partida (M7): `street`, `budget` y `mangas`; cuentan los tiros, cierran la partida (`after`), `result` y la vista del HUD (`hud`). Puro |
 | src/match/encounter.js / src/match/opponent.js | `createMatch(encounter)` y la forma de un encuentro (M7); el `Opponent` único de la calle y Canal 99 y `speak`. Puros |
 | src/match/modifiers.js | Registro de modificadores (M8a): `HOOKS`, `problems`, `use`, `stack` y `emitted`. Puro |
-| src/modes/canal99/match.js | Las reglas de Canal 99 que todavía no son modificadores, como hooks del motor (un solo adaptador sobre `canal.js` hasta M8c–e), con los hooks del formato que quedan (`shot`, `house`, `counted`, `reach`); el registro lo expone como `modes.canal99.rules` |
-| src/modes/canal99/mods/ | Los modificadores de Canal 99 por id (M8a: `shields` y `pegatodo`; M8b: `bank`, `gravity`, `magnet` y `vicky`); el registro los expone como `modes.canal99.modifiers` |
+| src/modes/canal99/match.js | Las reglas de Canal 99 que todavía no son modificadores, como hooks del motor (un solo adaptador sobre `canal.js` hasta M8d–e): Relámpago, Rebobín, Rayos X, Dinamita, el comercial y el reloj del programa; el registro lo expone como `modes.canal99.rules` |
+| src/modes/canal99/mods/ | Los modificadores de Canal 99 por id (M8a: `shields` y `pegatodo`; M8b: `bank`, `gravity`, `magnet` y `vicky`; M8c: `towers`, `copies`, `charge` y `host`); el registro los expone como `modes.canal99.modifiers` |
 | src/modes/canal99/encounters.js / src/modes/calle/encounters.js | Un encuentro por programa (con `episode(t)`) y uno por rival de la calle (M7) |
 | src/save.js | Guardado: carga, migraciones v1→v3, reparación, respaldos y modo seguro (lógica pura, F4) |
 | src/hud.js / src/hud-css.js | El encabezado de la mesa (UX-2), uno solo para la calle y Canal 99: `street` y `onAir` arman la vista (turno, marcador, cuenta, poder) y `paint` la pinta sin saber el modo; la pausa pendiente al caer el tazo (`pause`/`take`); el globo del poder en pantallas bajas (`globo`, UX-4), y su CSS (`main.mesa`) |
@@ -478,6 +479,18 @@ Implementa §3.7 sin cambiar lo que se ve: 96 capturas (las ocho cortinillas con
 - **CSS de un modo:** `mode.css` (una cadena). `styles(modes, document)` lo agrega una vez al final del body. Canal 99 sigue con su CSS en `index.html` (F10).
 - **Para el Club (C4), sin tocar infraestructura:** `src/modes/club/themes.js` con un tema por examinador, y `themes` y `css` en `src/modes/club/index.js`, con los selectores `section.c-<id>`, `#corte.c-<id>` y `.motivo-mesa.c-<id>[data-cue="…"]`. Cada encuentro nombra su `theme`, y `llaves: /^assets\/club\//` (M12) mete el piso en el paquete. `test/modes.test.js` revisa sus temas solo.
 - **Pruebas:** `test/themes.test.js` (era `cortinillas.test.js`), `test/stage.test.js` (forma, motivo sin impactos, `intro`/`cut`/`play`/`on`/`styles` sobre DOM falso, con un examinador de mentira) y `test/modes.test.js` (cada tema de cada modo y `play(m).theme`). `game.js` bajó a 4503 líneas (de 4505, con M10).
+
+### Modificadores (M8c, ADR 0005)
+
+M8c sigue la receta con las tres reglas que faltaban de los programas y con el tiro del anfitrión. El contrato que precisa está en la enmienda M8b–c del ADR. Golden idéntico con el hash (falla si se quita cualquiera de los cuatro de su programa), `npm run campaign` y `balance:quick` iguales.
+
+- **`towers`** (Mugre y Tito): `setup` (las dos torres), `world.spots` y `counted` (`mp`: Mugre y Pelusa se turnan).
+- **`copies`** (Profesor): `setup` (la primera diana arriba de la torre), `counted` (la ronda), `reach` (las copias por venir) y `onNext` (la copia busca lugar).
+- **`charge`** (Gallo y Tito): `onThrow` (`arm`), `onContact` (la explosión), `shot` y `counted` (se gasta), `cpu` (el anfitrión carga) y la acción `charge`. Todas las escrituras de `armed` están aquí. En Tito va antes de `bank`.
+- **`host`** (todos, el último): el tiro del anfitrión (`hostThrow`). Tiene que ir al final porque `cpu` toma la primera respuesta y la carga de Gallo tiene que poder gastar el turno antes.
+- **`setup` conectado:** `dress(ep, seed, rule)` hace la pila y la pasa por el `setup(table, { ep, seed, rule })` de cada mod del programa. `shields` marca sus escudos (con la caja de siempre), `towers` las torres y `copies` la diana. La recarga (`refill`) sale idéntica.
+- **Las reglas (`match.js`)** quedan en `init` (`start`), `house` (Relámpago), `counted` (el reloj `turns`, que leen las Chicas y el Profesor), `onAim`, `steady`, `onThrow` (Dinamita, Rayos X), `launcher`, `onResolve` (Rebobín), `refill` y la acción `ad`. Las sacan M8d (comerciales) y M8e (Tito).
+- **Para M8f:** `start` sigue creando las llaves de `m.canal` de cada regla, en el orden de siempre. `lines` y `hud` siguen sin quién los llame: las voces de las chicas y de Tito están en `canal.js say`.
 
 ### El Club sin pantalla (C1, ADR 0005)
 

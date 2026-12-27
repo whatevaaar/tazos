@@ -25,7 +25,7 @@
 export const HOOKS = [
   // §3.4
   "init", // (m, ctx) → void         createMatch: its own state, the pile
-  "setup", // (table, opts, rng)     not called yet: dress() marks the pile
+  "setup", // (table, ctx)           marks a fresh pile (M8c: Canal 99's dress)
   "world", // (m) → { gravity?, walls?, spots? }
   "onTurn", // (m, who)              ready(): Vicky keeps each side's table
   "onThrow", // (m, who) → { blast?, sponsor?, spent? }
