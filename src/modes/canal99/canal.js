@@ -5,6 +5,7 @@ import { PACKED, roster } from "../../collection.js";
 import { cpu } from "../../match/rules.js";
 import { turn } from "../../match/camera.js";
 import { draw, stream } from "../../rng.js";
+import { grant } from "../../progress/bus.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.
@@ -1191,15 +1192,12 @@ export function lose(s) {
 export function memento(s, now) {
   const c = canalOf(s);
   if (!c.memento && SERIES.every((id) => c.found.includes(id))) {
-    const d = {
-      id: MEMENTO,
-      k: 0,
-      safe: true,
-      uid: s.next++,
-      got: { how: "despedida", at: now },
-    };
-    s.bag.push(d);
-    c.memento = { uid: d.uid, shown: false };
+    const [d] = grant(
+      s,
+      [{ id: MEMENTO, k: 0, safe: true, got: { how: "despedida", at: now } }],
+      "canal99:memento",
+    );
+    if (d) c.memento = { uid: d.uid, shown: false };
   }
   return c.memento && !c.memento.shown ? c.memento : null;
 }
@@ -1228,9 +1226,11 @@ export function award(s, now, r = Math.random) {
   const c = canalOf(s),
     t = c.tour;
   if (!t) return c.prize;
+  // One prize per schedule, even if asked twice (grant keeps the key).
   const id = pick(c, r, t.eps),
-    d = { id, k: 0, uid: s.next++, got: { how: "canal", at: now } };
-  s.bag.push(d);
+    got = { how: "canal", at: now },
+    [d] = grant(s, [{ id, k: 0, got }], "canal99:tour:" + t.id);
+  if (!d) return c.prize;
   if (!c.found.includes(id)) c.found.push(id);
   c.wins++;
   memento(s, now);

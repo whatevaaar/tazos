@@ -5,10 +5,14 @@ import {
   quests,
   editions,
   recordShot,
-  settleProgress,
+  settleProgress as settle,
   bonusPack,
   progress,
 } from "../src/mastery.js";
+import { modes } from "../src/modes/index.js";
+// M6: settleProgress pasó al bus; cada modo arma sus eventos.
+const settleProgress = (s, m, outcome) =>
+  settle(s, m, m.canal ? modes.canal99 : modes.calle, outcome);
 function match() {
   const m = { won: [Array(6).fill({ uid: 6 }), []], real: false };
   for (const n of [3, 2, 1]) recordShot(m, n);

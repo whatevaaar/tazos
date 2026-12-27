@@ -1,4 +1,6 @@
-import { finish4, roll, rollAs } from "./collection.js";
+import { roll, rollAs } from "./collection.js";
+import { modes } from "./modes/index.js";
+import { emit, grant, on } from "./progress/bus.js";
 
 // Stable keys in saves. The art index is independent of the character ID.
 export const editions = [
@@ -51,41 +53,40 @@ export function recordShot(m, n) {
   a.chain = Math.max(a.chain, a.row);
   if (n >= 2) a.multi++;
 }
-export function settleProgress(s, m, outcome, now = Date.now()) {
+// La partida terminó: sus eventos van al bus una sola vez (ADR 0005, §3.9).
+// La reta local no cuenta. Deja en `m` lo que muestran los resultados: el
+// récord de tiro y lo que se desbloqueó. Los eventos los arma el modo
+// (`mode.progress.ended(m, outcome)`, en src/modes/<id>/progress.js).
+// Antes de M6 decidía aquí por `m.canal`.
+export function settleProgress(s, m, mode, outcome, now = Date.now()) {
   if (m.duo || m.scored) return;
   m.scored = true;
   const p = progress(s),
+    before = p.news.length,
+    events = mode.progress.ended(m, outcome);
+  const sent = events.map((e) => emit(s, { at: now, ...e }));
+  m.record = sent.some((e) => e.record);
+  m.unlocks = p.news.slice(before);
+}
+// Los logros de un modo, en el orden de `quests` (la pantalla los agrupa
+// por modo; las maestrías de cada lanzador no son de ningún modo).
+export const questsOf = (id) =>
+  quests.filter((q) => modes[id]?.progress?.logros.quests.includes(q[0]));
+// Suscriptores del bus: cada modo anota la partida en sus logros
+// (`progress.logros` en src/modes/<id>/), y después se revisan metas,
+// sobres y ediciones. Un modo sin logros no anota nada.
+const subscribe = (type, hook) =>
+  on(type, (s, e) => {
+    const l = modes[e.mode]?.progress?.logros;
+    if (!l) return;
+    l[hook]?.(progress(s).stats, e, s);
+    check(s, e.at);
+  });
+subscribe("match:end", "match");
+subscribe("run:complete", "run");
+function check(s, now = Date.now()) {
+  const p = progress(s),
     a = p.stats;
-  const add = (key, n = 1) => (a[key] = (a[key] ?? 0) + n);
-  const max = (key, n) => (a[key] = Math.max(a[key] ?? 0, n));
-  if (m.canal) {
-    if (outcome !== "next" && outcome !== "prize") return;
-    add("shows");
-    if (outcome === "prize") {
-      add("tours");
-      if (m.noRetry) add("perfect");
-    }
-  } else {
-    const [mine, theirs] = m.won.map((w) => w.length);
-    const i = finish4(s.bag.find((d) => d.uid === s.launcher));
-    const q = m.skill;
-    m.record = (q?.best ?? 0) > (a.best ?? 0) && outcome !== "quit";
-    if (outcome !== "quit") {
-      max("best", q?.best ?? 0);
-      max("best" + i, q?.best ?? 0);
-      max("chain" + i, q?.chain ?? 0);
-      add("multi" + i, q?.multi ?? 0);
-      add("total" + i, mine);
-    }
-    if ((m.real ? outcome > 0 : mine > theirs) && outcome !== "quit") {
-      add("wins");
-      add("wins" + i);
-      max("run", add("row"));
-      if (!theirs) add("clean");
-      if (m.real) add("real");
-    } else a.row = 0;
-  }
-  const before = p.news.length;
   for (const [key, title, , metric, target, i] of quests) {
     if (p.earned[key] || !(a[metric] >= target)) continue;
     p.earned[key] = true;
@@ -97,25 +98,18 @@ export function settleProgress(s, m, outcome, now = Date.now()) {
   editions.forEach(({ id, k, holo, name }, i) => {
     if (s.bag.some((d) => d.edition === i)) return;
     if (!quests.filter((q) => q[5] === i).every((q) => p.earned[q[0]])) return;
-    s.bag.push({
-      id,
-      k,
-      holo,
-      edition: i,
-      safe: true,
-      uid: s.next++,
-      got: { how: "mastery", at: now },
-    });
-    p.news.push("Maestría · " + name);
+    const got = { how: "mastery", at: now },
+      piece = { id, k, holo, edition: i, safe: true, got };
+    if (grant(s, [piece], "mastery:edition:" + i).length)
+      p.news.push("Maestría · " + name);
   });
-  m.unlocks = p.news.slice(before);
 }
 export function bonusPack(s, now) {
   const kind = progress(s).packs.shift();
   if (!kind) return [];
-  const pieces = [roll(), roll(), rollAs(kind === 3 ? 2 : 0, kind === 1)].map(
-    (d) => ({ ...d, uid: s.next++, got: { how: "sobre", at: now } }),
+  const pieces = [roll(), roll(), rollAs(kind === 3 ? 2 : 0, kind === 1)];
+  return grant(
+    s,
+    pieces.map((d) => ({ ...d, got: { how: "sobre", at: now } })),
   );
-  s.bag.push(...pieces);
-  return pieces;
 }

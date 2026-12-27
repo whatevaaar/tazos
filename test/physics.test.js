@@ -382,7 +382,7 @@ test("lo que pierdes vuelve en la oferta de revancha", () => {
   assert.equal(back.id, 7);
   assert.equal(back.from, "you");
 });
-test("guardado v1 migra a v3 sin perder colección", () => {
+test("guardado v1 migra a v4 sin perder colección", () => {
   const old = {
     version: 1,
     next: 9,
@@ -399,7 +399,7 @@ test("guardado v1 migra a v3 sin perder colección", () => {
     },
   };
   const s = migrate(old);
-  assert.equal(s.version, 3);
+  assert.equal(s.version, 4);
   assert.equal(s.rivals.lola.bag.length, 8);
   assert.ok(s.active.table[1].play && !s.active.table[0].play);
   assert.throws(() => migrate({ version: 9 }));
