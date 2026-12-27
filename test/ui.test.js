@@ -273,3 +273,38 @@ test("seat: si solo cabe sin el diálogo, el diálogo se calla (UX-2)", () => {
   assert.ok(css.includes("#say.tapado"));
   assert.ok(css.includes("section.pausa .actions"));
 });
+
+test("seat: pegada a la torre calla el diálogo y no reescribe su clase (sin bucle)", () => {
+  // En el DOM, classList.remove escribe el atributo aunque la clase no
+  // esté, y el observador de #say vuelve a llamar a seat: bucle sin fin.
+  const observers = [];
+  globalThis.MutationObserver = class {
+    constructor(fn) {
+      observers.push(fn);
+    }
+    observe() {}
+  };
+  const header = el("header", { bottom: 60 }),
+    say = el("div", { bottom: 120 }),
+    canvas = el("canvas", { top: 0 }),
+    main = el("main", { top: 0 }),
+    coach = el("div");
+  let writes = 0;
+  const { remove, toggle } = say.classList;
+  say.classList.remove = (c) => (writes++, remove(c));
+  say.classList.toggle = (c, on) => {
+    if (say.classList.contains(c) !== on) writes++;
+    return toggle(c, on);
+  };
+  main.querySelector = (q) => (q === "#say" ? say : canvas);
+  main.querySelectorAll = (q) => (q === "#say" ? [say] : [header]);
+  coach.parentElement = main;
+  coach.offsetHeight = 90;
+  ui.seat(coach, 100);
+  assert.ok(say.classList.contains("tapado"));
+  writes = 0;
+  for (let i = 0; i < 3; i++) observers[0]();
+  assert.equal(writes, 0);
+  assert.equal(coach.style.top, "2px");
+  delete globalThis.MutationObserver;
+});

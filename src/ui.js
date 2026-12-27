@@ -111,7 +111,10 @@ export function seat(el, pile, gap = 8) {
       say?.classList.toggle("tapado", mute);
       return (el.style.top = at + "px");
     }
-  say?.classList.remove("tapado");
+  // Pegada a la torre tapa el HUD: el diálogo de abajo también se calla
+  // (no se asoma un pedazo). toggle, no remove: remove escribe el atributo
+  // aunque no cambie, y el observador de #say llamaría a seat sin fin.
+  say?.classList.toggle("tapado", hud > bare);
   el.style.top = Math.max(0, pile + table - gap - el.offsetHeight) + "px";
 }
 
