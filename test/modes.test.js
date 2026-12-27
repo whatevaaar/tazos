@@ -13,7 +13,7 @@ import { ready } from "../src/match/physics.js";
 import { open, createMatch, EVENTS } from "../src/match/engine.js";
 import { problems } from "../src/match/encounter.js";
 import { problems as opponentProblems, speak } from "../src/match/opponent.js";
-import { KINDS, makeFormat } from "../src/match/format.js";
+import { KINDS, makeFormat, slot } from "../src/match/format.js";
 import { round } from "../src/match/rules.js";
 import { modes, play } from "../src/modes/index.js";
 import {
@@ -51,6 +51,19 @@ function stake(n, seed) {
 // A match of the encounter, as its mode starts one.
 function start(mode, e, seed) {
   if (mode.episode) return mode.episode({ id: 1, seed, eps: [e.id], at: 0 });
+  // El Club (C1): una prueba con un pool de dos contra cuatro del
+  // examinador (su run pone el doble).
+  if (mode.trial) {
+    const t = stake(6, seed),
+      side = (o) => t.filter((d) => d.owner === o).map(({ owner, ...d }) => d);
+    return mode.trial(e.id, {
+      seed,
+      stake: {
+        player: side(0).slice(0, 2),
+        rival: [...side(1), ...side(0)].slice(0, 4),
+      },
+    });
+  }
   // La calle: game.js nombra al rival en la partida (start()).
   const m = createMatch(e, { seed, table: stake(e.table.pile.n, seed) });
   m.rival = e.id;
@@ -186,8 +199,9 @@ test("M7 · cada encuentro se juega sin render con tres semillas hasta end", () 
         assert.equal(res?.next, "end", name);
         assert.equal(events.at(-1)[0], "end", name);
         for (const [t] of events) assert.ok(heard.includes(t), name + ": " + t);
-        // El que gana es el que más tiene; la calle puede empatar.
-        if (e.format.kind !== "street")
+        // El que gana es el que más tiene; la calle puede empatar, y la
+        // muerte súbita sin mesa también (el Club, M7).
+        if (e.format.kind !== "street" && !slot(m).draw)
           assert.ok(result.winner === 0 || result.winner === 1, name);
         const [a, b] = result.score;
         if (result.winner != null && !result.tb)
@@ -199,7 +213,15 @@ test("M7 · cada encuentro se juega sin render con tres semillas hasta end", () 
             ends.some(([, d]) => d.manga != null),
             name,
           );
-        if (e.format.kind === "budget") assert.ok(ends.length, name);
+        // Una mesa chica (el Club) puede cerrar antes de la primera ronda:
+        // por cierre anticipado o porque se vació.
+        if (e.format.kind === "budget")
+          assert.ok(
+            ends.length ||
+              events.some(([t]) => t === "early") ||
+              !m.table.length,
+            name,
+          );
       }
 });
 
@@ -527,4 +549,23 @@ test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
     "shield",
     "spawn",
   ]);
+});
+
+// ADR 0005, «Verificación», punto 2 (§3.10, C1): el guardado por modo.
+test("C1 · save: init y fill idempotentes, ida y vuelta por JSON", () => {
+  const withSave = Object.values(modes).filter((m) => m.save);
+  assert.ok(withSave.length >= 1);
+  for (const { id, save } of withSave) {
+    assert.ok(Number.isInteger(save.version) && save.version >= 1, id);
+    const p = save.init();
+    assert.equal(p.v, save.version, id);
+    assert.deepEqual(JSON.parse(JSON.stringify(p)), p, id);
+    assert.deepEqual(save.init(), p, id + ": init es siempre el mismo");
+    const once = save.fill?.(structuredClone(p)) ?? p;
+    assert.deepEqual(once, p, id + ": fill sobre init no cambia");
+    assert.deepEqual(save.fill?.(structuredClone(once)) ?? once, once, id);
+    // Un paso por versión, del 1 a la actual.
+    for (let v = 1; v < save.version; v++)
+      assert.equal(typeof save.steps[v], "function", id + " paso " + v);
+  }
 });

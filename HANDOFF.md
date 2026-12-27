@@ -35,7 +35,8 @@
 - En revisión: `arq/m6-bus-progreso`, base `main`: M6 del ADR 0005, bus de progreso (`src/progress/bus.js`): las maestrías y los logros se suscriben a lo que avisa cada modo (sin `if (m.canal)`), todo tazo entra al álbum por `grant` (idempotente con llave) y el guardado sube a v4 con los contadores de la invitación del Club (`matches.won`, `designs.new`, `runs.canal99`) y el buzón vacío. Sin cambios de juego. Ver «Bus de progreso (M6, ADR 0005)» en §5.
 - En revisión: `arq/m8a-modificadores`, base `main`: M8a del ADR 0005, el registro de modificadores (`src/match/modifiers.js`). Los escudos de Mandíbula y Pegatodo pasan a modificadores de Canal 99 (`src/modes/canal99/mods/`), y `createMatch` acepta `stake` y `extraMods`. Sin cambios de juego ni de guardado: el golden da idéntico, con el hash. Ver «Modificadores (M8a)» en §5.
 - En revisión: `arq/m9-presentacion`, base `main`: M9 del ADR 0005, presentación por temas. `cortinillas.js` pasa a `src/modes/canal99/themes.js` con la forma `Theme`, y `src/present/stage.js` aplica el tema (cortinilla, corte, piso, paleta) y conecta el motivo y su firma con los eventos del motor (solo `turn`, `round-end`, `early` y `end`). El Club podrá declarar sus temas y su CSS solo con datos. Sin cambio visible: las capturas de antes y después son idénticas. Ver «Presentación por temas (M9, ADR 0005)» en §5.
-- Actualizado: 2026-12-27 (M10, M8a y M9: pantallas, modificadores y presentación por temas, ADR 0005).
+- En revisión: `feat/c1-club-sin-pantalla`, base `main`: C1 del ADR 0005, El Club del Último Tazo sin pantalla. `src/modes/club/` (config, los cuatro examinadores con su regla, el intento con la apuesta total y el slot del guardado), `npm run club` con su gate de balance y `test/club.test.js` con los invariantes y el golden del Club. Nada lo abre desde el juego. Ver «El Club sin pantalla (C1)» en §5.
+- Actualizado: 2026-12-27 (C1: el Club sin pantalla, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -464,6 +465,34 @@ Implementa §3.7 sin cambiar lo que se ve: 96 capturas (las ocho cortinillas con
 - **CSS de un modo:** `mode.css` (una cadena). `styles(modes, document)` lo agrega una vez al final del body. Canal 99 sigue con su CSS en `index.html` (F10).
 - **Para el Club (C4), sin tocar infraestructura:** `src/modes/club/themes.js` con un tema por examinador, y `themes` y `css` en `src/modes/club/index.js`, con los selectores `section.c-<id>`, `#corte.c-<id>` y `.motivo-mesa.c-<id>[data-cue="…"]`. Cada encuentro nombra su `theme`, y `llaves: /^assets\/club\//` (M12) mete el piso en el paquete. `test/modes.test.js` revisa sus temas solo.
 - **Pruebas:** `test/themes.test.js` (era `cortinillas.test.js`), `test/stage.test.js` (forma, motivo sin impactos, `intro`/`cut`/`play`/`on`/`styles` sobre DOM falso, con un examinador de mentira) y `test/modes.test.js` (cada tema de cada modo y `play(m).theme`). `game.js` bajó a 4503 líneas (de 4505, con M10).
+
+### El Club sin pantalla (C1, ADR 0005)
+
+El Club se juega entero en Node (motor, reglas, intento, recompensas y guardado), pero nada lo abre desde el juego: la invitación es C2 y el expediente C3. El contrato, como quedó, está en la enmienda «C1» del [ADR 0005](docs/adr/0005-modos-de-progresion.md).
+
+- **Dónde está:** `src/modes/club/`: `config.js` (todo lo ajustable), `encounters.js` (los cuatro examinadores), `mods/` (sus reglas), `match.js` (reglas de la casa, `of`, `trial`, `outcome`), `run.js` (el intento) y `save.js` (el slot). En el registro: `modes.club` con `encounters`, `rules`, `modifiers`, `of`, `trial`, `run`, `save` y `config`.
+- **Los examinadores** (orden fijo; regla en una frase en `rules` de `encounters.js`):
+
+| Examinador | Regla (modificador) | Estilo: aim · power · tilt | Lanzador | Rareza de su apuesta (plástico, holo, jumbo, metálico) |
+|---|---|---|---|---|
+| El Coleccionista | `fundas`: sus tazos raros vienen en funda; el primer golpe directo solo rompe la funda | 0.6 · 0.45–0.75 · 0.45–1 | plástico | 6 · 3 · 1 · 0 |
+| Madame Fortuna | `volado`: cada turno se echa a la suerte; si sale ala, no se gasta (los dos lados) | 0.45 · 0.35–0.95 · 0.35–1.05 | jumbo | 4 · 3 · 2 · 1 |
+| Don Quebranto | `quiebre`: cada tiro tuyo en blanco le da tu tazo más alto de la mesa | 0.3 · 0.7–0.95 · 0.4–0.9 | metálico | 2 · 2 · 3 · 3 |
+| El Número Cero | `vacio`: si pierdes la prueba, te vas en cero | 0.3 · 0.35–1 · 0.4–1 | metálico | 1 · 3 · 3 · 3 |
+
+- **El intento** (`run.js`): `begin` → [`between` → `match` → el motor juega `m` → `commit`] × 4 → `choose`. El pool empieza con un tazo de plástico del catálogo; cada prueba apuesta todo el pool contra el doble del examinador (mínimo 2); `commit` deja en el pool lo que conservaste más lo que ganaste, y un pool vacío es REPROBADO. `quit` (rendirse) también. `commit` y `choose` no hacen nada la segunda vez.
+- **La partida del Club no va en `state.active`:** va en `state.progress.club.run.match` y lleva `m.mode` y `m.enc`. El `of` de la calle descarta las partidas con `mode`. Para C3: el shell guarda el estado con la mesa lista para el turno (después de `ready()`, como `turnReady`), porque `m.positions` es la foto del turno.
+- **Recompensas:** al aprobar, la membresía una vez (número = folio, fecha), el rango por el récord del saldo final (`REWARD.ranks`: suplente 1, titular 4, vitalicio 9, de honor 16), `run:complete` al bus y `REWARD.pick` (1) tazo del saldo por `grant` (llave `club:pick:<folio>`). El Eclipse queda como deuda en `member.eclipse` hasta C5, porque el catálogo no tiene diseños del Club (un id fuera de `names` lo borra `normalize()`).
+- **Guardado:** `state.progress.club` (v1) nace al entrar al Club, no en la carga; `src/save.js` migra y completa los slots que existen, conserva uno del futuro y quita uno ilegible. La versión global sigue en v4.
+- **Gate** (`npm run club`, `tools/club.js`, en CI solo en push a `main`, 100 intentos por perfil; `--runs 300` para la tabla fina, ~12 min en 16 núcleos). Con 300 por perfil:
+
+| perfil | aprueba el Club | 1. Coleccionista | 2. Fortuna | 3. Quebranto | 4. Cero | saldo final (mediana · máx) |
+|---|---|---|---|---|---|---|
+| novato (5–15 %) | 8 % | 81 % | 88 % | 54 % | 21 % | 3 · 7 |
+| aprendiz (30–50 %) | 38 % | 93 % | 97 % | 87 % | 49 % | 6 · 18 |
+| experto (75–90 %) | 79 % | 97 % | 100 % | 100 % | 81 % | 22 · 45 |
+
+- **Riesgos para C2–C5:** la mesa del experto llega a 57 tazos en una sola torre (rendimiento en móvil y legibilidad: decidir en C3/C4 si se reparte la pila o se topa la apuesta, que hoy es decisión cerrada del PO); el gate es lento en CI; el Eclipse espera los diseños del Club (C5); repetir el Club ya siendo socio solo da el tazo elegido (§6 B8 sigue abierta).
 
 ### Carga inicial (UX-1, ADR 0006)
 

@@ -1,0 +1,453 @@
+// El Club del Último Tazo sin pantalla (C1, ADR 0005): los invariantes de
+// «Verificación», punto 3, el run (pool, apuesta total, cero termina,
+// avance y recompensas), la marca de modo, el slot del guardado y el golden
+// del Club.
+//
+// Golden: intentos completos en la física real (tools/club.js), con
+// semilla fija. Si un cambio de reglas, de config.js o de física es
+// intencional, se regenera con
+//   UPDATE_GOLDEN=1 node --test test/club.test.js
+// y el diff de fixtures/golden/club.json es parte de la revisión del PR.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { ready } from "../src/match/physics.js";
+import { open } from "../src/match/engine.js";
+import { modes, play } from "../src/modes/index.js";
+import { fresh, PACKED } from "../src/collection.js";
+import { migrate } from "../src/save.js";
+import { slot as fmt } from "../src/match/format.js";
+import { seeded } from "../src/rng.js";
+import { attempt, trial } from "../tools/club.js";
+
+await ready;
+
+const club = modes.club,
+  { run } = club,
+  ORDER = club.config.ORDER,
+  clone = (x) => JSON.parse(JSON.stringify(x)),
+  hash = (v) =>
+    createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+// Una cuenta como la del juego (v4, con bus): su álbum es el que no se toca.
+const account = () => migrate(fresh(seeded(1)), seeded(1));
+// Cierra la prueba en curso sin física: el aspirante voltea todo (win) o
+// el examinador voltea todo.
+function force(s, win) {
+  const m = run.match(s);
+  m.won[win ? 0 : 1].push(...m.table.splice(0));
+  fmt(m).winner = win ? 0 : 1;
+  return m;
+}
+// Recarga: el estado pasa por JSON y por la migración, como en game.js.
+const reload = (s) => migrate(JSON.parse(JSON.stringify(s)), seeded(2));
+
+test("C1 · un intento empieza con un tazo del examen, sin tocar el álbum", () => {
+  const s = account(),
+    bag = clone(s.bag),
+    next = s.next;
+  assert.equal(s.progress, undefined, "el slot nace al entrar");
+  const r = run.begin(s, { seed: 5, now: 1 });
+  assert.equal(r.pool.length, 1);
+  const [d] = r.pool;
+  assert.ok(d.play && !("uid" in d) && d.id < PACKED && d.k === 0);
+  assert.equal(r.folio, "0001");
+  assert.deepEqual(s.progress.club.attempts, 1);
+  // Salir y volver: el mismo intento.
+  assert.equal(run.begin(s, { seed: 9 }), r);
+  assert.deepEqual(s.bag, bag);
+  assert.equal(s.next, next);
+});
+
+test("C1 · la apuesta: todo el pool contra el doble (mínimo 2), del catálogo", () => {
+  const s = account(),
+    r = run.begin(s, { seed: 8 });
+  assert.equal(run.rivalStake(r).length, 2, "mínimo 2");
+  r.pool = Array.from({ length: 5 }, (_, i) => ({ ...r.pool[0], tid: i + 1 }));
+  r.next = 6;
+  const theirs = run.rivalStake(r);
+  assert.equal(theirs.length, 10);
+  assert.deepEqual(run.rivalStake(r), theirs, "misma semilla, misma apuesta");
+  assert.ok(theirs.every((d) => d.id < PACKED && d.play && !("uid" in d)));
+  assert.deepEqual(
+    theirs.map((d) => d.tid),
+    [6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  );
+  // La mesa: tus cinco y sus diez, cada pieza con su dueño.
+  const m = run.match(s);
+  assert.equal(m.table.length, 15);
+  assert.equal(m.table.filter((d) => d.owner === 0).length, 5);
+  assert.equal(r.next, 16);
+  // La rareza sube: el último examinador pone más raro que el primero.
+  const rare = (at) => {
+    const pieces = run.rivalStake({
+      ...r,
+      at,
+      pool: Array(40).fill(r.pool[0]),
+    });
+    return pieces.filter((d) => d.holo || d.k > 0).length / pieces.length;
+  };
+  assert.ok(rare(3) > rare(0), rare(0) + " < " + rare(3));
+});
+
+test("C1 · marca de modo: solo el Club reconoce su partida", () => {
+  const s = account();
+  run.begin(s, { seed: 3 });
+  const m = run.match(s);
+  assert.equal(m.mode, "club");
+  assert.equal(m.enc, "coleccionista");
+  assert.equal(m.turn, 0, "abre el aspirante");
+  assert.equal(modes.calle.of(m), null);
+  assert.equal(modes.canal99.of(m), null);
+  assert.equal(club.of(m), club.encounters.coleccionista);
+  const p = play(m);
+  assert.equal(p.encounter, club.encounters.coleccionista);
+  assert.deepEqual(
+    p.mods.map((x) => x.id),
+    ["club", "fundas"],
+  );
+  // Las partidas de siempre no cambian de dueño ni de forma.
+  const street = { table: [], won: [[], []], turn: 0, rival: "chuy" };
+  assert.equal(modes.calle.of(street), modes.calle.encounters.chuy);
+  assert.equal(club.of(street), null);
+  assert.equal(club.of(null), null);
+  // El lanzador: el de la casa para el aspirante, el suyo para el
+  // examinador.
+  assert.equal(club.rules.launcher(m, 0), club.config.HOUSE.k);
+  assert.equal(
+    club.rules.launcher(m, 1),
+    club.encounters.coleccionista.opponent.launcher.k,
+  );
+});
+
+test("C1 · REPROBADO: cero termina, el álbum igual", () => {
+  const s = account(),
+    before = clone({ bag: s.bag, next: s.next, granted: s.granted });
+  run.begin(s, { seed: 4, now: 10 });
+  force(s, true);
+  assert.equal(run.commit(s), "next");
+  assert.equal(run.commit(s), null, "dos veces no hace nada");
+  const start = s.progress.club.run.pool.length;
+  assert.equal(start, 3, "tu tazo y sus dos");
+  force(s, false);
+  assert.equal(run.commit(s, { now: 20 }), "fail");
+  const p = s.progress.club;
+  assert.equal(p.run, null);
+  assert.deepEqual(p.last, {
+    folio: "0001",
+    outcome: "fail",
+    enc: "fortuna",
+    start,
+    end: 0,
+    quit: false,
+    at: 20,
+  });
+  assert.equal(p.member, null);
+  assert.deepEqual(
+    { bag: s.bag, next: s.next, granted: s.granted },
+    before,
+    "el álbum no se toca",
+  );
+  // Reintentar: inmediato, folio nuevo, un tazo otra vez.
+  const again = run.begin(s, { seed: 99 });
+  assert.equal(again.folio, "0002");
+  assert.equal(again.pool.length, 1);
+});
+
+test("C1 · rendirse cuenta como reprobar", () => {
+  const s = account(),
+    bag = clone(s.bag);
+  run.begin(s, { seed: 6 });
+  run.match(s);
+  assert.equal(run.quit(s, { now: 3 }), "fail");
+  assert.deepEqual(s.progress.club.last, {
+    folio: "0001",
+    outcome: "fail",
+    enc: "coleccionista",
+    start: 1,
+    end: 0,
+    quit: true,
+    at: 3,
+  });
+  assert.equal(run.quit(s), null);
+  assert.deepEqual(s.bag, bag);
+});
+
+test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", () => {
+  const s = account(),
+    bag = clone(s.bag);
+  run.begin(s, { seed: 12, now: 5 });
+  for (const [i] of ORDER.entries()) {
+    force(s, true);
+    assert.equal(run.commit(s, { now: 6 }), i < 3 ? "next" : "complete");
+  }
+  const p = s.progress.club,
+    final = p.run.pool.length;
+  assert.equal(final, 81, "1 → 3 → 9 → 27 → 81");
+  assert.equal(p.passed, 1);
+  assert.equal(p.best, final);
+  assert.deepEqual(p.member, {
+    number: "0001",
+    since: 6,
+    rank: run.rankOf(final),
+    eclipse: { from: "cero", finish: "eclipse", paid: false },
+  });
+  assert.equal(s.stats["runs.club"], 1);
+  assert.deepEqual(run.rewards(s).pick, club.config.REWARD.pick);
+  assert.deepEqual(s.bag, bag, "hasta elegir, nada entra al álbum");
+  // Rendirse con el premio por elegir no reprueba.
+  assert.equal(run.quit(s), null);
+  // Recarga antes de elegir: el saldo sigue ahí.
+  const t = reload(s);
+  assert.equal(t.progress.club.run.done, true);
+  const pick = t.progress.club.run.pool[4],
+    got = run.choose(t, 4, { now: 7 });
+  assert.equal(got.length, 1);
+  assert.deepEqual(
+    [got[0].id, got[0].k, got[0].got],
+    [pick.id, pick.k, { how: "club", folio: "0001", at: 7 }],
+  );
+  assert.deepEqual(t.bag, [...bag, got[0]], "solo el grant del premio");
+  assert.ok(t.granted.includes("club:pick:0001"));
+  assert.equal(t.progress.club.run, null);
+  assert.equal(t.progress.club.last.outcome, "complete");
+  assert.equal(t.progress.club.last.end, final);
+  // Otra vez, y otra vez después de recargar: nada.
+  assert.deepEqual(run.choose(t, 0), []);
+  assert.equal(run.commit(t), null);
+  const u = reload(t);
+  assert.deepEqual(run.choose(u, 0), []);
+  assert.deepEqual(u.bag, t.bag);
+  // Un intento viejo que se recargó antes de guardar la elección y vuelve
+  // a pedirla: la llave de su folio ya está.
+  const stale = reload(s);
+  stale.granted = [...t.granted];
+  assert.deepEqual(run.choose(stale, 4), []);
+  // Segunda aprobación: número y fecha se conservan, el Eclipse se debe una
+  // vez, el récord es el mejor y entra otro tazo (otro folio).
+  run.begin(u, { seed: 13, now: 50 });
+  for (let i = 0; i < 4; i++) {
+    const m = force(u, true);
+    // Esta vez gana con poco: se queda solo con lo suyo.
+    if (i === 3) m.won[0].splice(0, m.won[0].length, m.won[0][0]);
+    run.commit(u, { now: 60 });
+  }
+  const q = u.progress.club;
+  assert.equal(q.passed, 2);
+  assert.equal(q.best, final);
+  assert.equal(q.member.number, "0001");
+  assert.equal(q.member.since, 6);
+  assert.equal(q.member.rank, run.rankOf(final));
+  assert.deepEqual(q.member.eclipse.paid, false);
+  assert.equal(run.choose(u, 0).length, 1);
+  assert.equal(u.bag.length, bag.length + 2);
+});
+
+test("C1 · la hoja entre pruebas: saldo, próximo examinador y reglas una vez", () => {
+  const s = account();
+  assert.equal(run.between(s), null);
+  const r = run.begin(s, { seed: 2 });
+  const sheet = run.between(s);
+  assert.equal(sheet.next, "coleccionista");
+  assert.equal(sheet.saldo, 1);
+  assert.equal(sheet.rules, "rules");
+  assert.equal(typeof sheet.rule, "string");
+  assert.deepEqual(
+    run.nodes(r).map((n) => n.state),
+    ["now", "hidden", "hidden", "hidden"],
+  );
+  run.seen(s, "rules");
+  run.seen(s, "rules");
+  assert.deepEqual(s.progress.club.once, ["rules"]);
+  assert.equal(run.between(s).rules, null);
+  run.match(s);
+  assert.equal(run.between(s), null, "con la prueba en la mesa, no hay hoja");
+  force(s, true);
+  run.commit(s);
+  assert.equal(run.between(s).next, "fortuna");
+  assert.deepEqual(
+    run.nodes(r).map((n) => n.state),
+    ["done", "now", "hidden", "hidden"],
+  );
+});
+
+// Juega `shots` tiros de la prueba en curso (null: hasta el final), con un
+// azar por tiro que sale del estado de la mesa, no de cuándo se recargó.
+function shots(s, seed, n = null) {
+  const m = run.match(s),
+    e = open(m, play(m));
+  let res = null;
+  for (let k = 0; n == null || k < n; k++) {
+    e.ready();
+    const c = fmt(m),
+      r = seeded(
+        seed * 1000 +
+          m.table.length * 31 +
+          m.won[0].length * 7 +
+          m.won[1].length * 13 +
+          (c.shots[0] + c.shots[1]) * 3 +
+          m.turn,
+      ),
+      t = e.pieces().reduce((a, b) => (b.y > a.y ? b : a)),
+      intent =
+        m.turn === 1
+          ? e.cpu({ rand: r })
+          : { x: t.x, z: t.z + 0.86 * t.r, p: 0.65, tilt: 0.75 };
+    res = e.run(e.throw(intent, m.turn === 0 ? r : null));
+    if (res.next === "end") break;
+  }
+  // Se guarda con la mesa lista para el turno, como game.js (turnReady).
+  if (res.next !== "end") e.ready();
+  e.close();
+  return res;
+}
+
+test("C1 · la recarga retoma el intento y la prueba a medias", () => {
+  const a = account(),
+    b = account();
+  run.begin(a, { seed: 21 });
+  run.begin(b, { seed: 21 });
+  // a juega de corrido; b recarga después de cada tiro.
+  shots(a, 4);
+  let c = b;
+  for (let k = 0; k < 400; k++) {
+    const res = shots(c, 4, 1);
+    c = reload(c);
+    if (res.next === "end") break;
+  }
+  // Lo mismo, número por número (las posiciones de Rapier, como JSON).
+  assert.deepEqual(c.progress.club.run.match, clone(a.progress.club.run.match));
+  assert.equal(run.commit(a), run.commit(c));
+  assert.deepEqual(c.progress.club, clone(a.progress.club));
+});
+
+test("C1 · el slot del guardado: init, fill, migración y del futuro", () => {
+  const { save } = club;
+  const p = save.init();
+  assert.deepEqual(save.fill(clone(p)), p, "fill sobre init no cambia nada");
+  assert.deepEqual(clone(p), p, "ida y vuelta por JSON");
+  assert.deepEqual(save.fill(save.fill({ v: 1 })), p, "idempotente");
+  // Un guardado sin slot no cambia de forma.
+  const s = account();
+  assert.equal(reload(s).progress, undefined);
+  // Con slot, se conserva; uno dañado se quita y se avisa; uno del futuro
+  // no se toca.
+  run.begin(s, { seed: 1 });
+  assert.deepEqual(reload(s).progress, s.progress);
+  const lost = [];
+  const bad = migrate(
+    { ...clone(s), progress: { club: "x" } },
+    seeded(1),
+    lost,
+  );
+  assert.deepEqual(bad.progress, {});
+  assert.deepEqual(lost, ["progreso club"]);
+  const future = { v: 9, algo: [1] },
+    other = { v: 1, x: 2 },
+    kept = migrate(
+      { ...clone(s), progress: { club: future, otro: other } },
+      seeded(1),
+    );
+  assert.deepEqual(kept.progress, { club: future, otro: other });
+});
+
+// El golden del Club: intentos completos con la mano de cada perfil.
+const file = new URL("./fixtures/golden/club.json", import.meta.url);
+const CASES = [
+  ["novato", 1],
+  ["novato", 3],
+  ["aprendiz", 5],
+  ["experto", 2],
+];
+test("C1 · golden: intentos del Club con semilla fija", () => {
+  const now = CASES.map(([who, seed]) => {
+    const s = account(),
+      bag = clone(s.bag),
+      a = attempt(who, seed, s),
+      p = s.progress.club;
+    // El invariante del álbum, también en la física: solo el premio entra.
+    const added = s.bag.slice(bag.length);
+    assert.deepEqual(s.bag.slice(0, bag.length), bag, who + " " + seed);
+    assert.equal(added.length, a.passed ? 1 : 0);
+    return {
+      who,
+      seed,
+      passed: a.passed,
+      saldo: a.saldo,
+      rows: a.rows.map((r) => ({
+        enc: r.enc,
+        start: r.start,
+        end: r.end,
+        table: r.table,
+        winner: r.winner,
+        shots: r.shots,
+        flips: r.flips,
+      })),
+      last: p.last,
+      member: p.member,
+      added: added.map((d) => d.id + ":" + d.k),
+      state: hash(p),
+    };
+  });
+  if (process.env.UPDATE_GOLDEN)
+    fs.writeFileSync(file, JSON.stringify(now, null, 2) + "\n");
+  assert.deepEqual(now, JSON.parse(fs.readFileSync(file, "utf8")));
+});
+
+// Cada regla hace lo que dice su frase.
+test("C1 · las reglas de los examinadores", () => {
+  const e = club.encounters;
+  for (const id of ORDER) assert.equal(typeof e[id].opponent.tag, "string", id);
+  // Cero: si gana él, te vas en cero; si ganas tú, lo de siempre.
+  const s = account();
+  run.begin(s, { seed: 30 });
+  const r = s.progress.club.run;
+  r.at = 3;
+  const m = run.match(s);
+  m.won[0].push(m.table.shift());
+  m.won[1].push(...m.table.splice(0, 2));
+  fmt(m).winner = 1;
+  const vacio = club.modifiers.vacio();
+  assert.deepEqual(vacio.result(m).hands.kept, []);
+  fmt(m).winner = 0;
+  assert.equal(vacio.result(m), null);
+  // Fortuna: un volado por turno gastado, del azar de la partida.
+  const v = club.modifiers.volado({ p: 1 }),
+    n = { mods: {} },
+    heard = [];
+  v.init(n, { seed: 1 });
+  assert.equal(v.house(n, { who: 0, free: true, emit: () => {} }), false);
+  assert.equal(
+    v.house(n, { who: 1, free: false, emit: (t, d) => heard.push([t, d]) }),
+    true,
+  );
+  assert.deepEqual(heard, [["volado", { who: 1, ala: true }]]);
+  // Quebranto, en la física: un tiro en blanco tuyo le da uno de los tuyos.
+  const q = account();
+  run.begin(q, { seed: 31 });
+  q.progress.club.run.at = 2;
+  q.progress.club.run.pool = Array.from({ length: 3 }, (_, i) => ({
+    ...q.progress.club.run.pool[0],
+    tid: 50 + i,
+  }));
+  const qm = run.match(q),
+    eng = open(qm, play(qm));
+  eng.ready();
+  const res = eng.run(eng.throw({ x: 3, z: 3, p: 0.3, tilt: 0.5 }));
+  assert.equal(res.n, 0, "un tiro afuera");
+  assert.equal(qm.won[1].length, 1);
+  assert.equal(qm.won[1][0].owner, 0);
+  assert.equal(qm.table.length, 8);
+  assert.equal(eng.world.pieces.length, 8, "la mesa se armó sin él");
+  eng.close();
+  // El Coleccionista: lo raro suyo va en funda, lo tuyo nunca.
+  const c = account();
+  run.begin(c, { seed: 32 });
+  c.progress.club.run.pool = Array(20).fill(c.progress.club.run.pool[0]);
+  const cm = run.match(c);
+  assert.ok(cm.table.some((d) => d.funda));
+  for (const d of cm.table)
+    assert.equal(!!d.funda, d.owner === 1 && (d.holo || d.k > 0));
+  // trial() de tools/club.js juega las cuatro hasta el final.
+  assert.equal(typeof trial, "function");
+});

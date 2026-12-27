@@ -21,6 +21,8 @@ export const encounters = Object.fromEntries(
   Object.keys(rivals).map((id) => [id, encounter(id)]),
 );
 
-// Lola es la rival de siempre (game.js foe(), collection.js finish).
+// Lola es la rival de siempre (game.js foe(), collection.js finish). Una
+// partida que dice su modo (`m.mode`: hoy solo las pruebas del Club, C1) no
+// es de la calle; las de la calle y Canal 99 no lo traen (hasta M8f).
 export const of = (m) =>
-  m && !m.canal ? (encounters[m.rival] ?? encounters.lola) : null;
+  m && !m.canal && !m.mode ? (encounters[m.rival] ?? encounters.lola) : null;

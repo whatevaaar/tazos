@@ -185,6 +185,9 @@
         "profesor": 10,
         "rocco": 7
       },
+      "package.json": {
+        "club": 1
+      },
       "src/collection.js": {
         "chuy": 1,
         "lola": 5,
