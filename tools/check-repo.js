@@ -53,23 +53,79 @@ function problem(group, rules, file, message, fix) {
   return { rule: group, adr, file, message, fix };
 }
 
+const isMarkdown = (file) => /\.(md|markdown|mdx)$/i.test(file);
+const mdAllowed = (md, file) =>
+  md.allowed.includes(file) || (md.patterns ?? []).some((p) => test(p, file));
+const filled = (v) => typeof v === "string" && v.trim() !== "";
+// Una excepción temporal vale solo si dice por qué y cuándo se retira.
+const validTemporary = (t) =>
+  filled(t?.path) && filled(t.motivo) && filled(t.retirar_cuando);
+
+// markdown.temporary: .md permitidos mientras dure algo (p. ej. una guía de
+// implementación hasta que se implemente). Cada uno lleva motivo y condición
+// de retiro, y el checker los recuerda en cada corrida.
+function checkTemporary(rules, entries) {
+  const md = rules.markdown;
+  const out = [];
+  const files = new Set(entries.map((e) => e.path));
+  for (const t of md.temporary ?? []) {
+    const file = filled(t?.path) ? t.path : "markdown.temporary";
+    const bad = (message, fix) =>
+      out.push(problem("markdown", rules, file, message, fix));
+    if (!validTemporary(t))
+      bad(
+        "excepción temporal sin path, motivo o retirar_cuando.",
+        'Cada entrada de markdown.temporary lleva { "path", "motivo", ' +
+          `"retirar_cuando" }, con texto (${EXCEPTION}).`,
+      );
+    else if (mdAllowed(md, t.path))
+      bad(
+        "es excepción temporal, pero ya lo permiten markdown.allowed o " +
+          "markdown.patterns.",
+        `Quítalo de markdown.temporary en ${RULES}.`,
+      );
+    else if (!files.has(t.path))
+      bad(
+        "ya no existe, pero sigue en markdown.temporary.",
+        `Se cumplió «${t.retirar_cuando}»: corre \`${UPDATE}\` y sube el ` +
+          "cambio.",
+      );
+  }
+  return out;
+}
+
+// Lo que el checker recuerda en cada corrida: las excepciones temporales.
+export function reminders(rules) {
+  return (rules.markdown?.temporary ?? [])
+    .filter(validTemporary)
+    .map(
+      (t) =>
+        `recordatorio [markdown · temporal] ${t.path}: ${t.motivo} ` +
+        `Retirar cuando: ${t.retirar_cuando}`,
+    );
+}
+
 function checkMarkdown(rules, entries) {
   const md = rules.markdown;
   if (!md) return [];
-  const out = [];
+  const out = checkTemporary(rules, entries);
+  const temporary = new Set(
+    (md.temporary ?? []).filter(validTemporary).map((t) => t.path),
+  );
   for (const { path: file } of entries) {
-    if (!/\.(md|markdown|mdx)$/i.test(file)) continue;
-    if (md.allowed.includes(file)) continue;
-    if ((md.patterns ?? []).some((p) => test(p, file))) continue;
+    if (!isMarkdown(file)) continue;
+    if (mdAllowed(md, file) || temporary.has(file)) continue;
     out.push(
       problem(
         "markdown",
         rules,
         file,
         "este .md no está permitido.",
-        "Mueve lo vigente a HANDOFF.md (estado, guías, pendientes) o a un ADR " +
-          "docs/adr/NNNN-titulo.md (decisiones) y bórralo. Si de verdad hace " +
-          `falta, agrégalo a markdown.allowed en ${RULES} (${EXCEPTION}).`,
+        "Mueve lo vigente a HANDOFF.md (estado, guías, pendientes), a un ADR " +
+          "docs/adr/NNNN-titulo.md (decisiones) o, si es una guía estética, a " +
+          "docs/estetica/, y bórralo. Si hace falta solo mientras dura algo, " +
+          "agrégalo a markdown.temporary con motivo y retirar_cuando en " +
+          `${RULES} (${EXCEPTION}).`,
       ),
     );
   }
@@ -312,7 +368,8 @@ export function check(rules, entries) {
 }
 
 // --update-baseline: solo baja. Fija la marca de lo que se achicó, quita lo
-// que ya cumple o ya no existe y lo que salió de la raíz. Lo que creció o es
+// que ya cumple o ya no existe, lo que salió de la raíz y las excepciones
+// temporales de .md que ya se borraron. Lo que creció o es
 // nuevo no lo toca: eso se edita a mano, a la vista en el PR.
 export function ratchet(rules, entries) {
   const next = structuredClone(rules);
@@ -342,6 +399,14 @@ export function ratchet(rules, entries) {
     next.root.exceptions = next.root.exceptions.filter((f) => {
       if (here.has(f)) return true;
       changes.push(`${f}: sale de root.exceptions`);
+      return false;
+    });
+  }
+  if (next.markdown?.temporary) {
+    const files = new Set(entries.map((e) => e.path));
+    next.markdown.temporary = next.markdown.temporary.filter((t) => {
+      if (!validTemporary(t) || files.has(t.path)) return true;
+      changes.push(`${t.path}: sale de markdown.temporary`);
       return false;
     });
   }
@@ -438,6 +503,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
     current = next;
   }
   const problems = check(current, entries);
+  for (const r of reminders(current)) log(r);
   report(problems, log);
   if (problems.length) {
     log(`\ncheck:repo: ${problems.length} problema(s). Reglas: ${RULES}.`);

@@ -12,6 +12,7 @@ import {
   main,
   measure,
   ratchet,
+  reminders,
 } from "../tools/check-repo.js";
 
 const ADR3 =
@@ -23,7 +24,10 @@ const rules = () => ({
   markdown: {
     adr: "0003",
     allowed: ["README.md", "HANDOFF.md"],
-    patterns: ["^docs/adr/\\d{4}-[a-z0-9-]+\\.md$"],
+    patterns: [
+      "^docs/adr/\\d{4}-[a-z0-9-]+\\.md$",
+      "^docs/estetica/[a-z0-9-]+\\.md$",
+    ],
   },
   root: {
     adr: "0003",
@@ -96,6 +100,78 @@ test("check-repo: markdown fuera de la lista falla y cita el ADR 0003", () => {
   const md = problems.find((p) => p.file === "assets/gen3/README.md");
   assert.equal(md.adr, "0003");
   assert.match(md.fix, /HANDOFF\.md/);
+});
+
+test("check-repo: las guías estéticas viven en docs/estetica/", () => {
+  const md = (file) => ({ path: file, lines: 3, bytes: 30 });
+  const entries = [
+    ...repo(),
+    md("docs/estetica/canal99.md"),
+    md("docs/estetica/club.md"),
+    md("docs/estetica/sub/otra.md"),
+    md("assets/canal99/GUIA-ESTETICA.md"),
+  ];
+  const problems = check(rules(), entries);
+  assert.deepEqual(only(problems).sort(), [
+    "markdown assets/canal99/GUIA-ESTETICA.md",
+    "markdown docs/estetica/sub/otra.md",
+  ]);
+  assert.match(problems[0].fix, /docs\/estetica\//);
+});
+
+const GUIA = "docs/preproduccion/club-integracion.md";
+const temporal = (patch = {}) => {
+  const r = rules();
+  r.markdown.temporary = [
+    {
+      path: GUIA,
+      motivo: "Preproducción.",
+      retirar_cuando: "Club listo.",
+      ...patch,
+    },
+  ];
+  return r;
+};
+
+test("check-repo: excepción temporal de .md con motivo y retiro", () => {
+  const entries = [...repo(), { path: GUIA, lines: 3, bytes: 30 }];
+  assert.deepEqual(check(temporal(), entries), []);
+  assert.deepEqual(reminders(temporal()), [
+    `recordatorio [markdown · temporal] ${GUIA}: Preproducción. ` +
+      "Retirar cuando: Club listo.",
+  ]);
+  // Ya se borró: falla y --update-baseline la retira.
+  const problems = check(temporal(), repo());
+  assert.deepEqual(only(problems), [`markdown ${GUIA}`]);
+  assert.match(problems[0].fix, /Club listo/);
+  const { rules: next, changes } = ratchet(temporal(), repo());
+  assert.deepEqual(next.markdown.temporary, []);
+  assert.deepEqual(changes, [`${GUIA}: sale de markdown.temporary`]);
+  // Si la allowlist ya lo permite, la excepción sobra.
+  const club = { path: "docs/estetica/club.md", lines: 3, bytes: 30 };
+  const redundant = temporal({ path: club.path });
+  assert.match(
+    check(redundant, [...repo(), club])[0].message,
+    /ya lo permiten/,
+  );
+});
+
+test("check-repo: excepción temporal sin motivo o sin retiro falla", () => {
+  const entries = [...repo(), { path: GUIA, lines: 3, bytes: 30 }];
+  for (const patch of [
+    { motivo: undefined },
+    { motivo: "  " },
+    { retirar_cuando: undefined },
+    { retirar_cuando: "" },
+  ]) {
+    const r = temporal(patch);
+    const problems = check(r, entries);
+    // La entrada no vale y el .md vuelve a estar prohibido.
+    assert.deepEqual(only(problems), [`markdown ${GUIA}`, `markdown ${GUIA}`]);
+    assert.match(problems[0].message, /sin path, motivo o retirar_cuando/);
+    assert.match(problems[1].message, /no está permitido/);
+    assert.deepEqual(reminders(r), []);
+  }
 });
 
 test("check-repo: archivo o carpeta nuevos en la raíz fallan", () => {
@@ -310,6 +386,26 @@ test("check-repo: main sobre un repo git (pasa, crece, baja y --update-baseline)
   assert.equal(r.code, 1);
   assert.match(r.out, /\[markdown · ADR 0003\] NOTAS\.md/);
   assert.match(r.out, /\[root · ADR 0003\] save\.js/);
+});
+
+test("check-repo: main recuerda las excepciones temporales en cada corrida", (t) => {
+  const { dir, write, add, run } = tmpRepo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const r = temporal();
+  r.size.baseline = { "game.js": { lines: 700 } };
+  r.size.bytes[0].max = 100000;
+  r.root.allowed.push(".gitignore");
+  write("tools/repo-rules.json", `${JSON.stringify(r, null, 2)}\n`);
+  write(GUIA, "x\n");
+  add("tools/repo-rules.json", GUIA);
+  let out = run();
+  assert.equal(out.code, 0, out.out);
+  assert.match(out.out, /recordatorio \[markdown · temporal\] .*Club listo/);
+  fs.rmSync(path.join(dir, GUIA));
+  out = run();
+  assert.equal(out.code, 1);
+  assert.match(out.out, /ya no existe, pero sigue en markdown\.temporary/);
+  assert.match(out.out, /recordatorio \[markdown · temporal\]/);
 });
 
 test("check-repo: main --bundle", (t) => {

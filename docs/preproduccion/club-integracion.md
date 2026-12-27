@@ -1,6 +1,6 @@
 # El Club del Último Tazo · Arte e integración para Claude
 
-Documento de preproducción. Leer junto con GUIA-ESTETICA-CLUB.md. Revisar en main HANDOFF.md, assets/canal99/GUIA-ESTETICA.md, openPack y tear en game.js, cortinillas.js y effects.js. Seguir las convenciones de empaquetado offline del proyecto. Los nombres y tamaños siguientes son propuestas de entrega, no rutas ya existentes.
+Documento de preproducción, temporal: se borra cuando el Club esté implementado (excepción en `markdown.temporary` de `tools/repo-rules.json`, ADR 0003). Leer junto con `docs/estetica/club.md`. Revisar en main `HANDOFF.md`, `docs/estetica/canal99.md`, `openPack` y `tear` en `game.js`, `cortinillas.js` y `effects.js`. Seguir las convenciones de empaquetado offline del proyecto. Los nombres y tamaños siguientes fueron la propuesta de entrega; el arte ya está en `assets/club/`, todavía sin referenciar desde el juego (no entra al bundle).
 
 ## Contrato de experiencia confirmado
 
