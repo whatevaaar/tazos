@@ -692,13 +692,9 @@ function resize() {
   W = cv.clientWidth;
   H = cv.clientHeight;
   const d = Math.min(2, devicePixelRatio);
-  for (const [layer, g] of [
-    [cv, table],
-    [over, overlay],
-  ]) {
+  for (const layer of [cv, over]) {
     layer.width = W * d;
     layer.height = H * d;
-    g.scale(d, d);
   }
   texture = concrete(W, H);
   // Tito's studio washes (CSS) reach 90% of the table's width.
@@ -1062,6 +1058,13 @@ let settleFrame;
 function render() {
   cancelAnimationFrame(settleFrame);
   c = table;
+  // A restored 2D context starts at identity, even if the viewport never
+  // resized. Match both layers to the backing store used by WebGL.
+  if (!W || !H) return;
+  const sx = cv.width / W,
+    sy = cv.height / H;
+  table.setTransform(sx, 0, 0, sy, 0, 0);
+  overlay.setTransform(sx, 0, 0, sy, 0, 0);
   c.clearRect(0, 0, W, H);
   overlay.clearRect(0, 0, W, H);
   if (!stage(themeOf(match))) {
@@ -1688,6 +1691,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       if (tv.isOn(match) && notice.textContent) fade(notice);
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
+    for (const layer of [cv, over])
+      layer.addEventListener("contextrestored", render);
     window.onresize = () => {
       cancel();
       resize();

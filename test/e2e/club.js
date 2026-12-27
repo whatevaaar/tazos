@@ -77,9 +77,10 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
 });
-async function open(save, { seed = 7, at = url } = {}) {
+async function open(save, { seed = 7, at = url, dpr = 1 } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
+    deviceScaleFactor: dpr,
     hasTouch: true,
     isMobile: true,
   });
@@ -162,7 +163,9 @@ try {
   // ── 2. Reprobado: hojas, mesa, recarga en pleno vuelo, salir y rendirse ──
   let start;
   {
-    const { context, page, errors, tap, read } = await open(veteran());
+    const { context, page, errors, tap, read } = await open(veteran(), {
+      dpr: 3,
+    });
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
     await tap("El Club del Último Tazo");
@@ -208,6 +211,39 @@ try {
         await motif.evaluate((el) => getComputedStyle(el).pointerEvents),
         "none",
       );
+    }
+    // Un contexto 2D restaurado pierde la escala sin que cambie el viewport.
+    // Simularlo en reposo: incluso la esquina opuesta debe repintarse.
+    for (const viewport of [
+      { width: 354, height: 768 },
+      { width: W, height: H },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(() => {
+        const el = document.querySelector("main > canvas");
+        return el.width === innerWidth * 2 && el.height === innerHeight * 2;
+      });
+      const pixels = await page.evaluate(() => {
+        const base = document.querySelector("main > canvas"),
+          over = document.querySelector("canvas.over"),
+          ctx = base.getContext("2d"),
+          top = over.getContext("2d");
+        for (const g of [ctx, top]) {
+          g.resetTransform();
+          g.clearRect(0, 0, base.width, base.height);
+        }
+        top.fillRect(base.width - 1, base.height - 1, 1, 1);
+        base.dispatchEvent(new Event("contextrestored"));
+        const alpha = (g) =>
+          g.getImageData(base.width - 1, base.height - 1, 1, 1).data[3];
+        return [
+          alpha(ctx),
+          alpha(top),
+          ctx.getTransform().a,
+          top.getTransform().a,
+        ];
+      });
+      assert.deepEqual(pixels, [255, 0, 2, 2]);
     }
     // La mesa se guarda después de ready(): con su foto, sin tiro.
     const s2 = await read(),
@@ -294,6 +330,12 @@ try {
     await myTurn(page);
     await page.locator("#home").click();
     await page.locator("section.pausa").waitFor();
+    assert.equal(
+      await page
+        .locator("section.pausa .actions")
+        .evaluate((el) => getComputedStyle(el).backgroundImage),
+      "none",
+    );
     await tap("Salir y seguir después");
     await page.locator(".dock").waitFor();
     const parked = await read();
