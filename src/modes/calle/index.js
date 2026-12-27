@@ -1,6 +1,10 @@
-// La calle (ADR 0005, §3.1). Por ahora el modo solo declara sus assets
-// (M12, §3.11); lo demás llega con M7.
+// La calle (ADR 0005, §3.1): sus assets (M12, §3.11) y sus encuentros, un
+// rival por encuentro (M7, §3.2). No tiene reglas propias (rules: null): la
+// partida es la del formato street.
 //
+// of(m)          el encuentro de una partida guardada: la de la calle no
+//                trae m.canal (hasta M8f el estado no dice su modo) y nombra
+//                a su rival en m.rival; la reta, a nadie.
 // assets.grupos  carpeta → paquete: tools/build.js junta en `calle` cada
 //                WebP importado que cumple la expresión (el primero que
 //                cumple gana; lo que no cumple ninguna va a `inicio`).
@@ -14,9 +18,13 @@
 //                (`ended`) y cómo los anotan sus logros (`logros`); los
 //                leen src/mastery.js y src/progress/bus.js.
 import * as progress from "./progress.js";
+import { encounters, of } from "./encounters.js";
 
 export default {
   id: "calle",
+  encounters,
+  rules: null,
+  of,
   assets: {
     // Frentes de cada generación y reversos de Gen II en adelante: sobres,
     // rivales y la reta.

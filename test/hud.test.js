@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as tv from "../src/modes/canal99/canal.js";
+import { episode } from "../src/modes/canal99/encounters.js";
 import * as hud from "../src/hud.js";
 import { css } from "../src/hud-css.js";
 
@@ -50,7 +51,7 @@ test("reta: el letrero nombra a quien le toca", () => {
 
 const onAir = (ep, ctx = {}) => {
   const tour = { id: 5, seed: 3, eps: [ep, "tito"], at: 0 },
-    m = tv.episode(tour);
+    m = episode(tour);
   m.turn = 0;
   return [
     m,

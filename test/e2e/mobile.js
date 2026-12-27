@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { family, members, finish4, names } from "../../src/collection.js";
 import {
-  episode,
   lineup,
   plan,
   repaso,
   SIDE,
   shows,
 } from "../../src/modes/canal99/canal.js";
+import { episode } from "../../src/modes/canal99/encounters.js";
 import { draw } from "../../src/rng.js";
 // Las capturas van a artifacts/ (gitignored), no a la raíz del repo.
 mkdirSync("artifacts", { recursive: true });

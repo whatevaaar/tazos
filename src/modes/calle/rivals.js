@@ -1,12 +1,14 @@
 // Each rival throws with the same physics; only taste and nerve differ.
+// Each one is an Opponent (src/match/opponent.js): the same shape as a
+// show's host on Canal 99.
+import { speak } from "../../match/opponent.js";
+
 export const rivals = {
   lola: {
     name: "Lola",
     tag: "La presumida de quinto",
     launcher: { id: 9, k: 1 },
-    aim: 0.5,
-    power: [0.45, 0.72],
-    tilt: [0.4, 1.05],
+    style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.4, 1.05] },
     restack: "behind",
     lines: {
       start: ["Va, pero no llores.", { real: "Ese tazo ya es mío." }],
@@ -23,9 +25,7 @@ export const rivals = {
     name: "Toño",
     tag: "Pega con todo",
     launcher: { id: 10, k: 2 },
-    aim: 0.5,
-    power: [0.8, 1],
-    tilt: [0.3, 0.85],
+    style: { aim: 0.5, power: [0.8, 1], tilt: [0.3, 0.85] },
     restack: "never",
     lines: {
       start: ["¡Ahí te va el trancazo!", "Puro metálico, compa."],
@@ -42,9 +42,7 @@ export const rivals = {
     name: "Memo",
     tag: "Apenas está aprendiendo",
     launcher: { id: 1, k: 0 },
-    aim: 0.7,
-    power: [0.35, 0.7],
-    tilt: [0.3, 1.1],
+    style: { aim: 0.7, power: [0.35, 0.7], tilt: [0.3, 1.1] },
     restack: "always",
     lines: {
       start: ["¿Así se juega? Va.", "Me los prestó mi primo."],
@@ -63,9 +61,7 @@ rivals.chuy = {
   name: "Chuy",
   tag: "El campeón de la cuadra",
   launcher: { id: 0, k: 0 },
-  aim: 0.15,
-  power: [0.6, 0.72],
-  tilt: [0.6, 0.9],
+  style: { aim: 0.15, power: [0.6, 0.72], tilt: [0.6, 0.9] },
   restack: "behind",
   lines: {
     start: ["A ver qué traes.", "Tira tú primero, si quieres."],
@@ -79,11 +75,8 @@ rivals.chuy = {
   },
 };
 // { real: "…" } only makes sense when tazos change hands (de a devis).
-export function line(who, event, rand = Math.random, real = false) {
-  const list = rivals[who].lines[event].filter((l) => real || !l.real);
-  const pick = list[Math.floor(rand() * list.length)];
-  return pick.real ?? pick;
-}
+export const line = (who, event, rand = Math.random, real = false) =>
+  speak(rivals[who].lines, event, rand, real);
 // Lola restacks only while behind; Toño never; Memo always.
 export function restack(who, won) {
   const rule = rivals[who].restack;

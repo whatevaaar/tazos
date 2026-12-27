@@ -120,7 +120,7 @@ export const players = {
   },
 };
 for (const who in rivals)
-  players[who] = (g) => cpu([top(g)], rand, rivals[who]);
+  players[who] = (g) => cpu([top(g)], rand, rivals[who].style);
 const kinds = {
   novato: 0,
   aprendiz: 0,

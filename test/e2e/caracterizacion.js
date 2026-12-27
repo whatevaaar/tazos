@@ -16,7 +16,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { episode } from "../../src/modes/canal99/canal.js";
+import { episode } from "../../src/modes/canal99/encounters.js";
 import { fresh } from "../../src/collection.js";
 import { draw } from "../../src/rng.js";
 import { BACKUP, WARN } from "../../src/save.js";

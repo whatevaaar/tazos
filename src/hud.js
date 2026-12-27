@@ -2,7 +2,10 @@
 // composición de la fase 68. Fila 1: [☰] [letrero de turno] ··· [marcador].
 // `paint` solo pinta una vista y no sabe de qué modo viene; cada modo arma
 // la suya con funciones puras (`street`, `onAir`) que se prueban en Node.
-// ADR 0005 (M7): `format.hud(m)` puede devolver esta misma vista.
+// ADR 0005 (M7): la cuenta y el marcador salen de `format.hud(m)`
+// (src/match/format.js), el formato de la partida que da el registro
+// (`play(m)`); el modo pone lo suyo encima (los nombres, las Chicas, la
+// carga de Gallo).
 //
 // Vista: {
 //   turn: { text, mine },            letrero («Tu turno», amarillo si tiras tú)
@@ -12,7 +15,7 @@
 // }
 // `short` es el nombre en pantallas bajas, donde la etiqueta no cabe: lleva
 // el poder como ícono junto al nombre («ITZEL 0 ⬇75 %»).
-import { canal99 as tv } from "./modes/index.js";
+import { canal99 as tv, play } from "./modes/index.js";
 import "./hud-css.js";
 
 // Arte fijo y chico del HUD. Nombres y cuentas van como texto.
@@ -52,9 +55,12 @@ const powers = [
   ],
 ];
 
+// La cuenta y el marcador de una partida, de su formato.
+const count = (m) => play(m).format.hud(m);
+
 // La calle: de a mentís, de a devis y la reta.
-export function street(m, named) {
-  const over = !m.table.length,
+export function street(m, named, view = count(m)) {
+  const over = view.over,
     duo = !!m.duo;
   return {
     turn: over
@@ -69,19 +75,18 @@ export function street(m, named) {
         : { text: m.turn ? "Su turno" : "Tu turno", mine: !m.turn },
     sides: [0, 1].map((i) => ({
       name: named(i).toUpperCase(),
-      value: m.won[i].length,
+      value: view.score[i],
       on: m.turn === i,
     })),
-    count: "EN LA MESA " + m.table.length,
+    count: view.count,
   };
 }
 
 // Canal 99: el turno sabe de pilas que llegan (`airing`), de Vicky y del
-// desempate; la cuenta, de tiros, mangas y desempates.
-export function onAir(m, { airing, offering, named }) {
+// desempate; la cuenta (tiros, mangas y desempates) es la del formato.
+export function onAir(m, { airing, offering, named, view = count(m) }) {
   const c = m.canal,
-    t = c.tito,
-    over = c.winner != null,
+    over = view.over,
     // Fase 67: mientras llega una pila o una manga nadie tira, así que el
     // letrero todavía no dice «Tu turno». Mientras Vicky ofrece repetir, es
     // de ella.
@@ -89,9 +94,7 @@ export function onAir(m, { airing, offering, named }) {
     girl = over ? -1 : offering ? 1 : c.ep === "chicas" ? tv.girl(m) : -1,
     soon = over || offering || girl < 0 ? null : tv.nextGirl(m),
     turns = (k) => "en " + k + (k > 1 ? " turnos" : " turno"),
-    score = (i) =>
-      c.duel ? (c.duel.got[i] ?? "–") : t ? t.pts[i] : tv.tally(m).score[i],
-    next = tv.turnOf(m);
+    t = c.tito;
   return {
     turn: {
       mine: mine && !over,
@@ -124,32 +127,13 @@ export function onAir(m, { airing, offering, named }) {
             : tv.girls[girl].name.toUpperCase()
           : null,
       power: i && girl >= 0 && !c.duel ? powers[girl] : null,
-      value: score(i),
+      value: view.score[i],
       on: m.turn === i,
       // Ultra Gallo Z: la carga va junto al marcador de cada lado, solo si
       // hay (fase 68).
       extra: c.charge?.[i] ? bolt + c.charge[i] + "/" + tv.CHARGE : "",
     })),
-    count: c.duel
-      ? (c.tied ? "EMPATE " + c.tied.join("–") : "MANGA EMPATADA") +
-        " · UNO Y UNO"
-      : c.tied
-        ? "DESEMPATE " + tv.tally(m).tb.join("–")
-        : t
-          ? "MANGA " +
-            (t.manga + 1) +
-            "/3 · " +
-            t.mangas[0] +
-            "–" +
-            t.mangas[1] +
-            (over ? "" : " · TIRO " + tv.titoTurn(m) + "/" + tv.PER_MANGA)
-          : over
-            ? "FINAL"
-            : "TIRO " +
-              next.n +
-              "/" +
-              tv.SIDE +
-              (next.free ? " · EXTRA " + next.extra + "/" + (tv.RUN - 1) : ""),
+    count: view.count,
     // Fase 68: la etiqueta es solo para un poder que cambia de ronda (las
     // Chicas); fase 65: quién sigue y cuándo.
     chip:

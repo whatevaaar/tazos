@@ -16,7 +16,8 @@ import {
   EVENTS,
   LIMIT,
 } from "../src/match/engine.js";
-import { canal99, create } from "../src/modes/canal99/match.js";
+import { canal99 } from "../src/modes/canal99/match.js";
+import { encounters, episode } from "../src/modes/canal99/encounters.js";
 
 await ready;
 
@@ -33,10 +34,10 @@ const show = (ep, seed = 7, ad = null) => ({
 // before each turn (the serialization test swaps the engine there).
 function drive(t, seed, { at, log } = {}) {
   const r = rng(seed),
-    m = create(t),
+    m = episode(t),
     events = [];
   const on = (type, d) => events.push([type, JSON.parse(JSON.stringify(d))]);
-  let e = open(m, { mods: [canal99], on });
+  let e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99], on });
   for (let turn = 0; turn < 400; turn++) {
     if (at) e = at(turn, e, m, on) ?? e;
     e.ready();
@@ -84,7 +85,7 @@ test("M4 · motor: una partida emite turno, tiro, resultado y fin, en orden", ()
   const throws = types_.filter((t) => t === "throw").length,
     settles = types_.filter((t) => t === "settle").length;
   assert.equal(throws, settles);
-  const own = ["act", "rewind", "shield", "glue", "gift", "manga", "spawn"];
+  const own = ["act", "rewind", "shield", "glue", "gift", "spawn"];
   for (const t of types_)
     assert.ok(EVENTS.includes(t) || own.includes(t) || t === "charge-blast");
   // turn dice quién tira, y el throw siguiente es de ese lado.
@@ -138,7 +139,11 @@ test("M4 · motor: el estado entre turnos es JSON y se reabre igual", () => {
         assert.deepEqual(back, JSON.parse(JSON.stringify(m)));
         for (const k of Object.keys(m)) delete m[k];
         Object.assign(m, back);
-        return open(m, { mods: [canal99], on });
+        return open(m, {
+          encounter: encounters[m.canal.ep],
+          mods: [canal99],
+          on,
+        });
       },
     });
     assert.ok(saved, ep);
@@ -149,7 +154,7 @@ test("M4 · motor: el estado entre turnos es JSON y se reabre igual", () => {
 
 test("M4 · motor: el motor no agrega campos a m", () => {
   const t = show("pancho", 4),
-    fresh = Object.keys(create(t)),
+    fresh = Object.keys(episode(t)),
     { m } = drive(t, 2);
   assert.deepEqual(
     Object.keys(m).filter((k) => !fresh.includes(k)),
@@ -183,9 +188,10 @@ test("M4 · motor: uncovered, burst y where sobre piezas sueltas", () => {
 
 test("M4 · motor: acciones, cpu con carga, fire con mano y yaw, refill", () => {
   const events = [];
-  const m = create(show("gallo", 2));
+  const m = episode(show("gallo", 2));
   m.turn = 0;
   const e = open(m, {
+    encounter: encounters[m.canal.ep],
     mods: [canal99],
     on: (t, d) => events.push([t, d]),
   });
@@ -270,9 +276,9 @@ test("M4 · Canal 99 sobre el motor: los ocho programas terminan", () => {
 test("M5 · fire reconstruye desde la foto del turno: vivo = recargado", () => {
   const params = { kind: 0, x: 0.1, z: 0.6, p: 0.8, angle: 0, tilt: 0.7 };
   const shot = (reopen) => {
-    const m = create(show("pancho", 5));
+    const m = episode(show("pancho", 5));
     m.turn = 0;
-    let e = open(m, { mods: [canal99] });
+    let e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99] });
     e.ready();
     // Un tiro de calentamiento deja contactos y sueños en el mundo.
     e.run(e.throw({ x: 0, z: 0.8, p: 0.5, tilt: 0.6 }, null));
@@ -283,7 +289,7 @@ test("M5 · fire reconstruye desde la foto del turno: vivo = recargado", () => {
       e.close();
       for (const k of Object.keys(m)) delete m[k];
       Object.assign(m, back);
-      e = open(m, { mods: [canal99] });
+      e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99] });
     }
     const res = e.run(params),
       snap = e.snap();
@@ -307,10 +313,11 @@ test("M5 · throw: el intento llega en el marco de la cámara (yaw)", () => {
 });
 
 test("M5 · capture trae dónde estaban las piezas; refill(false) no reconstruye", () => {
-  const m = create(show("pancho", 5)),
+  const m = episode(show("pancho", 5)),
     seen = [];
   m.turn = 0;
   const e = open(m, {
+    encounter: encounters[m.canal.ep],
     mods: [canal99],
     on: (t, d) => (t === "capture" || t === "miss") && seen.push(d),
   });

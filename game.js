@@ -64,7 +64,7 @@ import {
   onChange as onInstall,
 } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
-import { round, cpu, toss, regroup, stranded } from "./src/match/rules.js";
+import { round, toss, regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import {
   pack,
@@ -94,7 +94,7 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv, commercial, spots, tema, rules99 } = registro;
+const { canal99: tv, commercial, spots, tema } = registro;
 const { rivals, line, restack, modes: modos } = registro;
 const specialArt = imagen(editionSheet);
 const images = new Map();
@@ -1246,7 +1246,7 @@ function reset() {
   // Canal 99 with its rules); Calentar is a tower of five on the same one.
   eng?.close();
   eng = openMatch(match ?? CALENTAR(), {
-    mods: match?.canal ? [rules99] : [],
+    ...(match && registro.play(match)),
     on: heard,
   });
   shot = null;
@@ -3416,17 +3416,13 @@ function turnReady() {
   if (cpuTurn()) {
     rivalGo = () => {
       rivalGo = null;
-      const coords = eng.world.pieces.map((b) => ({
-        ...turn(b.translation(), yaw),
-        r: types[b.kind][0],
-      }));
-      if (!match.canal) return launch(...cpu(coords, Math.random, foe()));
-      if (tv.wantsCharge(match, eng.world.pieces.length)) return powerUp();
+      // The engine aims as seen from the camera, or charges (Gallo).
+      const plan = eng.cpu({ yaw, rand: Math.random });
+      if (!plan) return stored(1);
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
-      const plan = tv.hostThrow(match, coords, yaw);
-      say("throw");
-      launch(...plan);
+      if (match.canal) say("throw");
+      launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt);
     };
     timer = setTimeout(rivalGo, hurry ? 120 : 850);
   }
@@ -3715,6 +3711,9 @@ function powerUp() {
   }
   const who = match.turn;
   eng.act("charge");
+  stored(who);
+}
+function stored(who) {
   feel(match.canal.charge[who] === 2 ? "charge-two" : "charge-one");
   save();
   if (who) say("charge");
@@ -4288,7 +4287,7 @@ function repasoList(review, now = -1) {
   );
 }
 function onAirStart() {
-  state.active = match = tv.episode(state.canal.tour);
+  state.active = match = modos.canal99.episode(state.canal.tour);
   save();
   board();
   corte(match.canal.ep);

@@ -12,7 +12,7 @@
 import { chromium } from "playwright";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { episode } from "../src/modes/canal99/canal.js";
+import { episode } from "../src/modes/canal99/encounters.js";
 
 const args = process.argv.slice(2),
   flag = (k) => {
