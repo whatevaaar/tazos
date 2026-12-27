@@ -1,0 +1,494 @@
+# ADR 0005 · Arquitectura de modos de progresión
+
+Estado: propuesta
+
+## Contexto
+
+Tazos tiene hoy dos formas de jugar contra la CPU: **la calle** (de a mentís y de a devis contra Memo, Lola, Toño y Chuy) y **Canal 99**, la campaña: una programación de cinco programas, cada uno con su regla, y un premio al final. La siguiente es **El Club del Último Tazo** (especificación en la rama `feat/club-ultimo-tazo`: `assets/club/CLUB-ARTE-E-INTEGRACION.md` y `assets/club/GUIA-ESTETICA-CLUB.md`). La auditoría de calidad del 26-dic (§5) estimó un segundo modo en L-XL si se hace sobre el código actual. Después de separar motor, encuentros, pantallas y progresión, lo estimó en M.
+
+Este ADR propone la arquitectura que deja al Club como **datos más sus propios módulos**, sin copiar Canal 99 y sin llenar `game.js` de `if (match.club)`. Se diseña con dos casos reales, Canal 99 y el Club, y la calle como tercer consumidor del motor.
+
+### Lo que dice la auditoría, contra `main` de hoy (06aa659)
+
+F0–F4 ya se integraron. Las líneas se movieron y algunas cosas cambiaron:
+
+| Afirmación de la auditoría | Hoy en `main` |
+|---|---|
+| `game.js` es un god module de 5075 líneas | 5076 (línea base del ADR 0003). Los imports ya están arriba (F2) |
+| Motor de partida duplicado entre `game.js` y `campaign.js` | **Sigue igual.** `arena`/`rebuild`/`fire`/`step` en `game.js:1369-1460`, `settle` en `game.js:3655`, el impulso de la Dinamita en `game.js:312-326`. La copia está en `tools/campaign.js:98-320` (`play`) |
+| `uncovered` está en tres lugares | `game.js:3939`, `pickTarget` en `game.js:1591` y `tools/campaign.js:80` |
+| Canal 99 está cableado por strings | 121 `.canal` y 121 `tv.` en `game.js`; 25 `=== "<show>"` en `canal.js`, 5 en `game.js` y 4 en `campaign.js`. Los patrocinadores se comparan por nombre en `game.js:1655`, `1675`, `1728`, `1737` y `2181` |
+| Dos pantallas de fin de partida | `results()` en `game.js:4860` (calle) y `closing()`/`aired()` en `game.js:4582-4740` (Canal) |
+| Migraciones repartidas en tres sitios | **Resuelto por F4.** Todo vive en `src/save.js`, que todavía importa `plan` de `canal.js` (`upgradeTito`) |
+| mulberry32 copiado | **Resuelto por F2** (`rng.js`) |
+| `finishes.js` depende de `canal.js` (`lens`) | Sigue igual |
+| Maestrías y logros (`mastery.settleProgress`) se bifurcan con `if (m.canal)` | Sigue igual (`mastery.js:61`). El PR #102 (logros por modo) sigue abierto, pero es anterior a F2 y toca `mobile.js` en la raíz |
+| Llaves de arte en enteros; chocan a partir del ID 80 | Sigue igual (`game.js:91-97`, `discs.js:179`). `test/artkeys.test.js` (F1) avisa cuando ya no cabe otra familia de 8 (hoy 57 + 8 = 65) |
+
+### Restricciones
+
+- **ADR 0003.** El código nuevo va en `src/`, con un límite de 600 líneas por archivo. `game.js` e `index.html` no pueden crecer, así que lo nuevo de un modo **no cabe** en ellos. Los únicos `.md` permitidos son README, HANDOFF, ADR y la guía de Canal 99, así que **`assets/club/*.md` no puede entrar a `main` tal cual** (ver §6).
+- **Determinismo.** El golden de campaña (`test/golden.test.js`) y la recarga a mitad de tiro (`test/e2e/caracterizacion.js`) dependen de que el orden de los pasos físicos y de las extracciones del azar sembrado no cambie.
+- **Guardado (F4).** Nunca se pierde un guardado: hay respaldo antes de cualquier cambio, una versión del futuro no se pisa y cada migración es un paso por versión.
+- **Peso del build.** Todo el arte va embebido como `dataurl`. Hoy `dist/index.html` pesa 11 602 536 bytes y el tope es 14 680 064. El arte del Club en su rama son 29 archivos y 2 488 888 bytes; en base64 crecen a ~3.3 MB, así que **el Club embebido rompe el tope** (~14.9 MB). El Club necesita la carga diferida de UX-1.
+- **Trabajo en curso.** UX-1 (carga inicial: build, cargador, service worker y assets diferidos) y UX-3 (arreglos rápidos de UI en `game.js` e `index.html`) van en paralelo. Después viene UX-2 (un HUD unificado para la calle y Canal 99).
+
+## Decisión
+
+### 1. Principio: la regla de los dos casos
+
+Solo se generaliza lo que **Canal 99 y el Club necesitan de verdad**, y lo que la calle ya comparte con ellos (el motor de partida). Lo que hoy tiene un solo usuario se queda en el módulo de su modo. Se mueve a un lugar compartido cuando aparece el segundo usuario, no antes.
+
+### 2. Necesidades lado a lado
+
+| Pieza | Calle (de a mentís / de a devis) | Canal 99 | Club del Último Tazo | Qué se comparte |
+|---|---|---|---|---|
+| **Estado de la "run"** | No hay: cada partida es suelta (`state.active`) | Programación (`state.canal.tour`: semilla, `eps`, `at`, revancha por programa `again`, comercial `ad`, corte visto `seen`). Un programa a medias va en `canal.parked` | Intento: semilla, prueba en curso y **colección temporal**, que empieza con un tazo. Cero termina el intento. Reintentar abre un intento nuevo | `RunDefinition` (§3.6) para Canal 99 y el Club. La calle no tiene run |
+| **Encuentro: rival** | Perfil en `rivals.js`: estilo y `lines` | `shows.<ep>`: `host`, `team`, `hosts`, `style`, `lines` y `quote` | Examinador: alias, estilo y líneas. Quizá dos aspirantes antes (sin decidir) | `Opponent`, un solo esquema (§3.2) |
+| **Encuentro: reglas** | La base, más `DRY`/`regroup`/`stranded` | Una regla por programa (escudos, torres, Chicas, rebote, copias, carga) y las mangas de Tito | Una regla propia por examinador (sin cerrar) | `Modifier` con hooks (§3.4) |
+| **Encuentro: presupuesto de tiros** | Ninguno: se juega hasta vaciar la mesa | 6 turnos por lado y racha de 3 (`SIDE`/`RUN`); Tito, 3 mangas de 3 tiros | Sin cerrar | `format`: `street`, `budget` o `mangas` (§3.3). El Club elige uno por configuración |
+| **Encuentro: modificadores externos** | Ninguno | Comerciales (cinco marcas, un solo lugar por programación) | "Poderes" (sin cerrar) | El run inyecta modificadores (`extraMods`). No hay tienda genérica |
+| **Encuentro: apuesta** | Eliges 3 del álbum; el rival iguala (`collection.offer`); `finish` mueve el álbum si es de a devis | Pila prestada (`play: true`): el álbum no cambia | **Toda la colección temporal**, siempre. El rival apuesta lo que se decida. El álbum no se toca nunca | `encounter.stake` (§3.2). El motor solo sabe de quién es cada pieza, y el modo liquida |
+| **Presentación: intro** | Lista de rivales en `prepare()` | Cortinilla (`bumper`, `cortinillas.js`, `section.c-<ep>`) | Ficha en el expediente y una cortinilla propia | `introScreen` (§3.8) más `Theme` (§3.7) |
+| **Presentación: mesa** | Concreto genérico | Escenario por programa (`stage(ep)`, `assets/canal99/escenarios`) | `floors/{id}`, `bordes/{id}` y la mesa de admisión | `theme.floor` y `theme.border` |
+| **Presentación: motivo reactivo** | No hay | Parcial: el marco de tele `#tv` y el show de Tito | Obligatorio: reacciona al cambio de turno y nunca simula un impacto | `theme.motif`, que escucha eventos del motor |
+| **Presentación: firma sonora y háptica** | Genérica | `sting` y `feel` por programa (fase 70) | Una por examinador | `theme.sting` y `theme.feel` (ADR 0002) |
+| **Pantalla: hub** | Elegir rival y apuesta | Guía de TV (`tvGuide`, `schedule`) | Expediente: portada, pestañas, ficha activa, rivales cubiertos y credencial | **Propia de cada modo**: no se abstrae |
+| **Pantalla: fin de partida** | `results()` | `aired()` y `closing()` | Resultado de la prueba (posiblemente la misma hoja del expediente) | `matchEndScreen` (§3.8) |
+| **Pantalla: resultado de run** | No hay | «¡Ganaste el sábado!» o «Se cortó la señal» | Hoja con REPROBADO o APROBADO, Reintentar y Salir | `runSheet` |
+| **Pantalla: premio** | El tazo ganado en resultados | Bolsa, lenticular, despedida y apagón (`prize`, `unwrap`, `farewell`, `tubeOff`) | Iniciación, credencial y tazo Eclipse | `rewardReveal`. El contenedor (bolsa o credencial) es del modo |
+| **Desbloqueos** | Maestrías y logros (`mastery.js`) | Recuerdo con los 8 (`memento`); logros de programa, programación y "sin revancha" | Invitación: la primera de tres condiciones, entregada después de un resultado | Bus de progreso, `Condition` y buzón (§3.9) |
+| **Recompensas** | Capturas (`finish`) y sobres extra | Lenticular (`award`, en una sola escritura) y recuerdo (ID 56) | Membresía permanente y tazo con acabado especial | `Grant` idempotente (§3.6) |
+| **Persistencia** | `state.active`, `rivals`, `mastery` | `state.canal`, `state.active.canal` y `canal.parked` | Membresía, intentos, run en curso y estado de la carta | `state.progress[modeId]` con versión propia (§3.10) |
+| **Tutorial** | `COACH` y Calentar | `schooled()` lee `state.canal` y `state.warmed` | Sin decidir (¿cómo se explica "apuestas todo"?) | `mode.tutorial(p)`, un predicado del modo |
+| **Assets** | Núcleo embebido | Embebidos (~11 MB en `assets/canal99`, ya comprimidos en WebP) | Grupo diferido (no cabe embebido) | `mode.assets`, un grupo del cargador de UX-1 (§3.11) |
+
+### 3. Contratos
+
+Son JavaScript plano: objetos de datos y funciones puras, sin clases, framework ni tipos obligatorios. Los ejemplos usan nombres reales; los valores del Club son de relleno hasta que el PO cierre §6. Cada contrato tiene una prueba que lo valida (ver Verificación).
+
+#### 3.1 Modo y registro
+
+```js
+// src/modes/index.js: el único archivo fuera de src/modes/<id>/ que conoce
+// los modos. La lista es estática; no hay descubrimiento dinámico.
+import calle from "./calle/index.js";
+import canal99 from "./canal99/index.js";
+import club from "./club/index.js";
+export const modes = { calle, canal99, club };
+
+// src/modes/club/index.js
+export default {
+  id: "club",
+  title: "El Club del Último Tazo",
+  unlock: invitation, // Condition (§3.9); null = siempre disponible
+  run: clubRun, // RunDefinition (§3.6); null en la calle
+  encounters, // { [id]: Encounter }
+  modifiers, // { [id]: Modifier }: los propios del modo
+  themes, // { [id]: Theme }
+  save: { version: 1, init, steps }, // §3.10
+  assets: "club", // grupo del cargador (UX-1); null = embebido
+  hub, // (ctx) => void: pantalla propia (guía o expediente)
+  tutorial: (p) => false, // ¿enseña el tiro sobre la mesa?
+};
+```
+
+El resto del juego entra a un modo solo por `modes[id]`: el inicio, el cargador, el guardado, el bus y la partida. Ningún módulo de fuera escribe un id de modo ni de encuentro (lo hace cumplir el checker, ver Verificación).
+
+#### 3.2 Encounter (dato)
+
+```js
+// src/modes/canal99/encounters.js: lo que hoy son shows.<ep> y episode()
+pancho: {
+  id: "pancho",
+  opponent: {
+    name: "Pancho", team: null, hosts: null,
+    launcher: { id: 48, k: 0 },
+    style: { aim: 1.25, power: [0.94, 1], tilt: [0.35, 0.95], spread: 0.5 },
+    lines: { start: [...], throw: [...], capture: [...], miss: [...], yours: [...], win: [...], lose: [...] },
+  },
+  table: { pile: { from: "borrowed", n: 9 }, layout: "tower" }, // pile(seed, 9), play: true
+  stake: null, // prestados: nadie gana ni pierde tazos
+  format: { kind: "budget", side: 6, run: 3, tiebreak: "duel", early: true },
+  first: "toss", // "toss" | "player" | "rival"
+  modifiers: [], // Mandíbula: [{ id: "shields", n: 3 }]; Mugre: [{ id: "towers" }]…
+  theme: "pancho",
+},
+
+// src/modes/club/encounters.js (relleno hasta que el PO cierre §6)
+coleccionista: {
+  id: "coleccionista",
+  opponent: { name: "El Coleccionista", launcher: { id: 57, k: 0 }, style: {...}, lines: {...} },
+  table: { pile: { from: "stake" }, layout: "tower" },
+  stake: { player: "all", rival: { count: "match", from: "examiner" } },
+  format: { kind: "budget", side: 6, run: 3, tiebreak: "duel", early: true, leftover: "owner" },
+  first: "toss",
+  modifiers: [{ id: "lupa" }],
+  theme: "coleccionista",
+},
+```
+
+- Un `Opponent` reemplaza los dos esquemas que hay hoy (`rivals.lola.aim` frente a `shows.x.style.aim`). Las líneas tienen la misma forma en los tres modos. `say()` es uno solo, y lo que es propio de un encuentro (Tito comenta tu lado, cada chica tiene sus líneas) lo da un modificador con `lines(m, event)`.
+- `table.pile.from: "stake"` arma la mesa con la apuesta de los dos lados, como `round()` en la calle. `"borrowed"` es la pila sembrada de Canal 99.
+- `stake` solo describe la apuesta. Quien elige las piezas y liquida el resultado es el modo: `collection.finish` en la calle y `run.commit` en el Club.
+- `format.leftover` dice de quién son las piezas que siguen en la mesa al acabarse los tiros. Hoy no existe porque en Canal 99 nada es de nadie y en la calle la mesa se vacía. Para el Club es una decisión del PO (§6, A1).
+
+#### 3.3 Format: el presupuesto y el cierre
+
+`src/match/format.js` tiene **tres** formatos, los que existen: `street` (`take`, `DRY`, `regroup` y `stranded` de `rules.js`), `budget` (`SIDE`, `RUN`, `spent`, `turnOf`, `pass`, `settled`, `reach`, `tie` y `decide` de `canal.js`) y `mangas` (Tito). Cada uno tiene la misma interfaz:
+
+```js
+{
+  init(m, f),                    // contadores en m.fmt
+  after(m, who, n, ctx),         // → "go" | "refill" | "end" (hoy: el final de resolve())
+  throws(m, side),               // tiros que le quedan (cierre anticipado y avisos)
+  reach(m, side, mods),          // lo más que puede sumar; los modificadores aportan (copias, ×2)
+  tally(m),                      // { score, tb, mangas } para resultados
+  hud(m),                        // { turn: "TIRO 3/6 · EXTRA 1/2", score, chips }: lo consume UX-2
+}
+```
+
+Para el Club no hay un formato nuevo mientras el PO no lo pida: se elige uno de los tres y se ajustan sus números.
+
+#### 3.4 Modifier: reglas con hooks
+
+```js
+// src/modes/canal99/mods/shields.js (Capitán Mandíbula, hoy struck/spare)
+export const shields = {
+  id: "shields",
+  init: (m, opts, rng) => ({ hit: false, broke: null }), // m.mods.shields, serializable
+  setup: (table, opts, rng) => {/* marca opts.n tazos con shield (hoy dress) */},
+  onContact: (st, m, ev) => {/* ev = { kind: "strike", piece } → rompe el escudo */},
+  onSettle: (st, m, ids, who) => ({ ids, back }), // el escudo roto no cuenta
+  emits: ["shield-break"],
+};
+```
+
+Hooks permitidos. Todos son opcionales; el test de contrato rechaza cualquier otro nombre:
+
+| Hook | Firma | Lo usan hoy |
+|---|---|---|
+| `init` | `(m, opts, rng) → state` | Todos los que guardan estado |
+| `setup` | `(table, opts, rng) → void` | Escudos, torres de Mugre, la primera diana del Profesor |
+| `world` | `(st, m) → { gravity?, walls? }` | Gravedad de Itzel, paredes de Rocco |
+| `onTurn` | `(st, m, who) → void` | `keep` de Vicky, `tape` de Rebobín |
+| `onThrow` | `(st, m, params) → params` | Rayos X (sin temblor), Dinamita (`blast`), carga de Gallo (`arm`) |
+| `onStep` | `(st, m, world, shot) → void` | Imán de Nina, rebote de Rocco (`bank`) |
+| `onContact` | `(st, m, ev) → void` | Escudo (`strike`), Dinamita y Gallo (`hit`) |
+| `onSettle` | `(st, m, ids, who) → { ids, back }` | Escudo, Pegatodo |
+| `onResolve` | `(st, m, who, n, ctx) → void \| "rewind"` | Copias del Profesor, bono de Rocco, turnos de Mugre, Rebobín, Vicky, Relámpago |
+| `reach` | `(st, m, side) → { add, mult }` | Copias pendientes, el ×2 de Rocco |
+| `holdsOpen` | `(st, m) → bool` | Vicky (mientras manda, el programa no cierra) |
+| `actions` | `{ [name]: { label, block(st, m) → string\|null, apply(st, m) } }` | Cargar (Gallo) y usar un comercial |
+| `cpu` | `(st, m, coords, rng) → coords` | Mugre y Pelusa apuntan a su torre; Gallo decide si carga |
+| `lines` | `(st, m, event, rng) → string\|null` | Las Chicas, los comentarios de Tito |
+| `hud` | `(st, m) → { text, tone } \| null` | La etiqueta de regla |
+| `emits` | `string[]` | Lo que la presentación puede escuchar (`bank`, `glue`, `blast`…) |
+
+Reglas del contrato:
+
+- Los hooks corren **en el orden de `encounter.modifiers`**, y después los `extraMods` del run. Ese orden reproduce el de hoy: en `settle`, primero el escudo y luego Pegatodo.
+- Solo leen y escriben `m` y su propio `st`. El azar sale de `rng`, un `stream(m.box)`; no usan `Date`, `Math.random`, DOM ni sonido. Para mostrar algo emiten un evento.
+- Un modificador vive en `src/modes/<id>/mods/`. Pasa a `src/match/mods/` solo cuando un segundo modo lo usa.
+
+#### 3.5 MatchEngine headless
+
+```js
+// src/match/engine.js: sin DOM ni three.js; Rapier sí (lab de physics.js)
+export function createMatch(encounter, { seed, stake, extraMods = [] }) // → m, guardable
+export function open(m, { encounter, mods, physics = lab, on = () => {} }) // → engine
+engine = {
+  m, world,            // estado guardable y mundo de Rapier (pieces, sides, w)
+  ready(),             // hoy turnReady: posiciones, onTurn; → { who, actions, hud }
+  cpu(coords),         // tiro del rival: cpu(style) con m.box, más los hooks cpu
+  fire(params),        // { x, z, p, angle, tilt, yaw, kind }: onThrow; m.pending antes de tirar
+  step(),              // un paso de 1/240: advance, onStep; true en reposo (orden de hoy)
+  settle(),            // volteos → onSettle → take → onResolve → format.after
+                       //   → { who, ids, n, next: "go" | "refill" | "end" }
+  refill(),            // pila nueva idéntica (dress), mundo reconstruido
+  act(name),           // una acción de modificador (cargar, usar comercial)
+  result(),            // { winner, score, tb, mangas, early, hands: { kept, gained, lost } }
+};
+// Eventos (on): "turn", "throw", "contact", "capture", "miss", "refill",
+// "round-end", "early", "end", más los `emits` de cada modificador.
+// Sin render: runToRest(engine, params) = fire + while (!step()) + settle.
+```
+
+- `game.js` lo usa con render. El bucle rAF, el hitstop (`freeze`, `slow`) y la cámara siguen en `game.js`: el motor no conoce el tiempo de pared. `tools/campaign.js` y `tools/balance.js` lo usan sin render. **Hay una sola implementación**, y el gate de balance deja de validar una copia.
+- El replay no cambia: `m.pending` se guarda antes de `fire` y `replay()` vuelve a simular desde `m.positions`.
+- El motor decide quién es dueño de cada pieza (`hands`), pero **nunca toca `state.bag`**.
+
+#### 3.6 RunDefinition: la progresión declarativa
+
+```js
+// src/modes/club/run.js
+export const clubRun = {
+  start(p, { seed, now }),         // → run. Canal: tune(); Club: el pool inicial (config.start)
+  nodes(run),                      // → [{ id, state: "done" | "now" | "next" | "hidden" }] para el hub
+  encounter(run, ctx),             // → { encounter, stake, extraMods }
+                                   //   Club: stake = run.pool entero. Canal: episode más el comercial activo
+  between(run),                    // → Interlude | null. Canal: corte comercial (due/offer). Club: config
+  commit(p, run, result, ctx),     // → "next" | "retry" | "fail" | "complete" (guardado antes de mostrar)
+  rewards(p, run, ctx),            // → Grant[], solo en "complete"
+  view(p, run, outcome),           // → vista de runSheet (§3.8)
+};
+// Grant: { kind: "tazo", id, k, finish?, how, key } | { kind: "flag", key }
+// grant(s, g) (src/progress/grant.js) lo aplica una sola vez por `key`:
+// recargar no lo repite.
+```
+
+- **Canal 99 se migra delegando.** `commit` llama a `tv.lose`, `tv.advance` y `tv.award` como hoy, y `rewards` devuelve lo que ya escribió `award`, que sigue siendo una sola escritura. El spike (abajo) comprobó que el adaptador deja un estado idéntico en 300 programaciones.
+- **El Club.** `run.pool` es la colección temporal: `{ id, k, holo?, play: true, tid }`. `play: true` ya significa "sin dueño": `collection.finish` y el álbum la ignoran, y nunca tiene `uid`. `commit` reemplaza el pool por `hands.kept` más `hands.gained`. Si el pool queda vacío, termina en `"fail"` (REPROBADO); si pasa la última prueba, en `"complete"`. La liquidación es solo del run: **el Club no llama nunca a `collection.finish`**.
+- `grant` es el único camino nuevo para escribir en `state.bag`. Hoy también escriben ahí `collection.finish` y `pack` (la calle y los sobres), `award` y `memento` (Canal 99) y las ediciones de `mastery`.
+
+#### 3.7 Theme: la presentación de cada rival
+
+Generaliza `cortinillas.js` (`look`, `feel`, `entrada`, `corte`, `sting`), que la auditoría ya señalaba como el modelo:
+
+```js
+// src/modes/club/themes.js
+coleccionista: {
+  css: "c-coleccionista",                    // clase; el CSS vive en el CSS del modo (F10)
+  palette: { ink: "#191722", accent: "#B4E000" },
+  portrait: "club/fichas/coleccionista", floor: "club/floors/coleccionista",
+  border: "club/bordes/coleccionista", mark: "club/marcas/coleccionista",
+  intro: { look: "expediente", entrada: 800 }, // ENTRADA es el techo (cortinillas.js)
+  cut: { kind: "lupa", ms: 450 },            // corte a la mesa; no recibe toques
+  motif: { asset: "club/marcas/coleccionista", on: { turn: "barrido", "round-end": "pulso" } },
+  sting: [/* notas, como cortinillas.temas */], feel: "reveal", // ADR 0002: patrón existente o uno nuevo
+  outro: { win: "sello", lose: null },       // remate visual al resolver la prueba
+}
+```
+
+- `src/present/stage.js` aplica el tema: la clase, el piso, los bordes y las variables de color. También conecta `motif.on` con los eventos del motor. `motif.on` solo acepta `turn`, `round-end`, `early` y `end`, nunca `contact` ni `capture`: la guía del Club prohíbe que el motivo simule un impacto o tape la trayectoria. El test de contrato lo comprueba.
+- Las rutas de assets son llaves del grupo del modo (§3.11), no imports: el tema es dato y se puede probar en Node.
+- Canal 99 conserva sus temas tal cual, ahora con la forma `Theme`. Sus pisos (`stage(ep)`) pasan a `theme.floor`.
+
+#### 3.8 Pantallas parametrizables
+
+```js
+// src/ui/screens.js: reciben una vista y no leen state ni match
+introScreen({ theme, kicker, title, portrait, quote, rule, how, stake, cta })
+matchEndScreen({ title, note, score: { mine, theirs, label }, tiebreak, haul: [{ label, items, tone }],
+                 star, lines, actions })   // fusiona results() con aired()/closing()
+runSheet({ theme, folio, title, stamp: "REPROBADO" | "APROBADO" | null, rows: [[k, v]], actions })
+rewardReveal({ items: [{ tazo, finish, note }], container: "bolsa" | "credencial", actions })
+```
+
+- Cada modo arma sus vistas en `src/modes/<id>/view.js`, con funciones puras que se prueban en Node. El shell solo pinta.
+- El **hub** (la guía de TV o el expediente) y **la carta de invitación** (el gesto del lacre) son de cada modo. No hay un "hub genérico".
+- El esqueleto común sigue siendo el `screen(title, body, actions)` de hoy, más la animación de revelado que ya comparten el sobre y el premio.
+
+#### 3.9 Bus de progreso, condiciones y buzón
+
+```js
+// src/progress/bus.js: síncrono, determinista, sin DOM
+emit(s, event)    // lo llaman el motor (al guardar el fin de partida) y run.commit
+on(type, fn)      // al arrancar se suscriben maestrías, logros y las condiciones de cada modo
+// Solo los eventos que tienen consumidor hoy:
+// "match:end"    { mode, encounter, won, real, score, skill }  → maestrías, "rondas ganadas"
+// "run:complete" { mode, run }                                 → logros, invitación del Club
+// "run:fail"     { mode, run }                                 → estadística
+// "tazo:added"   { id, how, first }                            → "10 tazos nuevos", logros
+
+// src/modes/club/unlock.js
+export const invitation = {
+  id: "club:invite",
+  any: [
+    { stat: "runs.canal99", gte: 1 },
+    { stat: "matches.won", gte: 10 },
+    { stat: "designs.new", gte: 10 },
+  ],
+  deliver: "after-result", // nunca en medio de un tiro ni encima de un premio
+};
+```
+
+- `s.stats` son contadores por evento. Los escribe el bus, no los modos. `mastery.settleProgress` pasa a ser un suscriptor de `match:end` y `run:complete`, y su rama `if (m.canal)` se va.
+- Una condición que se cumple encola **una sola vez** en `s.inbox`: `[{ id, state: "pending" | "delivered" | "opened", at }]`. Si se cumplen tres en el mismo resultado, sale una sola carta. El shell vacía el buzón en un **punto seguro**: al volver al hub o al inicio después de los resultados y el premio. La carta se guarda como `delivered` antes de animarse y como `opened` antes de pasar al expediente. Reintentar no la repite.
+- El recuerdo de Canal 99 (`memento`) es un suscriptor de `run:complete`, y la invitación del Club otro: son los dos casos reales.
+
+#### 3.10 Guardado por modo
+
+```js
+state = {
+  version: 4, bag, rivals, mastery, coach, haptics, albumSeen, …,
+  stats: { "matches.won": 0, "designs.new": 0, … },
+  inbox: [],
+  progress: {
+    canal99: { v: 1, tours, wins, found, tour, prize, parked, memento, flags: { told, … } },
+    club: { v: 1, member: null, attempts: 0, run: null, last: null },
+  },
+  active: { mode: "canal99", enc: "pancho", seed, box, real, table, won, turn, first,
+            fmt: { … }, mods: { shields: { … } }, positions, pending } | null,
+}
+```
+
+- **`src/save.js`.** `state.canal` pasa a `state.progress.canal99`, y la partida en curso (`active.canal` y `canal.parked`) a `{ mode, enc, fmt, mods }`. Esto es el destino: puede hacerse en un paso (3→4) o en dos (3→4 en M8f para la partida, 4→5 en M11 para el progreso), según cómo se integren esas fases. El respaldo previo y el resto de la política de F4 no cambian.
+- **Versión por modo.** `mode.save = { version, init, steps }`. Después de la migración global, `normalize()` recorre el registro. Si un slot no existe, se crea con `init()`. Si es viejo, corre `steps[v]` hasta `version`. **Si es del futuro, no se pisa**: el modo se muestra como "recarga para actualizar" y el resto del juego sigue. Un slot de un modo que el código ya no conoce se conserva intacto. Así un modo migra su propio estado sin subir la versión global, y `src/save.js` deja de importar `canal.js` (`upgradeTito` pasa a `steps` de `canal99`).
+- **Los contadores para la invitación** (`stats`) se inicializan en el paso de guardado que introduce `progress`. Partir de cero o del historial verificable (`mastery.stats.wins`, `canal.tours`, los diseños del álbum) es una decisión del PO (§6, A7). No se infieren rondas ganadas de partidas empezadas.
+
+#### 3.11 Assets por modo y carga diferida (UX-1)
+
+- `mode.assets` nombra un **grupo** del cargador de UX-1: `"club"` es `assets/club/**`, servido como archivos o como un chunk aparte, fuera del HTML. UX-1 tendría que exponer dos funciones: `ensure(group) → Promise` y `ready(group) → bool`.
+- Al entrar a un modo, primero se llama `await ensure(mode.assets)`, con una espera propia del modo (para el Club, un papel en blanco y no una pantalla de carga genérica).
+- El service worker **precachea el grupo en segundo plano** después de la primera carga, así que el Club funciona sin red después de la primera visita. La carta solo se entrega con `ready("club")`: sin red y sin caché, la carta espera, porque abrirla y no poder entrar sería peor.
+- Canal 99 sigue embebido mientras no haga falta moverlo. Convertirlo en grupo es una decisión de peso, no de esta arquitectura.
+
+#### 3.12 Dónde vive cada cosa
+
+```
+src/
+  save.js                       (F4)
+  match/   engine.js  format.js  rules.js  ai.js (cpu, scatter)  physics.js …
+  progress/ bus.js  grant.js  conditions.js
+  present/  stage.js            (tema, motivo, firma)
+  ui/       screens.js
+  modes/
+    index.js                    registro: el único que nombra modos
+    calle/    index.js  rivals.js  view.js
+    canal99/  index.js  encounters.js  mods/  run.js  themes.js  view.js  hub.js  save.js
+    club/     index.js  config.js  encounters.js  mods/  run.js  themes.js  view.js
+              hub.js (expediente)  carta.js  unlock.js  save.js
+```
+
+`game.js` queda como shell: render, entrada y pantallas genéricas. Partirlo del todo es F7 y no es requisito del Club.
+
+### 4. Qué NO se abstrae
+
+- **No hay DSL de reglas ni scripting.** Un modificador es código JS con hooks fijos. Los encuentros solo lo referencian por id.
+- **No hay un formato genérico de partida.** Hay tres (`street`, `budget`, `mangas`). Uno nuevo entra solo cuando el diseño lo pida y con su golden.
+- **No hay hub genérico.** La guía de TV y el expediente se parecen solo en "una lista de nodos": cada uno es su propio módulo y lee `run.nodes()`.
+- **No hay economía genérica.** Ni monedas, ni tiendas, ni inventario de poderes. Los comerciales de Canal 99 son modificadores que el run inyecta más un interludio propio de Canal. Si el Club tiene poderes, siguen el mismo camino en su módulo.
+- **La calle no es un `RunDefinition`.** Usa el motor, el `Opponent`, el formato `street` y `matchEndScreen`, pero no hay una run que modelar.
+- **El jefe por mangas no se generaliza más allá de Tito.** `mangas` es un formato con un único usuario. Si el Club no tiene un jefe por mangas, se queda así.
+- **No hay framework de UI, estado reactivo ni plantillas.** Las vistas son objetos y el shell pinta con funciones.
+- **No hay plugins ni carga dinámica de modos.** El registro es estático.
+- **Los efectos de cada modificador no se generalizan** (estela de mecha, chicle, cinta VHS). Cada uno vive con su modificador y escucha sus propios eventos.
+- **No hay un gesto genérico de apertura.** La carta del Club y el sobre comparten la sensación, no el código: si al implementar la carta aparece una primitiva común (arrastre con umbral y retorno), se extrae entonces.
+- **Una sola excepción, el acabado de dos tomas.** Lenticular (Canal 99) y Eclipse (Club) son dos casos reales de "imagen A/B con fracción". Se comparte la toma B en la llave de arte (F5) y el render por fracción. El control es de cada acabado: la inclinación en el lenticular, el arrastre o barrido en Eclipse.
+
+### 5. Plan por fases
+
+Cada PR es pequeño, no cambia el comportamiento (salvo donde se dice) y tiene su red de seguridad:
+
+- **Golden:** `test/golden.test.js` da idéntico.
+- **Campaña:** `npm run balance:quick` da los mismos números y, en las fases del motor, `npm run campaign` con la muestra completa también.
+- **E2E:** `test/e2e/caracterizacion.js` (guardados históricos y recarga a mitad de tiro) y `test/e2e/mobile.js`.
+- **Guardados:** `test/saves.test.js` con los fixtures.
+- **Ratchet:** `npm run check:repo`, donde `game.js` solo puede bajar, ahora también en ids de modo.
+
+| Fase | Contenido | Tamaño | Riesgo | Depende de | Red de seguridad | Paralelo y choques |
+|---|---|---|---|---|---|---|
+| **M0** | Este ADR | S | — | — | `check:repo` | — |
+| **M1 · Mudanza a `src/`** | `git mv` de los módulos puros: `rules`, `physics`, `flight`, `gesture` y `camera` a `src/match/`; `canal.js` y `cortinillas.js` a `src/modes/canal99/`; `rivals.js` a `src/modes/calle/`; `collection`, `mastery` y `rng` a `src/`; `discs`, `finishes`, `materials`, `masks` (más la ruta en `tools/masks.py`), `pack` y `compare` a `src/render/`; `effects`, `haptic*` y `clips.json` a `src/fx/`. Se quedan `game.js`, `index.html`, `art.js`, `editions.webp`, `install.js` y `sw.js` (los toca UX-1 o fijan el scope). `root.exceptions` y las claves de `size.baseline` se renombran a mano | M | Bajo | — | `Tazos.html` sin minificar igual módulo a módulo (salvo las rutas), golden, `balance:quick`, `masks` byte a byte, `check:repo` | **Paralelo con UX-1 y UX-3.** Con UX-3 choca en el bloque de imports de `game.js` (un rebase trivial). Con UX-1, solo si toca estos módulos: acordar antes que `art.js` y `build.js` no se mueven aquí. Conviene entrar pronto: cada semana de espera agrega imports que rebasear |
+| **M2 · Checker de modos** | Regla `modes` en `tools/repo-rules.json` y `tools/check-repo.js` (ver Verificación), con la línea base de tokens de `game.js` y `index.html`. Este ADR pasa a `aceptada` | S | Muy bajo | M1 | `test/check-repo.test.js` | Paralelo con todo |
+| **M3 · F5: llaves de arte** | `artKey`/`parseArtKey` con aserción de rango; la toma B (lenticular y Eclipse) como campo, no `+10000` | S | Bajo-medio | M1 | `test/artkeys.test.js`, e2e, revisión de acabados (`#acabados`) | Choque pequeño con UX-3 (`game.js:91-97`) y con UX-1 si toca `discs.js` |
+| **M4 · F3a: motor headless para las herramientas** | `src/match/engine.js` (mundo, `fire`, `step`, `settle` físico, `uncovered`, Dinamita, imán, rebote), consumido **solo por `tools/campaign.js`** | M | Medio | M1 | **Golden idéntico** (el hash de estado incluido), `balance:quick` y `npm run campaign` idénticos | **Paralelo con UX-1, UX-2 y UX-3**: no toca `game.js` |
+| **M5 · F3b: `game.js` sobre el motor** | `game.js` reemplaza `arena`, `rebuild`, `fire`, `step`, la física de `settle` y `uncovered` por el motor; el render sigue igual. `game.js` baja unas 200 líneas | M-L | Medio | M4, **después de UX-3** | Golden, e2e de caracterización (recarga a mitad de tiro), `mobile.js`, `balance:quick`, `check:repo -- --update-baseline` | **Choca con UX-3** (zona de `launch`, `step` y `settle`): entrar después. Con UX-2, conviene antes |
+| **M6 · Bus de progreso** | `src/progress/bus.js`, `stats`, `inbox` (vacío) y `grant`. `settleProgress` pasa a suscriptor y se va su `if (m.canal)` | S-M | Bajo-medio | M5 | `test/mastery.test.js`, guardados, e2e de logros | Decidir antes si el PR #102 se cierra o se rehace sobre esta fase (es anterior a F2) |
+| **M7 · Encounter y Format** | `encounters.js` de Canal 99 (de `shows` y `episode`), `src/match/format.js` (`street`, `budget`, `mangas`), `Opponent` único para `rivals` y `shows`, `format.hud(m)`. El estado guardado **no cambia de forma** | M | Medio | M5 | Golden idéntico (con el hash de estado), guardados, `balance:quick` | **UX-2 debería apoyarse en `format.hud(m)`.** Si UX-2 entra antes, que exponga una función de vista del HUD que M7 vuelva a apuntar |
+| **M8a–e · F6: modificadores** | Registro e infraestructura. a: escudos y Pegatodo; b: rebote de Rocco, gravedad e imán, Vicky; c: copias del Profesor, carga de Gallo, torres de Mugre; d: Dinamita, Rayos X, Relámpago y Rebobín como `extraMods`; e: Tito (`mangas` y `plan`). **Cada modificador escribe por ahora en `m.canal`**, en los mismos campos | 5 × M | Medio-alto | M7 | **Golden por programa idéntico en cada PR**, `npm run campaign` igual, el ratchet de tokens baja | Choques medianos con UX-2 (las etiquetas de regla) y con UX-3 si toca el HUD de Canal. Un PR a la vez |
+| **M8f · Estado del motor** | `m.canal.*` pasa a `m.fmt` y `m.mods[id]`; paso de guardado 3→4 para `active` y `parked` | M | Medio | M8a–e | Golden: **resultados idénticos** (ganador, tiros, volteos, mangas) y hash de estado regenerado a propósito, con el diff en el PR. Fixtures de guardados con un programa a medias de cada show | Ninguno |
+| **M9 · Presentación** | `cortinillas.js` pasa a `themes.js` con la forma `Theme`; `src/present/stage.js` con motivo y firma por eventos | S-M | Bajo | M7 | `test/cortinillas.test.js`, e2e de cortinilla, capturas a 320×568 y 390×844 | Choca con UX-3 en `index.html` (CSS). Coordinar con F10 si se parte el CSS |
+| **M10 · Pantallas (parte de F7)** | `src/ui/screens.js`; `results()` y `aired()` en `matchEndScreen`; `runSheet` y `rewardReveal`; vistas puras por modo | L (2-3 PRs) | Medio | M7 | E2E de resultados de calle y de Canal, capturas comparadas, `check:repo` (`game.js` baja) | **Choca con UX-2 y UX-3**: después de UX-3; con UX-2, acordar quién toca `status()` y `turno()` |
+| **M11 · F8: progresión declarativa** | `RunDefinition` de Canal 99 delegando en `canal.js`; `state.progress.canal99`, flags y tutorial en el slot; `mode.save`; `upgradeTito` pasa a `canal99/save.js` | M | Medio | M8f, M6 (paso 4→5, o el mismo 3→4 si se integran juntas) | Guardados (más fixtures de v3), e2e de caracterización, golden del sábado idéntico, «Salir y seguir después» en `mobile.js` | Ninguno |
+| **M12 · Assets por modo** | `mode.assets` con el `ensure`/`ready` de UX-1, precache en segundo plano y la puerta de la carta | S | Bajo-medio | **UX-1** | `check:repo -- --bundle` (el Club fuera del HTML), e2e sin red después de la primera visita | Depende de UX-1 |
+| **C1 · Club sin pantalla** | `src/modes/club/`: `config.js`, `encounters` (4 examinadores), `mods` propios, `run` (pool, apuesta total, cero termina), `save`. Simulador `npm run club` sobre el motor (las manos de `campaign.js`) con un gate de balance | M | Medio | Decisiones A del PO (§6), M4, M7, M8a; el contrato de `RunDefinition` (no hace falta que M11 esté integrado) | Test de contrato, **invariante del álbum** (`state.bag` solo cambia por `grant`), golden del Club, recarga del run | **En paralelo con M8b–f, M9 y M10** |
+| **C2 · Invitación** | `unlock.js`, contadores, buzón, la carta con el gesto y su alternativa accesible y de movimiento reducido | M | Medio | M6, M11, M12, C1 | Pruebas de 9/10, tres condiciones a la vez, recarga durante el gesto, Canal 99 con premio pendiente, perfiles viejos | — |
+| **C3 · Expediente y partidas en vivo** | Hub, `introScreen`, `runSheet` (REPROBADO y APROBADO) y el shell de una prueba | L | Medio | M9, M10, C1 | E2E de un intento completo con semilla fija (ganado y reprobado) | — |
+| **C4 · Los examinadores** | Mesa, tema, motivo y firma, un PR por examinador. Primero El Coleccionista (orden de la especificación) | 4 × M | Bajo-medio | C3, el arte entregado | Capturas, pruebas de temas (como `test/cortinillas.test.js`), peso por grupo | Paralelo entre examinadores |
+| **C5 · Iniciación y Eclipse** | Membresía, credencial, `grant` del tazo especial y el acabado Eclipse | M | Medio | M3, C3 | Idempotencia tras recargar, `#acabados` con Eclipse, `artkeys` | — |
+
+**Camino crítico:** M1 → M4 → (UX-3) → M5 → M7 → M8a → C1 → C3 → C4. M6, M9, M10, M11 y M12 se pueden intercalar. **El Club empieza (C1) antes de que Canal 99 termine de migrar.** Lo que el Club necesita del contrato (motor, encounter, format, registro de modificadores y `RunDefinition`) está listo en M8a; M8b–f solo terminan de pasar Canal 99 al contrato y no bloquean al Club. La condición es que C1 no use nada de `m.canal`.
+
+**Los assets del Club** (`assets/club/**`, ~2.5 MB) entran a `main` en C4, ya como grupo diferido (M12). Antes de eso, embebidos rompen el tope del build. Los dos `.md` de la rama se fusionan así: la guía estética como `assets/club/GUIA-ESTETICA-CLUB.md` (una excepción en `markdown.allowed`, por la misma razón que la de Canal 99: se entrega a quien genera arte fuera del repo) y la integración en el HANDOFF (§6, Club), como se hizo con `INTEGRACION-ASSETS.md`.
+
+### 6. Decisiones de gameplay del Club que la arquitectura necesita
+
+Lo que la especificación ya decidió no se reabre: los disparadores, la apuesta total, la hoja de derrota, que el álbum nunca se toca y que hay cuatro examinadores con su presentación. Lo que falta, por prioridad:
+
+**A. Cerrar antes de C1: cambian contratos o guardado.**
+
+1. **Qué pasa con tus tazos al acabarse una prueba.** ¿Se juega hasta vaciar la mesa (`street`) o con tiros contados (`budget`)? Con tiros contados, ¿de quién son los que quedan en la mesa (`format.leftover`: vuelven a su dueño, se pierden o se los queda quien va ganando)? Define `hands.kept` y, con eso, la regla de "cero termina".
+2. **El lanzador.** La regla de la casa (HANDOFF §3) dice que el lanzador nunca se apuesta. El Club empieza con **un** tazo y apuesta todo. ¿Ese tazo es la apuesta y el lanzador es tu lanzador del álbum (protegido, fuera del pool)? ¿O tiras con una pieza del pool? Cambia la composición de la mesa, el `stake` y qué ve el jugador en la mano.
+3. **La apuesta del rival.** ¿Cuántos pone: lo mismo que tú, un número fijo por prueba o una escala? ¿De dónde salen: tazos del catálogo de sobres, exclusivos del Club o los de tu álbum que te faltan? ¿Hay una mesa mínima (con tu único tazo, ¿una torre de 1 + n)?
+4. **Número y orden de pruebas.** ¿Son 4 examinadores, o 2 aspirantes en la sala de admisión y luego 4? ¿Orden fijo o sorteado? Define `nodes()` y el guardado del run.
+5. **Qué queda al terminar.** Al APROBAR, ¿la colección temporal pasa al álbum, o solo la membresía y el tazo especial? Al REPROBAR no queda nada (ya decidido). Define `rewards()` y si `grant` recibe muchas piezas.
+6. **Salir a mitad de una prueba.** ¿Hay «Salir y seguir después» como en Canal 99 (`parked`), o salir es rendirse y rendirse es REPROBADO? La recarga a mitad de tiro siempre retoma, por el motor. Define el slot y la pausa.
+7. **Los contadores de la invitación.** "Ronda ganada": ¿una partida de calle contra la CPU, un programa de Canal 99, una manga de Tito? (Las pruebas del Club no cuentan: llegan después.) "Tazo nuevo": ¿la primera alta de un diseño en el álbum? ¿Cuentan variantes y acabados? ¿Y los exclusivos? **Historial:** ¿un perfil existente cuenta lo que ya tiene (`mastery.stats`, `canal.tours`, diseños del álbum) o empieza en cero? Esto se fija en el paso de guardado que introduce `stats` y no se puede reinterpretar después sin otra migración.
+
+**B. Cerrar antes de C3 y C4: cambian pantallas y modificadores, no el contrato.**
+
+8. **Reintentar.** ¿Es inmediato e ilimitado, con espera o con un límite diario? ¿Usa una semilla nueva (como la revancha de la fase 73) o la misma? ¿Hay recompensas por repetir cuando ya eres miembro?
+9. **Poderes.** ¿El jugador tiene algo parecido a los comerciales? ¿Los examinadores cambian de regla en medio de la prueba? Define si hay `extraMods` y una `action` en el HUD.
+10. **Desempate, cierre anticipado y quién abre.** ¿Duelo como en Canal 99? ¿Volado? ¿Abre siempre el aspirante? Se queda en `format` y `first`.
+11. **Intermedios.** ¿Hay una pausa en el expediente entre pruebas (ver el pool, cambiar lanzador)? Define `between()`.
+12. **Tutorial.** ¿Cómo se explica "apuestas todo" la primera vez: una hoja del expediente o una regla en la ficha? Define `mode.tutorial` y un flag en el slot.
+
+**C. Configuración ajustable después** (`src/modes/club/config.js` y los datos de cada examinador; se cambian sin tocar código):
+
+- Los umbrales de la invitación (10, 10, 1), la puntería, fuerza e inclinación de cada examinador, `side` y `run`, cuántos tazos pone el rival y de qué rareza, la semilla del pool inicial.
+- Los textos de la carta, las fichas y las hojas; la duración de entradas y cortes; el `sting` y el `feel` de cada examinador.
+- El número de socio y su formato, los rangos y el escenario desbloqueable (propuestas de la especificación).
+- Eclipse como acabado: entra como datos, pero el prototipo visual (que se distinga del lenticular) se valida antes de encargar las otras tres parejas.
+
+## Consecuencias
+
+**Se gana:**
+
+- El Club se escribe en `src/modes/club/` (datos, run, temas, hub y carta) más sus modificadores. No agrega ramas a `game.js` ni a `canal.js`.
+- Un solo motor de partida: el gate de balance prueba el juego real y no una copia, y el Club tiene su propio `npm run club` desde el primer día.
+- Las decisiones de gameplay que siguen abiertas (§6 B y C) son datos. Cambiarlas no requiere rehacer pantallas ni guardado.
+- Cada modo migra su propio estado y un slot del futuro no rompe a los demás.
+
+**Cuesta:**
+
+- Unos 15 PRs antes de C1, de los cuales M4, M5 y M8 son de riesgo medio. El atajo de §5 deja empezar el Club después de M8a.
+- Una capa de indirección: un tazo de Mandíbula ya no se lee en `canal.js` de corrido, sino en `mods/shields.js` más su encuentro.
+- El hash de estado del golden cambia una vez (M8f) a propósito. La revisión tiene que confirmar que los resultados son idénticos.
+
+**Riesgos:**
+
+| Riesgo | Mitigación |
+|---|---|
+| El orden de hooks cambia el orden de extracción del azar y el golden se mueve | Los modificadores conservan el orden de hoy (§3.4). El golden se compara por programa en cada PR de M8. Si cambia, el PR no entra |
+| La migración de un programa a medias pierde estado | Fixtures de guardado con una partida a medias de cada programa, de Tito en cada manga y de `parked`. El respaldo de F4 sigue antes de migrar |
+| Revertir M8f o M11 deja guardados en v4 que el código viejo no lee | La política de F4 ya cubre una versión del futuro: no se pisa y se juega en memoria. Un rollback tiene que conservar el lector de v4 (igual que el riesgo 1 de F4) |
+| Choques con UX-2 y UX-3 en `game.js` | Las fases que tocan `game.js` (M5, M8, M10) entran después de UX-3. M4 y C1 no tocan `game.js` |
+| Sobreingeniería: hooks o contratos sin usuario | La regla de los dos casos (§1). El test de contrato rechaza hooks fuera de la lista. Un hook nuevo pide su usuario en el PR |
+| El Club bloqueado por decisiones abiertas | §6 A es lo único que bloquea C1. Lo demás tiene un valor de relleno en `config.js` |
+| Assets del Club sin red | La carta se entrega solo con `ready("club")`. Precache en segundo plano (M12) |
+
+## Verificación
+
+Mientras está en `propuesta`, este ADR no agrega reglas. M2 las agrega con `"adr": "0005"` en el mismo PR que lo pasa a `aceptada`:
+
+1. **`tools/check-repo.js` (`npm run check:repo`), regla `modes` en `tools/repo-rules.json`:**
+   - Un literal de cadena con un id de modo o de encuentro (`modes.tokens`: `"canal99"`, `"pancho"`…, `"club"`, `"coleccionista"`…) **solo puede aparecer en `src/modes/<su modo>/`**, en `test/` y en `tools/`. Fuera de ahí, el CI falla.
+   - Un `import` de `src/modes/<id>/…` desde fuera de esa carpeta solo puede venir del registro (`src/modes/index.js`), de `test/` o de `tools/`.
+   - `game.js` e `index.html` (CSS `c-<ep>`) tienen una **línea base de tokens** con el mismo ratchet del ADR 0003: no sube, y al bajar se fija con `--update-baseline`.
+2. **`test/modes.test.js` (contrato), por cada modo del registro:**
+   - Cada encuentro valida su forma (`format.kind` conocido, modificadores registrados, tema existente, `Opponent` completo).
+   - Ningún modificador tiene hooks fuera de la lista de §3.4, y `motif.on` solo acepta eventos de turno o de cierre.
+   - `save.init` y `steps` son idempotentes y hacen ida y vuelta.
+   - Cada encuentro se juega sin render con tres semillas hasta `"end"` sin lanzar.
+3. **Invariantes del Club**, en `test/club.test.js`:
+   - Un intento completo (aprobado y reprobado) deja `state.bag` igual, salvo los `grant` de la recompensa.
+   - La invitación sale una vez con tres condiciones a la vez.
+   - Membresía y premio, una vez aunque se recargue.
+4. **Redes de cada fase** (§5): golden, `balance:quick`, `campaign`, `e2e/caracterizacion.js`, `saves.test.js`.
+
+**Cómo pedir una excepción** (después de M2): igual que en el ADR 0003. Edita a mano `modes.tokens`, `modes.allow` o la línea base en `tools/repo-rules.json` en el mismo PR y di en la descripción qué módulo necesita nombrar un modo, por qué no basta con el registro y qué fase lo quita.
+
+### Spike
+
+Fuera del repo y descartable. Implementa en Node el contrato `RunDefinition` con un `commit` genérico, más dos definiciones:
+
+- **Canal 99** delega en `tune`, `lose`, `advance` y `award` de `canal.js`. En 300 programaciones sembradas, con victorias y derrotas al azar, el estado (`state.canal`, `bag`, `next`) es **idéntico** al de la secuencia que hace hoy `game.js` en `onAir`.
+- **El Club** tiene un pool de un tazo, apuesta total y cero termina en `"fail"`. Deja `state.bag` intacto.
+
+También comprueba que tres condiciones simultáneas encolan una sola invitación.
+
+Hallazgo: la primera versión del `commit` genérico creaba `s.progress` al pasar, y eso ya cambiaba el guardado de Canal 99. **La capa genérica no puede escribir en el estado por su cuenta**: los slots los crea `mode.save.init` en la carga (§3.10).
+
+No validó los hooks de `Modifier` sobre el motor: eso exige mover el motor (M4) y se comprueba con el golden por programa en M8.
