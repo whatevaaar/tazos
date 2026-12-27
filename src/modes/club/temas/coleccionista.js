@@ -15,7 +15,7 @@
 //
 // Solo se animan transform y opacity. Con movimiento reducido no se mueve
 // nada: el corte es un fundido corto y los remates se ven ya asentados.
-import { marca, lupa, ficha } from "./comun.js";
+import { marca, lupa, ficha, esquinas } from "./comun.js";
 
 const C = "c-coleccionista",
   LIMA = "#b4e000",
@@ -117,14 +117,7 @@ section.${C} > .retrato {
 }
 
 /* El motivo: las fundas en las cuatro esquinas, bajo el encabezado. */
-.motivo-mesa.${C} {
-  position: absolute;
-  inset: 0;
-  --b: clamp(112px, 36vmin, 190px);
-  border: var(--b) solid #0000;
-  border-image: var(--club-borde-coleccionista, none) 50% / 1 / 0 stretch;
-  opacity: 0.92;
-}
+${esquinas(C, "coleccionista")}
 /* La lupa del barrido: una franja del ancho de la mesa con la lupa en su
    extremo derecho, que cruza de izquierda a derecha por arriba. */
 .motivo-mesa.${C}::after {

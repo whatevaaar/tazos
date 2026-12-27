@@ -45,6 +45,7 @@ import { themes } from "./themes.js";
 import { css as papel } from "./css.js";
 import { css as coleccionista } from "./temas/coleccionista.js";
 import * as socio from "./socio.js";
+import { css as fortuna } from "./temas/fortuna.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
 
@@ -64,7 +65,7 @@ export default {
   themes,
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
   // iniciación (C5, socio.js).
-  css: papel + coleccionista + socio.css,
+  css: papel + coleccionista + fortuna + socio.css,
   view,
   socio,
   shell,
@@ -73,7 +74,8 @@ export default {
     llaves: PAQUETE,
     usa: ["club"],
     arranque: false,
-    // Provisional: la espera propia del Club es un papel en blanco.
+    // La espera propia del Club: un papel en blanco (texto aprobado por el
+    // PO en C4).
     espera: "Abriendo el expediente…",
   },
 };

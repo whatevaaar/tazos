@@ -74,4 +74,43 @@ export const themes = {
     // el polvo, donde estaba tu pila.
     outro: { win: "encuadre", lose: "decomiso" },
   },
+
+  // Madame Fortuna: mesa de lectura. Seda azul verdosa, lunas turquesa y
+  // dos alas en las esquinas. El ala cubre la ficha y se abre sobre el
+  // tablero (el corte).
+  fortuna: {
+    ...examinador("fortuna"),
+    palette: {
+      ink: "#191722",
+      accent: "#ed2883",
+      silk: "#12707a",
+      moon: "#3fd0c4",
+    },
+    intro: { look: "ala", entrada: 700 },
+    cut: { kind: "ala", ms: 420 },
+    // Roce de ala y pliegue: dos roces de seda y una nota que se cierra.
+    sting: [
+      { at: 0, d: 0.18, noise: true, band: "bandpass", f: 900, v: 0.2 },
+      { at: 0.15, d: 0.2, noise: true, band: "bandpass", f: 1700, v: 0.15 },
+      { at: 0.36, d: 0.12, f: 330, to: 220, wave: "triangle", v: 0.12 },
+      { at: 0.4, d: 0.26, f: 880, to: 660, v: 0.05 },
+    ],
+    feel: "magnet",
+    motif: {
+      asset: arte("bordes", "fortuna"),
+      on: {
+        // Las alas se pliegan y se abren: cambia quien tira.
+        turn: "pliegue",
+        // Una luna cambia de fase, arriba, con un roce.
+        "round-end": {
+          cue: "luna",
+          sting: [
+            { at: 0, d: 0.16, noise: true, band: "bandpass", f: 1300, v: 0.1 },
+          ],
+        },
+      },
+    },
+    // Ganas: las alas se abren y se van. Pierdes: el ocelo te mira.
+    outro: { win: "vuelo", lose: "ocelo" },
+  },
 };
