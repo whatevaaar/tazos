@@ -3,8 +3,10 @@
 // conocido, Opponent completo, tema del modo), su partida la reconoce el
 // registro y se juega sin render con tres semillas hasta "end". Desde M8a,
 // los modificadores: ninguno tiene hooks fuera de la lista de §3.4, cada
-// encuentro nombra solo modificadores registrados y corren en su orden. El
-// guardado por modo (M11) y los temas (M9) entran aquí con sus fases.
+// encuentro nombra solo modificadores registrados y corren en su orden.
+// Desde M9, cada tema de cada modo cumple la forma Theme y su motivo solo
+// escucha eventos de turno o de cierre. El guardado por modo (M11) entra
+// aquí con su fase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ready } from "../src/match/physics.js";
@@ -21,6 +23,11 @@ import {
   stack,
   emitted,
 } from "../src/match/modifiers.js";
+import {
+  problems as themeProblems,
+  MOTIF_EVENTS,
+} from "../src/present/stage.js";
+import { patterns } from "../src/fx/haptic-patterns.js";
 import { seeded as rng } from "../src/rng.js";
 
 await ready;
@@ -87,7 +94,7 @@ test("M7 · cada encuentro tiene la forma de §3.2", () => {
       assert.equal(e.id, id, mode.id);
       assert.deepEqual(
         problems(e, {
-          themes: mode.themes ?? null,
+          themes: mode.themes ? Object.keys(mode.themes) : null,
           modifiers: mode.modifiers ?? {},
         }),
         [],
@@ -98,6 +105,32 @@ test("M7 · cada encuentro tiene la forma de §3.2", () => {
       // Un encuentro es dato: se escribe y se lee como JSON.
       assert.doesNotThrow(() => JSON.stringify(e));
     }
+});
+
+test("M9 · cada tema tiene la forma Theme y un motivo sin impactos", () => {
+  let n = 0;
+  for (const mode of Object.values(modes)) {
+    if (mode.css != null) assert.equal(typeof mode.css, "string", mode.id);
+    for (const [id, t] of Object.entries(mode.themes ?? {})) {
+      n++;
+      assert.deepEqual(
+        themeProblems(t, { feels: patterns }),
+        [],
+        mode.id + "/" + id,
+      );
+      for (const type of Object.keys(t.motif?.on ?? {}))
+        assert.ok(MOTIF_EVENTS.includes(type), id + ": " + type);
+      // Un tema es dato: se escribe y se lee como JSON.
+      assert.deepEqual(JSON.parse(JSON.stringify(t)), t, id);
+    }
+    // Cada encuentro con tema lo encuentra.
+    for (const e of Object.values(mode.encounters ?? {}))
+      if (e.theme != null) assert.ok(Object.hasOwn(mode.themes, e.theme));
+  }
+  assert.ok(n >= 8);
+  // Ni contact ni capture: el motivo no simula un impacto.
+  for (const type of ["contact", "capture", "throw", "miss"])
+    assert.ok(!MOTIF_EVENTS.includes(type), type);
 });
 
 test("M7 · Opponent: uno solo para la calle y Canal 99, y una sola voz", () => {
@@ -129,6 +162,12 @@ test("M7 · el registro reconoce la partida de cada encuentro", () => {
         (mode.rules ? 1 : 0) +
           e.modifiers.length +
           (mode.extras?.(m) ?? []).length,
+      );
+      // M9: su tema, el que nombra el encuentro (la calle no tiene).
+      assert.equal(
+        p.theme,
+        e.theme == null ? null : mode.themes[e.theme],
+        e.id,
       );
     }
   assert.equal(play(null), null);

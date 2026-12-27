@@ -14,7 +14,7 @@ import {
   PLAY,
   BOSS,
 } from "./canal.js";
-import { tema } from "./cortinillas.js";
+import { themes } from "./themes.js";
 import { modifiers, COMMERCIALS } from "./mods/index.js";
 
 const encounter = (ep) => ({
@@ -31,8 +31,9 @@ const encounter = (ep) => ({
   first: ep === "tito" ? "player" : "toss",
   // Every show, not only Mandíbula's: see mods/shields.js (until M8f).
   modifiers: ["shields"],
-  // Its cortinilla (cortinillas.js temas); Tito has his own show.
-  theme: tema(ep) ? ep : null,
+  // Its theme (themes.js): floor, cortinilla and cut. Tito's is only his
+  // floor; his cortinilla is the live show.
+  theme: Object.hasOwn(themes, ep) ? ep : null,
 });
 
 export const encounters = Object.fromEntries(

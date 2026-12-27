@@ -2,7 +2,8 @@
 // en src/modes/calle/index.js), sus encuentros y sus reglas (M7, §3.2):
 //
 // encounters  un Encounter por programa (encounters.js)
-// themes      los temas que un encuentro puede nombrar (las cortinillas)
+// themes      { [id]: Theme } (M9, §3.7, themes.js): piso, cortinilla, corte
+//             y firma de cada programa; src/present/stage.js los aplica
 // rules       las reglas de los programas que todavía no son modificadores,
 //             en un solo objeto de hooks del motor (match.js), hasta M8b–e
 // modifiers   (M8a) los modificadores por id (mods/): los que nombra un
@@ -23,14 +24,14 @@
 import { encounters, episode, commercials } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
 import { canal99 as rules } from "./match.js";
-import { temas } from "./cortinillas.js";
+import { themes } from "./themes.js";
 import * as progress from "./progress.js";
 import * as view from "./view.js";
 
 export default {
   id: "canal99",
   encounters,
-  themes: Object.keys(temas),
+  themes,
   rules,
   modifiers,
   extras: (m) => commercials(m.canal.ep),
