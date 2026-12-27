@@ -63,6 +63,7 @@ export function trial(m, who, r) {
     e.ready();
     let intent;
     if (m.turn === 1) intent = e.cpu({ rand: r });
+    else if (who === "sinAciertos") intent = { x: 3, z: 3, p: 0.1, tilt: 0 };
     else {
       const t = top(e.pieces()),
         [x, z] = hand.aim(t, r);
@@ -94,7 +95,13 @@ export function attempt(who, seed, s = { bag: [], next: 1 }) {
       st = trial(m, who, r),
       out = run.commit(s),
       row = s.progress.club.run?.log.at(-1) ?? s.progress.club.last;
-    rows.push({ ...st, enc: m.enc, start: row.start, end: row.end ?? 0 });
+    rows.push({
+      ...st,
+      passed: out !== "fail",
+      enc: m.enc,
+      start: row.start,
+      end: row.end ?? 0,
+    });
     if (out === "next") continue;
     if (out === "complete") {
       const pool = s.progress.club.run.pool,
@@ -173,7 +180,7 @@ export function summary(all) {
     const by = ORDER.map((enc, i) => {
       const here = list.filter((a) => a.rows.length > i),
         rows = here.map((a) => a.rows[i]),
-        ok = rows.filter((r) => r.end > 0);
+        ok = rows.filter((r) => r.passed);
       return {
         enc,
         reached: here.length,

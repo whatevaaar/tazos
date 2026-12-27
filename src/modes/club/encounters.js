@@ -22,7 +22,7 @@ export const rules = {
   fortuna: "Cada turno se echa a la suerte: si sale ala, no se gasta.",
   quebranto:
     "Cada tiro tuyo en blanco quiebra uno de tus tazos de la mesa, y se lo queda él.",
-  cero: "Si pierdes la prueba, te vas en cero.",
+  cero: "Debes vencer a Cero. Un empate te elimina.",
 };
 // La regla en corto, para el HUD de la mesa (C3): cabe en una línea de un
 // teléfono de 320 px.
@@ -30,7 +30,7 @@ export const brief = {
   coleccionista: "Fundas: el primer golpe solo rompe la funda",
   fortuna: "Volado: si sale ala, el turno no se gasta",
   quebranto: "Tiro en blanco: se queda uno de tus tazos",
-  cero: "Si pierdes, te vas en cero",
+  cero: "Solo pasas si ganas",
 };
 const lines = {
   coleccionista: {

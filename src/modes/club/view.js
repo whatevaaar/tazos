@@ -70,7 +70,7 @@ export const RULES = {
       STAKE.rivalMax +
       ".",
     HOW,
-    "Sigues con lo que conserves o ganes, aunque sea un tazo. En cero, REPROBADO.",
+    "Voltea al menos uno y conserva al menos uno en cada mesa.",
     "Tu álbum no se toca. Si apruebas las " +
       TOTAL +
       " pruebas, eliges un tazo de tu saldo.",
@@ -268,6 +268,14 @@ export function failed(last) {
       ["Última prueba", i + 1 + " de " + TOTAL + " · " + alias(last.enc)],
       ["Al empezar esa prueba", tazos(last.start)],
       ["Saldo final", tazos(last.end)],
+      ...(!last.quit && last.end
+        ? [
+            [
+              "Motivo",
+              last.enc === "cero" ? "Faltó vencer a Cero" : "Sin volteos",
+            ],
+          ]
+        : []),
       ...(last.quit ? [["Nota", "Te rendiste"]] : []),
     ],
     pool: null,
@@ -416,7 +424,7 @@ export const pause = (m) => ({
   rule: esc(rules[m.enc]),
   how:
     HOW +
-    "<br>En juego: todo tu saldo. Salir la deja guardada; rendirse es REPROBADO.",
+    "<br>Para pasar, voltea uno y conserva uno como mínimo. Salir la deja guardada; rendirse es REPROBADO.",
 });
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.

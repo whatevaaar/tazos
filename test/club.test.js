@@ -610,3 +610,51 @@ test("C1 · las reglas de los examinadores", () => {
   // trial() de tools/club.js juega las cuatro hasta el final.
   assert.equal(typeof trial, "function");
 });
+
+test("sin volteos no avanzas aunque vuelva tu apuesta", () => {
+  for (const seed of [4, 5]) {
+    const a = attempt("sinAciertos", seed);
+    assert.equal(a.rows.length, 1);
+    assert.equal(a.rows[0].flips[0], 0);
+    assert.equal(a.passed, false);
+  }
+  const s = account();
+  run.begin(s, { seed: 3 });
+  const m = run.match(s);
+  fmt(m).winner = 1;
+  assert.equal(run.commit(s), "fail");
+  assert.equal(run.slot(s).last.end, 1);
+});
+
+test("cuenta el desempate, se puede perder con saldo y Cero exige victoria", () => {
+  const s = account();
+  run.begin(s, { seed: 3 });
+  for (const id of ORDER) {
+    const m = run.match(s);
+    assert.equal(m.enc, id);
+    m.won[0].push(m.table.pop());
+    const f = fmt(m);
+    if (id === "cero") f.draw = true;
+    else {
+      f.winner = 1;
+      f.tied = [0, 0];
+      f.tb = [1, 2];
+    }
+    assert.equal(run.commit(s), id === "cero" ? "fail" : "next");
+  }
+  assert.equal(run.slot(s).member, null);
+});
+
+test("Cero fija la puntería al abrir una mesa de siete o más", () => {
+  const s = account();
+  run.begin(s, { seed: 11 });
+  for (let i = 0; i < 3; i++) {
+    force(s, true);
+    run.commit(s);
+  }
+  const m = run.match(s);
+  assert.equal(play(m).encounter.opponent.style.aim, 0.12);
+  m.won[0].push(...m.table.splice(0));
+  assert.equal(play(clone(m)).encounter.opponent.style.aim, 0.12);
+  assert.equal(club.of({ ...m, fullStake: false }).opponent.style.aim, 0.84);
+});
