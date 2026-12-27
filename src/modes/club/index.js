@@ -44,6 +44,7 @@
 // su familia (fronts/, eclipse/ y papel/forro) los importa art.js y van en
 // `inicio`. Las caras de los otros examinadores no tienen tazo todavía: no
 // entran a ningún paquete.
+import { ritual } from "./ritual.js";
 import { ambiente } from "./ambiente.js";
 import * as config from "./config.js";
 import { encounters } from "./encounters.js";
@@ -87,7 +88,8 @@ export default {
     cero +
     socio.css +
     carta.css +
-    ambiente,
+    ambiente +
+    ritual,
   view,
   socio,
   shell,

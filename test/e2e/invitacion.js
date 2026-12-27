@@ -160,6 +160,12 @@ try {
     assert.equal(letters(saved), 1);
     await page.waitForTimeout(400);
     await snap(page, `carta-${W}x${H}-1-cerrada`);
+    // El contenedor transparente deja ver el fondo sobre el sobre cerrado.
+    const paper = await page.locator(".carta .hoja").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.backgroundColor, style.boxShadow, style.borderTopWidth];
+    });
+    assert.deepEqual(paper, ["rgba(0, 0, 0, 0)", "none", "0px"]);
     // A medio gesto: el lacre sube, la solapa se tensa.
     await pull(page, 30);
     const t = await page

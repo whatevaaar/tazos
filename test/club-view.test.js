@@ -363,3 +363,26 @@ test("C5 · la credencial: número, rango, fecha, permanente y nadie la firma", 
     ["pick"],
   );
 });
+
+test("la iniciación se sella una sola vez y el socio vuelve directo a elegir", () => {
+  const s = account(),
+    { h, last } = host(s),
+    shell = club.shell(h);
+  for (const seed of [1, 2]) {
+    run.begin(s, { seed });
+    for (const id of ORDER) {
+      assert.equal(force(s, true).enc, id);
+      run.commit(s, { now: seed });
+    }
+    shell.open();
+    assert.equal((last().page.body.match(/class="rubrica"/g) ?? []).length, 4);
+    if (seed === 1) {
+      assert.match(last().page.body, /visados iniciacion/);
+      shell.open();
+      assert.doesNotMatch(last().page.body, /visados iniciacion/);
+      last().on.tazo();
+    } else assert.equal(last().page.actions[0][1], "pick");
+    last().on.pick();
+    last().on.keep(0);
+  }
+});

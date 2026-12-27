@@ -50,6 +50,7 @@
 // - `run.live` dice que el intento está en la mesa: al arrancar, game.js
 //   retoma la prueba (y un tiro a medias se resuelve igual, replay). Salir y
 //   seguir después la deja guardada con `live` en false.
+import { sealed } from "./ritual.js";
 import { sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
@@ -154,10 +155,16 @@ export function shell(host) {
       run.seen(s(), b.rules);
       host.save();
     }
-    paint(screens.runSheet(view.between(b, slot()), host.kit), {
-      intro,
-      hub: () => hub(),
-    });
+    paint(
+      sealed(
+        screens.runSheet(view.between(b, slot()), host.kit),
+        slot().run.log,
+      ),
+      {
+        intro,
+        hub: () => hub(),
+      },
+    );
   }
   function intro() {
     const r = slot().run;
@@ -219,7 +226,15 @@ export function shell(host) {
     paper();
     const p = slot();
     if (!p.run?.done) return hub();
-    paint(screens.runSheet(view.approved(p), host.kit), { tazo });
+    const first = p.passed === 1 && !p.once.includes("iniciacion");
+    if (first) {
+      run.seen(s(), "iniciacion");
+      host.save();
+    }
+    const page = screens.runSheet(view.approved(p), host.kit);
+    if (p.passed > 1)
+      page.actions = [["Elegir tu tazo del saldo", "pick", "gold"]];
+    paint(sealed(page, p.run.log, first), { tazo, pick });
     host.feel("victory", { ui: true });
   }
   function tazo() {
