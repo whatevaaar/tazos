@@ -4,7 +4,7 @@
 // balance.js runs a small, seeded slice of it as a gate.
 //
 // The match itself is src/match/engine.js with Canal 99's rules
-// (src/modes/canal99/match.js), the engine game.js moves onto in M5.
+// (src/modes/canal99/match.js): the same engine game.js plays on (M5).
 // What is real: the physics (lab, the same impulses and reads), every rule
 // (canal.js resolve, Mandíbula's shields, Pegatodo, Rebobín, Vicky, Nina's
 // pull, Itzel's gravity, Gallo's charge and blast, Rocco's walls and bank,

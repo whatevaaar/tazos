@@ -264,3 +264,71 @@ test("M4 · Canal 99 sobre el motor: los ocho programas terminan", () => {
     assert.equal(result.mangas, ep === "tito", ep);
   }
 });
+
+// M5 · game.js sobre el motor: las cuatro diferencias de la copia se
+// resolvieron hacia lo que hacía game.js (ADR 0005, enmienda M5).
+test("M5 · fire reconstruye desde la foto del turno: vivo = recargado", () => {
+  const params = { kind: 0, x: 0.1, z: 0.6, p: 0.8, angle: 0, tilt: 0.7 };
+  const shot = (reopen) => {
+    const m = create(show("pancho", 5));
+    m.turn = 0;
+    let e = open(m, { mods: [canal99] });
+    e.ready();
+    // Un tiro de calentamiento deja contactos y sueños en el mundo.
+    e.run(e.throw({ x: 0, z: 0.8, p: 0.5, tilt: 0.6 }, null));
+    m.turn = 0;
+    e.ready();
+    if (reopen) {
+      const back = JSON.parse(JSON.stringify(m));
+      e.close();
+      for (const k of Object.keys(m)) delete m[k];
+      Object.assign(m, back);
+      e = open(m, { mods: [canal99] });
+    }
+    const res = e.run(params),
+      snap = e.snap();
+    e.close();
+    return JSON.stringify({ res, snap, m });
+  };
+  assert.equal(shot(false), shot(true));
+});
+
+test("M5 · throw: el intento llega en el marco de la cámara (yaw)", () => {
+  const m = { table: [{ k: 0 }], won: [[], []], turn: 0 };
+  const e = open(m);
+  e.ready();
+  const yaw = 0.5,
+    p = e.throw({ x: 1, z: 2, p: 0.6, angle: 0.2, tilt: 0.7, yaw }, null);
+  assert.ok(Math.abs(p.x - (Math.cos(yaw) - 2 * Math.sin(yaw))) < 1e-12);
+  assert.ok(Math.abs(p.z - (2 * Math.cos(yaw) + Math.sin(yaw))) < 1e-12);
+  assert.ok(Math.abs(p.angle - 0.7) < 1e-12);
+  assert.equal(p.yaw, yaw);
+  e.close();
+});
+
+test("M5 · capture trae dónde estaban las piezas; refill(false) no reconstruye", () => {
+  const m = create(show("pancho", 5)),
+    seen = [];
+  m.turn = 0;
+  const e = open(m, {
+    mods: [canal99],
+    on: (t, d) => (t === "capture" || t === "miss") && seen.push(d),
+  });
+  for (let i = 0; i < 40 && !seen.some((d) => d.n); i++) {
+    e.ready();
+    const g = top(e.pieces());
+    e.run(e.throw({ x: g.x, z: g.z + 0.86 * g.r, p: 0.7, tilt: 0.75 }, null));
+  }
+  const hit = seen.find((d) => d.n);
+  assert.ok(hit, "algún tiro voltea");
+  assert.equal(hit.from.length, hit.n);
+  assert.equal(hit.tazos.length, hit.n);
+  assert.ok(hit.from.every((q) => Number.isFinite(q.x + q.y + q.z)));
+  const world = e.world;
+  e.refill(false);
+  assert.equal(e.world, world);
+  assert.equal(m.positions, null);
+  e.rebuild();
+  assert.equal(e.world.pieces.length, m.table.length);
+  e.close();
+});

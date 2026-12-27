@@ -18,6 +18,7 @@
 import { lab, normal, types, dt } from "./physics.js";
 import { still } from "./flight.js";
 import { scatter, take } from "./rules.js";
+import { turn } from "./camera.js";
 
 const ZERO = { x: 0, y: 0, z: 0 };
 const FACE_UP = { x: 0, y: 0, z: 0, w: 1 };
@@ -182,16 +183,23 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
     throw(intent, rand) {
       const who = m.turn;
       each("onAim", intent, who);
-      let { x, z } = intent;
+      let { x, z } = intent,
+        angle = intent.angle ?? 0;
       if (rand && !mods.some((x) => x.steady?.(m, who)))
         [x, z] = scatter(x, z, intent.p, rand);
+      // The intent is in the camera's frame (game.js turns the table by
+      // yaw); the shot goes back to the table's.
+      if (intent.yaw) {
+        ({ x, z } = turn({ x, z }, -intent.yaw));
+        angle += intent.yaw;
+      }
       const armed = Object.assign({}, ...mods.map((x) => x.onThrow?.(m, who))),
         params = {
           kind: intent.kind ?? first("launcher", who) ?? 0,
           x,
           z,
           p: intent.p,
-          angle: intent.angle ?? 0,
+          angle,
           tilt: intent.tilt,
           blast: !!armed.blast,
         };
@@ -201,14 +209,25 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
       return params;
     },
     // Pure physics: the same params give the same shot (replay).
+    // A match (m.positions: the turn's snapshot) rebuilds its world first,
+    // as game.js always did: the live shot and its replay after a reload
+    // start from the same world, contacts and sleep included (ADR 0005, M5).
+    // With no snapshot (Calentar) the world carries on as it is.
     fire(params) {
+      if (m.positions) rebuild();
       const { gravity = 1 } = world();
       g.w.gravity = { x: 0, y: -70 * gravity, z: 0 };
-      let held;
-      if (params.pos) {
-        held = g.hold(params.kind, params.pos);
-        held.setRotation(params.rot ?? FACE_UP, true);
-      }
+      // The tazo leaves the hand that holds it (yours, in game.js) or from
+      // across the circle, 15 out and 12 up (the rival, and every throw in
+      // the tools). The hold and the turn by yaw below run even when they
+      // change nothing in theory: Rapier's pose writes are not free (M5).
+      const dx = Math.sin(params.angle),
+        dz = -Math.cos(params.angle),
+        held = g.hold(
+          params.kind,
+          params.pos ?? { x: params.x - dx * 15, y: 12, z: params.z - dz * 15 },
+        );
+      held.setRotation(params.rot ?? FACE_UP, true);
       shot = g.shoot(
         params.kind,
         params.x,
@@ -219,20 +238,18 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
         held,
         params.blast,
       );
-      if (params.yaw != null) {
-        const q = shot.rotation(),
-          cs = Math.cos(params.yaw / 2),
-          sn = Math.sin(params.yaw / 2);
-        shot.setRotation(
-          {
-            x: q.x * cs + q.z * sn,
-            y: -q.w * sn,
-            z: q.z * cs - q.x * sn,
-            w: q.w * cs,
-          },
-          true,
-        );
-      }
+      const q = shot.rotation(),
+        cs = Math.cos((params.yaw ?? 0) / 2),
+        sn = Math.sin((params.yaw ?? 0) / 2);
+      shot.setRotation(
+        {
+          x: q.x * cs + q.z * sn,
+          y: -q.w * sn,
+          z: q.z * cs - q.x * sn,
+          w: q.w * cs,
+        },
+        true,
+      );
       e.pending = params;
       el = fl = 0;
       return shot;
@@ -284,11 +301,15 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
         for (const i of [].concat(kept.back ?? []))
           g.pieces[i].setRotation(FACE_UP, true);
       }
+      // What the shot flipped, before it leaves the table (for the
+      // presentation: where each piece lay and its tazo).
+      const from = ids.map((i) => g.pieces[i].translation()),
+        tazos = ids.map((i) => m.table[i]);
       const n = take(m, ids).length;
       for (const i of [...ids].sort((a, b) => b - a))
         g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
       const back = g.corral();
-      emit(n ? "capture" : "miss", { who, ids, n });
+      emit(n ? "capture" : "miss", { who, ids, n, from, tazos });
       const ctx = {
         who,
         n,
@@ -319,11 +340,13 @@ export function open(m, { mods = [], on = () => {}, physics = lab } = {}) {
       if (next === "end") emit("end", e.result());
       return res;
     },
-    // A fresh identical pile (the mods dress it), the world rebuilt.
-    refill() {
+    // A fresh identical pile (the mods dress it), the world rebuilt. With
+    // build false the old world stays until rebuild() (game.js keeps the
+    // spent pile on screen for a moment; nothing steps it meanwhile).
+    refill(build = true) {
       m.table = first("refill");
       m.positions = null;
-      rebuild();
+      if (build) rebuild();
       emit("refill", { n: m.table.length });
     },
     // fire + step to rest + settle, for callers with no render.
