@@ -2,16 +2,16 @@
 
 Elige un par de esta tabla antes de dibujar. Mira primero la silueta, después la expresión y al final el fondo. Si el personaje pierde su identidad al tapar el título, revisa la silueta.
 
-| Programa | A · Presentación | B · Acción | Qué conservar al cambiar de pose |
+| Programa | A · Presentación | B · Transformación o acción | Qué conservar al cambiar de pose |
 | --- | --- | --- | --- |
-| Súper Pancho | ![Súper Pancho A](fronts/super-pancho.webp) | ![Súper Pancho B](flips/super-pancho.webp) | Hocico largo, antifaz y capa roja. De manos en la cintura a vuelo horizontal. |
-| Mugre y Pelusa | ![Mugre y Pelusa A](fronts/mugre-y-pelusa.webp) | ![Mugre y Pelusa B](flips/mugre-y-pelusa.webp) | Antenas finas y masa rosa de borde irregular. Del abrazo a la nube de pelea. |
-| Chicas del Apocalipsis | ![Chicas del Apocalipsis A](fronts/chicas-del-apocalipsis.webp) | ![Chicas del Apocalipsis B](flips/chicas-del-apocalipsis.webp) | Orden azul, rosa y rubio. El vestuario cambia y las varitas suben. |
-| Capitán Mandíbula | ![Capitán Mandíbula A](fronts/capitan-mandibula.webp) | ![Capitán Mandíbula B](flips/capitan-mandibula.webp) | Gafas, chapa y pez amarillo. La mandíbula se abre y el pez reacciona. |
-| Rocco | ![Rocco A](fronts/rocco.webp) | ![Rocco B](flips/rocco.webp) | Antifaz gris, gorra roja hacia atrás y tenis grandes. La tabla gira y muestra la gráfica inferior. |
-| Profesor Desastre | ![Profesor Desastre A](fronts/profesor-desastre.webp) | ![Profesor Desastre B](flips/profesor-desastre.webp) | Lentes redondos y máquina verde. La explosión eriza el pelo y ensucia la bata. |
-| Ultra Gallo Z | ![Ultra Gallo Z A](fronts/ultra-gallo-z.webp) | ![Ultra Gallo Z B](flips/ultra-gallo-z.webp) | Pico abierto y puños cerrados. El contorno se mantiene mientras la cresta se vuelve fuego dorado. |
-| Tito | ![Tito A](fronts/tito.webp) | ![Tito B](flips/tito.webp) | Carcasa morada, pantalla negra y guantes blancos. El guiño y la mano en escorzo rompen la pose. |
+| Súper Pancho | ![Súper Pancho A](../../assets/canal99/fronts/super-pancho.webp) | ![Súper Pancho B](../../assets/canal99/flips/super-pancho.webp) | Hocico largo, antifaz y capa roja. De manos en la cintura a vuelo horizontal. |
+| Mugre y Pelusa | ![Mugre y Pelusa A](../../assets/canal99/fronts/mugre-y-pelusa.webp) | ![Mugre y Pelusa B](../../assets/canal99/flips/mugre-y-pelusa.webp) | Antenas finas y masa rosa de borde irregular. Del abrazo a la nube de pelea. |
+| Chicas del Apocalipsis | ![Chicas del Apocalipsis A](../../assets/canal99/fronts/chicas-del-apocalipsis.webp) | ![Chicas del Apocalipsis B](../../assets/canal99/flips/chicas-del-apocalipsis.webp) | Orden azul, rosa y rubio. El vestuario cambia y las varitas suben. |
+| Capitán Mandíbula | ![Capitán Mandíbula A](../../assets/canal99/fronts/capitan-mandibula.webp) | ![Capitán Mandíbula B](../../assets/canal99/flips/capitan-mandibula.webp) | Gafas, chapa y pez amarillo. La mandíbula se abre y el pez reacciona. |
+| Rocco | ![Rocco A](../../assets/canal99/fronts/rocco.webp) | ![Rocco B](../../assets/canal99/flips/rocco.webp) | Antifaz gris, gorra roja hacia atrás y tenis grandes. En Rocco Grafiti el mapache se vuelve un mural de aerosol. La tabla sale del muro hacia el espectador. |
+| Profesor Desastre | ![Profesor Desastre A](../../assets/canal99/fronts/profesor-desastre.webp) | ![Profesor Desastre B](../../assets/canal99/flips/profesor-desastre.webp) | Lentes redondos y máquina verde. La explosión eriza el pelo y ensucia la bata. |
+| Ultra Gallo Z | ![Ultra Gallo Z A](../../assets/canal99/fronts/ultra-gallo-z.webp) | ![Ultra Gallo Z B](../../assets/canal99/flips/ultra-gallo-z.webp) | Pico abierto y puños cerrados. El contorno se mantiene mientras la cresta se vuelve fuego dorado. |
+| Tito | ![Tito A](../../assets/canal99/fronts/tito.webp) | ![Tito B](../../assets/canal99/flips/tito.webp) | Carcasa morada, pantalla negra y guantes blancos. En Señal prohibida la pantalla se vuelve una boca dentada y las antenas parecen cuernos. Conserva el título cian y el humor de Tito. |
 
 ## Construcción del frente
 
@@ -40,6 +40,6 @@ Genera A y B por separado como imágenes limpias. El juego alterna las tomas seg
 
 | Foto del elenco | Estalla la señal |
 | --- | --- |
-| ![Foto](conmemorativo/canal-99-A.png) | ![Acción](conmemorativo/canal-99-B.png) |
+| ![Foto](../../assets/canal99/conmemorativo/canal-99-A.png) | ![Acción](../../assets/canal99/conmemorativo/canal-99-B.png) |
 
 Tito une la composición. Mugre y Pelusa comparten espacio a la izquierda y la chica de coleta rosa representa a su equipo a la derecha. La mano de Tito se acerca al espectador mientras el azul del fondo cede al amarillo.
