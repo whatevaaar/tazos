@@ -27,14 +27,14 @@ export const rules = {
 // La regla en corto, para el HUD de la mesa (C3): cabe en una línea de un
 // teléfono de 320 px.
 export const brief = {
-  coleccionista: "Fundas: el primer golpe solo rompe la funda",
-  fortuna: "Volado: si sale ala, el turno no se gasta",
-  quebranto: "Tiro en blanco: se queda uno de tus tazos",
-  cero: "Solo pasas si ganas",
+  coleccionista: "Fundas",
+  fortuna: "Volado",
+  quebranto: "Quiebre",
+  cero: "Victoria obligatoria",
 };
 const lines = {
   coleccionista: {
-    start: ["Pieza nueva. Veamos de qué estás hecho.", "Todo se archiva."],
+    start: ["Puedes mirar. Tocar es otra cosa."],
     capture: ["A la funda.", "Catalogado.", "Éste me faltaba."],
     miss: ["Mm. Mal pulso.", "Se me fue de la pinza."],
     yours: ["Interesante.", "Anotado."],
@@ -42,7 +42,7 @@ const lines = {
     lose: ["Lo devolveremos a su estante."],
   },
   fortuna: {
-    start: ["Ya sé cómo termina. Tira igual.", "Las lunas no mienten."],
+    start: ["¿Te sientes afortunado?"],
     capture: ["Estaba escrito.", "Ala."],
     miss: ["Luna.", "Hoy no me tocaba."],
     yours: ["Qué suerte la tuya.", "La suerte se cansa."],
@@ -50,7 +50,7 @@ const lines = {
     lose: ["Siempre supe que esto pasaría."],
   },
   quebranto: {
-    start: ["Todo se rompe. Lo bueno se repara.", "Cuidado con fallar."],
+    start: ["Aquí los errores se pagan."],
     capture: ["Crac.", "Eso se quebró."],
     miss: ["Mala junta.", "No pegó."],
     yours: ["Firme. Por ahora.", "Esa pieza aguanta."],
@@ -58,7 +58,7 @@ const lines = {
     lose: ["Se cuarteó tu suerte."],
   },
   cero: {
-    start: ["…", "Shh."],
+    start: ["Uno de los dos se queda."],
     capture: ["…", "Cero."],
     miss: ["…"],
     yours: ["…"],

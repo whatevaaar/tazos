@@ -8,7 +8,7 @@
 // jugador, pero el slot viene del guardado y un guardado se puede editar.
 import { names, materials, takeNames, twoTake } from "../../collection.js";
 import { speak } from "../../match/opponent.js";
-import { ORDER, FORMAT, STAKE } from "./config.js";
+import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
 import { setup } from "./match.js";
 import { rivalStake } from "./run.js";
@@ -63,17 +63,11 @@ export const HOW =
 
 // Las reglas del examen, en la primera hoja (una sola vez por cuenta).
 export const RULES = {
-  title: "Cómo funciona el examen",
+  title: "El pacto",
   items: [
-    "Te presentas con un tazo que pone el examen.",
-    "En cada prueba apuestas toda tu colección temporal; el examinador pone el doble, hasta " +
-      STAKE.rivalMax +
-      ".",
-    HOW,
-    "Voltea al menos uno y conserva al menos uno en cada mesa.",
-    "Tu álbum no se toca. Si apruebas las " +
-      TOTAL +
-      " pruebas, eliges un tazo de tu saldo.",
+    "La casa pone tu primer tazo.",
+    "En cada mesa apuestas todo.",
+    "Voltea uno y conserva uno como mínimo.",
   ],
 };
 
@@ -159,13 +153,7 @@ export function hub(p, kit, tab = null) {
       said[open.state] +
       "</small><b>" +
       alias(open.id) +
-      "</b><small>" +
-      esc(rules[open.id]) +
-      "</small><small>Apuestas todo tu saldo; pone el doble (mínimo " +
-      STAKE.min +
-      ", a lo más " +
-      STAKE.rivalMax +
-      ").</small></div></div>"
+      "</b></div></div>"
     : "";
   const mine = pool.length
     ? '<div class="haul disponibles"><small>Tazos disponibles · ' +
@@ -173,7 +161,7 @@ export function hub(p, kit, tab = null) {
       "</small><div>" +
       pool.map((d) => kit.token(shown(d))).join("") +
       "</div></div>"
-    : '<small class="disponibles">Te presentas con un solo tazo. Lo pone el examen; tu álbum no se toca.</small>';
+    : '<small class="disponibles">Tu álbum queda a salvo.</small>';
   const before =
     !run && last
       ? '<small class="antes">Folio ' +
@@ -220,15 +208,7 @@ export function hub(p, kit, tab = null) {
 export function between(b, p) {
   const prev = p.run?.log.at(-1),
     rows = [];
-  if (prev)
-    rows.push(
-      ["Prueba " + p.run.log.length, alias(prev.enc)],
-      [
-        "Resultado",
-        prev.winner === 0 ? "Ganada" : prev.winner === 1 ? "Perdida" : "Empate",
-      ],
-      ["Al empezar", tazos(prev.start)],
-    );
+  if (prev) rows.push([alias(prev.enc), "Superada"]);
   rows.push(
     ["Saldo", tazos(b.saldo)],
     ["Sigue", "Prueba " + (b.at + 1) + " de " + TOTAL],
@@ -243,7 +223,7 @@ export function between(b, p) {
     once: b.rules,
     rows,
     pool: { label: "Tu saldo", items: b.pool.map(item) },
-    next: { name: alias(b.next), portrait: ficha(b.next), note: esc(b.rule) },
+    next: { name: alias(b.next), portrait: ficha(b.next), note: "" },
     credential: null,
     actions: [
       ["Ver la ficha", "intro", "gold"],
@@ -371,10 +351,10 @@ export function intro(run, rand = Math.random) {
     portrait: ficha(id),
     quote: {
       cls: "quote",
-      text: alias(id) + ": “" + esc(speak(o.lines, "start", rand)) + "”",
+      text: "“" + esc(speak(o.lines, "start", rand)) + "”",
     },
-    rule: esc(rules[id]),
-    how: HOW,
+    rule: id === "cero" ? esc(rules[id]) : null,
+    how: null,
     stake: [
       {
         label: "Tú apuestas · " + tazos(run.pool.length),
@@ -411,7 +391,10 @@ export function hud(m, named) {
       on: m.turn === i,
     })),
     count: v.count,
-    chip: esc(brief[m.enc] ?? ""),
+    chip:
+      esc(brief[m.enc]) +
+      " · Saldo " +
+      (m.won[0].length + m.table.filter((d) => d.owner === 0).length),
   };
 }
 
@@ -422,16 +405,13 @@ export const corto = (name) =>
 // La pausa de una prueba (src/ui.js pausa): la regla y cómo se gana.
 export const pause = (m) => ({
   rule: esc(rules[m.enc]),
-  how:
-    HOW +
-    "<br>Para pasar, voltea uno y conserva uno como mínimo. Salir la deja guardada; rendirse es REPROBADO.",
+  how: HOW + "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
 });
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.
 export function note(type, d, enc) {
-  if (type === "funda") return "Se rompió una funda: ese tazo sigue en la mesa";
-  if (type === "quiebre")
-    return "Tiro en blanco: " + alias(enc) + " se quedó uno de tus tazos";
-  if (type === "volado" && d?.ala) return "Ala: ese turno no se gasta";
+  if (type === "funda") return "Funda rota";
+  if (type === "quiebre") return alias(enc) + " · −1";
+  if (type === "volado" && d?.ala) return "Ala · tiro gratis";
   return null;
 }
