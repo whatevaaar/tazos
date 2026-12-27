@@ -133,6 +133,16 @@ export function impact(kind, foil, strength) {
   osc.connect(gain).connect(ctx.destination);
   osc.start(t);
   osc.stop(t + duration);
+  if (strength < 0.55) return;
+  const low = ctx.createOscillator(),
+    body = ctx.createGain();
+  low.frequency.setValueAtTime([145, 105, 175][kind] ?? 145, t);
+  low.frequency.exponentialRampToValueAtTime(65, t + 0.07);
+  body.gain.setValueAtTime(0.12 * strength, t);
+  body.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+  low.connect(body).connect(ctx.destination);
+  low.start(t);
+  low.stop(t + 0.085);
 }
 // Fase 69: El Show de Tito has a live audience. Applause is synthesized
 // (no new clips): short bursts of band-passed noise, each a hand clap, at

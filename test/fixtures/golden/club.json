@@ -38,7 +38,7 @@
     "who": "novato",
     "seed": 3,
     "passed": false,
-    "saldo": 0,
+    "saldo": 4,
     "rows": [
       {
         "enc": "coleccionista",
@@ -58,16 +58,176 @@
       {
         "enc": "fortuna",
         "start": 3,
-        "end": 5,
+        "end": 4,
         "table": 8,
+        "winner": null,
+        "shots": [
+          14,
+          13
+        ],
+        "flips": [
+          4,
+          4
+        ]
+      },
+      {
+        "enc": "quebranto",
+        "start": 4,
+        "end": 3,
+        "table": 9,
+        "winner": 1,
+        "shots": [
+          6,
+          4
+        ],
+        "flips": [
+          3,
+          1
+        ]
+      },
+      {
+        "enc": "cero",
+        "start": 3,
+        "end": 4,
+        "table": 8,
+        "winner": null,
+        "shots": [
+          6,
+          6
+        ],
+        "flips": [
+          4,
+          4
+        ]
+      }
+    ],
+    "last": {
+      "folio": "0001",
+      "outcome": "fail",
+      "enc": "cero",
+      "start": 3,
+      "end": 4,
+      "quit": false,
+      "at": 0
+    },
+    "member": null,
+    "added": [],
+    "state": "32620aee4a2628d8"
+  },
+  {
+    "who": "aprendiz",
+    "seed": 5,
+    "passed": false,
+    "saldo": 4,
+    "rows": [
+      {
+        "enc": "coleccionista",
+        "start": 1,
+        "end": 3,
+        "table": 3,
         "winner": 0,
         "shots": [
-          13,
-          16
+          4,
+          2
         ],
         "flips": [
           3,
           0
+        ]
+      },
+      {
+        "enc": "fortuna",
+        "start": 3,
+        "end": 4,
+        "table": 8,
+        "winner": 0,
+        "shots": [
+          8,
+          8
+        ],
+        "flips": [
+          2,
+          1
+        ]
+      },
+      {
+        "enc": "quebranto",
+        "start": 4,
+        "end": 3,
+        "table": 9,
+        "winner": 1,
+        "shots": [
+          4,
+          4
+        ],
+        "flips": [
+          2,
+          2
+        ]
+      },
+      {
+        "enc": "cero",
+        "start": 3,
+        "end": 4,
+        "table": 8,
+        "winner": null,
+        "shots": [
+          8,
+          7
+        ],
+        "flips": [
+          4,
+          4
+        ]
+      }
+    ],
+    "last": {
+      "folio": "0001",
+      "outcome": "fail",
+      "enc": "cero",
+      "start": 3,
+      "end": 4,
+      "quit": false,
+      "at": 0
+    },
+    "member": null,
+    "added": [],
+    "state": "32620aee4a2628d8"
+  },
+  {
+    "who": "experto",
+    "seed": 2,
+    "passed": true,
+    "saldo": 10,
+    "rows": [
+      {
+        "enc": "coleccionista",
+        "start": 1,
+        "end": 3,
+        "table": 3,
+        "winner": 0,
+        "shots": [
+          2,
+          0
+        ],
+        "flips": [
+          2,
+          0
+        ]
+      },
+      {
+        "enc": "fortuna",
+        "start": 3,
+        "end": 5,
+        "table": 8,
+        "winner": 0,
+        "shots": [
+          5,
+          3
+        ],
+        "flips": [
+          5,
+          2
         ]
       },
       {
@@ -77,171 +237,26 @@
         "table": 10,
         "winner": null,
         "shots": [
-          7,
-          5
-        ],
-        "flips": [
-          5,
-          1
-        ]
-      },
-      {
-        "enc": "cero",
-        "start": 5,
-        "end": 0,
-        "table": 10,
-        "winner": 1,
-        "shots": [
-          6,
-          6
-        ],
-        "flips": [
-          0,
-          2
-        ]
-      }
-    ],
-    "last": {
-      "folio": "0001",
-      "outcome": "fail",
-      "enc": "cero",
-      "start": 5,
-      "end": 0,
-      "quit": false,
-      "at": 0
-    },
-    "member": null,
-    "added": [],
-    "state": "6c650badb827b96d"
-  },
-  {
-    "who": "aprendiz",
-    "seed": 5,
-    "passed": false,
-    "saldo": 0,
-    "rows": [
-      {
-        "enc": "coleccionista",
-        "start": 1,
-        "end": 1,
-        "table": 3,
-        "winner": 1,
-        "shots": [
-          3,
-          3
-        ],
-        "flips": [
-          1,
-          2
-        ]
-      },
-      {
-        "enc": "fortuna",
-        "start": 1,
-        "end": 3,
-        "table": 3,
-        "winner": 0,
-        "shots": [
-          5,
-          3
-        ],
-        "flips": [
-          2,
-          0
-        ]
-      },
-      {
-        "enc": "quebranto",
-        "start": 3,
-        "end": 0,
-        "table": 8,
-        "winner": 1,
-        "shots": [
-          3,
-          3
-        ],
-        "flips": [
-          0,
-          2
-        ]
-      }
-    ],
-    "last": {
-      "folio": "0001",
-      "outcome": "fail",
-      "enc": "quebranto",
-      "start": 3,
-      "end": 0,
-      "quit": false,
-      "at": 0
-    },
-    "member": null,
-    "added": [],
-    "state": "16bf74f605fe32e2"
-  },
-  {
-    "who": "experto",
-    "seed": 2,
-    "passed": true,
-    "saldo": 8,
-    "rows": [
-      {
-        "enc": "coleccionista",
-        "start": 1,
-        "end": 3,
-        "table": 3,
-        "winner": 0,
-        "shots": [
-          2,
-          0
-        ],
-        "flips": [
-          2,
-          0
-        ]
-      },
-      {
-        "enc": "fortuna",
-        "start": 3,
-        "end": 6,
-        "table": 8,
-        "winner": 0,
-        "shots": [
-          5,
-          3
-        ],
-        "flips": [
-          6,
-          2
-        ]
-      },
-      {
-        "enc": "quebranto",
-        "start": 6,
-        "end": 5,
-        "table": 11,
-        "winner": 1,
-        "shots": [
           6,
           4
         ],
         "flips": [
           5,
-          3
+          2
         ]
       },
       {
         "enc": "cero",
         "start": 5,
-        "end": 8,
+        "end": 10,
         "table": 10,
         "winner": 0,
         "shots": [
-          4,
-          1
+          7,
+          3
         ],
         "flips": [
-          6,
+          7,
           0
         ]
       }
@@ -251,14 +266,14 @@
       "outcome": "complete",
       "enc": "cero",
       "start": 5,
-      "end": 8,
+      "end": 10,
       "quit": false,
       "at": 0
     },
     "member": {
       "number": "0001",
       "since": 0,
-      "rank": "Socio titular",
+      "rank": "Socio vitalicio",
       "eclipse": {
         "from": "cero",
         "finish": "eclipse",
@@ -267,8 +282,8 @@
     },
     "added": [
       "57:0",
-      "28:1"
+      "31:2"
     ],
-    "state": "f973c8d3834f1446"
+    "state": "febce0702eaf056d"
   }
 ]
