@@ -410,7 +410,9 @@ section.carta-club:has(.carta[data-estado="abierta"]) > button { visibility:hidd
   75% { transform:translateY(2%) rotate(1deg) }
   to { transform:none; opacity:1 }
 }
-@keyframes destello { 50% { filter:brightness(1.22) drop-shadow(0 2px 5px #f6c77477) } }
+@keyframes destello {
+  50% { transform:translate(-50%,-50%) scale(1.055) }
+}
 .carta[data-estado="abierta"] :is(.dorso,.bolsillo) {
   animation: guardar .47s .62s ease-in both;
 }
@@ -421,15 +423,18 @@ section.carta-club:has(.carta[data-estado="abierta"]) > button { visibility:hidd
 }
 .carta[data-estado="abierta"] .hoja { animation: extraer .74s .39s ease-in-out both }
 @keyframes extraer {
-  0% { transform:none; z-index:1 }
-  50% { transform:translateY(-48%); z-index:1 }
-  51% { z-index:6 }
-  100% { transform:none; z-index:6 }
+  0% { transform:none }
+  50% { transform:translateY(-48%) }
+  100% { transform:none }
 }
 .carta[data-estado="abierta"] .pliego { animation: pliegue .49s .86s ease-out both }
-@keyframes pliegue { from {transform:rotateX(-180deg)} to {transform:none} }
+@keyframes pliegue {
+ from {transform:rotateX(-180deg)} to {transform:none}
+}
 .carta[data-estado="abierta"] .pliego::after { animation: reverso .49s .86s steps(1) both }
-@keyframes reverso { 0% {opacity:1} 35%,100% {opacity:0} }
+@keyframes reverso {
+ 0% {opacity:1} 35%,100% {opacity:0}
+}
 .carta[data-estado="abierta"] .registro { animation: numero .22s 1.35s ease-in both }
 @keyframes numero {
   from {opacity:0; transform:scale(2) rotate(-12deg)}
