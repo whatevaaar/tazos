@@ -109,10 +109,10 @@
         "bytes": 617231
       },
       "canal.js": {
-        "lines": 1257
+        "lines": 1240
       },
       "game.js": {
-        "lines": 5090
+        "lines": 5076
       },
       "index.html": {
         "lines": 5220
@@ -121,7 +121,7 @@
         "lines": 1524
       },
       "test/physics.test.js": {
-        "lines": 2774
+        "lines": 2772
       },
       "tools/balance.js": {
         "lines": 693

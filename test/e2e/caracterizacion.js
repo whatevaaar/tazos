@@ -19,7 +19,7 @@ import fs from "node:fs";
 import { episode } from "../../canal.js";
 import { fresh } from "../../collection.js";
 import { draw } from "../../rng.js";
-import { BACKUP, WARN } from "../../save.js";
+import { BACKUP, WARN } from "../../src/save.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href;
 const fixtures = new URL("../fixtures/saves/", import.meta.url);

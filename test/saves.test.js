@@ -34,7 +34,7 @@ import {
   KEEP,
   VERSION,
   WARN,
-} from "../save.js";
+} from "../src/save.js";
 import { seeded } from "../rng.js";
 
 const dir = new URL("./fixtures/saves/", import.meta.url);

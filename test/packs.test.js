@@ -8,7 +8,7 @@ import {
   packWait,
   waitLabel,
 } from "../collection.js";
-import { loadSave, migrate } from "../save.js";
+import { loadSave, migrate } from "../src/save.js";
 import { bonusPack, progress } from "../mastery.js";
 
 const T = Date.UTC(2026, 11, 26, 12);

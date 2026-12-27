@@ -84,7 +84,7 @@ import {
   PACKED,
   exclusive,
 } from "./collection.js";
-import { loadSave } from "./save.js";
+import { loadSave } from "./src/save.js";
 // Static keys only: +100 foil, +1000 per mark, +10000 for take B.
 // 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
 // shield already broken (fase 65).

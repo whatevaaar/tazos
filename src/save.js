@@ -13,8 +13,8 @@
 //   se pisa nunca: se juega en memoria hasta que el juego se actualice.
 // - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
-import { crew, fresh, names } from "./collection.js";
-import { plan } from "./canal.js";
+import { crew, fresh, names } from "../collection.js";
+import { plan } from "../canal.js";
 
 export const KEY = "tazos.v1";
 export const VERSION = 3;
