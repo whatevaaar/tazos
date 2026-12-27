@@ -9,12 +9,16 @@
 //            y los que declara cada modo (`assets.grupos`, ADR 0005 §3.11):
 //            calle   frentes de Gen I y II (rivales, sobres) y reversos Gen II
 //            canal   Canal 99 (tazos, pisos, marcas) y las ediciones
+//            club    el Club del Último Tazo (fichas, pisos, papel)
 //   diferidos  los paquetes de los modos, en el orden del registro
+//   arranque   los diferidos que espera el arranque con guardado: todos
+//              menos los de un modo con `assets.arranque: false` (C3)
 //
 // Un jugador nuevo abre con wasm + js + inicio; los diferidos se bajan, en
 // ese orden, tras el primer cuadro (src/activos.js). Con un guardado se
-// espera todo: puede haber de todo desde el primer cuadro, y a quien ya
-// jugó le llega de la caché del service worker.
+// espera `arranque`: puede haber de todo desde el primer cuadro, y a quien
+// ya jugó le llega de la caché del service worker. El Club no: una prueba
+// suya a medias espera su paquete en su puerta, no en la barra.
 //
 // En Tazos.html las URL son data: (sigue autocontenido); en dist/ son
 // archivos con hash en el nombre, inmutables, que precachea sw.js.
@@ -22,6 +26,9 @@
 // arranque (10 %: física lista, imágenes decodificadas, fuentes).
 const M = globalThis.TAZOS;
 const DIFERIDOS = M.diferidos;
+// Lo que el arranque con guardado espera: los diferidos menos los que solo
+// espera la puerta de su modo (el Club, C3).
+const ARRANQUE = M.arranque ?? DIFERIDOS;
 const pedidos = [];
 const grupos = {},
   pedidoDe = {};
@@ -117,7 +124,7 @@ function grupo(name, arranque = false) {
 const todo = esperaTodo();
 const wasm = bajar(M.wasm, true);
 grupo("inicio", true);
-if (todo) for (const g of DIFERIDOS) grupo(g, true);
+if (todo) for (const g of ARRANQUE) grupo(g, true);
 // dist/: el juego llega como archivo aparte y se ejecuta cuando el
 // documento ya está completo (el juego busca nodos del HTML al cargar).
 if (M.js) {
@@ -145,6 +152,7 @@ globalThis.tazosCarga = {
   grupo,
   todo,
   diferidos: DIFERIDOS,
+  arranque: ARRANQUE,
   // Fracción recibida de unos grupos: la usa la puerta de un modo.
   // Un paquete que el manifiesto no nombra (vacío) no cuenta.
   progreso(todos) {

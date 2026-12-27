@@ -130,6 +130,14 @@ for (const g of ["inicio", ...Object.keys(GRUPOS)]) {
 }
 // Los de los modos, en el orden en que se bajan tras el primer cuadro.
 const diferidos = Object.keys(paquetes).filter((g) => g !== "inicio");
+// Los que el arranque con guardado espera (C3): todos menos los de un modo
+// que declara `assets.arranque: false` (el Club: solo lo espera su puerta).
+const tarde = new Set(
+  Object.values(modes)
+    .filter((m) => m.assets.arranque === false)
+    .flatMap((m) => Object.keys(m.assets.grupos)),
+);
+const arranque = diferidos.filter((g) => !tarde.has(g));
 
 // El manifiesto que lee el cargador. `url` da cada archivo: en Tazos.html un
 // data: URL (sigue autocontenido, para pruebas y para pasarlo de mano en
@@ -147,6 +155,7 @@ function manifiesto(url, js) {
     ...(js && { js: entry("juego", "js", Buffer.from(js)) }),
     grupos,
     diferidos,
+    arranque,
   };
 }
 const fuente = (f) => fs.readFileSync(f, "base64");

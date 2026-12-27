@@ -1,0 +1,411 @@
+// El CSS del Club (ADR 0005 §3.7, M9: `mode.css`, una cadena que
+// src/present/stage.js agrega al final del body). Las pantallas del Club
+// llevan la clase `expediente` en el panel (view.js TONE): papelería de
+// oficina de los noventa (docs/estetica/club.md). Marfil, tinta, borgoña,
+// el rojo del sello y la insignia amarilla; titulares condensados (Anton),
+// folios monoespaciados y texto normal en Barlow Condensed. El papel y la
+// carpeta son WebP del paquete del Club: hub.js los pone como
+// --club-marfil y --club-carpeta al entrar.
+//
+// El sello se lee sin color: palabra completa, mayúsculas, doble borde y
+// tinta oscura sobre marfil (contraste alto también en gris).
+export const css = `
+section.expediente {
+  --c-marfil: #f5e7ca;
+  --c-tinta: #191722;
+  --c-borgona: #641c38;
+  --c-sello: #b82426;
+  --c-insignia: #ffd21a;
+  --c-gris: #4a4452;
+  background: var(--club-marfil, none) center / 256px repeat, var(--c-marfil);
+  color: var(--c-tinta);
+  text-align: left;
+}
+section.expediente h1 {
+  margin: 6px 0 10px;
+  transform: none;
+  color: var(--c-tinta);
+  text-shadow: none;
+  font: clamp(30px, 5.4vh, 46px) / 1 Anton, sans-serif;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border-bottom: 3px solid var(--c-borgona);
+  padding-bottom: 6px;
+}
+/* Las <b> del juego son titulares amarillos inclinados; en el papel, tinta. */
+:where(section.expediente) b {
+  color: var(--c-tinta);
+  transform: none;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  font: 700 16px/1.2 "Barlow Condensed", sans-serif;
+}
+section.expediente small {
+  color: var(--c-gris);
+  margin: 6px 0;
+}
+section.expediente button {
+  background: #fffaf0;
+  color: var(--c-tinta);
+  border: 2px solid var(--c-tinta);
+  box-shadow: 3px 3px 0 var(--c-tinta);
+  font: 800 16px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.5px;
+}
+section.expediente button.gold {
+  background: var(--c-insignia);
+  color: var(--c-tinta);
+  box-shadow: 3px 3px 0 var(--c-borgona);
+}
+section.expediente .actions {
+  background: linear-gradient(#f5e7ca00, var(--c-marfil) 30%);
+}
+section.expediente .token {
+  color: var(--c-tinta);
+}
+section.expediente .token em {
+  color: var(--c-borgona);
+}
+section.expediente .haul small {
+  color: var(--c-borgona);
+  font-weight: 700;
+}
+section.expediente .haul .face {
+  width: min(15vw, 8vh);
+}
+section.expediente .haul .token {
+  width: 24%;
+}
+section.expediente .folio,
+section.expediente .kicker {
+  font: 600 13px/1.3 ui-monospace, "Courier New", monospace;
+  letter-spacing: 1px;
+  color: var(--c-borgona);
+  text-transform: uppercase;
+}
+section.expediente .retrato {
+  display: block;
+  aspect-ratio: 4 / 5;
+  background: #e9d9b6 center top / cover no-repeat;
+  border: 2px solid var(--c-tinta);
+  box-shadow: 4px 4px 0 #19172233;
+}
+section.expediente .regla {
+  max-width: none;
+  background: #fffaf0;
+  border: 2px solid var(--c-tinta);
+  box-shadow: 4px 4px 0 var(--c-borgona);
+}
+section.expediente .regla b {
+  color: var(--c-borgona);
+}
+section.expediente .quote {
+  font-style: italic;
+  color: var(--c-tinta);
+}
+
+/* El expediente: portada, pestañas, ficha, tazos y credencial. */
+.expediente-hub .portada {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 14px;
+  background: var(--club-carpeta, none) center / 256px repeat, #c9a56a;
+  border: 2px solid var(--c-tinta);
+  box-shadow: 4px 4px 0 #19172255;
+}
+.expediente-hub .portada .cerradura {
+  grid-row: span 2;
+  width: 52px;
+  height: 52px;
+}
+.expediente-hub .portada b {
+  font: 22px/1.05 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.expediente-hub .portada .folio {
+  margin: 2px 0 0;
+  color: var(--c-tinta);
+}
+.expediente-hub .antes {
+  margin: 8px 0 0;
+}
+.pestanas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 14px 0 0;
+}
+section.expediente .pestanas button {
+  min-height: 70px;
+  margin: 0;
+  padding: 4px 2px 6px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  border-radius: 8px 8px 0 0;
+  border-bottom-width: 0;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: center;
+}
+section.expediente .pestanas .marca {
+  width: 26px;
+  height: 26px;
+  font: 20px/26px Anton, sans-serif;
+  font-style: normal;
+}
+section.expediente .pestanas b {
+  font: 600 11px ui-monospace, "Courier New", monospace;
+}
+section.expediente .pestanas .abierta {
+  background: #fffaf0;
+  border-top: 4px solid var(--c-borgona);
+}
+section.expediente .pestanas .done {
+  background: #e6edd9;
+}
+section.expediente .pestanas .hidden {
+  background: repeating-linear-gradient(
+    -45deg,
+    #d9c9a6,
+    #d9c9a6 6px,
+    #cdbb95 6px,
+    #cdbb95 12px
+  );
+  color: var(--c-gris);
+  opacity: 1;
+}
+.expediente-hub .ficha {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 12px;
+  padding: 12px;
+  background: #fffaf0;
+  border: 2px solid var(--c-tinta);
+}
+.expediente-hub .ficha b {
+  display: block;
+  font: 24px/1.05 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.expediente-hub .ficha .estado {
+  margin-top: 0;
+  font: 600 12px ui-monospace, "Courier New", monospace;
+  color: var(--c-borgona);
+  text-transform: uppercase;
+}
+.expediente-hub .ficha small {
+  color: var(--c-tinta);
+}
+.expediente-hub .disponibles {
+  margin: 12px 0 0;
+}
+.credencial {
+  position: relative;
+  margin: 14px 0 6px;
+  padding: 12px 14px 12px 40px;
+  border: 2px dashed var(--c-gris);
+  border-radius: 10px;
+}
+.credencial .perforacion {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--c-gris);
+  background: var(--c-marfil);
+}
+.credencial b {
+  font: 18px Anton, sans-serif;
+  text-transform: uppercase;
+}
+.credencial small {
+  margin: 2px 0 0;
+}
+.credencial.socio {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding-left: 14px;
+  border: 2px solid var(--c-tinta);
+  background: #fffaf0;
+}
+.credencial.socio .cerradura {
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+}
+
+/* La hoja del intento (runSheet): folio, reglas, filas, próximo, sello. */
+.hoja {
+  position: relative;
+  padding: 14px 14px 10px;
+  background: #fffaf0;
+  border: 2px solid var(--c-tinta);
+  box-shadow: 4px 4px 0 #19172233;
+}
+.hoja .folio {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  margin: 0;
+}
+.hoja .reglas {
+  margin: 14px 0 6px;
+  padding: 8px 10px;
+  border-left: 4px solid var(--c-borgona);
+  background: #f5e7ca;
+}
+.hoja .reglas b {
+  font: 17px Anton, sans-serif;
+  text-transform: uppercase;
+  color: var(--c-borgona);
+}
+.hoja .reglas ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font: 500 15px/1.35 "Barlow Condensed", sans-serif;
+}
+.hoja .reglas li + li {
+  margin-top: 4px;
+}
+.hoja dl.filas {
+  margin: 18px 0 4px;
+  font: 600 16px/1.3 "Barlow Condensed", sans-serif;
+}
+.hoja dl.filas div {
+  display: flex;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dotted var(--c-gris);
+}
+.hoja dl.filas dt {
+  flex: 1;
+  color: var(--c-gris);
+}
+.hoja dl.filas dd {
+  margin: 0;
+  text-align: right;
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 15px;
+}
+.hoja .proximo {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  column-gap: 12px;
+  align-items: start;
+  margin: 12px 0 0;
+}
+.hoja .proximo i {
+  grid-row: span 2;
+  aspect-ratio: 4 / 5;
+  background: #e9d9b6 center top / cover no-repeat;
+  border: 2px solid var(--c-tinta);
+}
+.hoja .proximo b {
+  font: 22px/1.05 Anton, sans-serif;
+  text-transform: uppercase;
+}
+.hoja .proximo small {
+  margin: 4px 0 0;
+  color: var(--c-tinta);
+}
+.hoja .credencial-socio {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 2px solid var(--c-tinta);
+  border-radius: 10px;
+  background: var(--c-marfil);
+}
+.hoja .credencial-socio b {
+  font: 20px Anton, sans-serif;
+  text-transform: uppercase;
+}
+.hoja .credencial-socio small {
+  margin: 2px 0 0;
+  color: var(--c-tinta);
+}
+.hoja .sello {
+  display: block;
+  width: max-content;
+  margin: 16px auto 8px;
+  padding: 4px 16px;
+  color: var(--c-sello);
+  border: 5px double var(--c-sello);
+  border-radius: 6px;
+  font: clamp(34px, 6vh, 48px) / 1 Anton, sans-serif;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  mix-blend-mode: multiply;
+}
+.hoja.sellada dl.filas {
+  margin-top: 26px;
+}
+
+/* La hoja de cada prueba (introScreen). */
+section.expediente > .retrato {
+  width: min(46vw, 24vh);
+  margin: 4px auto 6px;
+}
+section.expediente .haul.mine .face,
+section.expediente .haul.theirs .face {
+  width: min(12vw, 6.5vh);
+}
+
+/* Elegir un tazo del saldo (rewardReveal con pick). */
+section.expediente button.premio {
+  display: inline-block;
+  width: 31%;
+  margin: 1%;
+  padding: 6px 2px;
+  vertical-align: top;
+  box-shadow: 2px 2px 0 var(--c-tinta);
+}
+section.expediente button.premio .hero-win {
+  margin: 0;
+}
+section.expediente button.premio .front {
+  width: 100%;
+  margin-bottom: 4px;
+  box-shadow: 0 0 0 2px var(--c-tinta);
+  animation: none;
+}
+section.expediente button.premio b {
+  font: 700 13px/1.1 "Barlow Condensed", sans-serif;
+}
+section.expediente button.premio small {
+  margin: 0;
+  font-size: 12px;
+}
+section.expediente .hero-win .front {
+  box-shadow:
+    0 0 0 3px var(--c-tinta),
+    0 0 0 7px var(--c-insignia);
+}
+section.expediente .hero-win b {
+  font-family: Anton, sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+}
+section.expediente .hero-win small {
+  text-align: center;
+}
+
+/* La puerta del Club: un papel en blanco mientras llega su paquete. */
+#sintoniza[data-modo="club"] {
+  background: #f5e7ca;
+}
+#sintoniza[data-modo="club"] span {
+  color: #191722;
+  font-family: ui-monospace, "Courier New", monospace;
+}
+`;

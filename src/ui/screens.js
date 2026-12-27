@@ -153,6 +153,42 @@ export const matchEndScreen = (v, kit) =>
       lines(v.foot, kit),
   );
 
+// La presentación de un encuentro antes de entrar (§3.8; el Club, C3: la
+// hoja de cada prueba). En orden: la línea de arriba (kicker), el retrato
+// por llave, la frase del rival, la regla con cómo se gana, la apuesta de
+// los dos lados (grupos de tazos, como el botín) y la llamada a jugar, que
+// va primero en las acciones.
+//
+// view = { theme: { css } | null, tone, kicker, title, portrait (llave),
+//          quote: línea, rule, how, stake: [{ label, items: [{ tazo, note
+//          }], tone }], cta: [texto, id], actions }
+export function introScreen(v, kit) {
+  return page(
+    {
+      ...v,
+      tone: v.theme?.css ?? v.tone,
+      actions: [...(v.cta ? [[...v.cta, "gold"]] : []), ...(v.actions ?? [])],
+    },
+    lines([v.kicker && { text: v.kicker, cls: "kicker" }], kit) +
+      (v.portrait
+        ? '<i class="retrato" style="background-image:url(' +
+          kit.art(v.portrait) +
+          ')"></i>'
+        : "") +
+      lines([v.quote], kit) +
+      (v.rule
+        ? '<div class="regla"><b>La regla</b><small>' +
+          v.rule +
+          "</small>" +
+          (v.how
+            ? '<b class="como">Cómo se gana</b><small>' + v.how + "</small>"
+            : "") +
+          "</div>"
+        : "") +
+      haul(v.stake, kit),
+  );
+}
+
 // La hoja de un run, entre encuentros y al final (el Club: la hoja de
 // expediente, con REPROBADO y APROBADO). Pura: la hoja no decide nada.
 //

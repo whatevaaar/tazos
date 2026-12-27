@@ -25,7 +25,11 @@ const tambien = (modo, ...otros) => ({
 });
 
 // El orden es el de la precarga en segundo plano (src/activos.js).
-export const modes = { calle, canal99: tambien(canal, calle), club };
+export const modes = {
+  calle,
+  canal99: tambien(canal, calle),
+  club: tambien(club, calle),
+};
 
 // Qué se juega en una partida guardada (M7): su encuentro, sus mods, su
 // formato y su tema (M9: el Theme que nombra el encuentro entre los del

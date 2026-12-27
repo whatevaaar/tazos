@@ -59,25 +59,27 @@ test("C1 · un intento empieza con un tazo del examen, sin tocar el álbum", () 
   assert.equal(s.next, next);
 });
 
-test("C1 · la apuesta: todo el pool contra el doble (mínimo 2), del catálogo", () => {
+test("C1 · la apuesta: todo el pool contra el doble (mínimo 2, tope rivalMax), del catálogo", () => {
   const s = account(),
     r = run.begin(s, { seed: 8 });
   assert.equal(run.rivalStake(r).length, 2, "mínimo 2");
+  r.pool = Array.from({ length: 2 }, (_, i) => ({ ...r.pool[0], tid: i + 1 }));
+  assert.equal(run.rivalStake(r).length, 4, "el doble");
   r.pool = Array.from({ length: 5 }, (_, i) => ({ ...r.pool[0], tid: i + 1 }));
   r.next = 6;
   const theirs = run.rivalStake(r);
-  assert.equal(theirs.length, 10);
+  assert.equal(theirs.length, 5, "C3: a lo más rivalMax");
   assert.deepEqual(run.rivalStake(r), theirs, "misma semilla, misma apuesta");
   assert.ok(theirs.every((d) => d.id < PACKED && d.play && !("uid" in d)));
   assert.deepEqual(
     theirs.map((d) => d.tid),
-    [6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [6, 7, 8, 9, 10],
   );
-  // La mesa: tus cinco y sus diez, cada pieza con su dueño.
+  // La mesa: tus cinco y sus cinco, cada pieza con su dueño.
   const m = run.match(s);
-  assert.equal(m.table.length, 15);
+  assert.equal(m.table.length, 10);
   assert.equal(m.table.filter((d) => d.owner === 0).length, 5);
-  assert.equal(r.next, 16);
+  assert.equal(r.next, 11);
   // La rareza sube: el último examinador pone más raro que el primero.
   const rare = (at) => {
     const pieces = run.rivalStake({
@@ -183,7 +185,11 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   }
   const p = s.progress.club,
     final = p.run.pool.length;
-  assert.equal(final, 81, "1 → 3 → 9 → 27 → 81");
+  assert.equal(
+    final,
+    18,
+    "1 → 3 → 8 → 13 → 18 (el examinador pone a lo más 5)",
+  );
   assert.equal(p.passed, 1);
   assert.equal(p.best, final);
   assert.deepEqual(p.member, {
@@ -437,8 +443,8 @@ test("C1 · las reglas de los examinadores", () => {
   assert.equal(res.n, 0, "un tiro afuera");
   assert.equal(qm.won[1].length, 1);
   assert.equal(qm.won[1][0].owner, 0);
-  assert.equal(qm.table.length, 8);
-  assert.equal(eng.world.pieces.length, 8, "la mesa se armó sin él");
+  assert.equal(qm.table.length, 7);
+  assert.equal(eng.world.pieces.length, 7, "la mesa se armó sin él");
   eng.close();
   // El Coleccionista: lo raro suyo va en funda, lo tuyo nunca.
   const c = account();

@@ -1,7 +1,7 @@
-// El Club del Último Tazo (ADR 0005, §3.1). C1: el modo completo sin
-// pantalla. Nada lo abre todavía desde el juego (la invitación es C2 y el
-// expediente C3); se juega en Node con `npm run club` (tools/club.js) y
-// test/club.test.js.
+// El Club del Último Tazo (ADR 0005, §3.1). C1 lo dejó completo sin
+// pantalla; C3 le da el expediente, las hojas del intento y la partida en
+// vivo. Hasta la invitación (C2) solo se abre con ?club en la URL
+// (hub.js `visible`): ningún jugador lo ve.
 //
 // encounters  los cuatro examinadores (encounters.js), en el orden de
 //             config.js ORDER
@@ -12,19 +12,29 @@
 // trial       una prueba nueva como partida (match.js)
 // run         el intento: begin, match, commit, choose, quit… (run.js)
 // save        su slot en state.progress.club (save.js, §3.10)
+// themes      (C3) la sala de admisión, el tema base de las cuatro pruebas;
+//             C4 agrega uno por examinador (themes.js)
+// css         (C3) las pantallas del expediente (css.js)
+// view        (C3) las vistas puras: expediente, hojas, HUD (view.js)
+// shell       (C3) el expediente y la partida en vivo sobre la mesa de
+//             game.js (hub.js)
 //
-// Assets (M12, §3.11): el paquete `club` está declarado pero pendiente
-// hasta C4. assets/club/** está versionado y ningún código lo nombra, así
-// que el paquete no existe y la puerta abre de inmediato. En C4 el arte se
-// nombra por su llave (la ruta, «assets/club/…»), no con import, y entra
-// con `llaves: /^assets\/club\//`: tools/build.js lo junta en `club`, fuera
-// del HTML y de la primera descarga.
+// Assets (M12, §3.11; C3): el arte se nombra por su llave (la ruta,
+// «assets/club/…»), no con import, y entra con `llaves`: tools/build.js lo
+// junta en el paquete `club`, fuera del HTML y de la primera descarga. Los
+// tazos del pool son del catálogo de sobres: el registro le suma el paquete
+// de la calle (`tambien`). `arranque: false`: el arranque con guardado no
+// espera este paquete (~2.7 MB); solo lo espera la puerta del Club.
 import * as config from "./config.js";
 import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
 import { ID, rules, of, trial } from "./match.js";
 import * as run from "./run.js";
 import { save } from "./save.js";
+import { themes } from "./themes.js";
+import { css } from "./css.js";
+import * as view from "./view.js";
+import { shell } from "./hub.js";
 
 export default {
   id: ID,
@@ -37,11 +47,16 @@ export default {
   run,
   save,
   config,
+  themes,
+  css,
+  view,
+  shell,
   assets: {
     grupos: { club: /^assets\/club\// },
-    llaves: null,
+    llaves: /^assets\/club\//,
     usa: ["club"],
-    // Pendiente (C3): la espera propia del Club es un papel en blanco.
+    arranque: false,
+    // Provisional: la espera propia del Club es un papel en blanco.
     espera: "Abriendo el expediente…",
   },
 };
