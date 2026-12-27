@@ -188,7 +188,7 @@ try {
     await page.locator(".hoja .filas").waitFor();
     assert.equal(await page.locator(".hoja .reglas").count(), 0);
     await tap("Ver la ficha");
-    await page.locator("section .regla").waitFor();
+    await page.locator("section.cortinilla .retrato").waitFor();
     // C4: la ficha vestida con el tema del examinador, y sigue en papel.
     const first = theme(ORDER[0]);
     if (first.intro) {

@@ -102,7 +102,7 @@ test("C3 · la hoja entre pruebas: reglas una vez, saldo y próximo", () => {
   run.begin(s, { seed: 3, now: 1 });
   let v = view.between(run.between(s), run.slot(s));
   assert.equal(v.once, "rules");
-  assert.equal(v.rules.items.length, 5);
+  assert.equal(v.rules.items.length, 3);
   assert.deepEqual(v.rows.at(-2), ["Saldo", "1 tazo"]);
   assert.match(v.next.name, /El Coleccionista/);
   assert.equal(v.next.portrait, "assets/club/fichas/coleccionista.webp");
@@ -115,11 +115,11 @@ test("C3 · la hoja entre pruebas: reglas una vez, saldo y próximo", () => {
   v = view.between(run.between(s), run.slot(s));
   assert.equal(v.rules, null);
   assert.equal(v.title, "Siguiente prueba");
-  assert.deepEqual(v.rows[1], ["Resultado", "Ganada"]);
+  assert.deepEqual(v.rows[0], ["El Coleccionista", "Superada"]);
   assert.match(v.next.name, /Madame Fortuna/);
 });
 
-test("C3 · la hoja de cada prueba: regla, cómo se gana y las dos apuestas", () => {
+test("C3 · la hoja de cada prueba: diálogo y las dos apuestas", () => {
   const s = account(),
     r = run.begin(s, { seed: 3, now: 1 });
   const v = view.intro(r, seeded(1)),
@@ -128,7 +128,8 @@ test("C3 · la hoja de cada prueba: regla, cómo se gana y las dos apuestas", ()
   assert.deepEqual(page.actions[0], ["Entrar a la prueba", "enter", "gold"]);
   assert.match(page.body, /^<small class="kicker">/);
   assert.match(page.body, /class="retrato"/);
-  assert.match(page.body, /La regla<\/b><small>Sus tazos raros/);
+  assert.doesNotMatch(page.body, /La regla|Cómo se gana/);
+  assert.match(page.body, /Puedes mirar/);
   assert.match(page.body, /Tú apuestas · 1 tazo/);
   assert.match(page.body, /El Coleccionista pone · 2 tazos/);
   // La misma apuesta que pone la prueba al entrar.
@@ -176,7 +177,7 @@ test("C3 · REPROBADO y APROBADO: folio, última prueba, saldos y credencial", (
   );
 });
 
-test("C3 · el HUD: la cuenta del formato y la regla a la vista", () => {
+test("C3 · el HUD: la cuenta del formato y el saldo a la vista", () => {
   const s = account();
   run.begin(s, { seed: 3, now: 1 });
   const m = run.match(s),
@@ -188,7 +189,7 @@ test("C3 · el HUD: la cuenta del formato y la regla a la vista", () => {
     ["TÚ", "COLECCIONISTA"],
   );
   assert.equal(v.count, "TIRO 1/6");
-  assert.match(v.chip, /^Fundas/);
+  assert.equal(v.chip, "Fundas · Saldo 1");
   for (const id of ORDER)
     assert.ok(club.view.corto(club.encounters[id].opponent.name).length <= 13);
 });

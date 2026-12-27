@@ -183,10 +183,6 @@ export function shell(host) {
       theme(slot().run),
       host.panel,
     );
-    host.notice(
-      "Prueba " + (slot().run.at + 1) + " de " + view.TOTAL + " · abres tú",
-    );
-    host.say("start");
   }
   function resume() {
     const r = slot().run;
