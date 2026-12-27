@@ -3,8 +3,12 @@
 //
 // encounters  un Encounter por programa (encounters.js)
 // themes      los temas que un encuentro puede nombrar (las cortinillas)
-// rules       las reglas de los programas, en un solo objeto de hooks del
-//             motor (match.js) hasta que M8 las parta en modificadores
+// rules       las reglas de los programas que todavía no son modificadores,
+//             en un solo objeto de hooks del motor (match.js), hasta M8b–e
+// modifiers   (M8a) los modificadores por id (mods/): los que nombra un
+//             encuentro y los comerciales que inyecta la programación
+// extras(m)   (M8a) los extraMods de una partida guardada: los comerciales
+//             que caben en su programa (commercials, encounters.js)
 // episode(t)  el programa al aire de la programación t, como partida
 // of(m)       el encuentro de una partida guardada, o null si no es de
 //             Canal 99 (hasta M8f el estado no dice su modo: lo dice m.canal)
@@ -16,7 +20,8 @@
 //             anotan sus logros (progress.js)
 //
 // Nada de esto importa física ni arte: el registro se lee en Node.
-import { encounters, episode } from "./encounters.js";
+import { encounters, episode, commercials } from "./encounters.js";
+import { modifiers } from "./mods/index.js";
 import { canal99 as rules } from "./match.js";
 import { temas } from "./cortinillas.js";
 import * as progress from "./progress.js";
@@ -27,6 +32,8 @@ export default {
   encounters,
   themes: Object.keys(temas),
   rules,
+  modifiers,
+  extras: (m) => commercials(m.canal.ep),
   episode,
   of: (m) => (m?.canal ? encounters[m.canal.ep] : null),
   assets: {

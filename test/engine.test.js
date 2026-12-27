@@ -16,8 +16,8 @@ import {
   EVENTS,
   LIMIT,
 } from "../src/match/engine.js";
-import { canal99 } from "../src/modes/canal99/match.js";
-import { encounters, episode } from "../src/modes/canal99/encounters.js";
+import { episode } from "../src/modes/canal99/encounters.js";
+import { play } from "../src/modes/index.js";
 
 await ready;
 
@@ -37,7 +37,7 @@ function drive(t, seed, { at, log } = {}) {
     m = episode(t),
     events = [];
   const on = (type, d) => events.push([type, JSON.parse(JSON.stringify(d))]);
-  let e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99], on });
+  let e = open(m, { ...play(m), on });
   for (let turn = 0; turn < 400; turn++) {
     if (at) e = at(turn, e, m, on) ?? e;
     e.ready();
@@ -140,8 +140,7 @@ test("M4 · motor: el estado entre turnos es JSON y se reabre igual", () => {
         for (const k of Object.keys(m)) delete m[k];
         Object.assign(m, back);
         return open(m, {
-          encounter: encounters[m.canal.ep],
-          mods: [canal99],
+          ...play(m),
           on,
         });
       },
@@ -191,8 +190,7 @@ test("M4 · motor: acciones, cpu con carga, fire con mano y yaw, refill", () => 
   const m = episode(show("gallo", 2));
   m.turn = 0;
   const e = open(m, {
-    encounter: encounters[m.canal.ep],
-    mods: [canal99],
+    ...play(m),
     on: (t, d) => events.push([t, d]),
   });
   e.ready();
@@ -278,7 +276,7 @@ test("M5 · fire reconstruye desde la foto del turno: vivo = recargado", () => {
   const shot = (reopen) => {
     const m = episode(show("pancho", 5));
     m.turn = 0;
-    let e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99] });
+    let e = open(m, { ...play(m) });
     e.ready();
     // Un tiro de calentamiento deja contactos y sueños en el mundo.
     e.run(e.throw({ x: 0, z: 0.8, p: 0.5, tilt: 0.6 }, null));
@@ -289,7 +287,7 @@ test("M5 · fire reconstruye desde la foto del turno: vivo = recargado", () => {
       e.close();
       for (const k of Object.keys(m)) delete m[k];
       Object.assign(m, back);
-      e = open(m, { encounter: encounters[m.canal.ep], mods: [canal99] });
+      e = open(m, { ...play(m) });
     }
     const res = e.run(params),
       snap = e.snap();
@@ -317,8 +315,7 @@ test("M5 · capture trae dónde estaban las piezas; refill(false) no reconstruye
     seen = [];
   m.turn = 0;
   const e = open(m, {
-    encounter: encounters[m.canal.ep],
-    mods: [canal99],
+    ...play(m),
     on: (t, d) => (t === "capture" || t === "miss") && seen.push(d),
   });
   for (let i = 0; i < 40 && !seen.some((d) => d.n); i++) {

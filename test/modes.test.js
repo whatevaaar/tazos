@@ -1,9 +1,10 @@
 // ADR 0005, «Verificación», punto 2 (fase M7): el contrato de cada modo del
 // registro, en lo que ya existe. Cada encuentro tiene su forma (formato
 // conocido, Opponent completo, tema del modo), su partida la reconoce el
-// registro y se juega sin render con tres semillas hasta "end". Los
-// modificadores (M8), el guardado por modo (M11) y los temas (M9) entran
-// aquí con sus fases.
+// registro y se juega sin render con tres semillas hasta "end". Desde M8a,
+// los modificadores: ninguno tiene hooks fuera de la lista de §3.4, cada
+// encuentro nombra solo modificadores registrados y corren en su orden. El
+// guardado por modo (M11) y los temas (M9) entran aquí con sus fases.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ready } from "../src/match/physics.js";
@@ -13,6 +14,13 @@ import { problems as opponentProblems, speak } from "../src/match/opponent.js";
 import { KINDS, makeFormat } from "../src/match/format.js";
 import { round } from "../src/match/rules.js";
 import { modes, play } from "../src/modes/index.js";
+import {
+  HOOKS,
+  problems as modProblems,
+  use,
+  stack,
+  emitted,
+} from "../src/match/modifiers.js";
 import { seeded as rng } from "../src/rng.js";
 
 await ready;
@@ -78,7 +86,10 @@ test("M7 · cada encuentro tiene la forma de §3.2", () => {
     for (const [id, e] of Object.entries(mode.encounters)) {
       assert.equal(e.id, id, mode.id);
       assert.deepEqual(
-        problems(e, { themes: mode.themes ?? null }),
+        problems(e, {
+          themes: mode.themes ?? null,
+          modifiers: mode.modifiers ?? {},
+        }),
         [],
         mode.id + "/" + id,
       );
@@ -112,7 +123,13 @@ test("M7 · el registro reconoce la partida de cada encuentro", () => {
         p = play(m);
       assert.equal(p.encounter, e, mode.id + "/" + e.id);
       assert.equal(p.format.kind, e.format.kind);
-      assert.equal(p.mods.length, mode.rules ? 1 : 0);
+      // Las reglas del modo, los modificadores del encuentro y los extraMods.
+      assert.equal(
+        p.mods.length,
+        (mode.rules ? 1 : 0) +
+          e.modifiers.length +
+          (mode.extras?.(m) ?? []).length,
+      );
     }
   assert.equal(play(null), null);
 });
@@ -122,19 +139,14 @@ test("M7 · cada encuentro se juega sin render con tres semillas hasta end", () 
     for (const e of Object.values(mode.encounters))
       for (const seed of SEEDS) {
         const m = start(mode, e, seed),
-          { res, result, events } = playOut(m, play(m), seed),
-          name = mode.id + "/" + e.id + "/" + seed;
+          p = play(m),
+          { res, result, events } = playOut(m, p, seed),
+          name = mode.id + "/" + e.id + "/" + seed,
+          // Lo que emite el motor, o lo que un mod declara en `emits`.
+          heard = [...EVENTS, ...emitted(p.mods)];
         assert.equal(res?.next, "end", name);
         assert.equal(events.at(-1)[0], "end", name);
-        for (const [t] of events)
-          assert.ok(
-            EVENTS.includes(t) ||
-              ["act", "rewind", "shield", "glue", "gift", "spawn"].includes(
-                t,
-              ) ||
-              t === "charge-blast",
-            name + ": " + t,
-          );
+        for (const [t] of events) assert.ok(heard.includes(t), name + ": " + t);
         // El que gana es el que más tiene; la calle puede empatar.
         if (e.format.kind !== "street")
           assert.ok(result.winner === 0 || result.winner === 1, name);
@@ -271,4 +283,209 @@ test("M7 · format: muerte súbita, cierre anticipado y HUD", () => {
     duel: false,
   });
   assert.throws(() => makeFormat({ kind: "liga" }), /desconocido/);
+});
+
+// ADR 0005, «Verificación», punto 2 (fase M8a): los modificadores.
+test("M8a · ningún modificador tiene hooks fuera de la lista de §3.4", () => {
+  let seen = 0;
+  for (const mode of Object.values(modes)) {
+    for (const [id, entry] of Object.entries(mode.modifiers ?? {})) {
+      // Una fábrica (con opciones) se revisa con sus opciones por defecto.
+      const mod = typeof entry === "function" ? entry({}) : entry;
+      assert.equal(mod.id, id, mode.id + "/" + id);
+      assert.deepEqual(modProblems(mod), [], mode.id + "/" + id);
+      seen++;
+    }
+    // Las reglas que aún no son modificadores siguen el mismo contrato.
+    if (mode.rules)
+      assert.deepEqual(modProblems(mode.rules), [], mode.id + " rules");
+  }
+  assert.ok(seen >= 2);
+  // Lo que el test rechaza: un hook que no está en la lista (onStep se
+  // partió en onWall y pull, enmienda M4), un valor que no es función,
+  // acciones a medias y emits que no son nombres.
+  assert.deepEqual(modProblems({ id: "x", onStep() {} }), ["hook onStep"]);
+  assert.deepEqual(modProblems({ id: "x", onSettle: 1 }), ["onSettle"]);
+  assert.deepEqual(modProblems({ id: "x", actions: { a: { block() {} } } }), [
+    "actions.a",
+  ]);
+  assert.deepEqual(modProblems({ id: "x", emits: "glue" }), ["emits"]);
+  assert.deepEqual(modProblems({ onTurn() {} }), ["id"]);
+  assert.deepEqual(modProblems(null), ["no es un objeto"]);
+  assert.ok(!HOOKS.includes("id") && !HOOKS.includes("emits"));
+});
+
+test("M8a · registro: por id, con opciones, en el orden de §3.4", () => {
+  const calls = [],
+    mark = (id) => ({ id, init: (m) => calls.push(id) }),
+    registry = {
+      a: mark("a"),
+      b: mark("b"),
+      // Con opciones: una fábrica.
+      lupa: ({ n = 1 } = {}) => ({ id: "lupa", init: () => calls.push(n) }),
+    };
+  assert.equal(use("a", registry), registry.a);
+  assert.throws(() => use("c", registry), /desconocido: c/);
+  assert.throws(() => use("toString", registry), /desconocido/);
+  assert.throws(() => use("a", { a: mark("z") }), /con id z/);
+  const enc = { ...club, modifiers: ["b", { id: "lupa", n: 3 }] },
+    rules = { id: "rules", init: () => calls.push("rules") },
+    mods = stack(enc, { registry, rules: [rules], extraMods: ["a"] });
+  assert.deepEqual(
+    mods.map((x) => x.id),
+    ["rules", "b", "lupa", "a"],
+  );
+  // createMatch corre cada init en ese orden: reglas, encuentro, extraMods.
+  createMatch(enc, {
+    seed: 1,
+    table: stake(2, 1),
+    mods: [rules],
+    registry,
+    extraMods: ["a"],
+  });
+  assert.deepEqual(calls, ["rules", "b", 3, "a"]);
+  // Un encuentro que nombra un modificador que el modo no registra.
+  assert.deepEqual(problems(enc, { modifiers: { b: registry.b } }), [
+    "modifiers.lupa",
+  ]);
+});
+
+test("M8a · createMatch: stake y extraMods", () => {
+  const mine = [
+      { id: 1, k: 0, holo: true },
+      { id: 2, k: 0 },
+      { id: 3, k: 1 },
+    ],
+    theirs = [
+      { id: 4, k: 0 },
+      { id: 5, k: 0 },
+    ],
+    m = createMatch(club, { seed: 3, stake: { player: mine, rival: theirs } });
+  // Uno y uno, como round(), y cada pieza dice de quién es (una copia: la
+  // apuesta del modo no se toca).
+  assert.deepEqual(
+    m.table.map((d) => [d.id, d.owner]),
+    [
+      [1, 0],
+      [4, 1],
+      [2, 0],
+      [5, 1],
+      [3, 0],
+    ],
+  );
+  assert.equal(m.table[0].holo, true);
+  assert.ok(mine.every((d) => !("owner" in d)));
+  // createMatch no guarda la apuesta ni los extraMods: m tiene la forma de
+  // siempre.
+  assert.deepEqual(Object.keys(m), [
+    "real",
+    "table",
+    "won",
+    "turn",
+    "first",
+    "fmt",
+  ]);
+  // Una mesa que trae quien llama gana a la apuesta; una pila prestada no
+  // se arma con la apuesta.
+  const table = stake(2, 1);
+  assert.equal(
+    createMatch(club, { table, stake: { player: mine } }).table,
+    table,
+  );
+  const borrowed = { ...club, table: { pile: { from: "borrowed", n: 2 } } };
+  assert.equal(
+    createMatch(borrowed, { stake: { player: mine, rival: theirs } }).table,
+    null,
+  );
+  // Un extraMod juega: el motor oye sus hooks, después de los del encuentro.
+  const order = [],
+    registry = {
+      a: { id: "a", onTurn: () => order.push("a") },
+      b: { id: "b", onTurn: () => order.push("b") },
+    },
+    enc = { ...club, modifiers: ["b"] },
+    n = createMatch(enc, {
+      seed: 3,
+      stake: { player: mine, rival: theirs },
+      registry,
+      extraMods: ["a"],
+    }),
+    e = open(n, {
+      encounter: enc,
+      mods: stack(enc, { registry, extraMods: ["a"] }),
+    });
+  e.ready();
+  e.close();
+  assert.deepEqual(order, ["b", "a"]);
+});
+
+test("M8a · format: shot → house → counted, cada uno en el orden de los mods", () => {
+  const calls = [],
+    mod = (id, { worth = (n) => n, house = false } = {}) => ({
+      id,
+      shot: (m, { n }) => (calls.push("shot " + id + " " + n), worth(n)),
+      house: () => (calls.push("house " + id), house),
+      counted: (m, { n }) => calls.push("counted " + id + " " + n),
+      reach: () => (id === "a" ? { add: 2 } : { add: 1, mult: 2 }),
+    }),
+    // Los dos dicen algo: el valor del tiro se encadena (a dobla, b suma
+    // uno), house corre en los dos y basta uno, y reach suma y multiplica.
+    mods = [mod("a", { worth: (n) => 2 * n }), mod("b", { house: true })],
+    mods2 = [mod("a", { worth: (n) => 2 * n, house: true }), mod("b")],
+    f = makeFormat(club.format, { mods }),
+    m = createMatch(club, { seed: 1, table: stake(4, 1) });
+  m.won[0].push(m.table.shift());
+  const who = m.turn;
+  f.after(m, who, 1, {});
+  assert.deepEqual(calls, [
+    "shot a 1",
+    "shot b 2",
+    "house a",
+    "house b",
+    "counted a 2",
+    "counted b 2",
+  ]);
+  // Turno de la casa: no se gastó nada.
+  assert.deepEqual(m.fmt.shots, [0, 0]);
+  calls.length = 0;
+  const g = makeFormat(club.format, { mods: mods2 }),
+    n = createMatch(club, { seed: 1, table: stake(4, 1) });
+  g.after(n, n.turn, 0, {});
+  assert.deepEqual(n.fmt.shots, [0, 0]);
+  assert.deepEqual(
+    calls.filter((c) => c.startsWith("house")),
+    ["house a", "house b"],
+  );
+  // reach: (mesa + 2 + 1) × 2.
+  assert.equal(f.reach(m, 0), (m.table.length + 3) * 2);
+});
+
+test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
+  const c = modes.canal99;
+  assert.deepEqual(Object.keys(c.modifiers).sort(), ["pegatodo", "shields"]);
+  // Los escudos van en cada programa hasta M8f (mods/shields.js).
+  for (const e of Object.values(c.encounters))
+    assert.deepEqual(e.modifiers, ["shields"], e.id);
+  // Pegatodo lo inyecta la programación donde puede salir: no con Mandíbula.
+  const m = c.episode({ id: 1, seed: 5, eps: ["pancho"], at: 0 }),
+    jaw = c.episode({ id: 1, seed: 5, eps: ["mandibula"], at: 0 });
+  assert.deepEqual(
+    play(m).mods.map((x) => x.id),
+    ["canal99", "shields", "pegatodo"],
+  );
+  assert.deepEqual(
+    play(jaw).mods.map((x) => x.id),
+    ["canal99", "shields"],
+  );
+  // Las reglas ya no rompen escudos ni pegan tazos.
+  assert.equal(c.rules.onSettle, undefined);
+  assert.deepEqual(emitted(play(m).mods).sort(), [
+    "act",
+    "charge-blast",
+    "gift",
+    "glue",
+    "rewind",
+    "shield",
+    "spawn",
+  ]);
 });
