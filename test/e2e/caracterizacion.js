@@ -16,20 +16,32 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { fresh } from "../../src/collection.js";
 import { draw } from "../../src/rng.js";
 import { BACKUP, WARN } from "../../src/save.js";
 
-const url = new URL("../../Tazos.html", import.meta.url).href;
+// Tazos.html por HTTP, no por file://: en Linux, Chromium a veces abre con
+// el localStorage vacío al recargar una página file:// (una página de tres
+// líneas lo pierde ~1 de cada 15 veces en CI; por HTTP, nunca). Eso, no el
+// juego, hacía fallar la recarga a mitad de tiro. 127.0.0.1 y no localhost:
+// sin service worker, como antes (el juego solo lo registra en localhost).
+const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
+const server = http.createServer((q, r) =>
+  new URL(q.url, "http://x").pathname === "/Tazos.html"
+    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
+    : r.writeHead(404).end(),
+);
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const url = `http://127.0.0.1:${server.address().port}/Tazos.html`;
 const fixtures = new URL("../fixtures/saves/", import.meta.url);
 const raw = (name) => fs.readFileSync(new URL(name, fixtures), "utf8");
 
 // Antes de cualquier script de la página: el guardado inicial (solo si el
 // storage está vacío: cada caso abre un contexto nuevo, y al recargar ya
 // hay guardado), Math.random con semilla y un registro de cada escritura
-// de tazos.v1. (Con una marca en sessionStorage, alguna recarga sobre
-// file:// volvía a sembrar el guardado inicial.)
+// de tazos.v1.
 function prime({ save, seed, rng }) {
   window.__primed = localStorage.getItem("tazos.v1") == null;
   if (window.__primed) localStorage.setItem("tazos.v1", save);
@@ -288,4 +300,5 @@ try {
   done("el blanco de Calentar no se lee sobre la mesa de una partida");
 } finally {
   await browser.close();
+  server.close();
 }
