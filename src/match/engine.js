@@ -353,29 +353,34 @@ export function open(
       };
       // The mods first (a rewind takes the shot back), then the format
       // counts it and says what comes next, then the mods act on that.
-      let next = null;
+      // "rebuild": the mod rewrote the table and m.positions, and the world
+      // is built again from them. From onResolve it also takes the shot
+      // back (the same table plays on: "go"); from onNext the format's word
+      // stands, so a table rewritten on the last shot ("end", "refill")
+      // still matches its world (Quebranto, ADR 0005 enmienda C4).
+      let next = null,
+        rebuilt = false;
       for (const mod of mods) {
         const r = mod.onResolve?.(m, ctx, emit);
         if (r == null) continue;
         next = r;
         break;
       }
-      if (next == null) {
+      if (next === "rebuild") {
+        rebuilt = true;
+        next = "go";
+      } else if (next == null) {
         next = format ? format.after(m, who, n, ctx) : "go";
         for (const mod of mods) {
           const r = mod.onNext?.(m, next, ctx, emit);
           if (r == null) continue;
-          next = r;
+          if (r === "rebuild") rebuilt = true;
+          else next = r;
           break;
         }
       }
-      // A mod that rewrote the table (a rewind, a copy placed) rebuilt it
-      // from m.positions: the same table plays on, no offers.
-      const rebuilt = next === "rebuild";
-      if (rebuilt) {
-        rebuild();
-        next = "go";
-      }
+      // A rewritten table plays on with no offers.
+      if (rebuilt) rebuild();
       const offers =
         next === "go" && !rebuilt
           ? mods.flatMap((x) => x.offers?.(m, who, n) ?? [])

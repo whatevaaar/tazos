@@ -56,6 +56,9 @@ function drive(t, seed, { at, log } = {}) {
       };
     }
     const res = e.run(e.throw(intent, m.turn === 0 ? r : null));
+    // Each piece of the world has its tazo, also once the match closes (a
+    // mod that rewrites the table rebuilds it; ADR 0005, enmienda C4).
+    assert.equal(e.world.pieces.length, m.table.length, t.eps[0] + " " + turn);
     if (res.offers.includes("vicky") && (res.who === 1 || res.n === 0))
       e.act("vicky", res.who);
     if (res.next === "end") break;
@@ -307,6 +310,40 @@ test("M5 · throw: el intento llega en el marco de la cámara (yaw)", () => {
   assert.ok(Math.abs(p.z - (2 * Math.cos(yaw) + Math.sin(yaw))) < 1e-12);
   assert.ok(Math.abs(p.angle - 0.7) < 1e-12);
   assert.equal(p.yaw, yaw);
+  e.close();
+});
+
+// Enmienda C4: un mod que reescribe la mesa en onNext ("rebuild") la arma
+// de nuevo aunque la partida cierre, y no cambia lo que dijo el formato.
+test('C4 · onNext "rebuild" arma la mesa y respeta "end" del formato', () => {
+  const seen = [];
+  const drop = {
+    id: "drop",
+    onNext(m, next, { snap }) {
+      seen.push(next);
+      m.won[1].push(m.table.pop());
+      m.positions = snap().slice(0, -1);
+      return "rebuild";
+    },
+  };
+  const m = {
+    table: [{ k: 0 }, { k: 0 }, { k: 0 }, { k: 0 }],
+    won: [[{ k: 0 }, { k: 0 }], []],
+    turn: 0,
+    fmt: { shots: [0, 1], duel: null },
+  };
+  const e = open(m, {
+    encounter: { format: { kind: "budget", side: 1 } },
+    mods: [drop],
+  });
+  e.ready();
+  const res = e.run(e.throw({ x: 3, z: 3, p: 0.3, tilt: 0.5 }));
+  assert.equal(res.n, 0);
+  assert.deepEqual(seen, ["end"]);
+  assert.equal(res.next, "end", "el formato cerró: sigue cerrada");
+  assert.deepEqual(res.offers, []);
+  assert.equal(m.table.length, 3);
+  assert.equal(e.world.pieces.length, m.table.length, "el mundo sin la pieza");
   e.close();
 });
 

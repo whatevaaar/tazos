@@ -53,7 +53,7 @@ export const HOOKS = [
   "house", // (m, { who, free, emit }) → bool  all run; any true
   "counted", // (m, { who, n, uncovered, emit })
   "points", // (m, i) → score         the first answer wins
-  "onNext", // (m, next, ctx, emit) → "rebuild" | null
+  "onNext", // (m, next, ctx, emit) → "rebuild" | null  rebuilds, next stays (C4)
 ];
 // Keys that are not hooks.
 export const KEYS = ["id", "emits"];
