@@ -44,6 +44,11 @@ jobs:
         run: npm run balance:quick
       - if: github.event_name != 'pull_request'
         run: npm run balance
+      # El gate del Club (C1, ADR 0005): intentos completos en la física
+      # real, lento (las mesas crecen), así que solo en push a main. En un PR
+      # lo cuidan el golden y los invariantes de test/club.test.js.
+      - if: github.event_name != 'pull_request'
+        run: npm run club
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

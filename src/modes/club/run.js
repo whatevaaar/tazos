@@ -1,0 +1,267 @@
+// El intento del Club (ADR 0005 §3.6, C1): la colección temporal, la
+// apuesta total, cero termina y las recompensas. Puro: sin DOM ni física;
+// el motor juega la prueba (src/match/engine.js) y esto la liquida.
+//
+// Run (en el slot, save.js):
+// {
+//   folio,          "0007": el número del intento, se conserva en las hojas
+//   seed,           la semilla del intento (reintentar trae una nueva)
+//   started,        cuándo empezó
+//   at,             la prueba en curso (índice de ORDER)
+//   pool,           la colección temporal: [{ id, k, holo?, play, tid }]
+//   next,           el siguiente tid (id temporal de una pieza del run)
+//   match,          la prueba a medias (m, con m.mode y m.enc) o null
+//   log,            [{ enc, start, end, winner }] una fila por prueba
+//   done,           aprobó las cuatro y falta elegir su tazo
+// }
+// Las piezas del pool llevan `play: true` (sin dueño en el álbum: ni
+// collection.finish ni el álbum las leen) y nunca `uid`. El álbum (s.bag)
+// solo cambia por grant() al elegir el premio.
+//
+// Flujo: begin → [between → match → (el motor juega m) → commit] × 4 →
+// choose. commit y choose se guardan antes de mostrar nada: recargar en
+// cualquier punto retoma donde iba, y ninguna recompensa se repite.
+import { rollAs } from "../../collection.js";
+import { grant, emit } from "../../progress/bus.js";
+import { seeded } from "../../rng.js";
+import { ORDER, START, STAKE, RARITY, REWARD } from "./config.js";
+import { encounters, rules as told } from "./encounters.js";
+import { ID, trial, outcome } from "./match.js";
+import { init, fill } from "./save.js";
+
+// El slot del Club en el estado; lo crea la primera vez (save.js).
+export function slot(s) {
+  s.progress ??= {};
+  s.progress[ID] = fill(s.progress[ID] ?? init());
+  return s.progress[ID];
+}
+
+// Una pieza del pool: solo lo que la define (sin `owner`, `funda`…).
+const piece = (d) => ({
+  id: d.id,
+  k: d.k,
+  ...(d.holo ? { holo: true } : {}),
+  play: true,
+  tid: d.tid,
+});
+// Acabados en el orden de RARITY: plástico, holo, jumbo, metálico.
+const FINISH = [
+  [0, false],
+  [0, true],
+  [1, false],
+  [2, false],
+];
+function finishOf(weights, r) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let x = r() * total;
+  for (let i = 0; i < weights.length; i++) if ((x -= weights[i]) < 0) return i;
+  return 0;
+}
+const mix = (seed, n) => (seed ^ Math.imul(n + 1, 0x9e3779b1)) | 0;
+
+// Empieza un intento, o devuelve el que está en curso (salir y continuar
+// después). seed: la del intento nuevo.
+export function begin(s, { seed, now = 0 }) {
+  const p = slot(s);
+  if (p.run) return p.run;
+  p.attempts++;
+  const r = seeded(mix(seed, 99)),
+    pool = Array.from({ length: START.n }, (_, i) =>
+      piece({ ...rollAs(START.k, START.holo, r), tid: i + 1 }),
+    );
+  p.run = {
+    folio: String(p.attempts).padStart(4, "0"),
+    seed,
+    started: now,
+    at: 0,
+    pool,
+    next: pool.length + 1,
+    match: null,
+    log: [],
+    done: false,
+  };
+  return p.run;
+}
+
+// La apuesta del examinador de la prueba `at`: el doble de tu pool (al
+// menos STAKE.min), del catálogo de sobres (collection.js rollAs), con la
+// rareza del examinador. Sale de la semilla del intento: la misma prueba
+// pone siempre lo mismo.
+export function rivalStake(run) {
+  const id = ORDER[run.at],
+    r = seeded(mix(run.seed, run.at)),
+    n = Math.max(STAKE.min, STAKE.ratio * run.pool.length);
+  return Array.from({ length: n }, (_, i) => {
+    const [k, holo] = FINISH[finishOf(RARITY[id], r)];
+    return piece({ ...rollAs(k, holo, r), tid: run.next + i });
+  });
+}
+
+// Lo que se juega en la prueba en curso (RunDefinition.encounter): el
+// examinador, la apuesta de los dos lados y ningún extraMod (el aspirante
+// no tiene poderes).
+export const encounter = (run) => ({
+  encounter: encounters[ORDER[run.at]],
+  stake: { player: run.pool, rival: rivalStake(run) },
+  extraMods: [],
+});
+
+// La prueba en curso como partida: la que estaba a medias o una nueva.
+// null si no hay intento o ya aprobó.
+export function match(s) {
+  const run = slot(s).run;
+  if (!run || run.done) return null;
+  if (run.match) return run.match;
+  const { stake } = encounter(run);
+  run.next += stake.rival.length;
+  run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
+  return run.match;
+}
+
+// Las pruebas del expediente (RunDefinition.nodes): las pasadas, la que
+// sigue y las que vienen, cubiertas.
+export const nodes = (run) =>
+  ORDER.map((id, i) => ({
+    id,
+    state: i < run.at ? "done" : i === run.at ? "now" : "hidden",
+  }));
+
+// La hoja de expediente antes de una prueba (RunDefinition.between): el
+// saldo y el próximo examinador. La primera hoja explica las reglas
+// (`rules`) hasta que se marque vista con seen(s, "rules").
+export function between(s) {
+  const p = slot(s),
+    run = p.run;
+  if (!run || run.done || run.match) return null;
+  const next = ORDER[run.at];
+  return {
+    folio: run.folio,
+    at: run.at,
+    saldo: run.pool.length,
+    pool: run.pool,
+    next,
+    rule: told[next],
+    rules: p.once.includes("rules") ? null : "rules",
+  };
+}
+export function seen(s, key) {
+  const p = slot(s);
+  if (!p.once.includes(key)) p.once.push(key);
+}
+
+// El rango de socio para un saldo final (config.js REWARD.ranks).
+export const rankOf = (n) =>
+  REWARD.ranks.reduce((a, r) => (n >= r.min ? r.rank : a), null);
+
+// Liquida la prueba que terminó (RunDefinition.commit): el pool pasa a ser
+// lo que conservaste más lo que ganaste. → "next", "fail" (pool vacío:
+// REPROBADO) o "complete" (aprobó las cuatro), o null si no hay prueba
+// terminada que liquidar (llamarlo dos veces no hace nada).
+export function commit(s, { now = 0 } = {}) {
+  const p = slot(s),
+    run = p.run,
+    res = run?.match && outcome(run.match);
+  if (!res) return null;
+  const enc = run.match.enc,
+    start = run.pool.length,
+    pool = [...res.hands.kept, ...res.hands.gained].map(piece);
+  run.log.push({ enc, start, end: pool.length, winner: res.winner });
+  run.pool = pool;
+  run.match = null;
+  if (!pool.length) return close(p, "fail", now);
+  run.at++;
+  if (run.at < ORDER.length) return "next";
+  run.done = true;
+  approve(s, p, run, now);
+  return "complete";
+}
+
+// APROBADO: la membresía (una vez), el rango por el saldo final, el récord
+// y el tazo Eclipse que se debe (una vez). El tazo del saldo se elige
+// después (choose).
+function approve(s, p, run, now) {
+  const n = run.pool.length;
+  p.passed++;
+  p.best = Math.max(p.best, n);
+  p.member ??= {
+    number: run.folio,
+    since: now,
+    rank: null,
+    // El tazo especial con acabado Eclipse: el arte de quien te aprobó.
+    // Todavía no hay diseños del Club en el catálogo (collection.js names):
+    // C5 lo entrega con grant(s, [tazo], "club:eclipse") y marca `paid`.
+    eclipse: { from: ORDER.at(-1), finish: REWARD.eclipse.finish, paid: false },
+  };
+  p.member.rank = rankOf(p.best);
+  emit(s, { type: "run:complete", mode: ID, at: now, run: { saldo: n } });
+}
+
+// Lo que el aprobado puede llevarse (RunDefinition.rewards): elegir
+// REWARD.pick tazos de su saldo final, la membresía y el Eclipse.
+export function rewards(s) {
+  const p = slot(s),
+    run = p.run;
+  if (!run?.done) return null;
+  return {
+    pick: Math.min(REWARD.pick, run.pool.length),
+    pool: run.pool,
+    member: p.member,
+    rank: rankOf(run.pool.length),
+  };
+}
+
+// El aprobado elige sus tazos (índices del pool): entran al álbum por
+// grant, con llave por intento (una sola vez aunque se recargue), y el
+// intento se cierra. Devuelve lo que entró ([] si ya se había elegido).
+export function choose(s, picks, { now = 0 } = {}) {
+  const p = slot(s),
+    run = p.run;
+  if (!run?.done) return [];
+  const want = [...new Set([].concat(picks))]
+    .filter((i) => Number.isInteger(i) && run.pool[i])
+    .slice(0, REWARD.pick);
+  if (!want.length) return [];
+  const got = grant(
+    s,
+    want.map((i) => {
+      const { id, k, holo } = run.pool[i];
+      return {
+        id,
+        k,
+        ...(holo ? { holo } : {}),
+        got: { how: "club", folio: run.folio, at: now },
+      };
+    }),
+    ID + ":pick:" + run.folio,
+  );
+  close(p, "complete", now);
+  return got;
+}
+
+// Rendirse cuenta como reprobar. Con el premio por elegir no hay nada de
+// qué rendirse (null).
+export function quit(s, { now = 0 } = {}) {
+  const p = slot(s);
+  if (!p.run || p.run.done) return null;
+  return close(p, "fail", now, true);
+}
+
+// La hoja de resultado (p.last) y el intento cerrado.
+function close(p, outcome, now, quitted = false) {
+  const run = p.run,
+    // Rendido a media prueba: la que estaba en curso, con lo que llevó.
+    row = quitted
+      ? { enc: ORDER[run.at], start: run.pool.length }
+      : run.log.at(-1);
+  p.last = {
+    folio: run.folio,
+    outcome,
+    enc: row.enc,
+    start: row.start,
+    end: quitted ? 0 : run.pool.length,
+    quit: quitted,
+    at: now,
+  };
+  p.run = null;
+  return outcome;
+}

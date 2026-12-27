@@ -160,6 +160,7 @@ function normalize(d, rand, lost) {
     delete d.canal;
   }
   progress(d, lost);
+  slots(d, lost);
   upgradeTito(d);
   return d;
 }
@@ -186,6 +187,37 @@ function progress(d, lost) {
   // Lo que ya tienes, y la colección inicial, nunca entran como nuevos.
   for (const id of [...STARTER, ...d.bag.map((t) => t.id)])
     if (!d.designs.includes(id)) d.designs.push(id);
+}
+
+// Los slots de cada modo en d.progress (ADR 0005 §3.10, C1): cada modo
+// con `save` ({ version, init, steps, fill? }) migra el suyo, un paso por
+// versión, y lo completa. Un slot que no existe no se crea aquí (lo crea su
+// modo al entrar por primera vez: ningún guardado cambia de forma por un
+// modo que no se ha jugado); uno del futuro, o de un modo que este código
+// no conoce, se conserva intacto. Uno ilegible se quita y se avisa.
+function slots(d, lost) {
+  if (d.progress === undefined) return;
+  if (!isObject(d.progress)) {
+    lost.push("progress");
+    delete d.progress;
+    return;
+  }
+  for (const mode of Object.values(modes)) {
+    const save = mode.save,
+      p = d.progress[mode.id];
+    if (!save || p === undefined) continue;
+    if (!isObject(p) || !Number.isInteger(p.v) || p.v < 1) {
+      lost.push("progreso " + mode.id);
+      delete d.progress[mode.id];
+      continue;
+    }
+    if (p.v > save.version) continue;
+    for (let at = p.v; at < save.version; at++) {
+      save.steps[at](p);
+      p.v = at + 1;
+    }
+    save.fill?.(p);
+  }
 }
 
 // Un error de carga con su motivo: "corrupto" (no es JSON o no tiene forma

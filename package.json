@@ -15,7 +15,8 @@
     "campaign": "node tools/campaign.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "club": "node tools/club.js"
   },
   "keywords": [],
   "author": "",
