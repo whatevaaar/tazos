@@ -531,14 +531,12 @@ test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
   // Pegatodo lo inyecta la programación donde puede salir: no con Mandíbula.
   const m = c.episode({ id: 1, seed: 5, eps: ["pancho"], at: 0 }),
     jaw = c.episode({ id: 1, seed: 5, eps: ["mandibula"], at: 0 });
+  // (M8d: los cinco comerciales, cada uno donde cabe.)
   assert.deepEqual(
     play(m).mods.map((x) => x.id),
-    ["canal99", "shields", "host", "pegatodo"],
+    ["canal99", "shields", "host", ...Object.keys(tv.ads)],
   );
-  assert.deepEqual(
-    play(jaw).mods.map((x) => x.id),
-    ["canal99", "shields", "host"],
-  );
+  assert.ok(!play(jaw).mods.some((x) => x.id === "pegatodo"));
   // Las reglas ya no rompen escudos ni pegan tazos.
   assert.equal(c.rules.onSettle, undefined);
   assert.deepEqual(emitted(play(m).mods).sort(), [
@@ -573,18 +571,15 @@ test("C1 · save: init y fill idempotentes, ida y vuelta por JSON", () => {
 test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () => {
   const c = modes.canal99,
     on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 }),
-    ids = (m) => play(m).mods.map((x) => x.id);
+    ids = (m) =>
+      play(m)
+        .mods.map((x) => x.id)
+        .filter((id) => !(id in tv.ads));
   for (const id of ["bank", "gravity", "magnet", "vicky"])
     assert.ok(c.modifiers[id], id);
   // Cada programa nombra los suyos; Tito, los de las mangas que puede
   // sacar (Vicky se queda en casa).
-  assert.deepEqual(ids(on("rocco")), [
-    "canal99",
-    "shields",
-    "bank",
-    "host",
-    "pegatodo",
-  ]);
+  assert.deepEqual(ids(on("rocco")), ["canal99", "shields", "bank", "host"]);
   assert.deepEqual(ids(on("chicas")), [
     "canal99",
     "shields",
@@ -592,7 +587,6 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
     "magnet",
     "vicky",
     "host",
-    "pegatodo",
   ]);
   assert.deepEqual(ids(on("tito")), [
     "canal99",
@@ -603,7 +597,6 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
     "gravity",
     "magnet",
     "host",
-    "pegatodo",
   ]);
   // Las reglas ya no los traen.
   for (const k of ["onWall", "pull", "onTurn", "offers", "holdsOpen", "points"])
@@ -633,20 +626,17 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
 test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", () => {
   const c = modes.canal99,
     on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 }),
-    ids = (m) => play(m).mods.map((x) => x.id);
+    ids = (m) =>
+      play(m)
+        .mods.map((x) => x.id)
+        .filter((id) => !(id in tv.ads));
   for (const id of ["towers", "copies", "charge", "host"])
     assert.ok(c.modifiers[id], id);
   // El anfitrión tira al final de cada programa; antes, quien le gasta el
   // turno en otra cosa (la carga de Gallo).
   for (const e of Object.values(c.encounters))
     assert.equal(e.modifiers.at(-1), "host", e.id);
-  assert.deepEqual(ids(on("mugre")), [
-    "canal99",
-    "shields",
-    "towers",
-    "host",
-    "pegatodo",
-  ]);
+  assert.deepEqual(ids(on("mugre")), ["canal99", "shields", "towers", "host"]);
   assert.deepEqual(ids(on("profesor")).slice(0, 4), [
     "canal99",
     "shields",
@@ -684,4 +674,41 @@ test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", ()
   v.turn = 1;
   tv.resolve(v, 0, 0);
   assert.equal(v.canal.turns, 1);
+});
+
+// ADR 0005 §5, M8d: Dinamita, Rayos X, Relámpago y Rebobín.
+test("M8d · Canal 99: los cinco comerciales son extraMods", () => {
+  const c = modes.canal99,
+    on = (ep) => c.episode({ id: 1, seed: 5, eps: [ep], at: 0 }),
+    ads = (m) =>
+      play(m)
+        .mods.map((x) => x.id)
+        .filter((id) => id in tv.ads);
+  for (const id of Object.keys(tv.ads)) assert.ok(c.modifiers[id], id);
+  // Cada programa trae los que caben en él, al final de la pila.
+  for (const ep of Object.keys(tv.shows)) {
+    const m = on(ep),
+      all = play(m).mods.map((x) => x.id);
+    assert.deepEqual(
+      ads(m),
+      Object.keys(tv.ads).filter((ad) => tv.fits(ad, ep)),
+      ep,
+    );
+    assert.deepEqual(all.slice(-ads(m).length), ads(m), ep);
+  }
+  // Las reglas ya no los traen: solo el reloj, el aviso del comercial al
+  // aire y Tito, que oye tu tiro (onThrow).
+  for (const k of ["house", "steady", "onAim", "onResolve"])
+    assert.equal(c.rules[k], undefined, k);
+  // Dinamita y Rayos X se gastan en tu tiro; el anfitrión no los toca.
+  const m = on("pancho");
+  m.canal.ad = "dinamita";
+  const dyn = c.modifiers.dinamita;
+  assert.equal(dyn.onThrow(m, 1), undefined);
+  assert.deepEqual(dyn.onThrow(m, 0), { blast: true, spent: "dinamita" });
+  assert.equal(m.canal.ad, null);
+  m.canal.ad = "rayos";
+  assert.equal(c.modifiers.rayos.steady(m, 0), true);
+  assert.deepEqual(c.modifiers.rayos.onThrow(m, 0), { spent: "rayos" });
+  assert.equal(c.modifiers.rayos.steady(m, 0), false);
 });

@@ -669,3 +669,9 @@ M8b y M8c pasan a modificadores el rebote de Rocco (`bank`), la gravedad de Itze
 - **El reloj del programa** (`canal.turns`, el de las Chicas y el Profesor) se queda en las reglas (`match.js`, `counted`). Las reglas corren primero, así que los mods que lo leen (la chica que manda, la ronda del Profesor) lo ven ya movido.
 - **Orden de escrituras:** en Tito, `charge` va antes de `bank`. En un `hit` y en el `shot` corren como siempre: se gasta la carga y luego se dobla y se reinicia la pared. Las llaves de `m.canal` que crea `start` (`turns`, `used`, `undo`, `bonus`, `charge`, `armed`, `mp`, `copies`) se quedan en `start` hasta M8f: moverlas a un `init` por mod cambiaría el orden de las llaves y el hash.
 - **Los delegados de `canal.js`** (`resolve`, `throws`, `reach`, `settled`, `tally`) y `dress` usan la pila entera del programa, que instala `encounters.js` (`install(ep → mods)`). Importarla desde `canal.js` sería un ciclo.
+
+### 2026-12-27 · M8d: los comerciales, como quedaron
+
+M8d pasa a modificadores a Dinamita, Rayos X, Relámpago y Rebobín, que se suman a Pegatodo como `extraMods` que inyecta la programación. No cambia ningún número: el golden da idéntico con el hash, y `npm run campaign` y `balance:quick` dan iguales a `main`. La decisión no cambia. El contrato se ajusta en un punto:
+
+- **`onThrow(m, who, intent)`**, con la intención del tiro. Los `extraMods` corren después de todo lo demás, y la cinta de Rebobín (`onAim`) tiene que guardar la mesa de antes de que Tito anote tu tiro. Por eso lo que oye Tito pasó de `onAim` a `onThrow`, después del temblor. `remember` no usa el azar, así que no se mueve ninguna extracción.
