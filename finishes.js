@@ -1,5 +1,6 @@
 import { lens } from "./canal.js";
 import { exclusive } from "./collection.js";
+import { parseArtKey } from "./src/artkeys.js";
 
 export const finishes = [
   { name: "Plástico", side: "#237973", rim: "#ffe3a8", width: 0.035 },
@@ -7,17 +8,19 @@ export const finishes = [
   { name: "Metal", side: "#718198", rim: "#ced5df", width: 0.105 },
   { name: "Holográfico", side: "#7850ab", rim: "#78ffff", width: 0.105 },
 ];
-export const finish = (key, kind) => (key % 1000 >= 100 ? 3 : kind);
+// By art key (src/artkeys.js): a foil face is holographic whatever its kind.
+export const finish = (key, kind) => (parseArtKey(key).holo ? 3 : kind);
 // Canal 99 marks that must read edge-on too (fase 65): Mandíbula's shield
-// shows bright steel on its rim, a broken one rust. By badge (key / 1000).
+// shows bright steel on its rim, a broken one rust. By the key's mark.
 export const EDGES = { 1: "#dbe9f5", 5: "#d2541f" };
-export const edge = (key, side) => EDGES[Math.floor(key / 1000) % 10] ?? side;
+export const edge = (key, side) => EDGES[parseArtKey(key).mark] ?? side;
 const states = new WeakMap();
 export function updateLens(list, now = performance.now()) {
   let moving = false;
   for (const item of list) {
-    const { b, i } = item;
-    if (i % 100 >= 80 || !exclusive(i % 100)) continue;
+    const { b, i } = item,
+      { id, edition } = parseArtKey(i);
+    if (edition != null || !exclusive(id)) continue;
     const target = lens(b.rotation()),
       prev = states.get(b);
     const dt = prev ? Math.min((now - prev.time) / 1000, 0.05) : 0;

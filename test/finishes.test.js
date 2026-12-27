@@ -109,7 +109,7 @@ test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebG
   });
   assert.deepEqual(
     group.map((d) => d.i),
-    [48, 148, 48, 48, 48, 48],
+    ["c48", "c48+holo", "c48", "c48", "c48", "c48"],
   );
   assert.ok(group[4].slide < group[5].slide);
   assert.equal(labels.length, 6);
@@ -119,7 +119,7 @@ test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebG
   assert.equal(elements.span.textContent, "Yeti");
   assert.deepEqual(
     group.map((d) => d.i),
-    [0, 100, 0, 0, 48, 48],
+    ["c0", "c0+holo", "c0", "c0", "c48", "c48"],
   );
   assert.ok(group[3].r > group[0].r);
   available = false;

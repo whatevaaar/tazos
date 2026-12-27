@@ -1244,7 +1244,7 @@ try {
       await touch("touchMove", vw / 2, vh * 0.6);
       await touch("touchMove", vw / 2, vh * 0.42);
       await touch("touchEnd");
-      const tito = shows.tito.id;
+      const tito = "c" + shows.tito.id; // su llave de arte (src/artkeys.js)
       // Tito's turn, then yours again: manga 2 or, tied, the tiebreak.
       await page.waitForFunction(
         (id) => window.__discs.some((f) => f.some((d) => d[2] && d[0] === id)),

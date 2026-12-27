@@ -2,6 +2,7 @@ import { discs } from "./discs.js";
 import { finishes, updateLens } from "./finishes.js";
 import { CY } from "./camera.js";
 import { PACKED, names } from "./collection.js";
+import { artKey } from "./src/artkeys.js";
 
 // Open Tazos.html#acabados. Use real game materials and the same projection.
 export function compare(artwork, reverse, render = discs) {
@@ -57,7 +58,10 @@ export function compare(artwork, reverse, render = discs) {
       const { n, b, style } = item,
         a = (n === 5 ? -angle * 1.8 : angle) * rad,
         t = spin * rad;
-      item.i = (n >= 4 && id < PACKED ? PACKED : id) + (style === 3 ? 100 : 0);
+      item.i = artKey({
+        id: n >= 4 && id < PACKED ? PACKED : id,
+        holo: style === 3,
+      });
       item.slide = undefined;
       item.r =
         Math.min(size * (style === 1 ? 1.1 : 1), w / 2 - 18) / (2 * unit);

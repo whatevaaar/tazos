@@ -88,15 +88,11 @@ import {
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as hud from "./src/hud.js";
-// Static keys only: +100 foil, +1000 per mark, +10000 for take B.
-// 1 shield, 2 Profesor's target, 3–4 Mugre's and Pelusa's towers, 5 a
-// shield already broken (fase 65).
-const mark = (d) =>
-  d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
+// Art keys (M3): render-only. Storage, family and reverse keep the original
+// character.
+import * as keys from "./src/artkeys.js";
+const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
 const specialArt = imagen(editionSheet);
-// Render-only keys. Storage, family and reverse keep the original character.
-const printId = (d) => (d.edition == null ? d.id : 80 + d.edition);
-const art = (d) => printId(d) + (d.holo ? 100 : 0) + 1000 * mark(d);
 const images = new Map();
 function artwork(key) {
   if (images.has(key)) return images.get(key);
@@ -107,17 +103,16 @@ function artwork(key) {
   // of each face): from a GPU canvas each read waited on the GPU (seconds
   // per face with a software GPU).
   const c = v.getContext("2d", { willReadFrequently: true }),
-    i = key % 100,
-    badge = Math.floor(key / 1000) % 10,
-    second = key >= 10000;
+    { id: i, edition, mark: badge, take } = parseArtKey(key);
   c.beginPath();
   c.arc(192, 192, 192, 0, 7);
   c.clip();
-  if (i >= 80) {
-    // The mastery fronts already include their own circular rim.
+  if (edition != null) {
+    // The mastery fronts already include their own circular rim (2×2 sheet).
+    if (edition > 3) throw new RangeError("editions.webp: " + key);
     const side = specialArt.naturalWidth / 2,
-      x = (i % 2) * side,
-      y = i >= 82 ? side : 0;
+      x = (edition % 2) * side,
+      y = edition >= 2 ? side : 0;
     c.drawImage(specialArt, x, y, side, side, -3, -3, 390, 390);
   } else if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
   else if (i >= 3)
@@ -133,7 +128,7 @@ function artwork(key) {
       384,
     );
   else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (second) c.drawImage(flips[i - PACKED], 0, 0, 384, 384);
+  if (take === "b") c.drawImage(flips[i - PACKED], 0, 0, 384, 384);
   if (badge) stamp(c, badge);
   images.set(key, v);
   return v;
@@ -274,9 +269,8 @@ function armor(c, broken) {
   }
 }
 function reverse(key) {
-  return key >= 10000
-    ? statik
-    : backs[family(editions[(key % 100) - 80]?.id ?? key % 100)];
+  const { id, edition, take } = parseArtKey(key);
+  return take === "b" ? statik : backs[family(editions[edition]?.id ?? id)];
 }
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
@@ -629,7 +623,7 @@ let c = table,
   Z,
   game,
   shot,
-  shotArt = 0,
+  shotArt = artKey({ id: 0 }),
   kind = 0,
   count = 0,
   elapsed = 0,
@@ -838,9 +832,9 @@ function project(point) {
 const fallbackPrints = new Map();
 function printed(key, style) {
   if (style < 2) return artwork(key);
-  const cacheKey = key * 4 + style;
+  const cacheKey = key + "#" + style;
   if (!fallbackPrints.has(cacheKey))
-    fallbackPrints.set(cacheKey, printFace(artwork(key), key % 100, style));
+    fallbackPrints.set(cacheKey, printFace(artwork(key), maskId(key), style));
   return fallbackPrints.get(cacheKey);
 }
 function draw(x, y, r, i, b, slide = 0) {
@@ -886,7 +880,7 @@ function draw(x, y, r, i, b, slide = 0) {
             c.rect(-r + (n * r) / 12, -r, (slide * r) / 12, 2 * r);
           c.clip();
         }
-        c.drawImage(image(i + 10000), -r, -r, 2 * r, 2 * r);
+        c.drawImage(image(variant(i, { take: "b" })), -r, -r, 2 * r, 2 * r);
         c.restore();
       }
       c.beginPath();
@@ -1019,7 +1013,7 @@ function render() {
   circle();
   let list = game.pieces.map((b, i) => ({
     b,
-    i: match ? art((shown ?? match.table)[i]) : (i + 2) % 3,
+    i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
     r: types[b.kind][0],
   }));
   // Fase 72: the shot keeps the face it was thrown with, whatever the turn
@@ -1495,7 +1489,7 @@ function warmup(flipped) {
   const was = challenge.target,
     hit = flipped.includes(game.pieces[was]);
   challenge.streak = hit ? challenge.streak + 1 : 0;
-  if (hit) showFace(game.pieces[was], (was + 2) % 3);
+  if (hit) showFace(game.pieces[was], artKey({ id: (was + 2) % 3 }));
   pickTarget();
   const next =
     challenge.target < 0
@@ -2201,14 +2195,15 @@ const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const urls = new Map(),
   making = new Set();
-const printKey = (d) => printId(d) * 4 + (d.holo ? 3 : d.k === 2 ? 2 : 0);
-const printed2d = (d, key) =>
-  finishPrint(artwork(printId(d)), printId(d), key % 4) ??
-  printFace(artwork(printId(d)), printId(d), key % 4);
+const printStyle = (d) => (d.holo ? 3 : d.k === 2 ? 2 : 0);
+const faceOf = (d) => artKey({ id: d.id, edition: d.edition });
+const printKey = (d) => faceOf(d) + "#" + printStyle(d);
+const printed2d = (d, face = faceOf(d)) =>
+  finishPrint(artwork(face), maskId(face), printStyle(d)) ??
+  printFace(artwork(face), maskId(face), printStyle(d));
 function url(d) {
   const key = printKey(d);
-  if (!urls.has(key))
-    urls.set(key, printed2d(d, key).toDataURL("image/webp", 0.9));
+  if (!urls.has(key)) urls.set(key, printed2d(d).toDataURL("image/webp", 0.9));
   return urls.get(key);
 }
 // Fase 72: the faces a match can show over the table (piles, a tazo flying
@@ -2224,7 +2219,7 @@ function printAhead(d) {
   const key = printKey(d);
   if (urls.has(key) || making.has(key)) return;
   making.add(key);
-  printed2d(d, key).toBlob(
+  printed2d(d).toBlob(
     (blob) => {
       making.delete(key);
       if (blob && !urls.has(key)) urls.set(key, URL.createObjectURL(blob));
@@ -2246,7 +2241,7 @@ function warmUp() {
   // The WebGL faces: uploaded and compiled now, not on the frame that
   // first shows each one.
   warmDiscs(
-    [...new Set(faces.map(art).map((i) => i - (i % 1000) + (i % 100)))],
+    [...new Set(faces.map((d) => art({ ...d, holo: false })))],
     artwork,
     reverse,
   );
@@ -2436,13 +2431,13 @@ function inspect(d, flipped = false, browse = null) {
   );
   // Turn with the finger; let go and it settles on whichever side faces you.
   const disc = panel.querySelector(".disc");
-  const style = printKey(d) % 4;
+  const style = printStyle(d);
   // Idle thumbnail work can reuse the printer without changing this copy.
   let preview;
   function relight(a, tilt) {
     if (style < 2 || d.edition != null) return;
     const frame = finishPrint(
-      artwork(id),
+      artwork(artKey({ id })),
       id,
       style,
       Math.sin((a * Math.PI) / 180),

@@ -1827,10 +1827,10 @@ test("Canal 99: el escudo se rompe al primer golpe directo y ese tazo no cuenta"
   assert.ok(!m.table[plain].cracked);
   assert.equal(m.table.filter((d) => d.cracked).length, 2);
   // Its edge reads too: steel on a shield's rim, rust on a broken one.
-  assert.notEqual(edge(1007, "#237973"), "#237973");
-  assert.notEqual(edge(5007, "#237973"), edge(1007, "#237973"));
-  assert.equal(edge(7, "#237973"), "#237973");
-  assert.equal(edge(15007, "#237973"), edge(5007, "#237973"), "toma B");
+  assert.notEqual(edge("c7+m1", "#237973"), "#237973");
+  assert.notEqual(edge("c7+m5", "#237973"), edge("c7+m1", "#237973"));
+  assert.equal(edge("c7", "#237973"), "#237973");
+  assert.equal(edge("c7+m5@b", "#237973"), edge("c7+m5", "#237973"), "toma B");
 });
 
 test("Canal 99: la diana del Profesor siempre está a la vista", () => {
@@ -2610,10 +2610,10 @@ test("Canal 99: ganar un programa queda contado (deja de enseñar a tirar)", asy
 });
 
 test("Acabados: las marcas no cambian el material", () => {
-  assert.equal(visualFinish(3012, 0), 0);
-  assert.equal(visualFinish(3112, 0), 3);
-  assert.equal(visualFinish(12, 2), 2);
-  assert.equal(visualFinish(12, 1), 1);
+  assert.equal(visualFinish("c12+m3", 0), 0);
+  assert.equal(visualFinish("c12+holo+m3", 0), 3);
+  assert.equal(visualFinish("c12", 2), 2);
+  assert.equal(visualFinish("c12", 1), 1);
 });
 
 test("Lenticulares: transición continua, independiente por cuerpo y por FPS", () => {
@@ -2626,8 +2626,8 @@ test("Lenticulares: transición continua, independiente por cuerpo y por FPS", (
   assert.ok(tv.lens(rotation(10.01)) > tv.lens(rotation(10)));
   for (const fps of [30, 60, 120]) {
     let angle = 0;
-    const a = { i: 48, b: { rotation: () => rotation(angle) } };
-    const b = { i: 48, b: { rotation: () => rotation(0) } };
+    const a = { i: "c48", b: { rotation: () => rotation(angle) } };
+    const b = { i: "c48", b: { rotation: () => rotation(0) } };
     updateLens([a, b], 0);
     angle = 30;
     for (let n = 1; n <= fps / 10; n++) updateLens([a, b], (1000 * n) / fps);
