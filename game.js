@@ -1,3 +1,4 @@
+import { clearLayer } from "./src/render/layer.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -1058,15 +1059,9 @@ let settleFrame;
 function render() {
   cancelAnimationFrame(settleFrame);
   c = table;
-  // A restored 2D context starts at identity, even if the viewport never
-  // resized. Match both layers to the backing store used by WebGL.
   if (!W || !H) return;
-  const sx = cv.width / W,
-    sy = cv.height / H;
-  table.setTransform(sx, 0, 0, sy, 0, 0);
-  overlay.setTransform(sx, 0, 0, sy, 0, 0);
-  c.clearRect(0, 0, W, H);
-  overlay.clearRect(0, 0, W, H);
+  clearLayer(table, W, H);
+  clearLayer(overlay, W, H);
   if (!stage(themeOf(match))) {
     c.drawImage(texture, 0, 0);
     joints();
