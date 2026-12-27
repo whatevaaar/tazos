@@ -2147,6 +2147,7 @@ const kit = {
 const club = modos.club.shell({
   state: () => state,
   ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
+  ...{ con, sound },
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
   back: modes,
@@ -2592,6 +2593,7 @@ function home() {
   if (club.live()) return con.club(club.resume)();
   // A Canal 99 prize decided but never opened waits for you here.
   if (tv.slotOf(state)?.prize?.opened === false) return prize();
+  if (club.mail()) return; // C2: the Club's letter, after results and prizes
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
@@ -2769,9 +2771,7 @@ function modes() {
     ["De a devis", con.calle(() => prepare(true))],
     ["Reta con un amigo", con.calle(() => friends())],
     ["Calentar", warm],
-    ...(club.visible()
-      ? [["El Club del Último Tazo", con.club(club.open)]]
-      : []),
+    ...club.menu(),
     ["Volver", home, "small"],
   ]);
   const notes = [

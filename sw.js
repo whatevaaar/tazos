@@ -5,6 +5,10 @@ const CACHE = "tazos-VERSION";
 // Rapier y los paquetes de arte, Canal 99 incluido, para jugar offline.
 // Son inmutables: si una caché anterior ya tiene uno, se copia sin bajarlo.
 const ACTIVOS = [];
+// C2: los paquetes que no se precargan para todos (el del Club). No se
+// bajan al instalar: se guardan cuando el juego los pide (fetch, abajo) y,
+// si una caché anterior ya tiene uno, pasa a la nueva sin bajarlo.
+const OPCIONALES = [];
 const FILES = [
   "./",
   "manifest.webmanifest",
@@ -21,6 +25,10 @@ async function precache() {
     ...ACTIVOS.map(async (f) => {
       const hit = await caches.match(f);
       return hit ? c.put(f, hit) : c.add(f);
+    }),
+    ...OPCIONALES.map(async (f) => {
+      const hit = await caches.match(f);
+      if (hit) await c.put(f, hit);
     }),
   ]);
 }
@@ -40,17 +48,32 @@ self.addEventListener("activate", (e) => {
       .then(() => self.clients.claim()),
   );
 });
+// Un paquete opcional que el juego pidió: se guarda para jugar sin red.
+async function guardar(request) {
+  const r = await fetch(request);
+  if (r.ok) {
+    const copia = r.clone();
+    // Sin esperar: la respuesta sigue su curso; si no se guarda, se pide
+    // otra vez la próxima.
+    caches
+      .open(CACHE)
+      .then((c) => c.put(request, copia))
+      .catch(() => {});
+  }
+  return r;
+}
 self.addEventListener("fetch", (e) => {
   if (
     e.request.method !== "GET" ||
     new URL(e.request.url).origin !== location.origin
   )
     return;
+  const opcional = OPCIONALES.some((f) => e.request.url.endsWith("/" + f));
   e.respondWith(
     caches
       .match(e.request.mode === "navigate" ? "./" : e.request, {
         ignoreSearch: true,
       })
-      .then((hit) => hit || fetch(e.request)),
+      .then((hit) => hit || (opcional ? guardar(e.request) : fetch(e.request))),
   );
 });

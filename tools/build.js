@@ -138,6 +138,14 @@ const tarde = new Set(
     .flatMap((m) => Object.keys(m.assets.grupos)),
 );
 const arranque = diferidos.filter((g) => !tarde.has(g));
+// Los que no se precargan para todos (C2): los de un modo que declara
+// `assets.precarga: false` (el Club). El cargador no los baja tras el primer
+// cuadro y el service worker no los precachea: los guarda cuando se piden.
+const aPedido = diferidos.filter((g) =>
+  Object.values(modes).some(
+    (m) => m.assets.precarga === false && g in m.assets.grupos,
+  ),
+);
 
 // El manifiesto que lee el cargador. `url` da cada archivo: en Tazos.html un
 // data: URL (sigue autocontenido, para pruebas y para pasarlo de mano en
@@ -156,6 +164,7 @@ function manifiesto(url, js) {
     grupos,
     diferidos,
     arranque,
+    aPedido,
   };
 }
 const fuente = (f) => fs.readFileSync(f, "base64");
@@ -198,12 +207,13 @@ fs.writeFileSync(
 fs.rmSync("dist", { recursive: true, force: true });
 fs.mkdirSync("dist/icons", { recursive: true });
 fs.mkdirSync("dist/a");
-const files = [];
+const files = [],
+  opcionales = [];
 const index = html(
   manifiesto((name, ext, bytes) => {
     const f = `a/${name}.${hash(bytes)}.${ext}`;
     fs.writeFileSync(`dist/${f}`, bytes);
-    files.push(f);
+    (aPedido.includes(name) ? opcionales : files).push(f);
     return f;
   }, site),
   "",
@@ -215,9 +225,10 @@ fs.writeFileSync(
   fs
     .readFileSync("sw.js", "utf8")
     .replace("VERSION", version)
+    .replace("const ACTIVOS = [];", `const ACTIVOS = ${JSON.stringify(files)};`)
     .replace(
-      "const ACTIVOS = [];",
-      `const ACTIVOS = ${JSON.stringify(files)};`,
+      "const OPCIONALES = [];",
+      `const OPCIONALES = ${JSON.stringify(opcionales)};`,
     ),
 );
 fs.copyFileSync("manifest.webmanifest", "dist/manifest.webmanifest");

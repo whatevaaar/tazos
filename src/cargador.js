@@ -13,6 +13,9 @@
 //   diferidos  los paquetes de los modos, en el orden del registro
 //   arranque   los diferidos que espera el arranque con guardado: todos
 //              menos los de un modo con `assets.arranque: false` (C3)
+//   aPedido    los diferidos que no se precargan para todos: los de un modo
+//              con `assets.precarga: false` (C2: el Club, que se baja solo
+//              con una carta por mostrar, siendo socio o en su puerta)
 //
 // Un jugador nuevo abre con wasm + js + inicio; los diferidos se bajan, en
 // ese orden, tras el primer cuadro (src/activos.js). Con un guardado se
@@ -153,6 +156,7 @@ globalThis.tazosCarga = {
   todo,
   diferidos: DIFERIDOS,
   arranque: ARRANQUE,
+  aPedido: M.aPedido ?? [],
   // Fracción recibida de unos grupos: la usa la puerta de un modo.
   // Un paquete que el manifiesto no nombra (vacío) no cuenta.
   progreso(todos) {

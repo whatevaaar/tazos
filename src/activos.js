@@ -6,7 +6,8 @@
 //
 // El arranque espera inicio (y, si hay guardado, los paquetes de los modos
 // menos los que solo espera su puerta: el Club). Tras el primer
-// cuadro se bajan los paquetes de los modos; las pantallas que los usan los
+// cuadro se bajan los paquetes de los modos (salvo los de `precarga:
+// false`, que se bajan solo si se piden: C2); las pantallas que los usan los
 // esperan en la puerta de su modo (puerta). Un tazo fuera de inicio solo
 // entra al juego por esas pantallas (sobres, rivales, Canal 99, logros), así
 // que lo demás ya puede dibujarlo cuando aparece.
@@ -61,6 +62,13 @@ function diferido(name) {
   return turnos[name];
 }
 
+// Los paquetes que no se precargan para todos (`assets.precarga: false`,
+// C2: el Club): se bajan solo si alguien los pide (`precarga`, la puerta).
+const aPedido = new Set(C.aPedido ?? []);
+const pedidos = new Set();
+let soltar;
+const suelto = new Promise((ok) => (soltar = ok));
+
 // Las imágenes que el arranque espera: con guardado, también los paquetes
 // de los modos, salvo los que solo espera su puerta (`arranque`, C3: el
 // Club).
@@ -81,7 +89,11 @@ export function arranque(lista) {
     () =>
       requestAnimationFrame(() =>
         setTimeout(() => {
-          void Promise.allSettled(C.diferidos.map(diferido)).then(registrar);
+          soltar();
+          const lista = C.diferidos.filter(
+            (g) => !aPedido.has(g) || pedidos.has(g),
+          );
+          void Promise.allSettled(lista.map(diferido)).then(registrar);
         }, 300),
       ),
     () => {},
@@ -106,6 +118,13 @@ const usa = (modo) => modo.assets.usa.filter((n) => n in grupos);
 export const ready = (modo) => usa(modo).every((n) => listos.has(n));
 // Baja los assets del modo (si ya están en la cola, espera su turno).
 export const ensure = (modo) => Promise.all(usa(modo).map(diferido));
+// Los pide en segundo plano, después de lo que se precarga para todos (C2:
+// el Club, con una carta por mostrar o siendo socio). Antes del primer
+// cuadro solo se anotan; la precarga los agrega al final de su cola.
+export function precarga(modo) {
+  for (const g of usa(modo)) pedidos.add(g);
+  return suelto.then(() => ensure(modo));
+}
 
 // La puerta de un modo: envuelve la pantalla que lo abre. Si sus assets
 // todavía no llegan, muestra la espera del modo (`assets.espera`) con su
@@ -140,7 +159,15 @@ export function puerta(modo, abre) {
       .finally(() => clearInterval(t));
   };
 }
-// Una puerta por modo del registro: `con.calle(() => openPack())`.
+// Una puerta por modo del registro: `con.calle(() => openPack())`. Cada
+// una sabe además si su modo está listo y lo pide en segundo plano (C2:
+// `con.club.ready()`, `con.club.precarga()`).
 export const con = Object.fromEntries(
-  Object.entries(modes).map(([id, modo]) => [id, (abre) => puerta(modo, abre)]),
+  Object.entries(modes).map(([id, modo]) => [
+    id,
+    Object.assign((abre) => puerta(modo, abre), {
+      ready: () => ready(modo),
+      precarga: () => precarga(modo),
+    }),
+  ]),
 );
