@@ -1,7 +1,7 @@
-// Canal 99's modifiers by id (ADR 0005 §3.1 `modifiers`, fases M8a–d): what
+// Canal 99's modifiers by id (ADR 0005 §3.1 `modifiers`, fases M8a–e): what
 // an encounter (encounters.js) or the run (the commercials) can name. The
-// rest of the shows' rules still run in one adapter (match.js) until M8e
-// moves Tito here.
+// adapter that is left (match.js) builds m.canal, keeps the show's clock
+// and hears your throw, until M8f.
 import { shields } from "./shields.js";
 import { pegatodo } from "./pegatodo.js";
 import { bank } from "./bank.js";
@@ -16,6 +16,7 @@ import { dinamita } from "./dinamita.js";
 import { rayos } from "./rayos.js";
 import { refresco } from "./refresco.js";
 import { rebobin } from "./rebobin.js";
+import { tito } from "./tito.js";
 
 export const modifiers = {
   shields,
@@ -32,6 +33,7 @@ export const modifiers = {
   rayos,
   refresco,
   rebobin,
+  tito,
 };
 // The commercials (M8d: all five), in the order of canal.js ads.
 export const COMMERCIALS = [

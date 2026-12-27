@@ -596,6 +596,7 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
     "bank",
     "gravity",
     "magnet",
+    "tito",
     "host",
   ]);
   // Las reglas ya no los traen.
@@ -711,4 +712,37 @@ test("M8d · Canal 99: los cinco comerciales son extraMods", () => {
   assert.equal(c.modifiers.rayos.steady(m, 0), true);
   assert.deepEqual(c.modifiers.rayos.onThrow(m, 0), { spent: "rayos" });
   assert.equal(c.modifiers.rayos.steady(m, 0), false);
+});
+
+// ADR 0005 §5, M8e: Tito (las mangas y el plan) y las líneas (lines).
+test("M8e · Canal 99: Tito es un modificador y lines habla primero", () => {
+  const c = modes.canal99,
+    on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 });
+  assert.ok(c.modifiers.tito);
+  assert.ok(c.encounters.tito.modifiers.includes("tito"));
+  // Las mangas viven donde siempre, al final de m.canal, con el plan del
+  // sábado; los demás programas no las traen.
+  const t = on("tito");
+  assert.equal(Object.keys(t.canal).at(-1), "tito");
+  assert.deepEqual(t.canal.tito.plan, tv.plan({ seed: 5, eps: ["tito"] }));
+  assert.equal(on("pancho").canal.tito, undefined);
+  // Tito comenta tu lado; si no hay qué comentar, habla el programa.
+  t.canal.sides = [-1, -1];
+  assert.equal(
+    tv.say(t, "yours", () => 0),
+    "¡Otra vez por la izquierda!",
+  );
+  t.canal.sides = [];
+  assert.equal(
+    tv.say(t, "yours", () => 0),
+    tv.shows.tito.lines.yours[0],
+  );
+  // Cada chica habla con su voz mientras manda (Vicky: turnos 2 y 3).
+  const v = on("chicas");
+  v.canal.turns = 2;
+  assert.equal(
+    tv.say(v, "miss", () => 0),
+    tv.girls[1].lines.miss[0],
+  );
+  assert.equal(c.rules.lines, undefined);
 });

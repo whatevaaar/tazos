@@ -3,7 +3,7 @@
 // window of hers. Not on Tito's manga (canal.js plan: she stays home).
 // Until M8f her state lives where canal.js kept it: m.canal.undo and used
 // (built by canal.js start), and the clock is the turns match.js counts.
-import { girl, girlAt, WINDOW } from "../canal.js";
+import { girl, girlAt, voice, WINDOW } from "../canal.js";
 
 // The table just before a side's shot, to bring back once per window.
 // Only a shot thrown under her: any other shot clears that side's copy.
@@ -64,5 +64,7 @@ export const vicky = {
       },
     },
   },
+  // Vicky speaks in her own voice while she rules (M8e).
+  lines: (m, event, r) => voice(m, 1, event, r),
   emits: ["rewind"],
 };

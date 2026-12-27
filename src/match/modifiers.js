@@ -36,7 +36,7 @@ export const HOOKS = [
   "holdsOpen", // (m) → bool          any one keeps the match open
   "actions", // { [name]: { block(m, arg), apply(m, arg, emit) } }
   "cpu", // (m, pts, { count }, emit) → intent | false | null
-  "lines", // (m, event, rng)        not called yet (M8: the Chicas, Tito)
+  "lines", // (m, event, rng) → line | null  canal.js say (M8e)
   "hud", // (m) → { text, tone }     not called yet (M8: the rule's chip)
   // M4 amendment: onStep split in two without physics, plus the throw.
   "onWall", // (m, emit) → bool      the launcher off a wall (Rocco)

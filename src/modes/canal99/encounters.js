@@ -32,7 +32,7 @@ const own = {
   rocco: ["bank"],
   profesor: ["copies"],
   gallo: ["charge"],
-  tito: ["towers", "charge", "bank", "gravity", "magnet"],
+  tito: ["towers", "charge", "bank", "gravity", "magnet", "tito"],
 };
 
 const encounter = (ep) => ({

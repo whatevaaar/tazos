@@ -420,7 +420,8 @@ export function seedOf(t) {
 // The show's own part of a new match (createMatch, src/match/encounter.js:
 // the encounters and episode() are in encounters.js): its pile and
 // m.canal, in the order they were always saved. box: the match's, with the
-// volado already drawn; review: Tito's plan of the Saturday (fase 71).
+// volado already drawn; review: Tito's plan of the Saturday (fase 71),
+// whose first rule marks his pile (his mangas: mods/tito.js).
 export function start(m, { encounter, seed, box, tour, review = null }) {
   const ep = encounter.id;
   m.table = dress(ep, seed, review?.[0] ?? ep);
@@ -439,17 +440,6 @@ export function start(m, { encounter, seed, box, tour, review = null }) {
       : {}),
     ...(ep === "rocco" ? { bonus: [0, 0] } : {}),
     ...(ep === "gallo" ? { charge: [0, 0], armed: 0 } : {}),
-    ...(ep === "tito"
-      ? {
-          tito: {
-            manga: 0,
-            shots: [0, 0],
-            pts: [0, 0],
-            mangas: [0, 0],
-            plan: review,
-          },
-        }
-      : {}),
   };
 }
 // The show's pile with its marks (M8c): each mod of the show marks it in
@@ -786,21 +776,21 @@ export function hostThrow(m, coords, yaw) {
   return [x, z, p, a + (r() - 0.5) * (style.spread ?? 0), tilt];
 }
 // What the host says. Tito only remarks on what really happened.
+// (M8e) A mod of the show may say it first (lines: Tito's remarks, each
+// girl in her own voice); the show's lines cover the rest.
 export function say(m, event, r = Math.random) {
-  const c = m.canal,
-    s = c.sides;
-  if (c.ep === "tito" && event === "yours" && s.length >= 2) {
-    const [a, b] = s.slice(-2);
-    if (a === b && a)
-      return a < 0
-        ? "¡Otra vez por la izquierda!"
-        : "¡Otra vez por la derecha!";
+  for (const mod of modsOf(m.canal.ep)) {
+    const line = mod.lines?.(m, event, r);
+    if (line != null) return line;
   }
-  if (c.ep === "tito" && event === "yours" && c.gesture?.p > 0.9)
-    return "¡Uy, con todo! ¿Así se hace?";
-  // Each girl speaks in her own voice; the show's lines cover the rest.
-  const own = c.ep === "chicas" ? girls[girl(m)]?.lines[event] : null;
-  return speak(own ? { [event]: own } : shows[c.ep].lines, event, r);
+  return speak(shows[m.canal.ep].lines, event, r);
+}
+// A girl's own line for event, while she rules the Chicas' show, or null
+// (mods/gravity.js, magnet.js and vicky.js: lines).
+export function voice(m, k, event, r) {
+  const own =
+    m.canal.ep === "chicas" && girl(m) === k ? girls[k].lines[event] : null;
+  return own ? speak({ [event]: own }, event, r) : null;
 }
 
 // Commercials: after each win before Tito, two sponsors to pick from, or
