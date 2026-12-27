@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { modes } from "../src/modes/index.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // Ganchos que solo leen las pruebas de Playwright. Tazos.html (lo que abren
@@ -14,20 +15,26 @@ const hash = (buf) =>
 
 // UX-1 (carga inicial): el arte y el wasm de Rapier ya no van en base64
 // dentro del JS. Cada `import x from "….webp"` se vuelve su clave (la ruta) y
-// el archivo se junta, tal cual y sin recomprimir, en uno de tres paquetes:
-// `inicio` (lo del primer tiro), `calle` (frentes de cada generación y
-// reversos de Gen II en adelante: sobres y rivales) y `canal` (Canal 99 y
-// ediciones); los dos últimos se bajan tras el primer cuadro. La carpeta
-// decide el paquete (GRUPOS, el primero que cumple). src/cargador.js los
-// baja con avance real y src/activos.js les da una URL a cada imagen.
+// el archivo se junta, tal cual y sin recomprimir, en un paquete: `inicio`
+// (lo del primer tiro) o uno de un modo. Desde M12 (ADR 0005, §3.11) cada
+// modo declara los suyos en `assets.grupos` (src/modes/<id>/index.js):
+// `calle` (frentes de cada generación y reversos de Gen II en adelante:
+// sobres y rivales), `canal` (Canal 99 y ediciones) y `club` (vacío hasta
+// C4). La carpeta decide el paquete (el primero que cumple, en el orden del
+// registro); lo que no cumple ninguno va a `inicio`. Los de los modos se
+// bajan tras el primer cuadro. src/cargador.js los baja con avance real y
+// src/activos.js les da una URL a cada imagen.
 // Ver ADR 0006 y HANDOFF §5, «Carga inicial (UX-1)».
 const art = new Map();
 let wasm = null;
-const GRUPOS = {
-  canal: /^assets\/canal99\/|^editions\.webp$/,
-  calle: /^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
-  inicio: /./,
-};
+const GRUPOS = {};
+for (const [id, m] of Object.entries(modes))
+  for (const [g, re] of Object.entries(m.assets.grupos)) {
+    if (g === "inicio" || GRUPOS[g])
+      throw new Error(`build: el paquete ${g} (modo ${id}) ya existe`);
+    GRUPOS[g] = re;
+  }
+GRUPOS.inicio = /./;
 const grupoDe = (key) => Object.keys(GRUPOS).find((g) => GRUPOS[g].test(key));
 const activos = {
   name: "activos",
@@ -89,6 +96,18 @@ const cargador = (
 // Los dos fondos que ya eran base64 (assets/art.txt y assets/atlas.txt).
 for (const k of ["art", "atlas"])
   art.set(k, Buffer.from(fs.readFileSync(`assets/${k}.txt`, "utf8"), "base64"));
+// El arte que un modo nombra por su llave (la ruta), sin importarlo (ADR
+// 0005, §3.8: el código de un modo se puede importar en Node). Cada WebP de
+// assets/ que cumple `assets.llaves` entra a su paquete como si se hubiera
+// importado.
+const llaves = Object.values(modes)
+  .map((m) => m.assets.llaves)
+  .filter(Boolean);
+for (const f of fs.readdirSync("assets", { recursive: true })) {
+  const key = `assets/${f.replaceAll("\\", "/")}`;
+  if (key.endsWith(".webp") && llaves.some((re) => re.test(key)))
+    art.set(key, fs.readFileSync(key));
+}
 function paquete(enGrupo) {
   const items = {},
     partes = [];
@@ -102,11 +121,15 @@ function paquete(enGrupo) {
   }
   return { bytes: Buffer.concat(partes), items };
 }
-const paquetes = {
-  inicio: paquete((k) => grupoDe(k) === "inicio"),
-  calle: paquete((k) => grupoDe(k) === "calle"),
-  canal: paquete((k) => grupoDe(k) === "canal"),
-};
+// Un paquete vacío (el del Club, hasta que importe su arte) no se escribe:
+// el manifiesto no lo nombra y su puerta abre de inmediato.
+const paquetes = {};
+for (const g of ["inicio", ...Object.keys(GRUPOS)]) {
+  const p = paquete((k) => grupoDe(k) === g);
+  if (g === "inicio" || p.bytes.length) paquetes[g] ??= p;
+}
+// Los de los modos, en el orden en que se bajan tras el primer cuadro.
+const diferidos = Object.keys(paquetes).filter((g) => g !== "inicio");
 
 // El manifiesto que lee el cargador. `url` da cada archivo: en Tazos.html un
 // data: URL (sigue autocontenido, para pruebas y para pasarlo de mano en
@@ -123,6 +146,7 @@ function manifiesto(url, js) {
     wasm: entry("rapier", "wasm", wasm),
     ...(js && { js: entry("juego", "js", Buffer.from(js)) }),
     grupos,
+    diferidos,
   };
 }
 const fuente = (f) => fs.readFileSync(f, "base64");

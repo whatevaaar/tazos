@@ -6,10 +6,12 @@
 //   js       el juego (solo en dist/; en Tazos.html va en línea al final)
 //   grupos   paquetes de WebP concatenados tal cual, sin recomprimir:
 //            inicio  lo del primer tiro: banqueta, tazos 0–11, reversos Gen I
+//            y los que declara cada modo (`assets.grupos`, ADR 0005 §3.11):
 //            calle   frentes de Gen I y II (rivales, sobres) y reversos Gen II
 //            canal   Canal 99 (tazos, pisos, marcas) y las ediciones
+//   diferidos  los paquetes de los modos, en el orden del registro
 //
-// Un jugador nuevo abre con wasm + js + inicio; calle y canal se bajan, en
+// Un jugador nuevo abre con wasm + js + inicio; los diferidos se bajan, en
 // ese orden, tras el primer cuadro (src/activos.js). Con un guardado se
 // espera todo: puede haber de todo desde el primer cuadro, y a quien ya
 // jugó le llega de la caché del service worker.
@@ -19,7 +21,7 @@
 // La barra cuenta bytes reales recibidos (90 %) y etapas reales del
 // arranque (10 %: física lista, imágenes decodificadas, fuentes).
 const M = globalThis.TAZOS;
-const DIFERIDOS = ["calle", "canal"];
+const DIFERIDOS = M.diferidos;
 const pedidos = [];
 const grupos = {},
   pedidoDe = {};
@@ -143,8 +145,10 @@ globalThis.tazosCarga = {
   grupo,
   todo,
   diferidos: DIFERIDOS,
-  // Fracción recibida de unos grupos: la usa el aviso de «Juntando…».
-  progreso(names) {
+  // Fracción recibida de unos grupos: la usa la puerta de un modo.
+  // Un paquete que el manifiesto no nombra (vacío) no cuenta.
+  progreso(todos) {
+    const names = todos.filter((n) => M.grupos[n]);
     const ps = names.map((n) => pedidoDe[n]).filter(Boolean);
     const total = names.reduce((a, n) => a + M.grupos[n].bytes, 0);
     return total ? ps.reduce((a, p) => a + p.got, 0) / total : 1;
