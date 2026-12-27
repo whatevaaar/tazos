@@ -75,7 +75,8 @@ function pintar() {
 }
 
 // Baja una entrada del manifiesto contando lo recibido. Devuelve los bytes.
-function bajar(entry, arranque, p = { total: entry.bytes, got: 0 }) {
+const pedido = (entry) => ({ total: entry.bytes, got: 0 });
+function bajar(entry, arranque, p = pedido(entry)) {
   p.arranque = arranque;
   pedidos.push(p);
   pintar();
@@ -107,7 +108,7 @@ function bajar(entry, arranque, p = { total: entry.bytes, got: 0 }) {
 }
 
 function grupo(name, arranque = false) {
-  const p = (pedidoDe[name] ??= { total: M.grupos[name].bytes, got: 0 });
+  const p = (pedidoDe[name] ??= pedido(M.grupos[name]));
   return (grupos[name] ??= bajar(M.grupos[name], arranque, p).then((bytes) => ({
     bytes,
     items: M.grupos[name].items,

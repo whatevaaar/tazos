@@ -41,17 +41,24 @@ const activos = {
     // a su archivo y la inicialización lo pide al cargador.
     b.onLoad({ filter: /rapier3d-compat[\\/]dist[\\/]rapier\.mjs$/ }, (a) => {
       const src = fs.readFileSync(a.path, "utf8");
-      const found = [
-        ...src.matchAll(/[\w$]+\.toByteArray\("(AGFzbQ[^"]+)"\)(\.buffer)?/g),
-      ];
-      if (found.length !== 1)
+      // `X.toByteArray("AGFzbQ…").buffer`, buscado sin regex (Sonar S8786).
+      const marca = `.toByteArray("AGFzbQ`;
+      const at = src.indexOf(marca);
+      if (at < 0 || src.includes(marca, at + 1))
         throw new Error(
-          `build: el wasm de Rapier no aparece una sola vez en ${a.path} ` +
-            `(${found.length}); revisa tools/build.js tras actualizar Rapier.`,
+          `build: el wasm de Rapier no aparece una sola vez en ${a.path}; ` +
+            "revisa tools/build.js tras actualizar Rapier.",
         );
-      wasm = Buffer.from(found[0][1], "base64");
+      let from = at;
+      while (/[\w$]/.test(src[from - 1])) from--;
+      const b64 = at + marca.length - 6,
+        quote = src.indexOf(`")`, b64);
+      let to = quote + 2;
+      if (src.startsWith(".buffer", to)) to += ".buffer".length;
+      wasm = Buffer.from(src.slice(b64, quote), "base64");
       return {
-        contents: src.replace(found[0][0], "globalThis.tazosCarga.wasm()"),
+        contents:
+          src.slice(0, from) + "globalThis.tazosCarga.wasm()" + src.slice(to),
       };
     });
   },
@@ -86,7 +93,8 @@ function paquete(enGrupo) {
   const items = {},
     partes = [];
   let at = 0;
-  for (const key of [...art.keys()].filter(enGrupo).sort()) {
+  const keys = [...art.keys()].filter((k) => enGrupo(k));
+  for (const key of keys.sort((x, y) => x.localeCompare(y))) {
     const buf = art.get(key);
     items[key] = [at, buf.length];
     partes.push(buf);

@@ -71,12 +71,15 @@ export const loaded = Promise.all([
 export function arranque(lista) {
   C.etapas(lista.length);
   const todo = Promise.all(lista.map((p) => p.then((v) => (C.etapa(), v))));
-  todo.then(() =>
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        Promise.allSettled(C.diferidos.map(diferido)).then(registrar);
-      }, 300),
-    ),
+  // Si el arranque falla, game.js lo dice en el loader (booted).
+  todo.then(
+    () =>
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          void Promise.allSettled(C.diferidos.map(diferido)).then(registrar);
+        }, 300),
+      ),
+    () => {},
   );
   return todo;
 }
