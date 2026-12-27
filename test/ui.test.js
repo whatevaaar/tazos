@@ -308,3 +308,28 @@ test("seat: pegada a la torre calla el diálogo y no reescribe su clase (sin buc
   assert.equal(coach.style.top, "2px");
   delete globalThis.MutationObserver;
 });
+
+test("pausa: una para todos los modos; cada uno trae su regla", () => {
+  const calle = ui.pausa({ rule: "Tres tazos por lado. Si volteas, repites." });
+  assert.match(calle, /^<div class="regla"><b>La regla<\/b><small>Tres tazos/);
+  assert.doesNotMatch(calle, /Cómo se gana/);
+  const tele = ui.pausa({ rule: "Con todo", extra: "<ol></ol>", how: "Gana" });
+  assert.match(tele, /Con todo<\/small><ol><\/ol><b class="como">Cómo se gana/);
+  // Sonido como ícono y las salidas en una fila, sin columnas fijas: la
+  // calle trae una salida y Canal 99 dos.
+  assert.match(css, /section\.pausa \.actions \{\s*flex-flow: row wrap/);
+  assert.match(
+    css,
+    /section\.pausa \.actions button\.sound \{\s*flex: 0 0 48px/,
+  );
+  assert.doesNotMatch(css, /grid-template-columns: 48px 1fr 1fr/);
+});
+
+test("pausa de la calle: cómo se gana y, de a devis, lo que está en juego", () => {
+  const mentis = ui.pausa(ui.calle(false)),
+    devis = ui.pausa(ui.calle(true));
+  assert.match(mentis, /Tres tazos por lado/);
+  assert.match(mentis, /Cómo se gana<\/b><small>Gana quien se lleve más\./);
+  assert.doesNotMatch(mentis, /En juego/);
+  assert.match(devis, /Gana quien se lleve más\.<br>En juego: tus 3 tazos\./);
+});

@@ -138,3 +138,105 @@ test("hud-css: el encabezado es de toda partida, no solo de la tele", () => {
     assert.ok(css.includes(rule), rule);
   assert.ok(!css.includes("main.onair"));
 });
+
+// UX-4: un marcador de mentira con lo que usa el globo.
+function marcador() {
+  const on = new Set(),
+    heard = new Map(),
+    tip = { attrs: {}, setAttribute: (k, v) => (tip.attrs[k] = v) },
+    doc = {
+      addEventListener: (t, f, o) => heard.set(t, [f, o]),
+      removeEventListener: (t, f) => heard.get(t)?.[0] === f && heard.delete(t),
+    };
+  return {
+    on,
+    heard,
+    tip,
+    innerHTML: "",
+    ownerDocument: doc,
+    classList: { toggle: (c, v) => (v ? on.add(c) : on.delete(c)) },
+    querySelector: () => tip,
+    contains: (t) => t === "dentro",
+  };
+}
+
+test("globo del poder: se abre, se cierra solo, con otro toque o al tocar fuera", async () => {
+  const out = marcador();
+  assert.equal(hud.globo(out, true, 20), true);
+  assert.ok(out.on.has("globo"));
+  assert.equal(out.tip.attrs["aria-expanded"], "true");
+  // Escucha fuera en captura y pasivo: no se come el toque del tiro.
+  const [fuera, opts] = out.heard.get("pointerdown");
+  assert.deepEqual(opts, { capture: true, passive: true });
+  fuera({ target: "dentro" });
+  assert.ok(out.on.has("globo"), "tocar el marcador no lo cierra por fuera");
+  fuera({ target: "mesa" });
+  assert.ok(!out.on.has("globo"));
+  assert.equal(out.tip.attrs["aria-expanded"], "false");
+  assert.ok(!out.heard.has("pointerdown"), "deja de escuchar al cerrarse");
+  // Otro toque lo alterna; solo, se cierra a su tiempo.
+  hud.globo(out, undefined, 20);
+  assert.ok(out.on.has("globo"));
+  hud.globo(out);
+  assert.ok(!out.on.has("globo"));
+  hud.globo(out, true, 10);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(!out.on.has("globo"));
+});
+
+test("globo del poder: el ícono es un botón y una vista sin poder lo cierra", () => {
+  const sign = { classList: { toggle() {} } },
+    out = marcador(),
+    [, v] = onAir("chicas");
+  hud.paint(v, sign, out);
+  assert.match(out.innerHTML, /<button type="button" class="poder"/);
+  assert.equal(typeof out.onclick, "function");
+  hud.globo(out, true, 1e4);
+  hud.paint(v, sign, out);
+  assert.ok(out.on.has("globo"), "repintar con poder lo deja abierto");
+  hud.paint(hud.street(street(), names), sign, out);
+  assert.ok(!out.on.has("globo"));
+  for (const rule of [
+    "main.mesa output.globo .activa",
+    "main.mesa output:has(.poder)",
+    "pointer-events: none",
+  ])
+    assert.ok(css.includes(rule), rule);
+  assert.match(
+    css,
+    /prefers-reduced-motion: reduce\) \{\s*main\.mesa output\.globo \.activa \{\s*animation: none/,
+  );
+});
+
+test("globo del poder: tocar el marcador solo lo abre si el ícono se ve", () => {
+  const sign = { classList: { toggle() {} } },
+    out = marcador(),
+    [, v] = onAir("chicas");
+  hud.paint(v, sign, out);
+  hud.globo(out, false);
+  out.tip.getClientRects = () => [];
+  out.onclick({ currentTarget: out });
+  assert.ok(!out.on.has("globo"), "con la etiqueta a la vista no hace nada");
+  out.tip.getClientRects = () => [{}];
+  out.onclick({ currentTarget: out });
+  assert.ok(out.on.has("globo"));
+  hud.globo(out, false);
+});
+
+test("globo del poder: en altas y bajas y se cierra solo a los 3 s", async () => {
+  assert.match(
+    css,
+    /main\.mesa output\.globo \.activa \{[^}]*text-transform: none/,
+  );
+  const out = marcador(),
+    real = globalThis.setTimeout;
+  let waited;
+  globalThis.setTimeout = (f, ms) => ((waited = ms), 0);
+  try {
+    hud.globo(out, true);
+  } finally {
+    globalThis.setTimeout = real;
+    hud.globo(out, false);
+  }
+  assert.equal(waited, 3000);
+});

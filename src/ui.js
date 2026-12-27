@@ -136,3 +136,22 @@ export function nudge(b, text, buzz, ms = 1800) {
     if (line.textContent === text) line.textContent = was;
   }, ms);
 }
+
+// La pausa (UX-4): una sola para la calle y Canal 99. Cada modo trae su
+// regla, lo que se agrega abajo (las mangas de Tito) y cómo se gana; las
+// salidas (`exits`) las pone game.js en la fila secundaria, junto al ícono
+// de Sonido (ui-css.js, section.pausa).
+export const pausa = ({ rule, extra = "", how }) =>
+  '<div class="regla"><b>La regla</b><small>' +
+  rule +
+  "</small>" +
+  extra +
+  (how ? '<b class="como">Cómo se gana</b><small>' + how + "</small>" : "") +
+  "</div>";
+
+// La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
+// y, de a devis, lo que está en juego.
+export const calle = (real) => ({
+  rule: "Tres tazos por lado. Si volteas, repites.",
+  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
+});

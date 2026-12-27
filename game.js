@@ -4846,8 +4846,13 @@ function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
   if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
   if (!match) return home();
-  if (match.canal) return pause();
-  screen("Pausa", "<small>Tres tazos por lado. Si volteas, repites.</small>", [
+  pause();
+}
+// UX-4: one pause for every match (src/ui.js, pausa): Continuar leads,
+// sound is an icon, and each mode brings its rule and its ways out.
+function pause() {
+  const how = (match.canal ? onAirPause : streetPause)();
+  screen("Pausa", ui.pausa(how), [
     [
       "Continuar",
       () => {
@@ -4856,7 +4861,14 @@ function menu() {
       },
       "gold",
     ],
-    soundRow(menu),
+    soundRow(pause),
+    ...how.exits,
+  ]);
+  panel.classList.add("pausa");
+}
+const streetPause = () => ({
+  ...ui.calle(match.real),
+  exits: [
     [
       match.real ? "Abandonar y ceder los restantes" : "Abandonar",
       () => {
@@ -4871,62 +4883,42 @@ function menu() {
         results(m, r, owned);
       },
     ],
-  ]);
-}
+  ],
+});
 // Canal 99: giving up a show is losing it. Leaving it for later is not
 // (fase 63): the show waits, exactly as it stood, in state.canal.parked,
 // apart from state.active so another mode can be played meanwhile without
-// throwing it away. Canal 99 picks it up again.
-function pause() {
-  const show = tv.showing(state.canal.tour);
-  // Fase 68: the one place for help on the air (the «?» and the SFX chip
-  // used to sit over the table): the show's rule, then how it is won.
-  screen(
-    "Pausa",
-    '<div class="regla"><b>La regla</b><small>' +
-      show.rule +
-      "</small>" +
-      // Fase 69: Tito's three mangas, the one on now marked.
-      (match.canal.tito
-        ? repasoList(match.canal.tito.plan, match.canal.tito.manga)
-        : "") +
-      '<b class="como">Cómo se gana</b><small>' +
-      tv.format(match.canal.ep) +
-      "</small></div>",
+// throwing it away. Canal 99 picks it up again. Fase 68: the pause is the
+// one place for help on the air: the show's rule, then how it is won.
+const onAirPause = () => ({
+  rule: tv.showing(state.canal.tour).rule,
+  // Fase 69: Tito's three mangas, the one on now marked.
+  extra: match.canal.tito
+    ? repasoList(match.canal.tito.plan, match.canal.tito.manga)
+    : "",
+  how: tv.format(match.canal.ep),
+  exits: [
     [
-      [
-        "Continuar",
-        () => {
-          panel.hidden = true;
-          turnReady();
-        },
-        "gold",
-      ],
-      soundRow(pause),
-      [
-        "Salir y seguir después",
-        () => {
-          tv.canalOf(state).parked = match;
-          state.active = match = null;
-          save();
-          home();
-        },
-      ],
-      [
-        ui.surrender(tv.retry(state.canal.tour)),
-        () => {
-          const m = match;
-          state.active = match = null;
-          const outcome = signOff(m, () => tv.lose(state));
-          save();
-          aired(m, outcome, true);
-        },
-      ],
+      "Salir y seguir después",
+      () => {
+        tv.canalOf(state).parked = match;
+        state.active = match = null;
+        save();
+        home();
+      },
     ],
-  );
-  // UX-2 (PO): Continuar leads; Salir and Rendirse share a row.
-  panel.classList.add("pausa");
-}
+    [
+      ui.surrender(tv.retry(state.canal.tour)),
+      () => {
+        const m = match;
+        state.active = match = null;
+        const outcome = signOff(m, () => tv.lose(state));
+        save();
+        aired(m, outcome, true);
+      },
+    ],
+  ],
+});
 function propose() {
   if (!match || match.turn || shot) return;
   const won = match.won.map((w) => w.length);
