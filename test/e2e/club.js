@@ -27,7 +27,9 @@ import { modes } from "../../src/modes/index.js";
 
 const club = modes.club,
   { run } = club,
-  ORDER = club.config.ORDER;
+  ORDER = club.config.ORDER,
+  // C4: el tema de un examinador (el de admisión si todavía no tiene).
+  theme = (id) => club.themes[club.encounters[id].theme];
 
 // Por HTTP, no por file:// (la recarga pierde el storage en Linux; ver
 // caracterizacion.js).
@@ -52,6 +54,16 @@ function prime({ save, seed, rng }) {
     box = { s: seed };
   Math.random = () => step(box);
   window.__writes = [];
+  // C4: los remates del motivo del examinador (data-outro), en orden.
+  window.__outros = [];
+  new MutationObserver((list) => {
+    for (const r of list)
+      if (r.target.dataset?.outro) window.__outros.push(r.target.dataset.outro);
+  }).observe(document, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-outro"],
+  });
   const set = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
     if (k === "tazos.v1") window.__writes.push(String(v));
@@ -163,12 +175,29 @@ try {
     assert.equal(await page.locator(".hoja .reglas").count(), 0);
     await tap("Ver la ficha");
     await page.locator("section .regla").waitFor();
+    // C4: la ficha vestida con el tema del examinador, y sigue en papel.
+    const first = theme(ORDER[0]);
+    if (first.intro) {
+      const cls = await page.locator("section").getAttribute("class");
+      for (const c of ["cortinilla", first.css, "expediente"])
+        assert.ok(cls.split(" ").includes(c), cls);
+    }
     assert.match(
       await page.locator("section").innerText(),
       /TÚ APUESTAS · 1 TAZO[\s\S]*EL COLECCIONISTA PONE · 2 TAZOS/i,
     );
     await tap("Entrar a la prueba");
     await myTurn(page);
+    // C4: el motivo del examinador sobre la mesa, sin recibir toques.
+    if (first.motif) {
+      const motif = page.locator(".motivo-mesa." + first.css);
+      assert.equal(await motif.count(), 1);
+      assert.equal(await motif.getAttribute("aria-hidden"), "true");
+      assert.equal(
+        await motif.evaluate((el) => getComputedStyle(el).pointerEvents),
+        "none",
+      );
+    }
     // La mesa se guarda después de ready(): con su foto, sin tiro.
     const s2 = await read(),
       m = match_(s2);
@@ -383,6 +412,12 @@ try {
     for (let i = 0; i < ORDER.length; i++) {
       // Retoma la prueba al arrancar (run.live), detrás de la puerta del Club.
       await close(page, i < ORDER.length - 1 ? ".hoja .proximo" : ".sello");
+      // C4: al cerrar la prueba ganada, el remate del examinador.
+      const t = theme(ORDER[i]);
+      if (t.outro)
+        assert.deepEqual(await page.evaluate(() => window.__outros), [
+          t.outro.win,
+        ]);
       const now = await read(),
         r = club_(now).run;
       assert.equal(r.log.length, i + 1);
@@ -470,6 +505,12 @@ try {
     const before = club_(s).run.pool.length;
     const { context, page, errors, tap, read } = await open(nearLoss(s));
     await close(page, ".sello");
+    // C4: el remate de la prueba perdida.
+    const t = theme(ORDER.at(-1));
+    if (t.outro)
+      assert.deepEqual(await page.evaluate(() => window.__outros), [
+        t.outro.lose,
+      ]);
     const sheet = await page.locator(".hoja").innerText();
     assert.match(sheet, /REPROBADO/);
     assert.match(sheet, /Última prueba\s*4 de 4 · El Número Cero/);

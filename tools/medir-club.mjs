@@ -8,6 +8,11 @@
 // y deja una captura de la torre.
 //
 //   npm run build && node tools/medir-club.mjs [saldo] [tiros] [captura.png]
+//
+// C4: EXAMINADOR=<id> arma la prueba de ese examinador (por omisión, la
+// primera), con su tema puesto: mesa, motivo y remates. Cada tiro se mide
+// del toque al reposo y COLA ms más (900 por omisión), para que entren el
+// cambio de turno y el cierre de ronda, que es cuando el motivo se mueve.
 import { chromium } from "playwright";
 import fs from "node:fs";
 import http from "node:http";
@@ -39,7 +44,9 @@ function save() {
   run.begin(s, { seed: 4242, now: 1 });
   run.seen(s, "rules");
   const r = s.progress.club.run,
+    at = club.config.ORDER.indexOf(process.env.EXAMINADOR ?? ""),
     rand = seeded(9);
+  if (at > 0) r.at = at;
   r.pool = Array.from({ length: saldo }, (_, i) => ({
     ...rollAs(i % 3 === 0 ? 2 : i % 3, false, rand),
     play: true,
@@ -137,6 +144,7 @@ try {
       null,
       { timeout: 120000, polling: 100 },
     );
+    await page.waitForTimeout(Number(process.env.COLA ?? 900));
     frames.push(
       ...(await page.evaluate(() => {
         cancelAnimationFrame(window.__raf);
@@ -151,6 +159,7 @@ try {
     JSON.stringify({
       gl,
       cpu: Number(process.env.CPU ?? 4),
+      examinador: saldo ? s.progress.club.run.match.enc : null,
       mesa: n,
       saldo,
       cuadros: frames.length,

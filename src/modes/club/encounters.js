@@ -7,7 +7,7 @@
 // Las identidades se quedan ambiguas (docs/estetica/club.md): alias,
 // frases cortas, nada de quién es quién.
 import { ORDER, FORMAT, STYLE, LAUNCHER, RULES } from "./config.js";
-import { BASE } from "./themes.js";
+import { BASE, themes } from "./themes.js";
 
 const names = {
   coleccionista: "El Coleccionista",
@@ -83,8 +83,8 @@ const encounter = (id) => ({
   // Abre siempre el aspirante.
   first: "player",
   modifiers: [{ ...RULES[id] }],
-  // C3: la sala de admisión para todos; C4 le da a cada uno el suyo.
-  theme: BASE,
+  // C4: el suyo (themes.js), o la sala de admisión si todavía no tiene.
+  theme: Object.hasOwn(themes, id) ? id : BASE,
 });
 
 export const encounters = Object.fromEntries(
