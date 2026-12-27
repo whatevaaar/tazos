@@ -28,6 +28,7 @@ import {
   MOTIF_EVENTS,
 } from "../src/present/stage.js";
 import { patterns } from "../src/fx/haptic-patterns.js";
+import * as tv from "../src/modes/canal99/canal.js";
 import { seeded as rng } from "../src/rng.js";
 
 await ready;
@@ -523,10 +524,10 @@ test("M8a · format: shot → house → counted, cada uno en el orden de los mod
 
 test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
   const c = modes.canal99;
-  assert.deepEqual(Object.keys(c.modifiers).sort(), ["pegatodo", "shields"]);
-  // Los escudos van en cada programa hasta M8f (mods/shields.js).
+  for (const id of ["pegatodo", "shields"]) assert.ok(c.modifiers[id], id);
+  // Los escudos van en cada programa hasta M8f (mods/shields.js), primero.
   for (const e of Object.values(c.encounters))
-    assert.deepEqual(e.modifiers, ["shields"], e.id);
+    assert.equal(e.modifiers[0], "shields", e.id);
   // Pegatodo lo inyecta la programación donde puede salir: no con Mandíbula.
   const m = c.episode({ id: 1, seed: 5, eps: ["pancho"], at: 0 }),
     jaw = c.episode({ id: 1, seed: 5, eps: ["mandibula"], at: 0 });
@@ -568,4 +569,65 @@ test("C1 · save: init y fill idempotentes, ida y vuelta por JSON", () => {
     for (let v = 1; v < save.version; v++)
       assert.equal(typeof save.steps[v], "function", id + " paso " + v);
   }
+});
+
+// ADR 0005 §5, M8b: el rebote de Rocco, la gravedad, el imán y Vicky.
+test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () => {
+  const c = modes.canal99,
+    on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 }),
+    ids = (m) => play(m).mods.map((x) => x.id);
+  assert.deepEqual(Object.keys(c.modifiers).sort(), [
+    "bank",
+    "gravity",
+    "magnet",
+    "pegatodo",
+    "shields",
+    "vicky",
+  ]);
+  // Cada programa nombra los suyos; Tito, los de las mangas que puede
+  // sacar (Vicky se queda en casa).
+  assert.deepEqual(ids(on("rocco")), [
+    "canal99",
+    "shields",
+    "bank",
+    "pegatodo",
+  ]);
+  assert.deepEqual(ids(on("chicas")), [
+    "canal99",
+    "shields",
+    "gravity",
+    "magnet",
+    "vicky",
+    "pegatodo",
+  ]);
+  assert.deepEqual(ids(on("tito")), [
+    "canal99",
+    "shields",
+    "bank",
+    "gravity",
+    "magnet",
+    "pegatodo",
+  ]);
+  assert.deepEqual(ids(on("pancho")), ["canal99", "shields", "pegatodo"]);
+  // Las reglas ya no los traen.
+  for (const k of ["onWall", "pull", "onTurn", "offers", "holdsOpen", "points"])
+    assert.equal(c.rules[k], undefined, k);
+  assert.equal(c.rules.actions.vicky, undefined);
+  assert.equal(c.rules.world(on("rocco")).walls, undefined);
+  // Los delegados de canal.js cuentan con la pila entera: el doble de
+  // Rocco (bank) entra en el alcance y en el marcador, y Vicky deja abierta
+  // la partida mientras manda.
+  const r = on("rocco");
+  r.turn = 0;
+  assert.equal(tv.reach(r, 1), 2 * r.table.length);
+  c.modifiers.bank.onWall(r);
+  r.won[0].push(r.table.shift());
+  tv.resolve(r, 0, 1);
+  assert.deepEqual(tv.tally(r).score, [2, 0]);
+  const v = on("chicas");
+  v.canal.turns = 2;
+  v.won[0].push(...v.table.splice(0, v.table.length - 1));
+  assert.equal(tv.settled(v), null, "Vicky manda");
+  v.canal.turns = 4;
+  assert.equal(tv.settled(v), 0, "con Nina ya no la alcanzan");
 });

@@ -745,14 +745,14 @@ test("cualquier deslizamiento natural cae en la torre; lo lejano sigue al alcanc
 // ——— Canal 99 ———
 import * as tv from "../src/modes/canal99/canal.js";
 import { episode } from "../src/modes/canal99/encounters.js";
+import { modifiers as mod } from "../src/modes/canal99/mods/index.js";
+import * as vicky from "../src/modes/canal99/mods/vicky.js";
 import { edge } from "../src/render/finishes.js";
 const freshState = async () =>
   (await import("../src/collection.js")).fresh(() => 0.4);
 // A match on the given show, as the game builds it.
-const onAir = (ep, seed = 7) => {
-  const t = { id: 1, seed, eps: [ep], at: 0, rematch: true };
-  return episode(t);
-};
+const onAir = (ep, seed = 7) =>
+  episode({ id: 1, seed, eps: [ep], at: 0, rematch: true });
 // Resolves a shot the way game.js does: take() first, then the canal.
 const shoot = (m, n) => {
   const who = m.turn;
@@ -1022,7 +1022,7 @@ test("Canal 99: el empate se rompe con un tiro por lado sobre pilas idénticas",
   // Without one, the score is the match's, Rocco's doubles in.
   const r = onAir("rocco", 6);
   r.turn = 0;
-  tv.bank(r);
+  mod.bank.onWall(r);
   take(r, [0, 1]);
   tv.resolve(r, 0, 2);
   assert.deepEqual(tv.tally(r), { score: [4, 0], tb: null, mangas: false });
@@ -1396,15 +1396,15 @@ test("Canal 99: cada manga de Tito juega la regla de su programa", () => {
   assert.ok(tv.walled(mugre) && !tv.walled(onAir("pancho")));
   assert.ok(mugre.table.every((d) => d.tower == null));
   mugre.turn = 0;
-  tv.bank(mugre);
-  tv.touch(mugre);
+  mod.bank.onWall(mugre);
+  mod.bank.onContact(mugre, { event: "hit" });
   take(mugre, [0, 1]);
   assert.equal(tv.resolve(mugre, 0, 2), "go");
   assert.deepEqual(mugre.canal.tito.pts, [4, 0], "de rebote vale doble");
   assert.equal(tv.reach(mugre, 1), 3 * tv.shows.tito.discs * 2);
   // A shot that touched a tazo before the wall is not a bank.
-  tv.touch(mugre);
-  tv.bank(mugre);
+  mod.bank.onContact(mugre, { event: "hit" });
+  mod.bank.onWall(mugre);
   take(mugre, [0]);
   tv.resolve(mugre, 1, 1);
   assert.deepEqual(mugre.canal.tito.pts, [4, 1]);
@@ -1452,7 +1452,7 @@ test("Canal 99: en el repaso, las Chicas se pasan el poder y Gallo carga todos l
   }
   assert.deepEqual(girls, [0, 0, 2, 2, 0, 0]);
   assert.equal(tv.host(m).name, "Tito");
-  assert.equal(tv.gravity(onAir("tito")), 1);
+  assert.equal(mod.gravity.world(onAir("tito")).gravity, 1);
   // Gallo: no button; every shot, yours and his, goes out charged1.
   const g = find(["chicas", "gallo"]);
   g.canal.tito.manga = 1;
@@ -2013,14 +2013,14 @@ test("Canal 99: las Chicas rotan cada ronda y las tres salen dos veces", () => {
   assert.equal(tv.nextGirl(m), null);
   assert.equal(tv.nextGirl(onAir("pancho")), null);
   at(0);
-  assert.equal(tv.gravity(m), 0.75);
+  assert.equal(mod.gravity.world(m).gravity, 0.75);
   assert.equal(tv.host(m).name, "Itzel");
-  assert.equal(tv.pull(m, 1, 1), null);
+  assert.equal(mod.magnet.pull(m, 1, 1), null);
   at(4);
-  assert.equal(tv.gravity(m), 1);
-  assert.ok(tv.pull(m, 2, 0).x < 0);
+  assert.equal(mod.gravity.world(m).gravity, 1);
+  assert.ok(mod.magnet.pull(m, 2, 0).x < 0);
   assert.equal(tv.host(m).name, "Nina");
-  assert.equal(tv.gravity(onAir("pancho")), 1);
+  assert.equal(mod.gravity.world(onAir("pancho")).gravity, 1);
   assert.equal(tv.girl(onAir("pancho")), -1);
 });
 
@@ -2028,27 +2028,27 @@ test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
   const m = onAir("chicas", 2);
   m.canal.turns = 2;
   m.turn = 0;
-  tv.keep(m);
+  vicky.keep(m);
   const before = JSON.stringify(m.table);
   // You flip one, then miss: the turn passes.
   take(m, [0]);
   m.turn = 1;
   tv.resolve(m, 0, 0);
-  assert.ok(tv.canRewind(m, 0));
-  assert.ok(!tv.canRewind(m, 1), "sin tiro guardado del rival");
-  tv.rewind(m, 0);
+  assert.ok(vicky.canRewind(m, 0));
+  assert.ok(!vicky.canRewind(m, 1), "sin tiro guardado del rival");
+  vicky.rewind(m, 0);
   assert.equal(JSON.stringify(m.table), before);
   assert.equal(m.turn, 0);
   assert.equal(m.won[0].length, 0);
   assert.equal(m.canal.used[0], 1);
   // Once per window.
-  tv.keep(m);
-  assert.ok(!tv.canRewind(m, 0));
+  vicky.keep(m);
+  assert.ok(!vicky.canRewind(m, 0));
   // Not while another chica rules, and nothing kept then.
   const n = onAir("chicas", 2);
-  tv.keep(n);
+  vicky.keep(n);
   assert.equal(n.canal.undo[0], null);
-  assert.ok(!tv.canRewind(n, 0));
+  assert.ok(!vicky.canRewind(n, 0));
   // The second side's miss in her round hands the turn to Nina: that shot
   // was still thrown under Vicky, so it can still be taken back, and the
   // match does not close early while it can.
@@ -2058,7 +2058,7 @@ test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
   v.won = [[], Array(6).fill({ id: 1 })];
   v.table = v.table.slice(0, 1);
   v.canal.shots = [tv.SIDE, tv.SIDE - 1];
-  tv.keep(v);
+  vicky.keep(v);
   assert.ok(v.canal.undo[1]);
   // 0–6 with one on the table and your turns gone: settled, but for Vicky.
   assert.equal(shoot(v, 0), "end", "sin tiros, termina igual");
@@ -2068,19 +2068,19 @@ test("Canal 99: Vicky deshace el último tiro una vez por ventana", () => {
   w.won = [Array(5).fill({ id: 1 }), []];
   w.table = w.table.slice(0, 2);
   w.canal.shots = [4, 4];
-  tv.keep(w);
+  vicky.keep(w);
   assert.equal(shoot(w, 0), "go");
   assert.equal(tv.girl(w), 2, "ya manda Nina");
-  assert.ok(tv.canRewind(w, 1));
+  assert.ok(vicky.canRewind(w, 1));
   assert.equal(w.canal.early, null, "no cierra mientras Vicky puede deshacer");
-  tv.rewind(w, 1);
+  vicky.rewind(w, 1);
   assert.equal(tv.girl(w), 1);
   assert.equal(w.turn, 1);
   // A shot under another girl clears that side's copy: nothing old returns.
   w.canal.turns = 4;
-  tv.keep(w);
+  vicky.keep(w);
   assert.equal(w.canal.undo[1], null);
-  assert.ok(!tv.canRewind(w, 1));
+  assert.ok(!vicky.canRewind(w, 1));
 });
 
 test("Canal 99: Gallo explica por qué no se puede cargar y no carga en espejo", () => {
@@ -2157,13 +2157,13 @@ test("Canal 99: con Rocco, rebotar en la pared antes de un tazo vale doble", () 
   const m = onAir("rocco", 6);
   m.turn = 0;
   // Bank first: the two flips count four.
-  tv.bank(m);
+  mod.bank.onWall(m);
   take(m, [0, 1]);
   tv.resolve(m, 0, 2);
   assert.equal(tv.score(m, 0), 4);
   // The pile first, the wall after: no bonus.
-  tv.touch(m);
-  tv.bank(m);
+  mod.bank.onContact(m, { event: "hit" });
+  mod.bank.onWall(m);
   take(m, [0]);
   tv.resolve(m, 0, 1);
   assert.equal(tv.score(m, 0), 5);
