@@ -282,6 +282,7 @@ try {
   const tap = (text) => page.getByText(text, { exact: true }).tap();
   const read = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
+  const onAir = async () => (await read()).progress.canal99;
   await tap("Menú principal");
   // The menu keeps one big action; places to visit wait in the dock.
   assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
@@ -543,7 +544,7 @@ try {
   // The guide's draw is fixed to a schedule you open: no volado to wait on.
   await page.evaluate((next) => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal = { tours: 0, wins: 0, found: [], tour: null, prize: null, next };
+    (s.progress ??= {}).canal99 = { v: 1, tours: 0, wins: 0, found: [], next };
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   }, opener());
   await page.reload();
@@ -570,14 +571,14 @@ try {
   await page.evaluate(() => (window.hapticCalls.length = 0));
   await tap("Sintonizar");
   assert.deepEqual(
-    (await read()).canal.tour.eps.map((ep) => shows[ep].name),
+    (await onAir()).tour.eps.map((ep) => shows[ep].name),
     guide,
   );
   // The name is the same text; its lettering is the show's (fase 70).
   assert.equal(await page.locator("section h1").textContent(), "Súper Pancho");
   // The account's first cortinilla says how a show is won, once (fase 68).
   assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
-  assert.equal((await read()).canal.told, true);
+  assert.equal((await onAir()).flags.told, true);
   // Fase 70: Pancho's own cortinilla, still in the channel's frame, with
   // its one haptic (impact-jumbo, a menu haptic).
   assert.equal(
@@ -740,7 +741,7 @@ try {
   const rematch = (await read()).active;
   assert.notDeepEqual(rematch.table, ep.table);
   assert.notEqual(seedOf(rematch), seedOf(ep));
-  assert.deepEqual(rematch.table, episode((await read()).canal.tour).table);
+  assert.deepEqual(rematch.table, episode((await onAir()).tour).table);
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   // Leaving for later keeps the show as it stood, apart from state.active,
@@ -753,13 +754,9 @@ try {
     await page.locator("small.pendiente").innerText(),
     /A medio programa: 07:00 Súper Pancho/,
   );
-  assert.deepEqual((await read()).canal.parked.table, rematch.table);
-  assert.deepEqual(seedOf((await read()).canal.parked), seedOf(rematch));
-  assert.equal(
-    (await read()).canal.tour.again,
-    0,
-    "la revancha sigue en curso",
-  );
+  assert.deepEqual((await onAir()).parked.table, rematch.table);
+  assert.deepEqual(seedOf((await onAir()).parked), seedOf(rematch));
+  assert.equal((await onAir()).tour.again, 0, "la revancha sigue en curso");
   assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
   // One datum, one place: the show already says who you play against.
   assert.doesNotMatch(await page.locator(".channel").innerText(), /Contra/);
@@ -770,7 +767,7 @@ try {
   await page.locator(".channel button").tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, rematch.table);
-  assert.equal((await read()).canal.parked, null);
+  assert.equal((await onAir()).parked, null);
   assert.match(
     await page.locator("p").innerText(),
     /De vuelta en Súper Pancho/,
@@ -780,13 +777,14 @@ try {
   await page.getByText("Se cortó la señal").waitFor();
   // Fase 68: the cut signal speaks for itself.
   assert.doesNotMatch(await page.locator("section").innerText(), /derrotas/);
-  assert.equal((await read()).canal.tour, null);
+  assert.equal((await onAir()).tour, null);
   assert.equal((await read()).bag.length, owned);
   // Commercials: after a win before Tito, two sponsors; the one you keep
   // waits in the nav and is used on your turn.
   await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = { id: 98, seed: 5, eps: ["pancho", "rocco", "tito"], at: 1 };
+    const s = JSON.parse(localStorage.getItem("tazos.v1")),
+      c = s.progress.canal99;
+    c.tour = { id: 98, seed: 5, eps: ["pancho", "rocco", "tito"], at: 1 };
     s.active = null;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   });
@@ -836,11 +834,11 @@ try {
     await page.locator("section button.gold").innerText(),
     /^Llevarme/i,
   );
-  assert.equal((await read()).canal.tour.seen, undefined, "aún sin confirmar");
+  assert.equal((await onAir()).tour.seen, undefined, "aún sin confirmar");
   await page.locator("section button.gold").tap();
-  assert.equal((await read()).canal.tour.seen, 1);
+  assert.equal((await onAir()).tour.seen, 1);
   assert.equal(await page.locator("#corte").getAttribute("class"), "regreso");
-  assert.equal((await read()).canal.tour.ad, kept);
+  assert.equal((await onAir()).tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
@@ -849,7 +847,7 @@ try {
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.mods.canal99.ad, kept);
-  assert.equal((await read()).canal.tour.ad, null);
+  assert.equal((await onAir()).tour.ad, null);
   assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
   assert.match(await page.locator("#ad").innerText(), /al aire/i);
   assert.ok(
@@ -872,7 +870,7 @@ try {
   await page.evaluate(
     ({ m, tour }) => {
       const s = JSON.parse(localStorage.getItem("tazos.v1"));
-      s.canal.tour = tour;
+      s.progress.canal99.tour = tour;
       s.active = m;
       localStorage.setItem("tazos.v1", JSON.stringify(s));
     },
@@ -900,8 +898,8 @@ try {
   // the Elenco joins the album, safe for good.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.found = [48, 49, 50, 51, 52, 53, 54, 55];
-    s.canal.tour = null;
+    s.progress.canal99.found = [48, 49, 50, 51, 52, 53, 54, 55];
+    s.progress.canal99.tour = null;
     s.active = null;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   });
@@ -936,7 +934,7 @@ try {
   await page.evaluate(
     ({ tour, active }) => {
       const s = JSON.parse(localStorage.getItem("tazos.v1"));
-      s.canal.tour = tour;
+      s.progress.canal99.tour = tour;
       s.active = active;
       localStorage.setItem("tazos.v1", JSON.stringify(s));
     },
@@ -955,7 +953,7 @@ try {
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = {
+    s.progress.canal99.tour = {
       id: 99,
       seed: 5,
       eps: ["profesor", "tito"],
@@ -994,8 +992,9 @@ try {
   // Settled early: the next shot, even a miss, closes the show with its
   // score instead of playing out turns that change nothing.
   await page.evaluate((m) => {
-    const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = { id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 };
+    const s = JSON.parse(localStorage.getItem("tazos.v1")),
+      c = s.progress.canal99;
+    c.tour = { id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 };
     s.active = m;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   }, settled());
@@ -1019,15 +1018,16 @@ try {
     await page.locator(".marcador").getAttribute("aria-label"),
     "Tú 4 · Pancho 0",
   );
-  assert.equal((await read()).canal.tour.at, 1);
+  assert.equal((await onAir()).tour.at, 1);
   await page.screenshot({ path: capture("cierre.png") });
   // Fase 67: a manga that closes on Tito's show. Under its card the sign
   // does not say «Tu turno» while the new pile comes (the throw was ignored
   // without a word), the card tells the manga's score, and once the sign
   // says «Tu turno» the throw is taken.
   await page.evaluate((m) => {
-    const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal.tour = { id: 95, seed: 5, eps: ["pancho", "tito"], at: 1 };
+    const s = JSON.parse(localStorage.getItem("tazos.v1")),
+      c = s.progress.canal99;
+    c.tour = { id: 95, seed: 5, eps: ["pancho", "tito"], at: 1 };
     s.active = m;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   }, manga());
@@ -1080,8 +1080,8 @@ try {
       rules = plan(review);
     await page.evaluate((t) => {
       const s = JSON.parse(localStorage.getItem("tazos.v1"));
-      s.canal.tour = t;
-      s.canal.parked = null;
+      s.progress.canal99.tour = t;
+      s.progress.canal99.parked = null;
       s.active = null;
       localStorage.setItem("tazos.v1", JSON.stringify(s));
     }, review);
@@ -1137,7 +1137,7 @@ try {
     assert.equal(await page.locator(".repaso li").count(), 3);
     assert.equal(await page.locator(".repaso .now").count(), 1);
     await tap("Salir y seguir después");
-    assert.deepEqual((await read()).canal.parked.mods.tito.plan, rules);
+    assert.deepEqual((await onAir()).parked.mods.tito.plan, rules);
     await page.reload();
     await tap("Jugar");
     await tap("Canal 99");
@@ -1320,7 +1320,7 @@ try {
   await page.evaluate((m) => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
     // Fase 67: a sponsor still in the slot when the schedule ends.
-    s.canal.tour = {
+    s.progress.canal99.tour = {
       id: 96,
       seed: 5,
       eps: ["pancho", "tito"],
@@ -1362,11 +1362,11 @@ try {
   await tap("Abrir tu premio");
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
-  assert.equal((await read()).canal.prize.opened, true);
+  assert.equal((await onAir()).prize.opened, true);
   // Fase 66: the prize is one of the shows played (Pancho or Tito here).
   {
     const s = await read(),
-      d = s.bag.find((o) => o.uid === s.canal.prize.uid);
+      d = s.bag.find((o) => o.uid === s.progress.canal99.prize.uid);
     assert.ok([48, 55].includes(d.id), "premio de lo jugado: " + d.id);
   }
   // A prize decided but never opened waits in its bag, even after a reload.
@@ -1382,7 +1382,7 @@ try {
       });
     }
     s.bag.push({ id: 55, k: 0, uid: s.next, got: { how: "canal", at: 0 } });
-    s.canal.prize = { tour: 9, uid: s.next++, opened: false };
+    s.progress.canal99.prize = { tour: 9, uid: s.next++, opened: false };
     localStorage.setItem("tazos.v1", JSON.stringify(s));
     return ids;
   });
@@ -1390,7 +1390,7 @@ try {
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
   assert.equal(await page.locator("section h1").innerText(), "Tito");
-  assert.equal((await read()).canal.prize.opened, true);
+  assert.equal((await onAir()).prize.opened, true);
   await tap("Ver en el álbum");
   assert.equal(await page.locator(".vitrina .lent").count(), 1);
   assert.match(await page.locator(".copies").innerText(), /Lenticular/);

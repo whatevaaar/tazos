@@ -152,7 +152,14 @@ try {
       m = episode(tour);
     m.turn = 0;
     const save = veteran();
-    save.canal = { tours: 0, wins: 0, found: [], prize: null, tour };
+    (save.progress ??= {}).canal99 = {
+      v: 1,
+      tours: 0,
+      wins: 0,
+      found: [],
+      prize: null,
+      tour,
+    };
     save.active = m;
     const { context, page, errors, swipe, read } = await open(save);
     const out = page.locator("output"),

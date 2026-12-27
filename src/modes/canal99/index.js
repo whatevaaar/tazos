@@ -19,6 +19,8 @@
 //             prizeOpen y keepsake
 // reshape(m)  (M8f) una partida guardada en v4 (m.canal) en la forma de hoy
 //             (reshape.js; el paso 4→5 de src/save.js)
+// save        (M11) su slot en state.progress.canal99 (save.js, §3.10)
+// run         (M11) la programación como RunDefinition (run.js, §3.6)
 // progress    (M6) qué avisa un programa al bus de progreso y cómo lo
 //             anotan sus logros (progress.js)
 //
@@ -30,6 +32,8 @@ import { themes } from "./themes.js";
 import * as progress from "./progress.js";
 import * as view from "./view.js";
 import { reshape } from "./reshape.js";
+import { save } from "./save.js";
+import { run } from "./run.js";
 
 export default {
   id: "canal99",
@@ -51,4 +55,6 @@ export default {
   progress,
   view,
   reshape,
+  save,
+  run,
 };

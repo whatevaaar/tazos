@@ -37,7 +37,9 @@ test("novato: abrir el sobre gratis o mirar Canal 99 no lo quita", () => {
   const s = fresh(seeded(1));
   s.bag.push({ id: 30, k: 0, uid: 9, got: { how: "sobre", at: 1 } });
   s.last = 1;
-  s.canal = { tours: 0, wins: 0, found: [], tour: null, prize: null };
+  s.progress = {
+    canal99: { tours: 0, wins: 0, found: [], tour: null, prize: null },
+  };
   s.mastery = { stats: {}, earned: {}, packs: [], news: [] };
   assert.equal(ui.novato(s), true);
 });
@@ -46,9 +48,9 @@ test("novato: cualquier rastro de juego lo quita", () => {
   const cases = [
     (s) => (s.coach = 3),
     (s) => (s.active = { table: [], won: [[], []] }),
-    (s) => (s.canal = { tour: { at: 0 } }),
-    (s) => (s.canal = { tours: 1 }),
-    (s) => (s.canal = { parked: {} }),
+    (s) => (s.progress = { canal99: { tour: { at: 0 } } }),
+    (s) => (s.progress = { canal99: { tours: 1 } }),
+    (s) => (s.progress = { canal99: { parked: {} } }),
     (s) => (s.mastery = { stats: { wins: 1 } }),
     (s) => s.bag.push({ id: 3, k: 0, uid: 20, got: { how: "reta" } }),
     (s) => s.bag.push({ id: 3, k: 0, uid: 20 }),

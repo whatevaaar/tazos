@@ -43,7 +43,8 @@
 - En revisión: `feat/c3-club-expediente`, base `main`: C3 del ADR 0005, el expediente y las pruebas en vivo del Club del Último Tazo, detrás de `?club` hasta la invitación (C2). Expediente, hojas, ficha de cada prueba, REPROBADO/APROBADO con la credencial, elegir un tazo y la mesa del Club en `game.js`; el examinador pone a lo más 5 tazos (`rivalMax`). Ver «El expediente y la mesa del Club (C3)» en §5.
 - En revisión: `feat/c5-club-iniciacion`, base `main`: C5 del ADR 0005. El tazo del socio (id 57, «El Número Cero», familia «El Club») entra al catálogo con el acabado Eclipse (toma `@b`, render propio en `finishes.js`, #acabados con su fila); al aprobar entra al álbum por `grant(…, "club:eclipse")` una sola vez, y los socios con la deuda de C1 la cobran al entrar al Club. La iniciación (APROBADO, perforación, número, carpeta, revelado del tazo) y la credencial consultable desde el expediente. Ver «La iniciación y el Eclipse (C5)» en §5.
 - En revisión: `arq/m8f-estado`, base `main`: M8f del ADR 0005. La partida de Canal 99 deja `m.canal`: dice su modo (`m.mode`, `m.enc`), los contadores van a `m.fmt` y el estado de cada modificador a `m.mods[id]`. El guardado sube a v5, con el paso para la partida en la mesa y la que espera. Resultados idénticos; el hash de estado del golden cambia a propósito. Ver «Estado de la partida (M8f)» en §5.
-- Actualizado: 2026-12-27 (C5 y M8f: iniciación, credencial y Eclipse del Club, y el estado de la partida, ADR 0005; antes, C4, C3, C1 y M8b–e).
+- En revisión: `arq/m11-progresion`, base `arq/m8f-estado` (o `main` cuando entre M8f): M11 del ADR 0005. La cuenta de Canal 99 pasa de `state.canal` a su slot, `state.progress.canal99` (con `flags.told`), con `mode.save` y `upgradeTito` en `src/modes/canal99/save.js`; la programación es un `RunDefinition` (`run.js`). El guardado sube a v6. Resultados idénticos. Ver «Progresión de Canal 99 (M11)» en §5.
+- Actualizado: 2026-12-27 (M11: la progresión de Canal 99; antes, C5, M8f, C4, C3, C1 y M8b–e, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -526,6 +527,15 @@ La partida de Canal 99 tiene la forma de §3.10. Ganador, tiros, volteos, mangas
 - **`shields`** ya no va en todos los programas: solo en Mandíbula y en Tito.
 - **Guardado v5** (`src/save.js`, paso 4): cada modo con `reshape(m)` lleva su partida a la forma nueva, la de `active` y la de `canal.parked` (Canal 99: `src/modes/canal99/reshape.js`). Fixtures: `test/fixtures/saves/v4-a-medias-*.json`, uno por programa y Tito por manga. `test/saves.test.js` comprueba que cada uno, migrado, es igual a la misma partida jugada hoy hasta el mismo tiro (`tools/campaign.js play` acepta `stop`). `fixtures/a-medias.json` dice con qué mano y semilla se jugó cada uno.
 - **Pendiente para M11:** `state.canal` (la cuenta del canal) sigue en su lugar; pasa a `state.progress.canal99` con M11.
+
+### Progresión de Canal 99 (M11, ADR 0005)
+
+La cuenta del canal vive en su slot y la programación es un `RunDefinition`. Golden idéntico (el hash de la cuenta del sábado cambia a propósito), `npm run campaign` y `balance:quick` iguales.
+
+- **Slot:** `state.progress.canal99` = el `state.canal` de antes con `v` y `flags` (`told`: la tarjeta del primer programa). `canal.js canalOf(s)` lo crea al sintonizar; `slotOf(s)` solo lee. En `game.js`, `tv.slotOf(state)` donde antes era `state.canal?.` y `tv.canalOf(state)` donde era `state.canal.`.
+- **`mode.save`** (`src/modes/canal99/save.js`): `version`, `init`, `steps`, `fill(p, s)` (completa `flags` y corre `upgradeTito`) y `adopt(d)` (el paso 5→6). `src/save.js` pasa el guardado entero a `fill` y ya no importa `canal.js`.
+- **Guardado v6:** el paso 5 llama al `adopt` de cada modo. Es global porque `state.canal` cambia de lugar y un código de antes no debe pisarlo. Fixtures: `v5-m8f-salir-y-seguir.json` (Rocco en `parked`) y `v5-m8f-tito.json`; los de v3 y v4 siguen y llegan a v6.
+- **`RunDefinition`** (`src/modes/canal99/run.js`): delega en `canal.js`. `tools/campaign.js saturday` lo usa; el golden del sábado da idéntico. `game.js` sigue llamando a `canal.js` directo.
 
 ### El Club sin pantalla (C1, ADR 0005)
 

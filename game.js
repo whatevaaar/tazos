@@ -1335,9 +1335,9 @@ function setLesson(step) {
 const schooled = () =>
   tv.isOn(match) &&
   (!!state.warmed ||
-    !!state.canal?.aired ||
-    !!state.canal?.wins ||
-    !!state.canal?.tour?.at);
+    !!tv.slotOf(state)?.aired ||
+    !!tv.slotOf(state)?.wins ||
+    !!tv.slotOf(state)?.tour?.at);
 function coach() {
   const el = $("#coach"),
     step = state.coach ?? 0,
@@ -2591,11 +2591,11 @@ function home() {
   // C3: a Club trial left on the table (a reload) picks up behind its door.
   if (club.live()) return con.club(club.resume)();
   // A Canal 99 prize decided but never opened waits for you here.
-  if (state.canal?.prize && !state.canal.prize.opened) return prize();
+  if (tv.slotOf(state)?.prize?.opened === false) return prize();
   // Your own launcher in the middle: the menu is about your tazos. Tapping it
   // opens its page in the album, where another can take its place.
   const mine = launcher(),
-    tour = state.canal?.tour,
+    tour = tv.slotOf(state)?.tour,
     show = tour && tv.showing(tour),
     sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id)),
     novice = ui.novato(state);
@@ -2634,7 +2634,7 @@ function home() {
     <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
       <small class="pendiente">${
         show
-          ? (state.canal.parked ? "A medio programa: " : "Sigue: ") +
+          ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigue: ") +
             show.hour +
             " " +
             show.name
@@ -2762,7 +2762,7 @@ function settings() {
 }
 // One big "Jugar"; the ways to play, each with what it means.
 function modes() {
-  const t = state.canal?.tour;
+  const t = tv.slotOf(state)?.tour;
   screen("A jugar", "", [
     ["Canal 99", con.canal99(canal), "tv"],
     ["De a mentís", con.calle(() => prepare(false)), "gold"],
@@ -2776,7 +2776,7 @@ function modes() {
   ]);
   const notes = [
     t
-      ? (state.canal.parked ? "A medio programa: " : "Sigues en: ") +
+      ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigues en: ") +
         tv.showing(t).hour +
         " " +
         tv.showing(t).name
@@ -3682,7 +3682,7 @@ function onAir({ who, n, ids, next, offers }) {
   }
   if (next === "end") {
     state.active = null;
-    m.noRetry = state.canal.tour.again == null;
+    m.noRetry = tv.canalOf(state).tour.again == null;
     const outcome = signOff(m, () =>
       m.fmt.winner !== 0
         ? tv.lose(state)
@@ -3743,9 +3743,9 @@ function onAir({ who, n, ids, next, offers }) {
 // lost, and the results say so (m.lost) instead of dropping it unnamed.
 function signOff(m, end) {
   m.back = tv.unspent(state, m);
-  const held = state.canal.tour?.ad ?? null,
+  const held = tv.canalOf(state).tour?.ad ?? null,
     outcome = end();
-  m.lost = state.canal.tour ? null : held;
+  m.lost = tv.canalOf(state).tour ? null : held;
   settleProgress(state, m, modos.canal99, outcome);
   return outcome;
 }
@@ -3788,7 +3788,7 @@ function stored(who) {
 // (a tap says why), and reads "al aire" once on, until it goes off.
 function sponsorButton() {
   const el = $("#ad"),
-    t = state.canal?.tour,
+    t = tv.slotOf(state)?.tour,
     on = match?.mods?.canal99?.ad;
   el.hidden = !tv.isOn(match) || cpuTurn() || !(on || t?.ad);
   if (el.hidden) return;
@@ -3805,7 +3805,7 @@ function sponsorButton() {
   el.setAttribute("aria-disabled", String(!!on || !!block));
 }
 function offerAd() {
-  const t = state.canal?.tour;
+  const t = tv.slotOf(state)?.tour;
   if (!tv.isOn(match) || shot || airing || asking) return;
   const on = match?.mods?.canal99?.ad,
     block = on ? null : tv.adBlock(match, t);
@@ -3844,7 +3844,7 @@ function offerAd() {
 // After a win before Tito: two sponsors, or keep what you have. You pick by
 // tapping the product itself; one button below confirms it by name.
 function adBreak() {
-  const t = state.canal.tour,
+  const t = tv.canalOf(state).tour,
     picks = tv.offer(t),
     held = t.ad && tv.ads[t.ad],
     card = (ad) => `
@@ -3900,7 +3900,7 @@ function adBreak() {
     };
   });
 }
-const nextUp = () => (tv.due(state.canal.tour) ? adBreak() : bumper());
+const nextUp = () => (tv.due(tv.canalOf(state).tour) ? adBreak() : bumper());
 // Vicky: the shot is undone, table and all, and thrown again.
 function vicky(m, who) {
   eng.act("vicky", who);
@@ -4197,13 +4197,13 @@ function tvGuide() {
 // told on the account's first cortinilla and then lives in the pause; Tito's
 // own rule already says his format.
 function bumper() {
-  const show = tv.showing(state.canal.tour),
-    c = state.canal,
+  const show = tv.showing(tv.canalOf(state).tour),
+    c = tv.canalOf(state),
     ep = c.tour.eps[c.tour.at],
-    teach = ep !== "tito" && !c.told && !c.aired && !c.wins;
+    teach = ep !== "tito" && !c.flags.told && !c.aired && !c.wins;
   if (ep === "tito") return live();
   if (teach) {
-    c.told = true;
+    c.flags.told = true;
     save();
   }
   screen(
@@ -4249,7 +4249,7 @@ function corte(ep) {
 // from. More presence than any other show, the same single tap to play.
 function live() {
   const show = tv.shows.tito,
-    review = tv.plan(state.canal.tour);
+    review = tv.plan(tv.canalOf(state).tour);
   screen(
     show.name,
     '<small class="sabado">' +
@@ -4295,14 +4295,14 @@ function repasoList(review, now = -1) {
   );
 }
 function onAirStart() {
-  state.active = match = modos.canal99.episode(state.canal.tour);
+  state.active = match = modos.canal99.episode(tv.canalOf(state).tour);
   save();
   board();
   corte(tv.show(match));
   if (tv.boss(match)) announce(match);
   $("p").textContent = tv.boss(match)
     ? onAirNote(match)
-    : state.canal.tour.again === state.canal.tour.at
+    : tv.canalOf(state).tour.again === tv.canalOf(state).tour.at
       ? "Revancha · abres tú"
       : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
   // Fase 67: when the host opens, the volado is read before his throw wipes
@@ -4473,12 +4473,12 @@ const streetPause = () => ({
   ],
 });
 // Canal 99: giving up a show is losing it. Leaving it for later is not
-// (fase 63): the show waits, exactly as it stood, in state.canal.parked,
+// (fase 63): the show waits, exactly as it stood, in the slot's parked,
 // apart from state.active so another mode can be played meanwhile without
 // throwing it away. Canal 99 picks it up again. Fase 68: the pause is the
 // one place for help on the air: the show's rule, then how it is won.
 const onAirPause = () => ({
-  rule: tv.showing(state.canal.tour).rule,
+  rule: tv.showing(tv.canalOf(state).tour).rule,
   // Fase 69: Tito's three mangas, the one on now marked.
   extra: tv.boss(match)
     ? repasoList(match.mods.tito.plan, match.fmt.series.manga)
@@ -4495,7 +4495,7 @@ const onAirPause = () => ({
       },
     ],
     [
-      ui.surrender(tv.retry(state.canal.tour)),
+      ui.surrender(tv.retry(tv.canalOf(state).tour)),
       () => {
         const m = match;
         state.active = match = null;
