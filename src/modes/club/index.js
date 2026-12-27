@@ -46,6 +46,7 @@ import { css as papel } from "./css.js";
 import { css as coleccionista } from "./temas/coleccionista.js";
 import * as socio from "./socio.js";
 import { css as fortuna } from "./temas/fortuna.js";
+import { css as quebranto } from "./temas/quebranto.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
 
@@ -65,7 +66,7 @@ export default {
   themes,
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
   // iniciación (C5, socio.js).
-  css: papel + coleccionista + fortuna + socio.css,
+  css: papel + coleccionista + fortuna + quebranto + socio.css,
   view,
   socio,
   shell,

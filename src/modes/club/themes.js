@@ -113,4 +113,41 @@ export const themes = {
     // Ganas: las alas se abren y se van. Pierdes: el ocelo te mira.
     outro: { win: "vuelo", lose: "ocelo" },
   },
+
+  // Don Quebranto: taller de restauración. Esmalte mate, azulejos cobalto
+  // y juntas reparadas en las esquinas. Una fisura divide la hoja en dos y
+  // descubre la mesa (el corte).
+  quebranto: {
+    ...examinador("quebranto"),
+    palette: {
+      ink: "#191722",
+      accent: "#163aab",
+      gold: "#f5c242",
+      enamel: "#b3ab98",
+    },
+    intro: { look: "fisura", entrada: 650 },
+    cut: { kind: "fisura", ms: 420 },
+    // Tintineo y fisura: dos golpes de porcelana y el crujido de la grieta.
+    sting: [
+      { at: 0, d: 0.14, f: 2637, v: 0.08 },
+      { at: 0.09, d: 0.16, f: 3520, v: 0.06 },
+      { at: 0.3, d: 0.09, noise: true, band: "highpass", f: 3800, v: 0.26 },
+      { at: 0.33, d: 0.18, f: 180, to: 90, wave: "triangle", v: 0.12 },
+    ],
+    feel: "shield",
+    motif: {
+      asset: arte("bordes", "quebranto"),
+      on: {
+        // Los azulejos tintinean: cambia quien tira.
+        turn: "tintineo",
+        // Una junta dorada brilla arriba, con un tintineo.
+        "round-end": {
+          cue: "junta",
+          sting: [{ at: 0, d: 0.12, f: 3136, v: 0.05 }],
+        },
+      },
+    },
+    // Ganas: un aro de juntas doradas. Pierdes: la grieta parte la pila.
+    outro: { win: "reparado", lose: "quiebre" },
+  },
 };
