@@ -150,4 +150,41 @@ export const themes = {
     // Ganas: un aro de juntas doradas. Pierdes: la grieta parte la pila.
     outro: { win: "reparado", lose: "quiebre" },
   },
+
+  // El Número Cero: sala de registro. Grafito, círculos descentrados y una
+  // sola marca roja. Un iris se cierra sobre la pila y se vuelve a abrir
+  // sobre la mesa (el corte).
+  cero: {
+    ...examinador("cero"),
+    palette: {
+      ink: "#191722",
+      accent: "#fe3717",
+      ivory: "#f6ead2",
+      graphite: "#2b2838",
+    },
+    intro: { look: "iris", entrada: 700 },
+    cut: { kind: "iris", ms: 450 },
+    // Un golpe sordo y el obturador del iris.
+    sting: [
+      { at: 0, d: 0.3, f: 70, to: 45, v: 0.2 },
+      { at: 0.05, d: 0.08, noise: true, band: "lowpass", f: 500, v: 0.16 },
+      { at: 0.4, d: 0.03, noise: true, band: "highpass", f: 4200, v: 0.2 },
+      { at: 0.47, d: 0.03, noise: true, band: "highpass", f: 3600, v: 0.16 },
+    ],
+    feel: "floor",
+    motif: {
+      asset: arte("bordes", "cero"),
+      on: {
+        // Un eco rojo se abre arriba: cambia quien tira.
+        turn: "eco",
+        // La sala se queda en silencio un momento, con un golpe sordo.
+        "round-end": {
+          cue: "silencio",
+          sting: [{ at: 0, d: 0.2, f: 60, to: 45, v: 0.1 }],
+        },
+      },
+    },
+    // Ganas: el iris se abre y queda un aro rojo. Pierdes: se cierra.
+    outro: { win: "abierto", lose: "cerrado" },
+  },
 };
