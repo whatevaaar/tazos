@@ -632,6 +632,55 @@ try {
     await context.close();
     done("la deuda del Eclipse se paga al entrar, una vez");
   }
+
+  // ── 6. Quebranto: el último tiro de la prueba sale en blanco ────────────
+  // Bug de C4 (#147): el quiebre sacaba el tazo de la mesa sin que el mundo
+  // se armara de nuevo, y el render tronaba en artKey. La mesa, lejos de
+  // donde cae el tiro fijo: el tiro sale en blanco y cierra la prueba
+  // (2–1 con el quiebre contado).
+  {
+    const s = veteran();
+    run.begin(s, { seed: 2027, now: 1 });
+    run.seen(s, "rules");
+    for (let i = 0; i < 2; i++) {
+      const m = run.match(s);
+      m.won[0].push(...m.table.splice(0));
+      fmt(m).winner = 0;
+      run.commit(s);
+    }
+    const m = run.match(s);
+    assert.equal(m.enc, "quebranto");
+    const theirs = m.table.filter((d) => d.owner === 1),
+      lead = theirs.slice(0, 2);
+    m.won[0].push(...lead);
+    m.table = m.table.filter((d) => !lead.includes(d));
+    assert.ok(m.table.filter((d) => d.owner === 0).length >= 1);
+    fmt(m).shots = [5, 6];
+    m.turn = 0;
+    // En el borde del círculo, del lado del examinador.
+    m.positions = m.table.map((_, i, all) => {
+      const a = Math.PI * (1.15 + (0.7 * i) / Math.max(1, all.length - 1));
+      return {
+        p: { x: 2.7 * Math.cos(a), y: 0.1, z: 2.7 * Math.sin(a) },
+        q: { x: 0, y: 0, z: 0, w: 1 },
+      };
+    });
+    club_(s).run.live = true;
+    const { context, page, errors, read } = await open(s);
+    await myTurn(page);
+    await shoot(page);
+    await page.locator(".hoja .proximo").waitFor({ timeout: 30000 });
+    // Que la mesa siga dibujándose unos cuadros después del cierre.
+    await page.waitForTimeout(600);
+    const r = club_(await read()).run;
+    assert.equal(r.log.at(-1).enc, "quebranto");
+    assert.equal(r.log.at(-1).winner, 0);
+    // Tu saldo: menos el quebrado, más los dos suyos que volteaste.
+    assert.equal(r.log.at(-1).end, r.log.at(-1).start + 1, "se quedó uno");
+    assert.deepEqual(errors, []);
+    await context.close();
+    done("Quebranto: el último tiro en blanco cierra sin romper la mesa");
+  }
 } finally {
   await browser.close();
   server.close();

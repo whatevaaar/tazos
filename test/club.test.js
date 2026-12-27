@@ -556,6 +556,49 @@ test("C1 · las reglas de los examinadores", () => {
   assert.equal(qm.table.length, 7);
   assert.equal(eng.world.pieces.length, 7, "la mesa se armó sin él");
   eng.close();
+  // Quebranto en el último tiro de la prueba (bug de C4: el tazo salía de
+  // m.table sin que la mesa se armara de nuevo, y el render leía m.table[i]
+  // de una pieza que ya no estaba).
+  for (const [lead, end] of [
+    [2, true],
+    [1, false],
+  ]) {
+    const z = account();
+    run.begin(z, { seed: 31 });
+    z.progress.club.run.at = 2;
+    z.progress.club.run.pool = Array.from({ length: 3 }, (_, i) => ({
+      ...z.progress.club.run.pool[0],
+      tid: 50 + i,
+    }));
+    const zm = run.match(z),
+      theirs = zm.table.filter((d) => d.owner === 1).slice(0, lead);
+    zm.won[0].push(...theirs);
+    zm.table = zm.table.filter((d) => !theirs.includes(d));
+    fmt(zm).shots = [5, 6];
+    zm.turn = 0;
+    const heard = [],
+      ze = open(zm, { ...play(zm), on: (t) => heard.push(t) });
+    ze.ready();
+    const r = ze.run(ze.throw({ x: 3, z: 3, p: 0.3, tilt: 0.5 }));
+    assert.equal(r.n, 0, "el último tiro, en blanco");
+    assert.ok(heard.includes("quiebre"), "Quebranto se queda uno");
+    assert.equal(zm.won[1].length, 1);
+    assert.equal(
+      ze.world.pieces.length,
+      zm.table.length,
+      "cada pieza del mundo tiene su tazo",
+    );
+    assert.ok(zm.table.every(Boolean));
+    // El quiebre cuenta antes de que el formato decida: 1–1 no es victoria
+    // (muerte súbita sobre la mesa), 2–1 sí.
+    assert.equal(r.next, end ? "end" : "go", "lead " + lead);
+    const R = ze.result();
+    if (end) {
+      assert.deepEqual(R.score, [2, 1]);
+      assert.equal(R.winner, 0);
+    } else assert.ok(fmt(zm).duel, "1–1: desempate");
+    ze.close();
+  }
   // El Coleccionista: lo raro suyo va en funda, lo tuyo nunca.
   const c = account();
   run.begin(c, { seed: 32 });

@@ -69,6 +69,10 @@ export function trial(m, who, r) {
       intent = { x, z, p: mix(hand.power, r), tilt: mix(hand.tilt, r) };
     }
     const res = e.run(e.throw(intent, m.turn === 0 ? r : null));
+    // Cada pieza del mundo tiene su tazo, también al cerrar la prueba (el
+    // render lee m.table[i] por cada pieza; ADR 0005, enmienda C4).
+    if (e.world.pieces.length !== m.table.length)
+      throw new Error("la mesa y su mundo no cuadran: " + m.enc);
     stats.shots[res.who]++;
     stats.flips[res.who] += res.n;
     if (res.next === "end") break;
