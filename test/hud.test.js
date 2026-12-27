@@ -222,3 +222,21 @@ test("globo del poder: tocar el marcador solo lo abre si el ícono se ve", () =>
   assert.ok(out.on.has("globo"));
   hud.globo(out, false);
 });
+
+test("globo del poder: en altas y bajas y se cierra solo a los 3 s", async () => {
+  assert.match(
+    css,
+    /main\.mesa output\.globo \.activa \{[^}]*text-transform: none/,
+  );
+  const out = marcador(),
+    real = globalThis.setTimeout;
+  let waited;
+  globalThis.setTimeout = (f, ms) => ((waited = ms), 0);
+  try {
+    hud.globo(out, true);
+  } finally {
+    globalThis.setTimeout = real;
+    hud.globo(out, false);
+  }
+  assert.equal(waited, 3000);
+});

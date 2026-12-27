@@ -324,3 +324,12 @@ test("pausa: una para todos los modos; cada uno trae su regla", () => {
   );
   assert.doesNotMatch(css, /grid-template-columns: 48px 1fr 1fr/);
 });
+
+test("pausa de la calle: cómo se gana y, de a devis, lo que está en juego", () => {
+  const mentis = ui.pausa(ui.calle(false)),
+    devis = ui.pausa(ui.calle(true));
+  assert.match(mentis, /Tres tazos por lado/);
+  assert.match(mentis, /Cómo se gana<\/b><small>Gana quien se lleve más\./);
+  assert.doesNotMatch(mentis, /En juego/);
+  assert.match(devis, /Gana quien se lleve más\.<br>En juego: tus 3 tazos\./);
+});

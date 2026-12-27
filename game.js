@@ -4867,7 +4867,7 @@ function pause() {
   panel.classList.add("pausa");
 }
 const streetPause = () => ({
-  rule: "Tres tazos por lado. Si volteas, repites.",
+  ...ui.calle(match.real),
   exits: [
     [
       match.real ? "Abandonar y ceder los restantes" : "Abandonar",

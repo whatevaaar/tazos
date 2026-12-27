@@ -225,7 +225,7 @@ function toca(e) {
   if (out.querySelector(".poder")?.getClientRects().length) globo(out);
 }
 let open = false;
-export function globo(out, on = !open, ms = 4000) {
+export function globo(out, on = !open, ms = 3000) {
   open = on;
   out.classList?.toggle("globo", on);
   out.querySelector?.(".poder")?.setAttribute("aria-expanded", String(on));

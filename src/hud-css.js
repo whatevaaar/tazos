@@ -210,6 +210,7 @@ main.mesa output .poder svg {
     font-size: 15px;
     white-space: normal;
     text-align: left;
+    text-transform: none;
     pointer-events: none;
     animation: espera 0.18s ease-out;
   }

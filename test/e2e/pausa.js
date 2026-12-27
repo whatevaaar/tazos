@@ -113,7 +113,12 @@ try {
     // La de Canal 99: la regla en su tarjeta y la misma fila de acciones.
     assert.match(
       await page.locator("section .regla").innerText(),
-      /Tres tazos por lado/,
+      /Tres tazos por lado[\s\S]*Gana quien se lleve más/,
+    );
+    // De a mentís no hay nada en juego (de a devis: ui.test.js).
+    assert.doesNotMatch(
+      await page.locator("section .regla").innerText(),
+      /En juego/,
     );
     const box = (sel) => page.locator("section .actions " + sel).boundingBox();
     const row = await page.locator("section .actions").boundingBox(),
@@ -165,7 +170,11 @@ try {
     assert.equal(await tip.getAttribute("aria-expanded"), "false");
     await tip.tap();
     assert.equal(await chip.isVisible(), true);
-    assert.match(await chip.innerText(), /^Itzel: .* · sigue \w+ en \d turno/i);
+    // En altas y bajas, no en mayúsculas como el marcador (decisión del PO).
+    assert.match(
+      await chip.innerText(),
+      /^Itzel: gravedad 75 % · sigue [A-Z][a-z]+ en \d turno/,
+    );
     assert.equal(await tip.getAttribute("aria-expanded"), "true");
     // No se come toques: lo de abajo sigue siendo la mesa o la fila 2.
     const g = await chip.boundingBox();
@@ -176,8 +185,23 @@ try {
       ),
       false,
     );
-    // Se cierra solo.
-    await chip.waitFor({ state: "hidden", timeout: 6000 });
+    // Se cierra solo a los 3 s (medido en la página: abre y cronometra).
+    const solo = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const out = document.querySelector("output");
+          // Cerrado si sigue abierto del toque de arriba; un toque lo abre
+          // con el reloj en cero.
+          if (out.classList.contains("globo")) out.click();
+          out.click();
+          const t = performance.now();
+          (function mira() {
+            if (out.classList.contains("globo")) requestAnimationFrame(mira);
+            else done(performance.now() - t);
+          })();
+        }),
+    );
+    assert.ok(solo > 2900 && solo < 3600, "se cierra a los 3 s: " + solo);
     assert.equal(await tip.getAttribute("aria-expanded"), "false");
     // Con movimiento reducido sale sin animación.
     await page.emulateMedia({ reducedMotion: "reduce" });
