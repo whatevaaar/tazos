@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- La versión de main antes de UX-1, reducida: un solo HTML que el service
+     worker viejo (sw.js, copia literal con CACHE "tazos-viejo") guarda como
+     "./". Lo usa test/e2e/carga.js para probar la actualización. -->
+<html lang="es-MX">
+  <meta charset="utf-8" />
+  <title>Tazos · versión vieja</title>
+  <p id="viejo">Versión vieja</p>
+  <script>
+    if (
+      "serviceWorker" in navigator &&
+      (location.protocol === "https:" || location.hostname === "localhost")
+    )
+      addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+  </script>
+</html>

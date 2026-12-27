@@ -17,6 +17,7 @@ import {
   bonusPack,
 } from "./mastery.js";
 import editionSheet from "./editions.webp";
+import { imagen, arranque, conResto, conCanal } from "./src/activos.js";
 import {
   impact,
   cue,
@@ -91,8 +92,7 @@ import * as ui from "./src/ui.js";
 // shield already broken (fase 65).
 const mark = (d) =>
   d.shield ? 1 : d.mark ? 2 : d.tower != null ? 3 + d.tower : d.cracked ? 5 : 0;
-const specialArt = new Image();
-specialArt.src = editionSheet;
+const specialArt = imagen(editionSheet);
 // Render-only keys. Storage, family and reverse keep the original character.
 const printId = (d) => (d.edition == null ? d.id : 80 + d.edition);
 const art = (d) => printId(d) + (d.holo ? 100 : 0) + 1000 * mark(d);
@@ -1790,7 +1790,7 @@ function replay() {
   quiet = false;
   render();
 }
-// The loader in index.html paints while the 8 MB page is still arriving.
+// The loader (src/carga.css, src/cargador.js) shows real progress until now.
 function booted(error) {
   const boot = $("#boot");
   if (!boot) return;
@@ -1802,15 +1802,7 @@ function booted(error) {
   boot.classList.add("out");
   setTimeout(() => boot.remove(), 400);
 }
-Promise.all([
-  ready,
-  loaded,
-  specialArt.decode(),
-  readyMasks,
-  img.decode(),
-  $("#atlas").decode(),
-  document.fonts.ready,
-])
+arranque([ready, loaded, readyMasks, document.fonts.ready])
   .then(() => {
     booted();
     if (location.hash === "#acabados") return compare(artwork, reverse);
@@ -2800,7 +2792,7 @@ function home() {
           : "Ver programación"
       }</small>
     </span><i aria-hidden="true">›</i></button>`;
-  channel.firstElementChild.onclick = canal;
+  channel.firstElementChild.onclick = conCanal(canal);
   panel.insertBefore(channel, panel.querySelector("button"));
   // Places to visit sit in a dock under the thumb. New ones join the dock
   // instead of pushing the column down.
@@ -2810,7 +2802,7 @@ function home() {
       ["Álbum", owned().size + "/" + names.length, () => collection()],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", () => openPack(), "ready"],
+        : ["Sobre", "¡Gratis!", conResto(() => openPack()), "ready"],
     ];
   dock.className = "dock";
   for (const [name, note, fn, cls] of spots) {
@@ -2829,7 +2821,7 @@ function home() {
   countdown(free, (left) => {
     free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
     free.className = left ? "later" : "ready";
-    free.onclick = left ? () => soon(free, left) : () => openPack();
+    free.onclick = left ? () => soon(free, left) : conResto(() => openPack());
   });
   panel.classList.toggle("novato", ui.novato(state));
   const achievements = document.createElement("button"),
@@ -2837,7 +2829,7 @@ function home() {
   achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
   achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
     <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
-  achievements.onclick = masteryPage;
+  achievements.onclick = conCanal(masteryPage);
   dock.append(achievements);
   panel.append(dock);
   // Settings in a corner, with a dot while the phone can still install it.
@@ -2922,10 +2914,10 @@ function settings() {
 function modes() {
   const t = state.canal?.tour;
   screen("A jugar", "", [
-    ["Canal 99", canal, "tv"],
-    ["De a mentís", () => prepare(false), "gold"],
-    ["De a devis", () => prepare(true)],
-    ["Reta con un amigo", () => friends()],
+    ["Canal 99", conCanal(canal), "tv"],
+    ["De a mentís", conResto(() => prepare(false)), "gold"],
+    ["De a devis", conResto(() => prepare(true))],
+    ["Reta con un amigo", conResto(() => friends())],
     ["Calentar", warm],
     ["Volver", home, "small"],
   ]);
@@ -3313,7 +3305,7 @@ function collection(scroll = 0) {
   countdown(free, (left) => {
     free.textContent = left ? "Sobre en " + left : "Abrir sobre";
     free.className = left ? "later" : "gold";
-    free.onclick = left ? () => soon(free, left) : () => openPack();
+    free.onclick = left ? () => soon(free, left) : conResto(() => openPack());
   });
   function change(key, value) {
     album[key] = Number(value);

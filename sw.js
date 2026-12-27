@@ -1,6 +1,10 @@
 // Service worker de Tazos. build.js pone el hash del build en CACHE:
 // cada deploy cambia este archivo, el navegador instala la caché nueva y borra la vieja.
 const CACHE = "tazos-VERSION";
+// UX-1: build.js pone aquí los archivos con hash en el nombre (a/…): juego,
+// Rapier y los paquetes de arte, Canal 99 incluido, para jugar offline.
+// Son inmutables: si una caché anterior ya tiene uno, se copia sin bajarlo.
+const ACTIVOS = [];
 const FILES = [
   "./",
   "manifest.webmanifest",
@@ -8,14 +12,20 @@ const FILES = [
   "icons/icon-512.png",
   "icons/icon-180.png",
 ];
+async function precache() {
+  const c = await caches.open(CACHE);
+  await Promise.all([
+    c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))),
+    // Sin `reload`: el juego ya los bajó en esta visita y la caché HTTP
+    // (inmutable, ver vercel.json) los entrega sin volver a la red.
+    ...ACTIVOS.map(async (f) => {
+      const hit = await caches.match(f);
+      return hit ? c.put(f, hit) : c.add(f);
+    }),
+  ]);
+}
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) =>
-        c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))),
-      ),
-  );
+  e.waitUntil(precache());
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {

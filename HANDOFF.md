@@ -22,10 +22,11 @@
 - En revisión: `refactor/f2-orden`, base `refactor/f1-caracterizacion` (apilado sobre F1): fase F2, orden del repo (herramientas a `tools/`, pruebas a `test/`, `art.txt`/`atlas.txt` a `assets/`), imports de `game.js` arriba, `rng.js` único, fuera `read.js` y `probe.js`, el gancho `__discs` fuera de producción, `balance:quick` en PRs y Vercel solo construye `main` o commits con `[preview]`. Sin cambios de juego. Ver «Orden del repo, rng único y CI (refactor F2)» en §5.
 - En revisión: `repo/adr-reglas`, base `main`: reglas del repo con ADR y checker en CI. ADR 0003 (solo cuatro clases de `.md`, raíz con allowlist, tamaño de archivo con ratchet y tope del build) y ADR 0004 (cómo se escriben y hacen cumplir los ADR); `tools/check-repo.js` + `tools/repo-rules.json` (`npm run check:repo`, primer paso del CI). Se fusionaron y borraron `PLAN-MAESTRIAS.md` y los `.md` de `assets/`. Sin cambios de juego. Ver «Reglas del repo y ADRs» en §5.
 - En revisión: `arq/modos-progresion`, base `main`: [ADR 0005](docs/adr/0005-modos-de-progresion.md) (propuesta), la arquitectura de modos de progresión (Canal 99 y El Club del Último Tazo): contratos, qué no se abstrae, plan por fases M1–M12 y C1–C5, y las decisiones de gameplay del Club que faltan del PO. Sin cambios de código. Ver «Modos de progresión (ADR 0005)» en §5.
+- En revisión: `ux/1-carga`, base `main`: UX-1, carga inicial rápida con avance real (hallazgo crítico de la auditoría UI). El HTML deja de llevar el arte y el wasm: `dist/a/` con archivos con hash (juego, Rapier y tres paquetes de arte), barra de carga real, Canal 99 y los frentes de Gen I/II diferidos tras el primer cuadro y precacheados para offline, escenarios PNG optimizados. Primer tiro en 4G (CPU 4x) de ~8.9 s a ~4.5 s. ADR 0006. Ver «Carga inicial (UX-1)» en §5.
 - Branch principal: main
 - En revisión: `ux/3-quick-wins`, base `main`: UX-3, arreglos rápidos de la auditoría UI (CTA fijas abajo en cortinillas, show de Tito y pausa; tutorial que no tapa la torre; contraste del chile en texto chico; «Tú pones»; copy de rendirse; copias numeradas; sobre en espera que responde; botones muertos que pasan a etiqueta; primer arranque con Calentar al frente). Ver «Arreglos rápidos de UI (UX-3)» en §6.
 - Estado: CI verde, desplegado en Vercel. Instalable como PWA y jugable offline.
-- Actualizado: 2026-12-26 (UX-3, arreglos rápidos de UI).
+- Actualizado: 2026-12-26 (UX-1: carga inicial, ADR 0006).
 
 ## 2. Visión de producto
 
@@ -151,7 +152,8 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
 - **Gen I (IDs 12–23) y Gen II (IDs 24–47):** frentes WebP RGBA de 294 × 294, recorte circular centrado, y un reverso por familia (`assets/gen1/backs`, `assets/gen2/backs`) que comparten sus ocho integrantes y no revela criatura, material ni rareza. Los acabados se aplican encima del arte: nunca una textura por material. `assets/gen*/manifest.json` (rutas relativas a su carpeta) es la metadata de la entrega; el juego no lo lee, importa los WebP en `art.js`.
 - **IDs:** solo se agregan al final. La familia de cada ID sale de la tabla fija `roster` de `collection.js`, nunca de una fórmula, para que una generación nueva no mueva un tazo guardado de página.
 - **QA al integrar:** carga y sin costuras con repetición 2 × 2 (pisos); contraste de tazos y controles en móvil (Pancho y Chicas tienen marcas centrales fuertes); halos de recorte de las marcas sobre fondo claro y oscuro; alpha y encuadre sobre el cilindro; el fallback de un asset ausente sigue funcionando; sobres, álbum, inspección, render 2D/3D y colecciones guardadas; `npm test` y el recorrido móvil.
-- **Tamaño:** ninguna imagen versionada pasa de 600 KB (ADR 0003). Los PNG fuente de 1024 px se guardan optimizados (paleta o `oxipng`/`pngquant`); `gallo.png` (2.2 MB) y cuatro escenarios más están en la línea base y solo pueden bajar.
+- **Paquete de carga (UX-1, ADR 0006):** la carpeta decide cuándo baja cada WebP (`GRUPOS` en `tools/build.js`): `assets/canal99/` y `editions.webp` van a `canal`; los frentes de cualquier `assets/genN/` y los reversos de Gen II en adelante, a `calle`; lo demás (banqueta, atlas, reversos de Gen I), a `inicio`, lo único que espera un jugador nuevo. Una pantalla nueva que muestre tazos que el jugador no tiene o arte de Canal 99 se envuelve en `conResto`/`conCanal` (`src/activos.js`).
+- **Tamaño:** ninguna imagen versionada pasa de 600 KB (ADR 0003). Los PNG fuente de 1024 px se guardan optimizados (paleta o `oxipng`/`pngquant`); desde UX-1 los ocho escenarios son PNG de paleta optimizados con oxipng (mandíbula, profesor, mugre y rocco sin un píxel distinto; `gallo.png`, que era el único en color verdadero, pasó a paleta de 256 colores como los otros siete: de 2.2 MB a 851 KB, sin diferencia visible). `gallo.png` sigue en la línea base (850 635 bytes) y solo puede bajar.
 
 ## 5. Arquitectura técnica
 
@@ -161,7 +163,7 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
 - Rapier 3D para simulación física.
 - Web Audio para efectos.
 - localStorage para persistencia versionada.
-- esbuild para generar un HTML autocontenido.
+- esbuild: `Tazos.html` autocontenido (pruebas, se abre sin servidor) y `dist/`, un HTML liviano con el juego, Rapier y el arte en archivos con hash (UX-1, ADR 0006).
 - PWA: manifest, íconos y service worker con caché offline.
 - Playwright para pruebas móviles.
 - GitHub Actions y Vercel.
@@ -176,15 +178,18 @@ Desde el ADR 0003 no hay `.md` sueltos junto al arte: lo vigente de `assets/cana
                   módulos del juego de antes del ADR 0003 (root.exceptions: lista
                   que solo se achica; la mudanza a src/ es una fase aparte)
 src/              módulos nuevos del juego (los importa game.js; esbuild los
-                  empaqueta igual que los de la raíz)
+                  empaqueta igual que los de la raíz). Desde UX-1: cargador.js
+                  (va en línea en <head>), activos.js y carga.css (el loader)
 assets/           arte: .webp por generación, art.txt y atlas.txt (blobs base64
-                  que build.js mete en el HTML); assets/club/, arte del Club en
-                  preproducción (aún fuera del bundle)
+                  que build.js decodifica a WebP en el paquete inicio);
+                  assets/club/, arte del Club en preproducción (aún fuera del
+                  bundle)
 test/             *.test.js (node --test) y test/fixtures/ (guardados, golden)
-test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js
+test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js;
+                  carga.js sirve dist/ por HTTP (carga, offline, service worker)
 tools/            herramientas de desarrollo, nunca van al bundle: build.js,
                   balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
-                  masks.py, vercel-ignore.js
+                  medir-carga.mjs, masks.py, vercel-ignore.js
 docs/adr/         decisiones de arquitectura
 docs/estetica/    guías estéticas, una por campaña (canal99.md, club.md)
 docs/preproduccion/ guías temporales (markdown.temporary): se borran al
@@ -212,17 +217,21 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | cortinillas.js | Canal 99: tema de cada cortinilla (look, sting, háptico, duraciones); el CSS vive en index.html (lógica pura) |
 | effects.js | Sonido |
 | clips.json | Muestras de audio |
-| assets/art.txt / assets/atlas.txt | Ilustraciones embebidas |
+| assets/art.txt / assets/atlas.txt | Banqueta y tazos 0–11 (WebP en base64; van al paquete `inicio`) |
+| src/cargador.js | Cargador (UX-1): en `<head>`, baja wasm, juego y paquetes con avance real y mueve la barra del loader |
+| src/activos.js | Activos (UX-1): da a cada imagen su URL cuando llega su paquete, arranque por etapas, `calle`/`canal` tras el primer cuadro, `conResto`/`conCanal` y registro del service worker |
+| src/carga.css | Estilo del loader (`#boot`) y del aviso «Juntando los tazos…» (`#sintoniza`) |
 | index.html | Estructura y estilos |
-| tools/build.js | Compilación de `Tazos.html` (con ganchos de prueba) y del sitio `dist/` (producción, sin ellos) |
+| tools/build.js | Compilación de `Tazos.html` (autocontenido, con ganchos de prueba) y del sitio `dist/` (producción, sin ellos: HTML liviano y `a/` con hash) |
 | manifest.webmanifest | Manifest de la PWA |
-| sw.js | Service worker: precache y juego offline |
+| sw.js | Service worker: precache de `./` y de todo `a/` (Canal 99 incluido), juego offline |
 | tools/check-repo.js / tools/repo-rules.json | Reglas del repo (ADR 0003/0004): `.md` permitidos, raíz, tamaños con línea base, tope del build y forma de los ADR (`npm run check:repo`) |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, hápticos, maestrías, sobres, cortinillas, rng |
 | test/e2e/mobile.js | Pruebas de interacción móvil |
+| test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`) |
 | test/saves.test.js, test/golden.test.js, test/artkeys.test.js, test/e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
 
 ### Desarrollo local
@@ -238,7 +247,7 @@ npm run format:check  # Prettier (npm run format para aplicarlo)
 npm run balance:quick # ~1 min; npm run balance es la corrida completa
 ```
 
-`npm run build` (`tools/build.js`) genera `Tazos.html` (lo usan las pruebas) y `dist/`, el sitio que publica Vercel: `index.html` (el mismo HTML menos los ganchos de prueba, ver F2), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
+`npm run build` (`tools/build.js`) genera `Tazos.html` (lo usan las pruebas; todo en línea, se abre sin servidor) y `dist/`, el sitio que publica Vercel: `index.html` (cascarón de ~230 KB, sin los ganchos de prueba, ver F2), `a/` (`juego`, `rapier`, `inicio`, `calle` y `canal`, con hash en el nombre), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
 
 ### Consideraciones técnicas
 
@@ -249,11 +258,11 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 - Existe guardado local de partidas e inventario.
 - No existe backend ni sincronización cloud.
 - PWA: `fullscreen`, vertical, `#0d1818`. El service worker solo se registra en https o localhost; con `file://` las pruebas no lo cargan.
-- La caché del service worker se llama `tazos-<hash>`, con el hash del HTML compilado que pone `build.js`. Cada deploy que cambia el HTML instala una caché nueva y borra la vieja. Quien ya instaló la app ve la versión nueva en la segunda apertura después del deploy.
-- La primera visita descarga ~8 MB, porque arte y fuentes van dentro del HTML. Después carga al instante desde la caché.
-- `vercel.json` sirve `sw.js` con `Cache-Control: no-cache`. No quitarlo: sin eso las actualizaciones se atrasan.
+- La caché del service worker se llama `tazos-<hash>`, con el hash del HTML compilado que pone `build.js` (el HTML nombra cada archivo de `a/` con su hash, así que cualquier cambio lo mueve). Cada deploy instala una caché nueva y borra la vieja; un archivo de `a/` que no cambió se copia de la caché vieja sin bajarlo. Quien ya instaló la app ve la versión nueva en la segunda apertura después del deploy.
+- La primera visita de un jugador nuevo baja ~2.1 MB (brotli) antes del primer tiro y ~4 MB más en segundo plano (ver «Carga inicial (UX-1)»). Después carga al instante desde la caché.
+- `vercel.json` sirve `sw.js` con `Cache-Control: no-cache` (no quitarlo: sin eso las actualizaciones se atrasan) y `a/*` con `public, max-age=31536000, immutable` (llevan hash; el service worker copia de la caché HTTP lo que la página ya bajó).
 - `.gitignore` ignora `*.png` con excepción de `icons/*.png` y `assets/**/*.png` (arte), y `artifacts/`, donde `mobile.js` deja sus capturas (antes las dejaba en la raíz).
-- SonarCloud exige 80% de cobertura en código nuevo y mide `test/*.test.js` (lcov de `node --test`), sin `game.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js`, `tools/icons.js` y `tools/build.js`) va en `sonar.coverage.exclusions`; `tools/balance.js`, `tools/campaign.js`, `tools/balance-quick.js` y `tools/perf.mjs` quedan fuera del análisis.
+- SonarCloud exige 80% de cobertura en código nuevo y mide `test/*.test.js` (lcov de `node --test`), sin `game.js`. El código que corre solo en el navegador o solo es herramienta (incluidos `sw.js`, `src/cargador.js`, `src/activos.js`, `tools/icons.js` y `tools/build.js`) va en `sonar.coverage.exclusions`; `tools/balance.js`, `tools/campaign.js`, `tools/balance-quick.js`, `tools/perf.mjs` y `tools/medir-carga.mjs` quedan fuera del análisis.
 ### Herramientas y CI (refactor F0)
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
@@ -300,7 +309,7 @@ Tres reglas verificables, declaradas en `tools/repo-rules.json` y revisadas por 
 - **Markdown:** solo `README.md`, `HANDOFF.md`, `docs/adr/NNNN-titulo.md` y las guías estéticas `docs/estetica/*.md` (una por campaña; `assets/canal99/GUIA-ESTETICA.md` pasó a `docs/estetica/canal99.md` en la enmienda del 26-dic al ADR 0003). Lo demás va a este HANDOFF (estado, guías, pendientes) o a un ADR (decisiones). **Excepciones temporales:** un `.md` que solo hace falta mientras dura algo va en `markdown.temporary` con `path`, `motivo` y `retirar_cuando` obligatorios; el checker las imprime como recordatorio en cada corrida, falla si falta el motivo o la condición, o si el archivo ya no existe, y `--update-baseline` retira las de archivos borrados. Hoy hay una: `docs/preproduccion/club-integracion.md`, hasta que el Club del Último Tazo esté implementado. En el PR del ADR 0003 se fusionaron y borraron `PLAN-MAESTRIAS.md` (→ §6, «Maestrías, logros y ediciones»), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (→ §4.1, «Integrar arte»).
 - **Raíz:** `root.allowed` (lo que debe vivir ahí), `root.dirs` (carpetas de primer nivel: `.github`, `assets`, `docs`, `icons`, `src`, `test`, `tools`) y `root.exceptions` (los 26 módulos y datos del juego que hoy están en la raíz). Un archivo nuevo en la raíz pone el CI en rojo. Un módulo del juego nuevo va en `src/`.
 - **Tamaño con ratchet:** código JS/CSS/HTML/Python ≤ 600 líneas; pruebas en `test/` ≤ 800; cualquier archivo versionado ≤ 600 KB (614 400 bytes, texto contado con LF). Los que hoy no cumplen están en `size.baseline` con su tamaño actual: si crecen, CI rojo; si bajan, también, hasta fijar la marca nueva con `npm run check:repo -- --update-baseline` (reescribe el JSON, solo baja: quita lo que ya cumple o ya no existe y lo que salió de la raíz). Nada sube sin editar el JSON a mano en el PR. Al mover un archivo de la línea base (p. ej. a `src/`), se renombra su clave a mano con el mismo valor.
-- **Bundle:** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 14 MiB (14 680 064 bytes; hoy 11 602 536, ~11.1 MiB; es la primera descarga). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
+- **Bundle (desde UX-1, ADR 0006):** `npm run check:repo -- --bundle` (en CI, después del build): `dist/index.html` ≤ 400 KB (hoy ~230 KB), primera descarga (`index.html` + `a/juego` + `a/rapier` + `a/inicio`, sin comprimir) ≤ 6 MiB (hoy ~4.95 MB) y sitio completo (`dist/`, lo que precachea el service worker) ≤ 14 MiB (hoy ~9 MB). No es ratchet: el arte nuevo es contenido legítimo, pero al tope hay que decidir.
 - **ADRs ([ADR 0004](docs/adr/0004-como-escribimos-adrs.md)):** `docs/adr/NNNN-titulo.md`, primera línea `# ADR NNNN · Título`, una línea `Estado:` (propuesta, aceptada, reemplazada por NNNN, obsoleta), números sin repetir. Cada regla de `repo-rules.json` cita su ADR, y ese ADR nombra a `tools/check-repo.js` en su sección «Verificación»; el checker lo comprueba.
 - Línea base inicial (26-dic): `game.js` 5090, `index.html` 5220, `canal.js` 1257, `tools/campaign.js` 896, `tools/balance.js` 693 líneas; `test/physics.test.js` 2774 y `test/e2e/mobile.js` 1524 líneas; `assets/canal99/escenarios/` `gallo.png` 2 241 699, `mandibula.png` 639 152, `profesor.png` 632 879, `mugre.png` 624 561 y `rocco.png` 617 231 bytes.
 - **Para las fases del refactor:** una fase que adelgaza `game.js` (F3, F4, F7…) tiene que correr `--update-baseline` y subir el JSON en su PR. Una que agrega un módulo lo pone en `src/` (o, con justificación, lo agrega a mano a `root.exceptions`).
@@ -329,6 +338,32 @@ Todo lo que lee, migra, repara y respalda el guardado vive en `src/save.js` (ló
 [ADR 0005](docs/adr/0005-modos-de-progresion.md): cómo entra un modo nuevo (El Club del Último Tazo) como datos más sus módulos en `src/modes/<id>/`, con Canal 99 como primer consumidor migrado sin cambiar su comportamiento. Los contratos son `Encounter`, `Format`, `Modifier` con hooks, el motor headless, `RunDefinition`, `Theme`, las pantallas parametrizables, el bus de progreso con buzón y `state.progress[modeId]` con versión propia. El plan por fases y lo que choca con UX-1, UX-2 y UX-3 está en su §5; las decisiones de gameplay del Club que el PO tiene que cerrar, en su §6 (las del bloque A bloquean el inicio del Club). Hallazgo de peso: el arte del Club (~2.5 MB, ~3.3 MB en base64) embebido rompe el tope del build, así que el Club depende de la carga diferida de UX-1.
 
 - game.js empieza a concentrar demasiadas responsabilidades. Conviene modularizarlo conforme se implementen nuevas funcionalidades.
+
+### Carga inicial (UX-1, ADR 0006)
+
+Hallazgo crítico de la auditoría UI (26-dic): todo iba en base64 dentro de un HTML de 11.6 MB (6.4–6.5 MB con brotli, como lo sirve Vercel) y el loader no mostraba avance. El HTML autocontenido venía del primer build (`Tazos.html` se abre sin servidor y las pruebas lo usan con `file://`); la PWA solo lo envolvió. Ningún ADR lo había decidido.
+
+- **Build:** `tools/build.js` saca el arte y el wasm de Rapier del JS. Un plugin de esbuild cambia cada `import "….webp"` por su clave y junta los WebP, tal cual, en tres paquetes: `inicio` (banqueta, atlas de los tazos 0–11, reversos de Gen I), `calle` (frentes de Gen I/II, reversos de Gen II) y `canal` (Canal 99 y `editions.webp`). Otro saca el wasm del base64 de `rapier.mjs` (el build falla si no lo encuentra exactamente una vez, por ejemplo al actualizar Rapier). En Node (pruebas, balance) Rapier no cambia.
+- **Dos salidas:** `dist/index.html` (~230 KB: CSS, marcado, fuentes y el cargador) más `dist/a/` con `juego`, `rapier`, `inicio`, `calle` y `canal`, con hash en el nombre e inmutables (`vercel.json`). `Tazos.html` lleva el mismo manifiesto con `data:` URL y el JS en línea: sigue autocontenido y sigue pesando lo mismo (no es lo que baja un jugador).
+- **Cargador (`src/cargador.js`):** va en línea en `<head>`, antes del CSS grande. Pide de inmediato wasm, juego e `inicio` (y todo si hay guardado), lee cada respuesta como stream y mueve la barra: 90 % bytes recibidos, 10 % etapas reales del arranque (física, imágenes decodificadas, fuentes). Debajo dice «Solo la primera vez» (sin cifra de MB, por decisión del PO: los bytes sin comprimir engañaban); al terminar de bajar, «Preparando la mesa…». Si falla el JS: «Sin señal · toca para reintentar».
+- **Qué espera el arranque:** un jugador nuevo, solo wasm + juego + `inicio`: hasta abrir un sobre, jugar contra un rival o entrar a Canal 99 no ve otro arte. `calle` y luego `canal` se bajan tras el primer cuadro, y después se registra el service worker (así su precarga sale de la caché HTTP y no se baja dos veces). Esas pantallas están envueltas en `conResto` (sobres, De a mentís, De a devis, Reta) y `conCanal` (Canal 99, Logros): si lo suyo no llegó, muestran «Juntando los tazos…» o «Sintonizando Canal 99…» con avance. **Con un guardado en `localStorage` (`tazos.v1` o un respaldo `tazos.backup.*`) el arranque espera todo**, como antes (puede haber tazos de Canal 99, ediciones o un programa a medias desde el primer cuadro); a quien ya jugó le llega de la caché del service worker.
+- **Service worker:** precachea `./`, manifiesto, íconos y todo `a/` (Canal 99 incluido: offline completo tras la primera visita). Un archivo de `a/` que ya está en una caché anterior se copia sin bajarlo: un deploy que solo cambia código ya no baja 6 MB de arte. Se actualiza bien desde el service worker de antes de UX-1 (probado con el `dist/` de `main` y en `test/e2e/carga.js` con `test/fixtures/sw-viejo/`).
+- **Medición** (Playwright, 390×844, CPU 4x, `dist/` servido con brotli q5 como Vercel; 4G = 9 Mbps/60 ms, 3G rápido = 1.6 Mbps/150 ms; mediana de 5). La auditoría midió 14 s / 59 s sin compresión; con brotli, `main` daba:
+
+| | Antes (`main`) | Después (UX-1) |
+|---|---|---|
+| Transferido hasta el primer tiro | 6.42 MB | 2.13 MB |
+| Transferido en la primera visita (todo) | 6.42 MB | 6.18 MB (4.05 MB tras el primer cuadro) |
+| Inicio interactivo, 4G | 8.6 s | 4.1 s |
+| Primer tiro (Calentar), 4G | 8.9 s | 4.5 s |
+| Inicio interactivo, 3G rápido | 34.1 s | 12.3 s |
+| Primer tiro, 3G rápido | 34.4 s | 12.7 s |
+
+Por categoría (brotli): Rapier 1.38 MB en base64 → 1.02 MB binario; HTML + JS 0.37 → 0.09 + 0.28 MB; `inicio` 0.67 MB; `calle` 1.81 → 1.87 MB y `canal` 2.13 → 2.18 MB (WebP: el base64 con brotli ya casi no pesaba de más, la ganancia es diferirlos). Para repetirla: `npm run build && node tools/medir-carga.mjs` (para otra versión, compílala y pasa su `dist/` como argumento).
+
+- **Escenarios PNG:** fuentes de 1024 px optimizadas con oxipng. Mandíbula, profesor, mugre y rocco bajan de 600 KB sin cambiar un píxel y salen de la línea base. `gallo.png` era el único en color verdadero: pasó a paleta de 256 colores (como los otros siete, PSNR 39 dB, sin diferencia visible) y bajó de 2.2 MB a 851 KB; sigue en la línea base.
+- **Riesgos aceptados:** sin señal antes de que lleguen `calle`/`canal`, esas pantallas dicen «Sin señal · toca para reintentar» (el resto del juego sigue). Una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados: el aviso recarga a la versión nueva. En 3G, un jugador nuevo que abre el sobre en cuanto entra espera unos segundos a `calle` (con avance).
+- **Al agregar arte o pantallas:** ver §4.1 «Integrar arte» (la carpeta decide el paquete). Una pantalla que muestre tazos que el jugador no tiene, o arte de Canal 99, va envuelta en `conResto`/`conCanal`.
 
 ## 6. Trabajo realizado
 

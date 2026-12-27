@@ -33,7 +33,7 @@ jobs:
       # Unit tests, una sola vez y con cobertura (lcov.info para Sonar).
       - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info test/*.test.js
       - run: npm run build
-      # Tope del build (ADR 0003): dist/index.html es la primera descarga.
+      # Topes del build (ADR 0003 y 0006): HTML, primera descarga y sitio completo.
       - run: npm run check:repo -- --bundle
       - run: npx playwright install --with-deps chromium
       # Los recorridos en navegador (la parte de Playwright de npm test).

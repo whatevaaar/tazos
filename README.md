@@ -25,7 +25,7 @@ Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclina
 
 ## Arquitectura
 
-Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild para un HTML autocontenido. `game.js` orquesta; `physics.js`, `gesture.js`, `camera.js`, `discs.js`, `rules.js`, `collection.js`, `rivals.js`, `art.js` y `effects.js` hacen una cosa cada uno.
+Rapier a 240 Hz para la física, Three.js para los discos (Canvas 2D de respaldo), Web Audio, `localStorage` versionado y esbuild (`Tazos.html` autocontenido; el sitio, un HTML liviano con el juego, Rapier y el arte aparte, que el service worker guarda para jugar offline: ADR 0006). `game.js` orquesta; `physics.js`, `gesture.js`, `camera.js`, `discs.js`, `rules.js`, `collection.js`, `rivals.js`, `art.js` y `effects.js` hacen una cosa cada uno.
 
 ## Comparador de acabados
 

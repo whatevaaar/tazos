@@ -16,6 +16,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Tazos" />
+  <style>/*CARGA_CSS*/</style>
+  <script>/*CARGA*/</script>
   <style>
     section {
       background: radial-gradient(at 40% 15%, #32504b, #0d1818 80%);
@@ -550,135 +552,6 @@
       font-size: clamp(36px, 8vh, 74px);
       margin: 4vh auto;
     }
-    /* Loader: lo primero que se pinta mientras llegan los 8 MB de la página. */
-    #boot {
-      position: fixed;
-      inset: 0;
-      z-index: 99;
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: 26px;
-      background: radial-gradient(at 40% 15%, #32504b, #0d1818 80%);
-      transition: opacity 0.35s;
-    }
-    #boot.out {
-      opacity: 0;
-      pointer-events: none;
-    }
-    #boot .toss {
-      width: 132px;
-      height: 132px;
-      perspective: 600px;
-      animation: toss 1.4s cubic-bezier(0.3, 0, 0.7, 1) infinite;
-    }
-    #boot .disc {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      transform-style: preserve-3d;
-      animation: spin 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-    }
-    #boot .disc i {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      border: 6px solid #e8c15a;
-      box-shadow:
-        inset 0 0 0 3px #7a5a17,
-        inset 0 0 22px #0006;
-      backface-visibility: hidden;
-      font-style: normal;
-    }
-    #boot .front {
-      background: radial-gradient(
-        circle at 38% 32%,
-        #ffe58a,
-        #ffd34d 40%,
-        #be5925
-      );
-      color: #142524;
-      font:
-        34px Anton,
-        sans-serif;
-      letter-spacing: 1px;
-      text-shadow: 2px 3px #fff4d580;
-    }
-    #boot .back {
-      transform: rotateX(180deg);
-      background: repeating-conic-gradient(#32504b 0 15deg, #263633 0 30deg);
-      color: #ffd34d;
-      font:
-        800 17px "Barlow Condensed",
-        sans-serif;
-      letter-spacing: 2px;
-    }
-    #boot .shadow {
-      width: 110px;
-      height: 14px;
-      margin-top: -14px;
-      border-radius: 50%;
-      background: #0009;
-      filter: blur(3px);
-      animation: shadow 1.4s cubic-bezier(0.3, 0, 0.7, 1) infinite;
-    }
-    #boot span {
-      font:
-        600 15px "Barlow Condensed",
-        sans-serif;
-      letter-spacing: 3px;
-      color: #d6dfd6;
-      text-transform: uppercase;
-    }
-    #boot.failed .toss,
-    #boot.failed .shadow {
-      animation: none;
-    }
-    @keyframes toss {
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-      50% {
-        transform: translateY(-70px);
-      }
-    }
-    @keyframes spin {
-      0% {
-        transform: rotateX(0);
-      }
-      100% {
-        transform: rotateX(360deg);
-      }
-    }
-    @keyframes shadow {
-      0%,
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-      50% {
-        transform: scale(0.55);
-        opacity: 0.4;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #boot .toss,
-      #boot .disc,
-      #boot .shadow {
-        animation: none;
-      }
-      #boot span {
-        animation: pulse 1.4s ease-in-out infinite alternate;
-      }
-      @keyframes pulse {
-        to {
-          opacity: 0.4;
-        }
-      }
-    }
     section:has(.masteries) {
       display: flex;
       flex-direction: column;
@@ -782,6 +655,8 @@
     </div>
     <div class="shadow"></div>
     <span>Cargando la banqueta…</span>
+    <div class="barra" role="progressbar" aria-label="Carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <small aria-hidden="true"></small>
   </div>
   <main>
     <style>
@@ -5150,15 +5025,8 @@
     </div>
     <section hidden></section>
   </main>
-  <img hidden src="data:image/webp;base64,ARTDATA" />
-  <img id="atlas" hidden src="data:image/webp;base64,ATLASDATA" />
-  <script>
-    if (
-      "serviceWorker" in navigator &&
-      (location.protocol === "https:" || location.hostname === "localhost")
-    )
-      addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
-  </script>
+  <img hidden data-activo="art" alt="" />
+  <img id="atlas" hidden data-activo="atlas" alt="" />
   <script>
     /*SCRIPT*/
   </script>
