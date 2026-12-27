@@ -33,3 +33,33 @@ export function recoilTransform(now, kickTime, kickAngle, kick) {
         "px)"
     : "";
 }
+
+// A miss can start outside the viewport too. Only skip dead time after
+// clearing every piece and travelling away. Walls can send it back.
+export function departed(eng, project, w, h, scale, radius) {
+  const b = eng.shot;
+  if (!b || eng.world.sides.length || !b.isEnabled()) return false;
+  const p = b.translation(),
+    [x, y] = project(p),
+    margin = radius * scale;
+  if (x >= -margin && x <= w + margin && y >= -margin && y <= h + margin)
+    return false;
+  const v = b.linvel();
+  return eng.world.pieces.every((d) => {
+    const q = d.translation(),
+      dx = p.x - q.x,
+      dz = p.z - q.z;
+    return dx * v.x + dz * v.z >= 0 && Math.hypot(dx, dz) > radius + 1.35;
+  });
+}
+
+// Keep the exact same Rapier steps as a saved replay, with a bounded
+// frame budget. Stop if an unexpected contact occurs.
+export function finishMiss(eng, hit) {
+  const end = performance.now() + 6;
+  for (let i = 0; i < 120 && performance.now() < end; i++) {
+    if (eng.step()) return true;
+    if (hit()) break;
+  }
+  return false;
+}

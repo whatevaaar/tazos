@@ -55,3 +55,23 @@ export function columnTarget(pieces, at, d, from, walled, types) {
     })
     .sort((m, n) => at(n).y - at(m).y)[0];
 }
+
+// Look near the exit first. Never force a piece into an occupied centre.
+export function returnSpot(b, pieces, types, ring) {
+  const q = b.translation(),
+    r = types[b.kind][0],
+    angle = Math.atan2(q.z, q.x);
+  const obstacles = pieces
+    .filter((o) => o !== b)
+    .map((o) => ({ ...o.translation(), gap: r + types[o.kind][0] }));
+  for (let radius = ring - r * 0.5; radius > 0; radius -= 0.25) {
+    for (let i = 0; i < 48; i++) {
+      const a = angle + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 24;
+      const x = radius * Math.cos(a),
+        z = radius * Math.sin(a);
+      if (obstacles.every((o) => Math.hypot(x - o.x, z - o.z) >= o.gap + 0.01))
+        return { x, y: 0.1, z };
+    }
+  }
+  return null;
+}
