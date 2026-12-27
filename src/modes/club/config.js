@@ -85,14 +85,16 @@ export const RULES = {
 
 // Al aprobar: cuántos tazos del saldo final elige el aspirante para su
 // álbum, y el rango de socio según el tamaño de ese saldo (el mayor umbral
-// que alcanza).
+// que alcanza). Recalibrados en C3 con `rivalMax` (300 intentos por perfil):
+// de los expertos que aprueban, ~12 % de honor, ~38 % vitalicio y ~50 %
+// titular; el aprendiz, mitad suplente y mitad titular; el novato, suplente.
 export const REWARD = {
   pick: 1,
   ranks: [
     { min: 1, rank: "Socio suplente" },
-    { min: 4, rank: "Socio titular" },
-    { min: 9, rank: "Socio vitalicio" },
-    { min: 16, rank: "Socio de honor" },
+    { min: 5, rank: "Socio titular" },
+    { min: 10, rank: "Socio vitalicio" },
+    { min: 12, rank: "Socio de honor" },
   ],
   // El tazo con acabado Eclipse: el del último examinador que aprobaste.
   eclipse: { finish: "eclipse" },
