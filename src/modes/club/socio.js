@@ -141,7 +141,7 @@ export const css = `
 .expediente .hoja.sellada .credencial-socio b {
   display: inline-block;
   white-space: nowrap;
-  animation: imprime 0.8s 1s steps(12, end) both;
+  animation: imprime 0.8s 1s steps(6, end) both;
 }
 .expediente .hoja.sellada .credencial-socio::after {
   content: "";
@@ -157,8 +157,8 @@ export const css = `
   to { transform: scale(1); }
 }
 @keyframes imprime {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes carpeta {
   from { transform: translateY(-10px) rotate(-1.5deg); }
