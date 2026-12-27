@@ -1,12 +1,10 @@
 // Una prueba del Club como partida (ADR 0005 §3.5, C1): las reglas de la
 // casa y trial(), la única forma de crear una.
 //
-// La marca de modo. Hasta M8f la partida no dice su modo: la calle la
-// reconoce por no traer m.canal y Canal 99 por traerlo. Una prueba del
-// Club lleva `m.mode` (el id del Club) y `m.enc` (su examinador), la forma
-// que §3.10 da a `active` al final de M8f. Son campos que solo existen en
-// las partidas nuevas del Club: ni la calle ni Canal 99 cambian de forma, y
-// el `of` de la calle descarta toda partida con `mode` (calle/encounters.js).
+// La marca de modo. Una prueba del Club lleva `m.mode` (el id del Club) y
+// `m.enc` (su examinador), la forma que §3.10 da a `active` (Canal 99 la
+// tiene desde M8f); el `of` de la calle descarta toda partida con `mode`
+// (calle/encounters.js).
 //
 // Lo que la partida necesita del run se guarda en ella al crearla (la
 // apuesta va en la mesa, cada pieza con su `owner`), porque `extras(m)` y

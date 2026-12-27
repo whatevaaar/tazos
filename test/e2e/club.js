@@ -404,7 +404,7 @@ try {
         live: r.live,
         m: r.match && {
           turn: r.match.turn,
-          fmt: r.match.fmt ?? r.match.canal,
+          fmt: r.match.fmt,
           table: r.match.table.length,
           won: r.match.won.map((w) => w.length),
           pending: !!r.match.pending,

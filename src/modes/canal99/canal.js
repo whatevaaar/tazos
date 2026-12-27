@@ -8,6 +8,7 @@ import { draw, stream } from "../../rng.js";
 import { grant } from "../../progress/bus.js";
 import { makeFormat } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
+import { snapshot, restore } from "./tape.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.
@@ -305,18 +306,28 @@ export function plan(t, rerun = t.at != null && t.again === t.at) {
     FIN,
   ];
 }
+// A match's state (M8f, ADR 0005 §3.10): m.mode is "canal99" and m.enc
+// the show; the format's counters live in m.fmt (the box too), and each
+// mod's own state in m.mods[id]: the show's (the rules, match.js) in
+// m.mods.canal99 (tour, seed, the commercial on the air, the clock).
+export const ID = "canal99";
+export const isOn = (m) => m?.mode === ID;
+export const show = (m) => (isOn(m) ? m.enc : null);
+export const own = (m) => m.mods.canal99;
+// Tito's mangas (the format's series; his plan: mods/tito.js).
+export const series = (m) => m.fmt.series;
+export const boss = (m) => show(m) === "tito";
 // The rule on the table now: the show's own, or the one of Tito's manga.
 export function rule(m) {
-  const c = m?.canal;
-  if (!c) return null;
-  return c.tito ? (c.tito.plan?.[c.tito.manga] ?? FIN) : c.ep;
+  if (!isOn(m)) return null;
+  return boss(m) ? (m.mods.tito?.plan?.[series(m).manga] ?? FIN) : m.enc;
 }
 // Rocco's walls stand on his show and on a Tito manga with his rule.
 export const walled = (m) => !!shows[rule(m)]?.walls;
 // What a shot of n flips is worth: double off Rocco's wall on his manga of
-// Tito's show (his own show keeps the doubles apart, in canal.bonus).
+// Tito's show (his own show keeps the doubles apart, in mods.bank.bonus).
 export const worth = (m, n) =>
-  m.canal.tito && rule(m) === "rocco" && m.canal.bank ? 2 * n : n;
+  boss(m) && rule(m) === "rocco" && m.mods.bank?.bank ? 2 * n : n;
 // Seeded randomness (rng.js) whose cursor lives in the saved match, so a
 // reload replays the same choices (a revancha has its own seed: seedOf).
 export { draw, stream };
@@ -393,7 +404,7 @@ export function format(ep) {
   );
 }
 // Tito's HUD: which shot of the manga the side to throw is on.
-export const titoTurn = (m) => boss.shotOf(m);
+export const titoTurn = (m) => titoFmt.shotOf(m);
 export const showing = (t) => shows[t.eps[t.at]];
 // Borrowed tazos: nothing on this table belongs to anyone.
 export function pile(seed, n) {
@@ -409,7 +420,7 @@ export function pile(seed, n) {
 // not a rerun. It used to rebuild the same pile and replay the same draws
 // that had already beaten you; now it has its own seed, mixed from the first
 // try's and just as fixed: the same schedule always gets the same revancha,
-// and the match keeps it (canal.seed, canal.box), so a reload or «Salir y
+// and the match keeps it (its seed, fmt.box), so a reload or «Salir y
 // seguir después» never draws again. The first try's seed never changed.
 export function seedOf(t) {
   const seed = (t.seed + 7919 * (t.at + 1)) | 0;
@@ -418,29 +429,18 @@ export function seedOf(t) {
     : seed;
 }
 // The show's own part of a new match (createMatch, src/match/encounter.js:
-// the encounters and episode() are in encounters.js): its pile and
-// m.canal, in the order they were always saved. box: the match's, with the
-// volado already drawn; review: Tito's plan of the Saturday (fase 71),
-// whose first rule marks his pile (his mangas: mods/tito.js).
-export function start(m, { encounter, seed, box, tour, review = null }) {
+// the encounters and episode() are in encounters.js): its pile, its marks
+// and the show's state (m.mods.canal99: each mod's init adds its own).
+// review: Tito's plan of the Saturday (fase 71), whose first rule marks
+// his pile. The match's box (the volado drawn) is the format's: m.fmt.box.
+export function start(m, { encounter, seed, tour, review = null }) {
   const ep = encounter.id;
   m.table = dress(ep, seed, review?.[0] ?? ep);
-  m.canal = {
-    ep,
-    tour,
-    seed,
-    box,
-    shots: [0, 0],
-    duel: null,
-    sides: [],
-    ...(ep === "mugre" ? { mp: 0 } : {}),
-    ...(ep === "profesor" ? { turns: 0, copies: 0 } : {}),
-    ...(ep === "chicas"
-      ? { turns: 0, used: [-1, -1], undo: [null, null] }
-      : {}),
-    ...(ep === "rocco" ? { bonus: [0, 0] } : {}),
-    ...(ep === "gallo" ? { charge: [0, 0], armed: 0 } : {}),
-  };
+  m.mode = ID;
+  m.enc = ep;
+  // The show's clock (match.js counted): the Chicas' and Profesor's.
+  const clock = ep === "chicas" || ep === "profesor" ? { turns: 0 } : {};
+  m.mods = { [ID]: { tour, seed, ad: null, ...clock } };
 }
 // The show's pile with its marks (M8c): each mod of the show marks it in
 // its setup(table, { ep, seed, rule }): Mugre's two towers, the shields,
@@ -454,7 +454,7 @@ export function dress(ep, seed, as = ep) {
 }
 // A fresh pile identical to the one the episode started with (on Tito's
 // show, marked by the rule of the manga it is for).
-export const refill = (m) => dress(m.canal.ep, m.canal.seed, rule(m));
+export const refill = (m) => dress(m.enc, own(m).seed, rule(m));
 // Where a fresh pile stands: one tower in the middle, or Mugre's two.
 export function spots(m) {
   if (rule(m) !== "mugre") return undefined;
@@ -469,7 +469,7 @@ export function spots(m) {
 // The counters of the format, which no rule changes (spent, left, turnOf,
 // pass, Tito's shot of the manga).
 const play = makeFormat(PLAY),
-  boss = makeFormat(BOSS, { pile: shows.tito.discs });
+  titoFmt = makeFormat(BOSS, { pile: shows.tito.discs });
 // What the delegates below count with (M8b): the show's format bound to
 // every mod of the match, in the engine's order (§3.4: match.js, the
 // encounter's modifiers, the commercials), as play(m) in
@@ -484,14 +484,14 @@ function modsOf(ep) {
   return mods(ep);
 }
 function counting(m) {
-  return makeFormat(m.canal.tito ? BOSS : PLAY, {
-    mods: modsOf(m.canal.ep),
+  return makeFormat(boss(m) ? BOSS : PLAY, {
+    mods: modsOf(m.enc),
     pile: shows.tito.discs,
   });
 }
 // Book-keeping once a shot has been resolved by take(): who threw and how
 // many flipped. Returns what the table needs next: "go" (same table),
-// "refill" (a fresh identical pile) or "end" (canal.winner is set).
+// "refill" (a fresh identical pile) or "end" (fmt.winner is set).
 // open: indices of the tazos with nothing on top, for Profesor's next mark.
 // The engine calls the format itself; this is the same, without events.
 export const resolve = (m, who, n, open) =>
@@ -513,8 +513,8 @@ export const settled = (m) => counting(m).settled(m);
 // new original is marked, one with nothing on top when the game says which
 // (open): a target buried in the pile could be neither seen nor hit.
 export function round(m, open) {
-  const c = m.canal;
-  if (c.turns % 2) return;
+  const c = m.mods.copies;
+  if (own(m).turns % 2) return;
   const marked = m.table.findIndex((d) => d.mark);
   if (marked >= 0) {
     if (c.copies < shows.profesor.copies) {
@@ -527,22 +527,21 @@ export function round(m, open) {
     seen = originals.filter((i) => open?.includes(i)),
     pool = seen.length ? seen : originals;
   if (pool.length)
-    m.table[pool[Math.floor(draw(c.box) * pool.length)]].mark = true;
+    m.table[pool[Math.floor(draw(m.fmt.box) * pool.length)]].mark = true;
 }
 // Turn changes until Profesor's round closes: 1 at the end of this turn,
 // 2 at the end of the next. null on any other show.
 export const roundIn = (m) =>
-  m.canal.ep === "profesor" ? (m.canal.turns % 2 ? 1 : 2) : null;
+  m.enc === "profesor" ? (own(m).turns % 2 ? 1 : 2) : null;
 // Will Profesor still copy? After the third copy the pin and the countdown
 // go (fase 67: «Copias 3/3 · se copia en 2 turnos» promised a fourth). The
 // mark itself stays in the table: it draws from the seeded box.
 export const copying = (m) =>
-  m.canal.copies != null && m.canal.copies < shows.profesor.copies;
+  m.mods.copies != null && m.mods.copies.copies < shows.profesor.copies;
 // Room for the copy: the first free point inside the circle, from a seeded
 // start. null when there is none: no copy this round.
 export function room(m, at, r, ring) {
-  const c = m.canal,
-    start = draw(c.box) * 2 * Math.PI;
+  const start = draw(m.fmt.box) * 2 * Math.PI;
   for (const d of [0.6, 0.45, 0.75, 0.3, 0.9])
     for (let k = 0; k < 12; k++) {
       const a = start + (k * Math.PI) / 6,
@@ -555,7 +554,7 @@ export function room(m, at, r, ring) {
 // The copy found its place (or not): it counts against the three either way
 // only when it lands.
 export function placed(m, ok) {
-  const c = m.canal;
+  const c = m.mods.copies;
   if (ok) {
     m.table.push(c.spawn);
     c.copies++;
@@ -565,7 +564,7 @@ export function placed(m, ok) {
 // Capitán Mandíbula: the launcher's first direct contact in a shot. A shield
 // there breaks; that tazo cannot score on this shot.
 export function struck(m, i) {
-  const c = m.canal;
+  const c = m.mods.shields;
   if (c.hit) return;
   c.hit = true;
   if (m.table[i]?.shield) c.broke = i;
@@ -573,7 +572,7 @@ export function struck(m, i) {
 // The shot's flips minus the one under a shield just broken. Returns the
 // indices that score and, if it had flipped, the one to turn face up again.
 export function spare(m, ids) {
-  const c = m.canal,
+  const c = m.mods.shields,
     b = c.broke;
   c.hit = false;
   c.broke = null;
@@ -584,7 +583,7 @@ export function spare(m, ids) {
   return { ids: ids.filter((i) => i !== b), back: ids.includes(b) ? b : null };
 }
 // Points: flips, plus Rocco's doubles.
-export const score = (m, i) => m.won[i].length + (m.canal.bonus?.[i] ?? 0);
+export const score = (m, i) => m.won[i].length + (m.mods.bank?.bonus?.[i] ?? 0);
 // The result as the screen tells it: the match score (Rocco's doubles in),
 // and the tiebreak apart, or the mangas on Tito's show.
 export const tally = (m) => counting(m).tally(m);
@@ -638,25 +637,25 @@ export const girlAt = (turns) => Math.floor(turns / WINDOW) % 3;
 const ROUNDS = [0, 2, 0];
 const titoRound = (t) => Math.floor((t.shots[0] + t.shots[1]) / 2);
 export function girl(m) {
-  const c = m.canal;
   if (rule(m) !== "chicas") return -1;
-  if (c.tito) return ROUNDS[Math.min(ROUNDS.length - 1, titoRound(c.tito))];
-  return girlAt(c.turns);
+  if (boss(m)) return ROUNDS[Math.min(ROUNDS.length - 1, titoRound(series(m)))];
+  return girlAt(own(m).turns);
 }
 // The girl who comes on next and in how many changes of turn (1: when this
 // turn ends). null on the last round or on any other show.
 export function nextGirl(m) {
-  const c = m.canal;
-  if (rule(m) !== "chicas" || c.duel) return null;
-  if (c.tito) {
-    const k = c.tito.shots[0] + c.tito.shots[1],
+  if (rule(m) !== "chicas" || m.fmt.duel) return null;
+  if (boss(m)) {
+    const t = series(m),
+      k = t.shots[0] + t.shots[1],
       r = Math.floor(k / 2);
     if (r >= ROUNDS.length - 1) return null;
     return { girl: ROUNDS[r + 1], in: 2 - (k % 2) };
   }
-  const w = Math.floor(c.turns / WINDOW);
+  const { turns } = own(m),
+    w = Math.floor(turns / WINDOW);
   if (w >= Math.floor((2 * SIDE - 1) / WINDOW)) return null;
-  return { girl: (w + 1) % 3, in: WINDOW - (c.turns % WINDOW) };
+  return { girl: (w + 1) % 3, in: WINDOW - (turns % WINDOW) };
 }
 
 // Ultra Gallo Z: give up the shot you are on to store power, two levels at
@@ -666,44 +665,45 @@ export const CHARGE = 2;
 // Why the side to throw cannot charge now, or null when it can. The button
 // stays in its place, greyed, and a tap says this (fase 65).
 export function chargeBlock(m) {
-  const c = m.canal;
-  if (c.ep !== "gallo") return "Solo en Ultra Gallo Z";
-  if (c.duel) return "Desempate: aquí no se carga";
+  if (m.enc !== "gallo") return "Solo en Ultra Gallo Z";
+  const c = m.mods.charge,
+    f = m.fmt;
+  if (f.duel) return "Desempate: aquí no se carga";
   if (c.charge[m.turn] >= CHARGE)
     return (
       "Carga al máximo " + CHARGE + "/" + CHARGE + ": tu próximo tiro la suelta"
     );
-  if (left(m, m.turn) - (c.free ? 0 : 1) < 1)
+  if (left(m, m.turn) - (f.free ? 0 : 1) < 1)
     return "Ya no te queda un tiro para soltar la carga";
   return null;
 }
 export const canCharge = (m) => !chargeBlock(m);
 export function charge(m) {
-  const c = m.canal;
-  c.charge[m.turn]++;
-  if (!c.free) spent(m)[m.turn]++;
+  const f = m.fmt;
+  m.mods.charge.charge[m.turn]++;
+  if (!f.free) spent(m)[m.turn]++;
   // Charging hands the turn over: it ends any streak.
-  c.runner = null;
-  c.free = false;
+  f.runner = null;
+  f.free = false;
   m.turn = 1 - m.turn;
   pass(m);
 }
 // The next shot takes all of it, hit or miss.
 export function arm(m) {
-  const c = m.canal;
+  const c = m.mods.charge;
   // Fase 69: on Gallo's manga of Tito's show, every shot goes out charged.
-  if (c.tito) {
+  if (boss(m)) {
     c.armed = rule(m) === "gallo" ? 1 : 0;
     return;
   }
-  if (c.ep !== "gallo") return;
-  c.armed = c.duel ? 0 : c.charge[m.turn];
+  if (m.enc !== "gallo") return;
+  c.armed = m.fmt.duel ? 0 : c.charge[m.turn];
   c.charge[m.turn] = 0;
 }
 // The blast at the first contact: reach and push by level.
 export const blast = (m) =>
-  m.canal.armed
-    ? [null, { r: 1.7, s: 5 }, { r: 2.6, s: 7 }][m.canal.armed]
+  m.mods.charge?.armed
+    ? [null, { r: 1.7, s: 5 }, { r: 2.6, s: 7 }][m.mods.charge.armed]
     : null;
 // The rival charges now and then while the pile still stands tall, on its
 // own reasons: never while you hold a charge (it used to answer yours right
@@ -711,11 +711,11 @@ export const blast = (m) =>
 // never while it is ahead.
 export const wantsCharge = (m, tall) =>
   canCharge(m) &&
-  m.canal.charge[1] === 0 &&
-  m.canal.charge[0] === 0 &&
+  m.mods.charge.charge[1] === 0 &&
+  m.mods.charge.charge[0] === 0 &&
   score(m, 1) <= score(m, 0) &&
   tall >= 4 &&
-  draw(m.canal.box) < 0.35;
+  draw(m.fmt.box) < 0.35;
 
 // A show's host as an Opponent (src/match/opponent.js): the one shape of
 // a rival, the street's and the channel's.
@@ -733,29 +733,29 @@ export function opponent(ep) {
 }
 // The host as the rest of the game sees a rival right now.
 export function host(m) {
-  const show = shows[m.canal.ep];
+  const show = shows[m.enc];
   return {
-    ...opponent(m.canal.ep),
+    ...opponent(m.enc),
     // Once it is over the side is the team: the girl who would rule next
     // never threw in this show.
     name:
-      m.canal.winner != null
-        ? team(m.canal.ep)
-        : (show.hosts?.[m.canal.mp] ??
-          (m.canal.ep === "chicas" ? girls[girl(m)].name : show.host)),
+      m.fmt.winner != null
+        ? team(m.enc)
+        : (show.hosts?.[m.mods.towers?.mp] ??
+          (m.enc === "chicas" ? girls[girl(m)].name : show.host)),
     // Fase 69: Pancho's manga of Tito's show: Pancho's power and wild
     // angle, with Tito's own steady aim.
     style:
-      m.canal.tito && rule(m) === "pancho"
+      boss(m) && rule(m) === "pancho"
         ? { ...shows.pancho.style, aim: show.style.aim }
         : show.style,
   };
 }
 // Your throw as you meant it, before your hand's error: the world point, the
 // world angle, power and tilt. It feeds Tito's remarks (fase 69: he no
-// longer copies it).
+// longer copies it). In mods.tito (his show only).
 export function remember(m, x, z, p, a, tilt, yaw, side) {
-  const c = m.canal,
+  const c = m.mods.tito,
     w = turn({ x, y: 0, z }, -yaw);
   c.gesture = { x: w.x, z: w.z, angle: a + yaw, p, tilt };
   c.sides = [...c.sides.slice(-2), side];
@@ -763,14 +763,14 @@ export function remember(m, x, z, p, a, tilt, yaw, side) {
 // The host's throw, like a rival's; Pancho (and Tito on Pancho's manga)
 // with a wild angle on top.
 export function hostThrow(m, coords, yaw) {
-  const c = m.canal,
-    r = stream(c.box),
+  const r = stream(m.fmt.box),
+    mp = m.mods.towers?.mp,
     { style } = host(m);
   // Mugre and Pelusa each go for their own tower while it lasts.
   let aim = coords;
-  if (c.mp != null) {
-    const own = coords.filter((_, i) => m.table[i]?.tower === c.mp);
-    if (own.length) aim = own;
+  if (mp != null) {
+    const theirs = coords.filter((_, i) => m.table[i]?.tower === mp);
+    if (theirs.length) aim = theirs;
   }
   const [x, z, p, a, tilt] = cpu(aim, r, style);
   return [x, z, p, a + (r() - 0.5) * (style.spread ?? 0), tilt];
@@ -779,18 +779,18 @@ export function hostThrow(m, coords, yaw) {
 // (M8e) A mod of the show may say it first (lines: Tito's remarks, each
 // girl in her own voice); the show's lines cover the rest.
 export function say(m, event, r = Math.random) {
-  for (const mod of modsOf(m.canal.ep)) {
+  for (const mod of modsOf(m.enc)) {
     const line = mod.lines?.(m, event, r);
     if (line != null) return line;
   }
-  return speak(shows[m.canal.ep].lines, event, r);
+  return speak(shows[m.enc].lines, event, r);
 }
 // A girl's own line for event, while she rules the Chicas' show, or null
 // (mods/gravity.js, magnet.js and vicky.js: lines).
 export function voice(m, k, event, r) {
-  const own =
-    m.canal.ep === "chicas" && girl(m) === k ? girls[k].lines[event] : null;
-  return own ? speak({ [event]: own }, event, r) : null;
+  const lines =
+    m.enc === "chicas" && girl(m) === k ? girls[k].lines[event] : null;
+  return lines ? speak({ [event]: lines }, event, r) : null;
 }
 
 // Commercials: after each win before Tito, two sponsors to pick from, or
@@ -878,21 +878,21 @@ export function tuneIn(t, ad = null) {
   t.seen = t.at;
 }
 // Sponsors stay off the air in a tiebreak and in Tito's last manga.
-const live = (m) => !m.canal.duel && m.canal.tito?.manga !== MANGAS - 1;
+const live = (m) => !m.fmt.duel && !(boss(m) && series(m).manga === MANGAS - 1);
 // Why the one you hold cannot be used right now, or null when it can. The
 // button greys out and a tap says this instead of doing nothing.
 export function adBlock(m, t) {
-  const c = m.canal;
+  const { ad } = own(m);
   if (!t?.ad) return "No traes comercial";
-  if (c.ad) return ads[c.ad].short + " ya está al aire: " + ads[c.ad].on;
-  if (c.duel) return "Desempate: aquí no hay comerciales";
-  if (c.tito?.manga === MANGAS - 1)
+  if (ad) return ads[ad].short + " ya está al aire: " + ads[ad].on;
+  if (m.fmt.duel) return "Desempate: aquí no hay comerciales";
+  if (boss(m) && series(m).manga === MANGAS - 1)
     return "Última manga de Tito: aquí no hay comerciales";
-  if (!fits(t.ad, c.ep))
-    return ads[t.ad].short + " no sale en este programa: " + why[c.ep];
+  if (!fits(t.ad, m.enc))
+    return ads[t.ad].short + " no sale en este programa: " + why[m.enc];
   // Dinamita does not stack with Gallo's charge (on his manga of Tito's
   // show, every shot is charged).
-  if (t.ad === "dinamita" && (c.charge?.[0] || rule(m) === "gallo"))
+  if (t.ad === "dinamita" && (m.mods.charge?.charge[0] || rule(m) === "gallo"))
     return "Dinamita no se junta con la carga de Gallo";
   if (m.turn !== 0) return "Espera tu turno";
   return null;
@@ -900,48 +900,44 @@ export function adBlock(m, t) {
 // Can the one you hold be used now, on your turn?
 export const canAd = (m, t) => !adBlock(m, t);
 export function useAd(m, t) {
-  m.canal.ad = t.ad;
+  own(m).ad = t.ad;
   t.ad = null;
 }
 // Which sponsor shapes this shot of yours, if any.
-export const boost = (m) => (live(m) ? m.canal.ad : null);
+export const boost = (m) => (live(m) ? own(m).ad : null);
 // Your throw is out: Dinamita and Rayos X are spent on it. Returns the one
 // spent, for the game to show it going off.
 export function thrown(m) {
-  const ad = m.canal.ad;
+  const { ad } = own(m);
   if (!["dinamita", "rayos"].includes(ad) || !live(m)) return null;
-  m.canal.ad = null;
+  own(m).ad = null;
   return ad;
 }
 // Pegatodo: the rival's first flip while it is on stays on the table.
 export function glue(m, who, ids) {
   if (who !== 1 || !ids.length || boost(m) !== "pegatodo")
     return { ids, back: null };
-  m.canal.ad = null;
+  own(m).ad = null;
   return { ids: ids.slice(1), back: ids[0] };
 }
 // Rebobín: the table just before your shot, to bring back after a miss.
 export function tape(m) {
-  const c = m.canal;
   if (m.turn !== 0 || boost(m) !== "rebobin") return;
-  const { undo, rec, ...rest } = c;
-  c.rec = JSON.parse(JSON.stringify({ ...m, canal: rest }));
+  m.mods.rebobin.rec = snapshot(m);
 }
 export const canRewindAd = (m, who, n) =>
-  who === 0 && !n && boost(m) === "rebobin" && !!m.canal.rec;
+  who === 0 && !n && boost(m) === "rebobin" && !!m.mods.rebobin?.rec;
 export function rewindAd(m) {
-  const snap = m.canal.rec;
-  for (const k of Object.keys(m)) delete m[k];
-  Object.assign(m, snap);
-  m.canal.ad = null;
+  restore(m, m.mods.rebobin.rec);
+  own(m).ad = null;
 }
 // The show is over: a sponsor that was on but never got to fire goes back to
 // the slot instead of being lost. Returns it, so the results can say so.
 export function unspent(s, m) {
   const t = canalOf(s).tour,
-    ad = m.canal?.ad;
+    ad = isOn(m) ? own(m).ad : null;
   if (!ad) return null;
-  m.canal.ad = null;
+  own(m).ad = null;
   if (!t || t.ad) return null;
   t.ad = ad;
   return ad;

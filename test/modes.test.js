@@ -525,16 +525,21 @@ test("M8a · format: shot → house → counted, cada uno en el orden de los mod
 test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
   const c = modes.canal99;
   for (const id of ["pegatodo", "shields"]) assert.ok(c.modifiers[id], id);
-  // Los escudos van en cada programa hasta M8f (mods/shields.js), primero.
+  // Los escudos van donde hay escudos (M8f): Mandíbula y Tito, primero.
   for (const e of Object.values(c.encounters))
-    assert.equal(e.modifiers[0], "shields", e.id);
+    assert.equal(
+      e.modifiers.includes("shields"),
+      ["mandibula", "tito"].includes(e.id),
+      e.id,
+    );
+  assert.equal(c.encounters.mandibula.modifiers[0], "shields");
   // Pegatodo lo inyecta la programación donde puede salir: no con Mandíbula.
   const m = c.episode({ id: 1, seed: 5, eps: ["pancho"], at: 0 }),
     jaw = c.episode({ id: 1, seed: 5, eps: ["mandibula"], at: 0 });
   // (M8d: los cinco comerciales, cada uno donde cabe.)
   assert.deepEqual(
     play(m).mods.map((x) => x.id),
-    ["canal99", "shields", "host", ...Object.keys(tv.ads)],
+    ["canal99", "host", ...Object.keys(tv.ads)],
   );
   assert.ok(!play(jaw).mods.some((x) => x.id === "pegatodo"));
   // Las reglas ya no rompen escudos ni pegan tazos.
@@ -544,8 +549,8 @@ test("M8a · Canal 99: escudos y Pegatodo son modificadores", () => {
     "gift",
     "glue",
     "rewind",
-    "shield",
   ]);
+  assert.ok(emitted(play(jaw).mods).includes("shield"));
 });
 
 // ADR 0005, «Verificación», punto 2 (§3.10, C1): el guardado por modo.
@@ -579,10 +584,9 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
     assert.ok(c.modifiers[id], id);
   // Cada programa nombra los suyos; Tito, los de las mangas que puede
   // sacar (Vicky se queda en casa).
-  assert.deepEqual(ids(on("rocco")), ["canal99", "shields", "bank", "host"]);
+  assert.deepEqual(ids(on("rocco")), ["canal99", "bank", "host"]);
   assert.deepEqual(ids(on("chicas")), [
     "canal99",
-    "shields",
     "gravity",
     "magnet",
     "vicky",
@@ -615,10 +619,10 @@ test("M8b · Canal 99: rebote, gravedad, imán y Vicky son modificadores", () =>
   tv.resolve(r, 0, 1);
   assert.deepEqual(tv.tally(r).score, [2, 0]);
   const v = on("chicas");
-  v.canal.turns = 2;
+  v.mods.canal99.turns = 2;
   v.won[0].push(...v.table.splice(0, v.table.length - 1));
   assert.equal(tv.settled(v), null, "Vicky manda");
-  v.canal.turns = 4;
+  v.mods.canal99.turns = 4;
   assert.equal(tv.settled(v), 0, "con Nina ya no la alcanzan");
 });
 
@@ -637,19 +641,13 @@ test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", ()
   // turno en otra cosa (la carga de Gallo).
   for (const e of Object.values(c.encounters))
     assert.equal(e.modifiers.at(-1), "host", e.id);
-  assert.deepEqual(ids(on("mugre")), ["canal99", "shields", "towers", "host"]);
-  assert.deepEqual(ids(on("profesor")).slice(0, 4), [
+  assert.deepEqual(ids(on("mugre")), ["canal99", "towers", "host"]);
+  assert.deepEqual(ids(on("profesor")).slice(0, 3), [
     "canal99",
-    "shields",
     "copies",
     "host",
   ]);
-  assert.deepEqual(ids(on("gallo")).slice(0, 4), [
-    "canal99",
-    "shields",
-    "charge",
-    "host",
-  ]);
+  assert.deepEqual(ids(on("gallo")).slice(0, 3), ["canal99", "charge", "host"]);
   // Las reglas ya no los traen: solo Relámpago, el reloj del programa,
   // Rebobín, Rayos X, Dinamita y el comercial.
   for (const k of ["cpu", "onContact", "onNext", "reach", "shot", "setup"])
@@ -667,14 +665,14 @@ test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", ()
   assert.equal(jaw.table.filter((d) => d.shield).length, 3);
   assert.equal(prof.table.at(-1).mark, true);
   for (const m of [mugre, jaw, prof])
-    assert.deepEqual(tv.refill(m), m.table, m.canal.ep);
+    assert.deepEqual(tv.refill(m), m.table, m.enc);
   // El reloj de las Chicas sigue corriendo aunque el Profesor ya no esté en
   // las reglas.
   // Un fallo tuyo: take() ya le pasó el turno al rival.
   const v = on("chicas");
   v.turn = 1;
   tv.resolve(v, 0, 0);
-  assert.equal(v.canal.turns, 1);
+  assert.equal(v.mods.canal99.turns, 1);
 });
 
 // ADR 0005 §5, M8d: Dinamita, Rayos X, Relámpago y Rebobín.
@@ -703,12 +701,12 @@ test("M8d · Canal 99: los cinco comerciales son extraMods", () => {
     assert.equal(c.rules[k], undefined, k);
   // Dinamita y Rayos X se gastan en tu tiro; el anfitrión no los toca.
   const m = on("pancho");
-  m.canal.ad = "dinamita";
+  m.mods.canal99.ad = "dinamita";
   const dyn = c.modifiers.dinamita;
   assert.equal(dyn.onThrow(m, 1), undefined);
   assert.deepEqual(dyn.onThrow(m, 0), { blast: true, spent: "dinamita" });
-  assert.equal(m.canal.ad, null);
-  m.canal.ad = "rayos";
+  assert.equal(m.mods.canal99.ad, null);
+  m.mods.canal99.ad = "rayos";
   assert.equal(c.modifiers.rayos.steady(m, 0), true);
   assert.deepEqual(c.modifiers.rayos.onThrow(m, 0), { spent: "rayos" });
   assert.equal(c.modifiers.rayos.steady(m, 0), false);
@@ -720,26 +718,32 @@ test("M8e · Canal 99: Tito es un modificador y lines habla primero", () => {
     on = (ep, seed = 5) => c.episode({ id: 1, seed, eps: [ep], at: 0 });
   assert.ok(c.modifiers.tito);
   assert.ok(c.encounters.tito.modifiers.includes("tito"));
-  // Las mangas viven donde siempre, al final de m.canal, con el plan del
-  // sábado; los demás programas no las traen.
+  // Las mangas son del formato (m.fmt.series) y el plan del sábado es de
+  // Tito (m.mods.tito); los demás programas no traen ninguno.
   const t = on("tito");
-  assert.equal(Object.keys(t.canal).at(-1), "tito");
-  assert.deepEqual(t.canal.tito.plan, tv.plan({ seed: 5, eps: ["tito"] }));
-  assert.equal(on("pancho").canal.tito, undefined);
+  assert.deepEqual(t.fmt.series, {
+    manga: 0,
+    shots: [0, 0],
+    pts: [0, 0],
+    mangas: [0, 0],
+  });
+  assert.deepEqual(t.mods.tito.plan, tv.plan({ seed: 5, eps: ["tito"] }));
+  assert.equal(on("pancho").fmt.series, undefined);
+  assert.equal(on("pancho").mods.tito, undefined);
   // Tito comenta tu lado; si no hay qué comentar, habla el programa.
-  t.canal.sides = [-1, -1];
+  t.mods.tito.sides = [-1, -1];
   assert.equal(
     tv.say(t, "yours", () => 0),
     "¡Otra vez por la izquierda!",
   );
-  t.canal.sides = [];
+  t.mods.tito.sides = [];
   assert.equal(
     tv.say(t, "yours", () => 0),
     tv.shows.tito.lines.yours[0],
   );
   // Cada chica habla con su voz mientras manda (Vicky: turnos 2 y 3).
   const v = on("chicas");
-  v.canal.turns = 2;
+  v.mods.canal99.turns = 2;
   assert.equal(
     tv.say(v, "miss", () => 0),
     tv.girls[1].lines.miss[0],

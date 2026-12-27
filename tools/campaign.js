@@ -78,7 +78,7 @@ export const choices = {
 const top = (pts) => pts.reduce((a, b) => (b.y > a.y ? b : a));
 // One show, played to its end on the engine. opts: { who, r (player's
 // random), tour (its slot holds the commercial, used on the first turn it
-// can be), policy, camera (collects the reframing data) }. Returns the match.
+// can be), policy, camera (reframing data), stop (true: half played) }.
 export function play(t, opts) {
   const { who, r, policy = choices[who], camera } = opts,
     hand = hands[who],
@@ -119,10 +119,10 @@ export function play(t, opts) {
       }
       if (
         policy.charge &&
-        m.canal.ep === "gallo" &&
+        m.enc === "gallo" &&
         !e.block("charge") &&
-        !m.canal.charge[0] &&
-        m.canal.ad !== "dinamita" &&
+        !m.mods.charge.charge[0] &&
+        m.mods.canal99.ad !== "dinamita" &&
         e.world.pieces.length >= 5
       ) {
         e.act("charge");
@@ -141,7 +141,7 @@ export function play(t, opts) {
         const i = m.table.findIndex((d) => d.mark);
         if (i >= 0 && e.uncovered().includes(i)) target = pts[i];
       }
-      const bank = policy.bank && tv.rule(m) === "rocco" && !m.canal.duel,
+      const bank = policy.bank && tv.rule(m) === "rocco" && !m.fmt.duel,
         st = bank ? hand.bank : hand,
         p = mix(st.power, r),
         [x, z] = bank
@@ -161,8 +161,8 @@ export function play(t, opts) {
     // Vicky: the rival always takes her; you take her on a miss.
     if (res.offers.includes("vicky") && (thrower === 1 || res.n === 0))
       e.act("vicky", thrower);
-    if (res.next === "end") break;
     if (res.next === "refill") e.refill();
+    if (res.next === "end" || opts.stop?.(m, stats)) break;
   }
   e.close();
   m.stats = stats;
@@ -194,7 +194,7 @@ export function saturday(s, who, seed, opts = {}) {
       again = t.again === t.at,
       m = play(t, { who, r, tour: opts.noAds ? null : t });
     tv.unspent(s, m);
-    const won = m.canal.winner === 0;
+    const won = m.fmt.winner === 0;
     log.push({
       ep,
       again,
@@ -399,7 +399,7 @@ export function job(j) {
       policy: { ...choices[j.who], ...j.policy },
     });
   return {
-    won: m.canal.winner === 0,
+    won: m.fmt.winner === 0,
     score: tv.tally(m).score,
     ad: m.stats.ad,
     fired: m.stats.fired,

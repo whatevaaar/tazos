@@ -85,16 +85,17 @@ export function street(m, named, view = count(m)) {
 // Canal 99: el turno sabe de pilas que llegan (`airing`), de Vicky y del
 // desempate; la cuenta (tiros, mangas y desempates) es la del formato.
 export function onAir(m, { airing, offering, named, view = count(m) }) {
-  const c = m.canal,
+  const c = m.fmt,
+    ep = m.enc,
     over = view.over,
     // Fase 67: mientras llega una pila o una manga nadie tira, así que el
     // letrero todavía no dice «Tu turno». Mientras Vicky ofrece repetir, es
     // de ella.
     mine = !m.turn && !airing && !offering,
-    girl = over ? -1 : offering ? 1 : c.ep === "chicas" ? tv.girl(m) : -1,
+    girl = over ? -1 : offering ? 1 : ep === "chicas" ? tv.girl(m) : -1,
     soon = over || offering || girl < 0 ? null : tv.nextGirl(m),
     turns = (k) => "en " + k + (k > 1 ? " turnos" : " turno"),
-    t = c.tito;
+    t = c.series;
   return {
     turn: {
       mine: mine && !over,
@@ -119,11 +120,11 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
       // Fase 68: el lado de las Chicas es del equipo; la que manda se
       // nombra una vez, en la etiqueta con su poder, o en el marcador con
       // su ícono donde la etiqueta no cabe.
-      name: (i && c.ep === "chicas" ? tv.team(c.ep) : named(i)).toUpperCase(),
+      name: (i && ep === "chicas" ? tv.team(ep) : named(i)).toUpperCase(),
       short:
-        i && c.ep === "chicas"
+        i && ep === "chicas"
           ? over || c.duel
-            ? tv.team(c.ep).toUpperCase()
+            ? tv.team(ep).toUpperCase()
             : tv.girls[girl].name.toUpperCase()
           : null,
       power: i && girl >= 0 && !c.duel ? powers[girl] : null,
@@ -131,7 +132,9 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
       on: m.turn === i,
       // Ultra Gallo Z: la carga va junto al marcador de cada lado, solo si
       // hay (fase 68).
-      extra: c.charge?.[i] ? bolt + c.charge[i] + "/" + tv.CHARGE : "",
+      extra: m.mods.charge?.charge[i]
+        ? bolt + m.mods.charge.charge[i] + "/" + tv.CHARGE
+        : "",
     })),
     count: view.count,
     // Fase 68: la etiqueta es solo para un poder que cambia de ronda (las

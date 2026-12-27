@@ -12,11 +12,13 @@
 //             que caben en su programa (commercials, encounters.js)
 // episode(t)  el programa al aire de la programación t, como partida
 // of(m)       el encuentro de una partida guardada, o null si no es de
-//             Canal 99 (hasta M8f el estado no dice su modo: lo dice m.canal)
+//             Canal 99 (M8f: m.mode es "canal99" y m.enc el programa)
 //
 // view        (M10) las vistas puras de sus pantallas (view.js, para
 //             src/ui/screens.js): matchEnd, closing, guide, prizeBag,
 //             prizeOpen y keepsake
+// reshape(m)  (M8f) una partida guardada en v4 (m.canal) en la forma de hoy
+//             (reshape.js; el paso 4→5 de src/save.js)
 // progress    (M6) qué avisa un programa al bus de progreso y cómo lo
 //             anotan sus logros (progress.js)
 //
@@ -27,6 +29,7 @@ import { canal99 as rules } from "./match.js";
 import { themes } from "./themes.js";
 import * as progress from "./progress.js";
 import * as view from "./view.js";
+import { reshape } from "./reshape.js";
 
 export default {
   id: "canal99",
@@ -34,9 +37,9 @@ export default {
   themes,
   rules,
   modifiers,
-  extras: (m) => commercials(m.canal.ep),
+  extras: (m) => commercials(m.enc),
   episode,
-  of: (m) => (m?.canal ? encounters[m.canal.ep] : null),
+  of: (m) => (m?.mode === "canal99" ? (encounters[m.enc] ?? null) : null),
   assets: {
     // Tazos, pisos, marcas y escenarios del canal, y la hoja de ediciones.
     grupos: { canal: /^assets\/canal99\/|^editions\.webp$/ },
@@ -47,4 +50,5 @@ export default {
   },
   progress,
   view,
+  reshape,
 };

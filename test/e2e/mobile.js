@@ -23,13 +23,15 @@ const opener = () => {
     if (episode({ id: 1, seed, eps, at: 0 }).first === 0) return seed;
   }
 };
+// The seed of a show (M8f: in its own state, m.mods.canal99).
+const seedOf = (m) => m.mods.canal99.seed;
 // Profesor Desastre on its last shot, three copies on the table, 0–0.
 const tied = () => {
   const m = episode({ id: 99, seed: 5, eps: ["profesor", "tito"], at: 0 });
   m.turn = 0;
-  m.canal.shots = [SIDE - 1, SIDE];
-  m.canal.turns = 1;
-  m.canal.copies = 3;
+  m.fmt.shots = [SIDE - 1, SIDE];
+  m.mods.canal99.turns = 1;
+  m.mods.copies.copies = 3;
   m.table = m.table.map((d) => ({ ...d, mark: false }));
   for (const d of m.table.slice(0, 3)) m.table.push({ ...d, copy: true });
   return m;
@@ -38,12 +40,7 @@ const tied = () => {
 const finale = () => {
   const m = episode({ id: 96, seed: 5, eps: ["pancho", "tito"], at: 1 });
   m.turn = 0;
-  Object.assign(m.canal.tito, {
-    manga: 2,
-    shots: [2, 3],
-    pts: [3, 0],
-    mangas: [1, 1],
-  });
+  m.fmt.series = { manga: 2, shots: [2, 3], pts: [3, 0], mangas: [1, 1] };
   return m;
 };
 // Tito's first manga, your last shot of it and 3–0 up: any throw wins it,
@@ -51,14 +48,14 @@ const finale = () => {
 const manga = () => {
   const m = episode({ id: 95, seed: 5, eps: ["pancho", "tito"], at: 1 });
   m.turn = 0;
-  Object.assign(m.canal.tito, { manga: 0, shots: [2, 3], pts: [3, 0] });
+  Object.assign(m.fmt.series, { manga: 0, shots: [2, 3], pts: [3, 0] });
   return m;
 };
 // Pancho, your turn, 4–0 with three tazos left: he can no longer catch up.
 const settled = () => {
   const m = episode({ id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 });
   m.turn = 0;
-  m.canal.shots = [2, 2];
+  m.fmt.shots = [2, 2];
   m.won = [m.table.slice(3, 7), []];
   m.table = m.table.slice(0, 3);
   return m;
@@ -608,7 +605,7 @@ try {
   await page.locator("#corte").waitFor({ state: "hidden" });
   assert.equal(await page.locator("section").getAttribute("class"), "");
   const ep = (await read()).active;
-  assert.equal(ep.canal.ep, "pancho");
+  assert.equal(ep.enc, "pancho");
   // On the air: the table is seen through the TV frame.
   assert.ok(await page.locator("#tv").isVisible());
   assert.equal(ep.table.length, 9);
@@ -742,7 +739,7 @@ try {
   // one that beat you), and you open it.
   const rematch = (await read()).active;
   assert.notDeepEqual(rematch.table, ep.table);
-  assert.notEqual(rematch.canal.seed, ep.canal.seed);
+  assert.notEqual(seedOf(rematch), seedOf(ep));
   assert.deepEqual(rematch.table, episode((await read()).canal.tour).table);
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
@@ -757,7 +754,7 @@ try {
     /A medio programa: 07:00 Súper Pancho/,
   );
   assert.deepEqual((await read()).canal.parked.table, rematch.table);
-  assert.deepEqual((await read()).canal.parked.canal.seed, rematch.canal.seed);
+  assert.deepEqual(seedOf((await read()).canal.parked), seedOf(rematch));
   assert.equal(
     (await read()).canal.tour.again,
     0,
@@ -851,7 +848,7 @@ try {
   await page.locator("#ad .sponsor-art").evaluate((img) => img.decode());
   await page.locator("#ad").tap();
   await page.locator("#ask .yes").tap();
-  assert.equal((await read()).active.canal.ad, kept);
+  assert.equal((await read()).active.mods.canal99.ad, kept);
   assert.equal((await read()).canal.tour.ad, null);
   assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
   assert.match(await page.locator("#ad").innerText(), /al aire/i);
@@ -885,7 +882,7 @@ try {
   await page.reload();
   await page.locator("#stack .bolt").waitFor();
   await page.getByRole("button", { name: /^Cargar/ }).tap();
-  assert.equal((await read()).active.canal.charge[0], 1);
+  assert.equal((await read()).active.mods.charge.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
   assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
@@ -981,7 +978,7 @@ try {
   await touch("touchMove", vw * 0.9, vh * 0.5);
   await touch("touchEnd");
   await page.waitForFunction(
-    () => JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.duel,
+    () => JSON.parse(localStorage.getItem("tazos.v1")).active?.fmt?.duel,
     null,
     { timeout: 30000 },
   );
@@ -1058,14 +1055,14 @@ try {
     null,
     { timeout: 15000 },
   );
-  assert.equal((await read()).active.canal.tito.manga, 1);
+  assert.equal((await read()).active.fmt.series.manga, 1);
   await touch("touchStart", vw / 2, vh * 0.74);
   await touch("touchMove", vw * 0.72, vh * 0.62);
   await touch("touchMove", vw * 0.9, vh * 0.5);
   await touch("touchEnd");
   await page.waitForFunction(
     () =>
-      JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.tito
+      JSON.parse(localStorage.getItem("tazos.v1")).active?.fmt?.series
         ?.shots[0] === 1,
     null,
     { timeout: 30000 },
@@ -1113,7 +1110,7 @@ try {
       new RegExp(repaso[rules[0]].name, "i"),
     );
     assert.ok(await page.locator("#tv.tito").isVisible(), "set de estudio");
-    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    assert.deepEqual((await read()).active.mods.tito.plan, rules);
     await page.waitForFunction(
       () => /Tu turno/i.test(document.querySelector("#turno").textContent),
       null,
@@ -1140,39 +1137,34 @@ try {
     assert.equal(await page.locator(".repaso li").count(), 3);
     assert.equal(await page.locator(".repaso .now").count(), 1);
     await tap("Salir y seguir después");
-    assert.deepEqual((await read()).canal.parked.canal.tito.plan, rules);
+    assert.deepEqual((await read()).canal.parked.mods.tito.plan, rules);
     await page.reload();
     await tap("Jugar");
     await tap("Canal 99");
     await page.waitForSelector("footer[hidden]", { state: "attached" });
     assert.match(await page.locator("p").innerText(), /De vuelta en El Show/);
-    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    assert.deepEqual((await read()).active.mods.tito.plan, rules);
     // A Tito match saved before fase 69 (no review) gets this one.
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem("tazos.v1"));
-      delete s.active.canal.tito.plan;
+      delete s.active.mods.tito.plan;
       localStorage.setItem("tazos.v1", JSON.stringify(s));
     });
     await page.reload();
     await page.waitForFunction(
       () =>
-        JSON.parse(localStorage.getItem("tazos.v1")).active?.canal?.tito?.plan
+        JSON.parse(localStorage.getItem("tazos.v1")).active?.mods?.tito?.plan
           ?.length === 3,
       null,
       { timeout: 30000 },
     );
-    assert.deepEqual((await read()).active.canal.tito.plan, rules);
+    assert.deepEqual((await read()).active.mods.tito.plan, rules);
     // Fin de transmisión: the tube closes in from the edges a bit more
     // between shots, never over the tower in the middle nor your hand.
     const fin = (shots) => {
       const m = episode(review);
       m.turn = 0;
-      Object.assign(m.canal.tito, {
-        manga: 2,
-        shots,
-        pts: [0, 0],
-        mangas: [1, 1],
-      });
+      m.fmt.series = { manga: 2, shots, pts: [0, 0], mangas: [1, 1] };
       return m;
     };
     const frame = () =>
@@ -1234,7 +1226,7 @@ try {
     {
       const m = episode(review);
       m.turn = 0;
-      Object.assign(m.canal.tito, { manga: 0, shots: [2, 2], pts: [0, 0] });
+      Object.assign(m.fmt.series, { manga: 0, shots: [2, 2], pts: [0, 0] });
       await page.evaluate((m) => {
         const s = JSON.parse(localStorage.getItem("tazos.v1"));
         s.active = m;
@@ -1303,11 +1295,11 @@ try {
       await page.locator("#flash").innerText(),
       new RegExp(repaso[rerun[0]].name, "i"),
     );
-    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
+    assert.deepEqual((await read()).active.mods.tito.plan, rerun);
     // Fase 73: and its own pile and host draws, kept across a reload.
     const rematch = (await read()).active,
       firstTry = episode(review);
-    assert.notEqual(rematch.canal.seed, firstTry.canal.seed);
+    assert.notEqual(seedOf(rematch), seedOf(firstTry));
     assert.notDeepEqual(rematch.table, firstTry.table);
     await page.reload();
     await page.waitForFunction(
@@ -1315,9 +1307,9 @@ try {
       null,
       { timeout: 15000 },
     );
-    assert.deepEqual((await read()).active.canal.tito.plan, rerun);
-    assert.equal((await read()).active.canal.seed, rematch.canal.seed);
-    assert.deepEqual((await read()).active.canal.box, rematch.canal.box);
+    assert.deepEqual((await read()).active.mods.tito.plan, rerun);
+    assert.equal(seedOf((await read()).active), seedOf(rematch));
+    assert.deepEqual((await read()).active.fmt.box, rematch.fmt.box);
     assert.deepEqual((await read()).active.table, rematch.table);
     await page.locator("#home").tap();
     await page.getByText(/^Rendirse/).tap();

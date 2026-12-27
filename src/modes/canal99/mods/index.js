@@ -1,7 +1,7 @@
 // Canal 99's modifiers by id (ADR 0005 §3.1 `modifiers`, fases M8a–e): what
 // an encounter (encounters.js) or the run (the commercials) can name. The
-// adapter that is left (match.js) builds m.canal, keeps the show's clock
-// and hears your throw, until M8f.
+// adapter that is left (match.js) marks the match, keeps the show's clock
+// and puts the commercial on the air. Each keeps its state in m.mods[id].
 import { shields } from "./shields.js";
 import { pegatodo } from "./pegatodo.js";
 import { bank } from "./bank.js";

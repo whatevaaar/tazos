@@ -160,8 +160,8 @@ const early = () => {
   const m = episode({ id: 97, seed: 5, eps: ["pancho", "tito"], at: 0 });
   m.won = [m.table.slice(3, 7), []];
   m.table = m.table.slice(0, 3);
-  m.canal.early = 0;
-  m.canal.winner = 0;
+  m.fmt.early = 0;
+  m.fmt.winner = 0;
   return m;
 };
 

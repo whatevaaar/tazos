@@ -4,7 +4,7 @@
 // manos, los cinco comerciales) y un sábado entero, y compara contra
 // fixtures/golden/campaign.json: quién gana, tiros, volteos, tazos ganados,
 // comerciales, mangas de Tito y un hash del estado final completo (mesa,
-// posiciones, canal). F3 va a mover el motor de partida a un módulo
+// posiciones, formato y mods). F3 va a mover el motor de partida a un módulo
 // compartido: este test tiene que dar idéntico antes y después.
 //
 // Si un cambio de reglas o de física es intencional, se regenera con
@@ -45,7 +45,7 @@ function matches() {
         who,
         ad,
         first: m.first,
-        winner: m.canal.winner,
+        winner: m.fmt.winner,
         shots: m.stats.shots,
         flips: m.stats.flips,
         used: m.stats.ad,

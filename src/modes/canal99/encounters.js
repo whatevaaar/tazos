@@ -1,8 +1,7 @@
 // Canal 99's encounters (ADR 0005 §3.2, fase M7): each show of `shows` as
-// an Encounter, and episode(), the show on now as a match. Most rules of a
-// show still run in one piece (match.js, on canal.js) and write in
-// m.canal; the ones already split are modifiers (mods/, M8a–b), named here
-// by id.
+// an Encounter, and episode(), the show on now as a match. The show's own
+// rules run in match.js (on canal.js); the rest are modifiers (mods/,
+// M8a–e), named here by id, each with its state in m.mods[id] (M8f).
 import { createMatch } from "../../match/encounter.js";
 import { stack } from "../../match/modifiers.js";
 import {
@@ -19,10 +18,10 @@ import { themes } from "./themes.js";
 import { canal99 } from "./match.js";
 import { modifiers, COMMERCIALS } from "./mods/index.js";
 
-// The modifiers of a show, between the shields (first, on every show: see
-// mods/shields.js) and the host's throw (last, on every show: mods/host.js):
-// Mugre's towers, the Chicas' three, Rocco's bank shot, Profesor's copies,
-// Gallo's charge, and on Tito's every rule his mangas may draw (plan). Each
+// The modifiers of a show, before the host's throw (last, on every show:
+// mods/host.js): Mugre's towers, the Chicas' three, Rocco's bank shot,
+// Mandíbula's shields, Profesor's copies, Gallo's charge, and on Tito's
+// every rule his mangas may draw (plan) and his own mod (tito). Each
 // checks the rule on the table (canal.js rule), so on Tito's show it plays
 // only on its manga. On Tito's, the charge goes before the bank shot: on a
 // hit and on a shot they run in the order they always did.
@@ -30,9 +29,10 @@ const own = {
   mugre: ["towers"],
   chicas: ["gravity", "magnet", "vicky"],
   rocco: ["bank"],
+  mandibula: ["shields"],
   profesor: ["copies"],
   gallo: ["charge"],
-  tito: ["towers", "charge", "bank", "gravity", "magnet", "tito"],
+  tito: ["shields", "towers", "charge", "bank", "gravity", "magnet", "tito"],
 };
 
 const encounter = (ep) => ({
@@ -47,8 +47,7 @@ const encounter = (ep) => ({
   format: ep === "tito" ? BOSS : PLAY,
   // Tito always lets you open; the rest is a volado.
   first: ep === "tito" ? "player" : "toss",
-  // Every show, not only Mandíbula's: see mods/shields.js (until M8f).
-  modifiers: ["shields", ...(own[ep] ?? []), "host"],
+  modifiers: [...(own[ep] ?? []), "host"],
   // Its theme (themes.js): floor, cortinilla and cut. Tito's is only his
   // floor; his cortinilla is the live show.
   theme: Object.hasOwn(themes, ep) ? ep : null,
@@ -61,7 +60,8 @@ export const encounters = Object.fromEntries(
 // What the run injects into a show (extraMods, §3.6): every commercial
 // that can go on the air in it. The slot (tour.ad) is used on any turn and
 // a match saved after that no longer has it in the tour, so a show carries
-// every commercial that fits it; each one waits for m.canal.ad to be its
+// every commercial that fits it; each one waits for the one on the air
+// (m.mods.canal99.ad) to be its
 // own. Same list at createMatch and when the match is reopened (play(m)).
 export const commercials = (ep) => COMMERCIALS.filter((ad) => fits(ad, ep));
 

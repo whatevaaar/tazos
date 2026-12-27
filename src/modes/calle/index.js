@@ -3,8 +3,8 @@
 // partida es la del formato street.
 //
 // of(m)          el encuentro de una partida guardada: la de la calle no
-//                trae m.canal (hasta M8f el estado no dice su modo) y nombra
-//                a su rival en m.rival; la reta, a nadie.
+//                dice su modo (m.mode, M8f) y nombra a su rival en m.rival;
+//                la reta, a nadie.
 // assets.grupos  carpeta → paquete: tools/build.js junta en `calle` cada
 //                WebP importado que cumple la expresión (el primero que
 //                cumple gana; lo que no cumple ninguna va a `inicio`).

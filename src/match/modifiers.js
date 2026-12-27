@@ -4,16 +4,17 @@
 // (`extraMods`: Canal 99's commercials, the Club's powers). Pure: no
 // physics, no DOM, so the registry and the contract test read it in Node.
 //
-// A modifier is { id, emits?, ...hooks }. Every hook is optional. Until M8f
-// they get (m, ...args, emit), with no `st`: the state still lives in
-// m.canal (M4 amendment). A registry entry is the modifier itself or, when
-// it takes options, a factory: (opts) → modifier.
+// A modifier is { id, emits?, ...hooks }. Every hook is optional. They get
+// (m, ...args, emit), with no `st`: a mod keeps its state in m.mods[id],
+// which its init creates (M8f; the format's counters are m.fmt). A
+// registry entry is the modifier itself or, when it takes options, a
+// factory: (opts) → modifier.
 //
 // A reference (in encounter.modifiers or extraMods) is its id or
 // { id, ...opts }: data, so an encounter stays JSON.
 //
-// Order is the contract (§3.4): the mode's own adapter first (`rules`, the
-// part of Canal 99 not yet split; it builds m.canal), then
+// Order is the contract (§3.4): the mode's own adapter first (`rules`: it
+// marks the match, m.mode and m.enc), then
 // encounter.modifiers, then extraMods. Within one hook the mods run in that
 // order; across hooks, the engine's order (src/match/engine.js) and the
 // format's: inside format.after, shot → house → counted (M7 amendment).

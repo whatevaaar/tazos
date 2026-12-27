@@ -80,7 +80,7 @@ const done = (name) => console.log(`✔ ${name} (${Date.now() - t0} ms)`);
 try {
   // ── 1. Arranque con cada fixture ────────────────────────────────────────
   // Todos arrancan sin errores (F4). migrada: la colección del guardado
-  // carga, sube a v4 y se escribe al arrancar, con el original respaldado.
+  // carga, sube a v5 y se escribe al arrancar, con el original respaldado.
   // reparada / corrupto: arranca con aviso y el original respaldado.
   // futura: arranca con aviso, en memoria, sin escribir nunca el guardado.
   const EXPECT = {
@@ -93,6 +93,17 @@ try {
     "v2-fase7-un-rival.json": "migrada",
     "v2-tito-sin-plan.json": "migrada",
     "v3-m5-maestrias.json": "migrada",
+    // M8f: un programa a medias de cada show, en v4 (saves.test.js).
+    "v4-a-medias-chicas.json": "migrada",
+    "v4-a-medias-gallo.json": "migrada",
+    "v4-a-medias-mandibula.json": "migrada",
+    "v4-a-medias-mugre.json": "migrada",
+    "v4-a-medias-pancho.json": "migrada",
+    "v4-a-medias-profesor.json": "migrada",
+    "v4-a-medias-rocco.json": "migrada",
+    "v4-a-medias-tito-manga-1.json": "migrada",
+    "v4-a-medias-tito-manga-2.json": "migrada",
+    "v4-a-medias-tito-manga-3.json": "migrada",
     "sin-bag.json": "reparada",
     "corrupto.txt": "corrupto",
     "version-futura.json": "futura",
@@ -128,22 +139,22 @@ try {
     } else if (expect === "migrada") {
       const before = JSON.parse(save),
         after = JSON.parse(await stored(page));
-      assert.equal(after.version, 4, name);
+      assert.equal(after.version, 5, name);
       assert.deepEqual(after.bag, before.bag, name + ": la colección sigue");
       if (before.canal)
         assert.deepEqual(after.canal.found, before.canal.found, name);
       if (name === "v2-tito-sin-plan.json")
-        assert.equal(after.active.canal.tito.plan.length, 3);
+        assert.equal(after.active.mods.tito.plan.length, 3);
       if (name === "v1-fase6.json")
         // La partida v1 a medias se retoma sobre la mesa.
         await page.waitForSelector("footer[hidden]", { state: "attached" });
     } else {
       await page.getByText(WARNING[expect]).waitFor();
-      assert.equal(JSON.parse(await stored(page)).version, 4, name);
+      assert.equal(JSON.parse(await stored(page)).version, 5, name);
     }
     await context.close();
   }
-  done("arranque con los 12 fixtures de guardado");
+  done(`arranque con los ${Object.keys(EXPECT).length} fixtures de guardado`);
 
   // ── 2. Recargar a mitad de tiro ─────────────────────────────────────────
   // Pancho, tu turno, la pila completa. El tiro está fijado: la hora de los
@@ -247,7 +258,7 @@ try {
     afterReload.active.positions,
     reloadPending.active.positions,
   );
-  for (const k of ["table", "won", "turn", "positions", "canal"])
+  for (const k of ["table", "won", "turn", "positions", "fmt", "mods"])
     assert.deepEqual(
       afterReload.active[k],
       liveResult.active[k],
