@@ -100,7 +100,7 @@ function face(material, image, alternate, slide, style, id = 0) {
 }
 // One reusable offscreen pass for cached prints and the inspection view.
 // A snapshot must be consumed before the next call (drawImage/toBlob/toDataURL).
-const still = liquid(),
+const still = new Map(),
   baths = new WeakMap();
 let printer;
 function makePrinter() {
@@ -119,7 +119,10 @@ function makePrinter() {
   return (image, id, style, x, y, state) => {
     if (context.isContextLost()) return null;
     face(material, image, null, 0, style, id);
-    if (style === AQUA) applyLiquid(material.userData.optics, state ?? still);
+    if (style === AQUA) {
+      if (!still.has(id)) still.set(id, liquid(drink(id)));
+      applyLiquid(material.userData.optics, state ?? still.get(id));
+    }
     material.userData.optics.inspection.value = [x, y, 1];
     gpu.render(printScene, camera);
     return canvas;
@@ -216,7 +219,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       maskId(i),
     );
     if (style === AQUA) {
-      if (!baths.has(b)) baths.set(b, liquid());
+      if (!baths.has(b)) baths.set(b, liquid(drink(maskId(i))));
       const axis = Math.atan2(
         2 * (q.w * q.y + q.x * q.z),
         1 - 2 * (q.y * q.y + q.z * q.z),
