@@ -4,6 +4,8 @@
 // 1. ☰ mientras el rival levanta su tazo: con la pausa abierta no tira, y
 //    Continuar retoma su turno una sola vez (calle, Canal 99 y Club). De a
 //    devis, Abandonar desde ahí liquida una sola vez.
+// 2. ☰ con la partida ya liquidada (caen los últimos tazos): sale el
+//    resultado, no una pausa, y no vuelve a salir sobre otra pantalla.
 //
 // node test/e2e/pausa-turno.js (después de npm run build).
 import { chromium } from "playwright";
@@ -15,7 +17,7 @@ import * as run from "../../src/modes/club/run.js";
 import { finish, fresh, offer } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { grant } from "../../src/progress/bus.js";
-import { round } from "../../src/match/rules.js";
+import { DRY, round } from "../../src/match/rules.js";
 import { seeded } from "../../src/rng.js";
 
 // Por HTTP, no por file:// (ver caracterizacion.js).
@@ -236,6 +238,44 @@ try {
       },
       true,
     );
+  }
+
+  // ── 2. ☰ con la partida ya liquidada ────────────────────────────────────
+  // De a devis: ganaste uno, te ganaron uno y el último, tuyo, se queda sin
+  // voltear (`stranded`): vuelve a casa y ahí acaba.
+  {
+    const save = street(true, 0),
+      m = save.active,
+      mine = m.table.filter((d) => d.uid),
+      theirs = m.table.filter((d) => !d.uid);
+    m.won = [[theirs[0]], [mine[0]]];
+    m.table = [mine[1]];
+    m.dry = DRY;
+    const after = structuredClone(save);
+    after.active.table = [];
+    finish(after);
+    await test("☰ tras el último tiro · de a devis", save, async (t) => {
+      await myTurn(t.page);
+      await t.miss();
+      await t.page.waitForFunction(
+        () => !JSON.parse(localStorage.getItem("tazos.v1")).active,
+        null,
+        { timeout: 30000, polling: "raf" },
+      );
+      await t.page.evaluate(() => document.querySelector("#home").click());
+      assert.notEqual(await t.title(), "Pausa", "ya no hay qué pausar");
+      assert.equal(await t.page.getByText(/^Abandonar/).count(), 0);
+      const s = await t.read();
+      assert.deepEqual(uids(s), uids(after), "la liquidación del tiro");
+      assert.deepEqual(s.rivals.lola, after.rivals.lola);
+      // Otra partida enseguida: el resultado no vuelve a salir encima.
+      await t.press("Menú principal");
+      await t.press("Jugar");
+      await t.press("Calentar");
+      await t.page.waitForTimeout(2500);
+      assert.equal(await t.page.locator("section").isHidden(), true);
+      assert.deepEqual(uids(await t.read()), uids(after), "ni paga dos veces");
+    });
   }
 } finally {
   await browser.close();

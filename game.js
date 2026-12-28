@@ -2116,14 +2116,17 @@ function fitSay() {
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
-let match, timer;
+let match,
+  timer,
+  // Shows the result of a match already settled, while its last tazos land.
+  ending = null;
 const panel = $("section");
 function screen(title, body, actions) {
   hud.take($("#home"));
   haptics.stop();
   clearTimeout(timer);
   atHome = false;
-  rivalGo = null;
+  rivalGo = ending = null;
   // The rival puts its tazo back down: turnReady() starts its turn again.
   if (windup) {
     windup = null;
@@ -3427,10 +3430,8 @@ function settle() {
       silent = quiet;
     settleProgress(state, m, modos.calle, r.gained.length - r.lost.length);
     save();
-    setTimeout(
-      () => results(m, r, owned, silent),
-      300 + 180 * ids.length + 900,
-    );
+    ending = () => results(m, r, owned, silent);
+    timer = setTimeout(ending, 300 + 180 * ids.length + 900);
     return;
   }
   // A dry spell only offers a new tower; the player decides.
@@ -3510,11 +3511,7 @@ function carryOn(n) {
       n;
 }
 // ——— Canal 99 ———
-// Its own timer: opening the pause screen must not cancel a pile change.
 let glued = false,
-  // Deuda F0: el handle se guarda pero nadie lo cancela (ver PR de F0).
-  // eslint-disable-next-line no-unused-vars
-  airTimer,
   airing = false,
   // Vicky is asking whether you repeat (fase 67: the sign and the chip are
   // hers meanwhile, not the next girl's).
@@ -3600,7 +3597,7 @@ function onAir({ who, n, ids, next, offers }) {
     save();
     // Settled before its last shot: say so while the pieces come to rest.
     if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
-    airTimer = setTimeout(() => {
+    setTimeout(() => {
       airing = false;
       aired(m, outcome, false, silent);
     }, wait);
@@ -3634,7 +3631,8 @@ function onAir({ who, n, ids, next, offers }) {
     flash("Manga empatada", "Desempate · un tiro cada quien", wait + 500);
     feel("draw");
   }
-  airTimer = setTimeout(() => {
+  // Not `timer`: opening a screen must not cancel a pile change.
+  setTimeout(() => {
     airing = false;
     if (match !== m) return;
     board();
@@ -4337,6 +4335,8 @@ function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
   if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
   if (!match) return home();
+  // Already settled (as in the Club): nothing to pause or give up.
+  if (ending) return ending();
   pause();
 }
 // UX-4: one pause for every match (src/ui.js, pausa): Continuar leads,
