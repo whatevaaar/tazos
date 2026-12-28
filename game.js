@@ -1,3 +1,4 @@
+import { createAlbum } from "./src/ui/album.js";
 import { createPack } from "./src/ui/pack.js";
 import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
@@ -60,7 +61,6 @@ import {
   preferences,
   contactCue,
   captureCue,
-  lensState,
   girlCue,
 } from "./src/fx/haptic-patterns.js";
 import {
@@ -92,23 +92,16 @@ import { round, toss, regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import {
   names,
-  shownFamilies,
   catalog,
   twoTake,
-  families,
   family,
-  albumSlots,
-  finish4,
   label,
   owned,
   finish,
   offer,
   stock,
   risk,
-  roster,
-  provenance,
   PACKED,
-  exclusive,
 } from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
@@ -2166,6 +2159,7 @@ const kit = {
   background: (d) => faceBackground(d),
   light: (...args) => lightDisc(...args),
   backs,
+  flip: (id) => flip(id),
 };
 const club = modos.club.shell({
   state: () => state,
@@ -2180,7 +2174,6 @@ const club = modos.club.shell({
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
 let { state, store, warning } = loadSave(() => localStorage);
-const album = { view: 0, group: -1, kind: -1, order: 0 };
 haptics.configure(state.haptics);
 function save() {
   const kept = new Set(state.bag.map((d) => d.uid));
@@ -2192,6 +2185,7 @@ function save() {
     $("p").textContent = warning;
   }
 }
+const { finishName } = ui;
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
@@ -2251,7 +2245,10 @@ const packs = createPack({
   ...{ state, store, save, panel, screen, kit, feel, reduce, home },
   concrete: () => texture,
   load: con.calle,
-  album: () => collection(),
+  album: () => album.open(),
+});
+const album = createAlbum({
+  ...{ state, save, panel, screen, kit, feel, home, packs },
 });
 // Captured tazos stack beside their new owner during the match.
 const inflight = [0, 0];
@@ -2313,128 +2310,6 @@ function fly(d, [x, y], size, who, delay) {
     { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
   ).onfinish = end;
 }
-// Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
-// its family's back; every copy says where it came from.
-const { finishName } = ui;
-function inspect(d, flipped = false, browse = null) {
-  if (!state.albumSeen.includes(d.uid)) {
-    state.albumSeen.push(d.uid);
-    save();
-  }
-  const id = d.id,
-    copies = state.bag
-      .filter((o) => o.id === id)
-      .sort(
-        (a, b) =>
-          [1, 3, 2, 0, 0, 0, -1][finish4(a)] -
-          [1, 3, 2, 0, 0, 0, -1][finish4(b)],
-      ),
-    shelf = browse?.items
-      ? browse.items.map((o) => o.id)
-      : roster.flat().filter((n) => owned(state.bag).has(n)),
-    at = shelf.indexOf(id),
-    go = (step) => {
-      const next = shelf[(at + step + shelf.length) % shelf.length];
-      inspect(
-        browse?.items?.find((o) => o.id === next) ??
-          state.bag.find((o) => o.id === next),
-        false,
-        browse,
-      );
-      feel("select", { ui: true });
-    };
-  screen(
-    names[id],
-    ui.vitrina(d, copies, {
-      background: faceBackground(d),
-      alternate: exclusive(id) && d.edition == null ? flip(id) : null,
-      back: backs[family(id)].src,
-      group: families[family(id)],
-      generation: exclusive(id)
-        ? ""
-        : " · Gen " + (id < 24 ? "I" : id < PACKED ? "II" : "III"),
-      launcher: state.launcher,
-      origin: (o) => provenance(o, rivals),
-    }),
-    [
-      d.uid === state.launcher
-        ? [ui.launchWith(d, copies, state.launcher), null, "label"]
-        : [
-            ui.launchWith(d, copies, state.launcher),
-            () => {
-              state.launcher = d.uid;
-              save();
-              inspect(d, turned, browse);
-              feel("select", { ui: true });
-            },
-            "gold",
-          ],
-      browse?.back ?? [
-        "Volver al álbum",
-        () => collection(browse?.scroll ?? 0),
-      ],
-    ],
-  );
-  panel.querySelector(".prev").onclick = () => go(-1);
-  panel.querySelector(".next").onclick = () => go(1);
-  panel.querySelector(".prev").hidden = panel.querySelector(".next").hidden =
-    shelf.length < 2;
-  panel.querySelectorAll(".copies button").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const next = copies.find((o) => o.uid === +b.dataset.uid);
-        if (next === d) return;
-        inspect(next, turned, browse);
-        feel("select", { ui: true });
-      }),
-  );
-  // Turn with the finger; let go and it settles on whichever side faces you.
-  const disc = panel.querySelector(".disc");
-  const relight = lightDisc(d, disc);
-  let turned = flipped,
-    angle = flipped ? 180 : 0,
-    from = null,
-    moved = 0,
-    alternate = false;
-  const show = (a, tilt = 0) => {
-    relight(a, tilt);
-    disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
-    disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
-    const t = Math.hypot(Math.sin((a * Math.PI) / 180) * 3, tilt / 30);
-    disc.style.setProperty("--t", Math.min(1, t));
-    if (exclusive(id) && d.edition == null) {
-      const next = lensState(alternate, a, t);
-      if (from && next && !alternate) feel("lens", { ui: true });
-      alternate = next;
-    }
-  };
-  show(angle);
-  disc.onpointerdown = (e) => {
-    disc.setPointerCapture(e.pointerId);
-    from = { x: e.clientX, y: e.clientY, a: angle };
-    moved = 0;
-    disc.classList.add("held");
-  };
-  disc.onpointermove = (e) => {
-    if (!from) return;
-    const dx = e.clientX - from.x,
-      dy = e.clientY - from.y;
-    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
-    angle = from.a + dx * 0.8;
-    show(angle, Math.max(-25, Math.min(25, -dy * 0.25)));
-  };
-  disc.onlostpointercapture = () => {
-    if (!from) return;
-    // A tap turns it over; a drag keeps the nearest side.
-    angle = moved < 6 ? from.a + 180 : Math.round(angle / 180) * 180;
-    const previous = turned;
-    turned = Math.round(angle / 180) % 2 !== 0;
-    if (previous !== turned) feel("flip", { ui: true });
-    from = null;
-    disc.classList.remove("held");
-    show(angle);
-  };
-}
 // The Club lends its own (C3).
 const launcher = () =>
   club.launcher(match) ?? state.bag.find((d) => d.uid === state.launcher);
@@ -2492,7 +2367,7 @@ function masteryPage() {
   save();
   paint(logrosPage(v, kit), { pack: () => packs.open("mastery"), home });
   wireLogros(panel, v, (i) =>
-    inspect(
+    album.inspect(
       state.bag.find((d) => d.edition === i),
       false,
       { back: ["Volver a Logros", masteryPage] },
@@ -2552,8 +2427,8 @@ function home() {
   const hero = $(".hero");
   hero.onclick = () =>
     mine
-      ? inspect(mine, false, { back: ["Menú principal", home] })
-      : collection();
+      ? album.inspect(mine, false, { back: ["Menú principal", home] })
+      : album.open();
   hero.onkeydown = (e) =>
     (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
   const channel = document.createElement("div");
@@ -2581,7 +2456,7 @@ function home() {
       [
         "Álbum",
         owned(state.bag).size + "/" + catalog(state.bag),
-        () => collection(),
+        () => album.open(),
       ],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
@@ -2758,105 +2633,6 @@ function steps() {
       "<small>Ábrelo desde el ícono: pantalla completa y sin internet.</small>",
     [["Listo", home, "gold"]],
   );
-}
-function collection(scroll = 0) {
-  const slots = albumSlots(state.bag, album),
-    have = slots.filter((slot) => slot.copies.length),
-    visible =
-      album.view === 0
-        ? have
-        : album.view === 1
-          ? slots
-          : slots.slice(have.length),
-    seen = new Set(state.albumSeen),
-    items = have.map(
-      ({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0],
-    ),
-    select = (key, label, values, offset = 0) =>
-      `<select aria-label="${label}" data-key="${key}">${values
-        .map((name, i) => {
-          const value =
-            key === "group" && i ? families.indexOf(name) : i - offset;
-          return `<option value="${value}" ${album[key] === value ? "selected" : ""}>${name}</option>`;
-        })
-        .join("")}</select>`;
-  screen(
-    "Álbum",
-    `
-    <div class="album-tools">
-      <div class="totals">${owned(state.bag).size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
-      <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
-        .map(
-          (label, i) =>
-            `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`,
-        )
-        .join("")}</div>
-      <div class="filters">
-        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial", "Aqua"], 1)}
-        ${select("group", "Familia", ["Familias", ...shownFamilies(state.bag)], 1)}
-        ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
-      </div>
-      <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
-      ${have.length}/${slots.length}</div>
-    </div><div id="grid" class="album"></div>`,
-    [
-      ["Sobre", () => {}],
-      ["Menú principal", home],
-    ],
-  );
-  const free = $(".actions button");
-  packs.countdown(free, (left) => {
-    free.textContent = left ? "Sobre en " + left : "Abrir sobre";
-    free.className = left ? "later" : "gold";
-  });
-  function change(key, value) {
-    album[key] = Number(value);
-    collection();
-    feel("select", { ui: true });
-  }
-  for (const tab of panel.querySelectorAll("[data-view]"))
-    tab.onclick = () => change("view", tab.dataset.view);
-  for (const filter of panel.querySelectorAll(".filters select"))
-    filter.onchange = () => change(filter.dataset.key, filter.value);
-
-  const grid = $("#grid");
-  if (!visible.length) {
-    const message = !slots.length
-      ? "Esta familia no tiene ese acabado."
-      : album.view === 2
-        ? "¡Completaste esta selección!"
-        : "Aún no tienes tazos de esta selección.";
-    grid.innerHTML = `<small>${message}</small>`;
-  }
-  for (const { id, copies } of visible) {
-    const b = document.createElement("button");
-    b.dataset.id = id;
-    if (!copies.length) {
-      b.className = "missing";
-      b.disabled = true;
-      const clue =
-        id === tv.MEMENTO
-          ? "Descubre los ocho"
-          : album.kind === 5
-            ? "Gana su maestría"
-            : exclusive(id)
-              ? "Solo en Canal 99"
-              : "Por conseguir";
-      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2, "0")}</i>${clue}`;
-    } else {
-      const best = items.find((d) => d.id === id);
-      b.innerHTML = `<span class="token">${face(best)}${names[id]}</span>
-        <span class="finish">${finishName(best)}${best.uid === state.launcher ? " · Lanzador" : ""}</span>
-        ${copies.length > 1 ? `<span class="count">×${copies.length}</span>` : ""}
-        ${seen.has(best.uid) ? "" : '<span class="new-copy">Nuevo</span>'}`;
-      b.onclick = () => {
-        inspect(best, false, { items, scroll: grid.scrollTop });
-        feel("select", { ui: true });
-      };
-    }
-    grid.append(b);
-  }
-  grid.scrollTop = scroll;
 }
 // quick: practice rematch straight to the table with the same stake.
 function prepare(real, again = false, quick = false) {
@@ -4001,7 +3777,7 @@ function unwrap(d) {
 function unveil(v, d) {
   paint(screens.rewardReveal(v, kit), {
     farewell,
-    album: () => inspect(d),
+    album: () => album.inspect(d),
     guide: tvGuide,
     home,
   });

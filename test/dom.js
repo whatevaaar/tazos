@@ -14,7 +14,10 @@ class Node_ {
     this.attrs = {};
     this.childNodes = [];
     this.parent = null;
-    this.dataset = {};
+    this.dataset = new Proxy(
+      {},
+      { set: (o, k, v) => ((o[k] = String(v)), true) },
+    );
     this.scrollTop = 0;
     this.offsetWidth = this.offsetHeight = 100;
     const vars = {};
@@ -205,6 +208,7 @@ export function stage() {
     title: (d) => "tazo " + d.id,
     background: () => "",
     light: () => () => {},
+    flip: (id) => "flip-" + id,
     backs: Array.from({ length: 9 }, (_, i) => ({ src: "back-" + i })),
     face,
     token: (d, note = "") =>
