@@ -42,7 +42,9 @@ function strike(d, body, hit) {
   // Keep the old fractures underneath the next contact, even across a restack.
   if (s.target) {
     const previous = s.c.canvas.cloneNode();
-    previous.getContext("2d").drawImage(s.c.canvas, 0, 0);
+    previous
+      .getContext("2d", { willReadFrequently: true })
+      .drawImage(s.c.canvas, 0, 0);
     s.previous = previous;
   }
   s.point = localPoint(body, hit.at);

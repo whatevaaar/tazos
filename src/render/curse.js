@@ -230,6 +230,8 @@ export function inspectCurse(id, disc, art, reduce, reveal) {
         ? 0
         : Math.max(0, Math.cos(((t - born) * tau) / cycle));
       paint(c, id, art, x, y, p, pulse);
+      if (el.dataset.revealed !== String(p === 1))
+        el.dataset.revealed = String(p === 1);
       if (!reduce.matches) motes(c, id, t);
     }
     requestAnimationFrame(tick);
