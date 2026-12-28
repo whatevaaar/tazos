@@ -160,7 +160,7 @@ try {
   // The page gets rng.js's draw as source: page.evaluate can't import.
   await page.evaluate((source) => {
     const step = new Function(`return ${source}`)(),
-      box = { s: 7 };
+      box = { s: 3 };
     Math.unseeded = Math.random;
     Math.random = () => step(box);
   }, draw.toString());
@@ -170,8 +170,8 @@ try {
   const at = await page.evaluate(
     () => (performance.timeOrigin + performance.now()) / 1000,
   );
-  await touch("touchStart", 195, 660, at);
-  await touch("touchMove", 180, 470, at + 0.01);
+  await touch("touchStart", 195, 665, at);
+  await touch("touchMove", 195, 550, at + 0.01);
   await touch("touchEnd", 0, 0, at + 0.02);
   await page.getByText("¡Volteaste a Yeti!").waitFor({ timeout: 30000 });
   assert.ok(await lesson.isHidden(), "sin pista mientras sube el premio");
