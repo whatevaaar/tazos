@@ -213,14 +213,16 @@ export function createSparks(view, { render, flying, roof, reduce }) {
     marks = [],
     fuse = null,
     until = 0;
-  // Draws until t; one loop for everything alive.
+  // Draws until t; one loop for everything alive. While a shot flies, its own
+  // loop draws and this one only waits: if it stopped, what is still alive
+  // when the shot lands would stay painted on the table.
   function animate(t) {
     const running = until > performance.now();
     until = Math.max(until, t);
     if (running) return;
     const tick = () => {
-      render();
-      if (performance.now() < until && !flying()) requestAnimationFrame(tick);
+      if (!flying()) render();
+      if (performance.now() < until) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   }

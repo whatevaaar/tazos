@@ -143,3 +143,28 @@ on("con movimiento reducido no hay mecha", { reduce: true }, (t) => {
   t.draw();
   assert.equal(t.c.count("arc"), 0);
 });
+// Rocco: el rebote marca el muro a medio vuelo y el tiro cae con la marca
+// viva. El «+1» se quedaba pintado hasta el siguiente cuadro de alguien más.
+on("lo que nace en pleno tiro sigue vivo cuando cae", {}, (t) => {
+  t.shot = flying;
+  t.sparks.mark("bank", HERE);
+  t.run(300);
+  assert.equal(t.frames, 0, "en el aire, los cuadros los pinta el tiro");
+  t.shot = null;
+  t.sparks.celebrate([[100, 100]]);
+  t.run(400);
+  assert.ok(t.said().includes("+1"));
+  t.run(1500);
+  assert.deepEqual(t.said(), [], "no se queda pintado");
+  assert.ok(t.idle());
+});
+on("una marca viva se borra aunque el tiro no voltee nada", {}, (t) => {
+  t.shot = flying;
+  t.sparks.mark("bank", HERE);
+  t.run(300);
+  t.shot = null;
+  t.draw();
+  assert.deepEqual(t.said(), ["¡REBOTE!"]);
+  t.run(1000);
+  assert.deepEqual(t.said(), []);
+});
