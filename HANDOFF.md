@@ -1051,6 +1051,7 @@ Tres bugs de la auditoría del 28-dic, reproducidos en el navegador. Sin cambios
 - **El resultado de la calle salía encima de otra pantalla.** Tras el último tiro la partida ya está liquidada y guardada (`finish`), pero durante ~1.4 s ☰ ofrecía Abandonar y luego el temporizador pintaba el resultado donde estuvieras. Ahora ☰ muestra el resultado de una vez, como en el Club, y abrir cualquier pantalla cancela el temporizador (`ending`). Nadie gana ni pierde tazos distintos.
 - **La calle preguntaba con el texto de un patrocinador.** `question()` es la única que abre `#ask`, y quien pregunta pone siempre su texto y sus dos botones.
 - **Pruebas:** `test/e2e/pausa-turno.js`, en `test:e2e`. Los seis casos fallan con el `game.js` anterior. `game.js` 4432 → 4429.
+- **`pausa-turno.js` ya no depende de la suerte.** El caso del Club fallaba de vez en cuando («60 s sin tu turno») porque el examinador puede ganar la prueba en su turno de apertura (108 de 1000 en el motor, con la mesa de la prueba) y entonces sale REPROBADO, no tu turno. No era un atasco. La prueba fija `Math.random` en un valor constante (una semilla no basta: las chispas también sortean, según los cuadros) y cubre los dos finales.
 
 ### Pantallas fuera de game.js (pila/2-pantallas)
 
