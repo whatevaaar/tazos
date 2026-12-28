@@ -63,7 +63,10 @@ function prime({ save, rng }) {
       set: setTimeout.bind(window),
       clear: clearTimeout.bind(window),
     },
-    FRAME = 1000 / 60;
+    FRAME = 1000 / 60,
+    // El rival tira solo a los 850 ms. Con la máquina cargada, lo hacía antes
+    // de que la prueba tomara el reloj: aquí solo tira cuando ella lo apura.
+    RIVAL = 850;
   let t = null,
     id = 1e6,
     frames = [],
@@ -77,7 +80,9 @@ function prime({ save, rng }) {
   };
   window.setTimeout = (fn, ms = 0, ...a) =>
     t == null
-      ? real.set(fn, ms, ...a)
+      ? ms === RIVAL
+        ? 0
+        : real.set(fn, ms, ...a)
       : (timers.push([++id, t + ms, () => fn(...a)]), id);
   window.clearTimeout = (n) => {
     real.clear(n);
