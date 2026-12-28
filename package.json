@@ -14,6 +14,7 @@
     "balance:quick": "node tools/balance-quick.js",
     "campaign": "node tools/campaign.js",
     "lint": "eslint .",
+    "lint:prune": "eslint . --prune-suppressions",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "club": "node tools/club.js"

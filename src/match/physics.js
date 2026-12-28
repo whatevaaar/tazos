@@ -55,6 +55,24 @@ export const BLAST = { q: 0.62 };
 // of its quality: the wall took some of it. Off the wall the launcher keeps
 // e of its speed along the ground, within speed.
 export const BANK = { square: [0.1, 0.35], q: 0.6, e: 0.3, speed: [12, 22] };
+// The throw, tuned (ADR 0007: tuning has a name). Release speed is
+// speed + speedPerPower * power over mass ** speedMass (mass: types[k][1]).
+// The launcher starts `back` behind the aim and `up` above the table, tilted
+// `tilt` when the gesture gives none, and takes
+// (time - timePerPower * power) * mass ** timeMass to reach the pile, never
+// less than the distance over `reach`.
+const LAUNCH = {
+  tilt: 0.54,
+  speed: 20,
+  speedPerPower: 26,
+  speedMass: 0.28,
+  back: 15,
+  up: 12,
+  time: 0.34,
+  timePerPower: 0.16,
+  timeMass: 0.16,
+  reach: 95,
+};
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
 // walls: two low walls just outside the circle, far and near (Rocco's show).
 export const WALL = 3.7;
@@ -115,17 +133,20 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
     return b;
   }
   function shoot(type, x, z, p = 0.7, angle = 0, tilt, held, blast = false) {
-    const a = tilt ?? 0.54;
-    const speed = (20 + 26 * p) / types[type][1] ** 0.28;
+    const L = LAUNCH;
+    const a = tilt ?? L.tilt;
+    const speed =
+      (L.speed + L.speedPerPower * p) / types[type][1] ** L.speedMass;
     const dx = Math.sin(angle),
       dz = -Math.cos(angle);
-    const b = held ?? hold(type, { x: x - dx * 15, y: 12, z: z - dz * 15 });
+    const b =
+      held ?? hold(type, { x: x - dx * L.back, y: L.up, z: z - dz * L.back });
     const from = b.translation();
     b.setBodyType(R.RigidBodyType.Dynamic, true);
     b.setLinearDamping(0);
     const t = Math.max(
-      (0.34 - 0.16 * p) * types[type][1] ** 0.16,
-      Math.hypot(x - from.x, z - from.z) / 95,
+      (L.time - L.timePerPower * p) * types[type][1] ** L.timeMass,
+      Math.hypot(x - from.x, z - from.z) / L.reach,
     );
     const lead = types[type][0] * Math.cos(a);
     const height =

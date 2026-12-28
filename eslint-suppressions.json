@@ -1,0 +1,282 @@
+{
+  "game.js": {
+    "tazos/no-magic-numbers": {
+      "count": 612
+    }
+  },
+  "src/activos.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/artkeys.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/cargador.js": {
+    "tazos/no-magic-numbers": {
+      "count": 3
+    }
+  },
+  "src/collection.js": {
+    "tazos/no-magic-numbers": {
+      "count": 16
+    }
+  },
+  "src/fx/effects.js": {
+    "tazos/no-magic-numbers": {
+      "count": 66
+    }
+  },
+  "src/fx/haptic-patterns.js": {
+    "tazos/no-magic-numbers": {
+      "count": 7
+    }
+  },
+  "src/fx/haptics.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/hud.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/mastery.js": {
+    "tazos/no-magic-numbers": {
+      "count": 18
+    }
+  },
+  "src/match/camera.js": {
+    "tazos/no-magic-numbers": {
+      "count": 9
+    }
+  },
+  "src/match/encounter.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/match/engine.js": {
+    "tazos/no-magic-numbers": {
+      "count": 8
+    }
+  },
+  "src/match/flight.js": {
+    "tazos/no-magic-numbers": {
+      "count": 3
+    }
+  },
+  "src/match/format.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/match/gesture.js": {
+    "tazos/no-magic-numbers": {
+      "count": 31
+    }
+  },
+  "src/match/impact.js": {
+    "tazos/no-magic-numbers": {
+      "count": 18
+    }
+  },
+  "src/match/physics.js": {
+    "tazos/no-magic-numbers": {
+      "count": 135
+    }
+  },
+  "src/match/rules.js": {
+    "tazos/no-magic-numbers": {
+      "count": 7
+    }
+  },
+  "src/modes/canal99/canal.js": {
+    "tazos/no-magic-numbers": {
+      "count": 28
+    }
+  },
+  "src/modes/canal99/mods/magnet.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/modes/canal99/mods/shields.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/modes/canal99/mods/tito.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/modes/canal99/themes.js": {
+    "tazos/no-magic-numbers": {
+      "count": 14
+    }
+  },
+  "src/modes/club/carta.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/modes/club/hub.js": {
+    "tazos/no-magic-numbers": {
+      "count": 12
+    }
+  },
+  "src/modes/club/match.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/modes/club/mesa.js": {
+    "tazos/no-magic-numbers": {
+      "count": 21
+    }
+  },
+  "src/modes/club/mods/fundas.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/modes/club/mods/volado.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/modes/club/ritual.js": {
+    "tazos/no-magic-numbers": {
+      "count": 3
+    }
+  },
+  "src/modes/club/run.js": {
+    "tazos/no-magic-numbers": {
+      "count": 4
+    }
+  },
+  "src/modes/club/socio.js": {
+    "tazos/no-magic-numbers": {
+      "count": 4
+    }
+  },
+  "src/modes/club/temas/cero.js": {
+    "tazos/no-magic-numbers": {
+      "count": 5
+    }
+  },
+  "src/modes/club/themes.js": {
+    "tazos/no-magic-numbers": {
+      "count": 5
+    }
+  },
+  "src/modes/club/view.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/present/stage.js": {
+    "tazos/no-magic-numbers": {
+      "count": 1
+    }
+  },
+  "src/render/compare.js": {
+    "tazos/no-magic-numbers": {
+      "count": 24
+    }
+  },
+  "src/render/discs.js": {
+    "tazos/no-magic-numbers": {
+      "count": 23
+    }
+  },
+  "src/render/finishes.js": {
+    "tazos/no-magic-numbers": {
+      "count": 5
+    }
+  },
+  "src/render/materials.js": {
+    "tazos/no-magic-numbers": {
+      "count": 44
+    }
+  },
+  "src/render/pack.js": {
+    "tazos/no-magic-numbers": {
+      "count": 32
+    }
+  },
+  "src/render/thumbnails.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "src/rng.js": {
+    "tazos/no-magic-numbers": {
+      "count": 6
+    }
+  },
+  "src/ui/screens.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
+  "tools/balance-quick.js": {
+    "tazos/no-magic-numbers": {
+      "count": 16
+    }
+  },
+  "tools/balance.js": {
+    "tazos/no-magic-numbers": {
+      "count": 160
+    }
+  },
+  "tools/build.js": {
+    "tazos/no-magic-numbers": {
+      "count": 4
+    }
+  },
+  "tools/campaign.js": {
+    "tazos/no-magic-numbers": {
+      "count": 63
+    }
+  },
+  "tools/check-repo.js": {
+    "tazos/no-magic-numbers": {
+      "count": 9
+    }
+  },
+  "tools/club.js": {
+    "tazos/no-magic-numbers": {
+      "count": 6
+    }
+  },
+  "tools/icons.js": {
+    "tazos/no-magic-numbers": {
+      "count": 5
+    }
+  },
+  "tools/impactos.js": {
+    "tazos/no-magic-numbers": {
+      "count": 30
+    }
+  },
+  "tools/medir-carga.mjs": {
+    "tazos/no-magic-numbers": {
+      "count": 18
+    }
+  },
+  "tools/medir-club.mjs": {
+    "tazos/no-magic-numbers": {
+      "count": 20
+    }
+  },
+  "tools/perf.mjs": {
+    "tazos/no-magic-numbers": {
+      "count": 18
+    }
+  }
+}

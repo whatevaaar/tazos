@@ -24,3 +24,5 @@ src/render/masks.js
 test/fixtures/
 # Lo reescribe npm run check:repo -- --update-baseline (JSON.stringify).
 tools/repo-rules.json
+# Lo escribe ESLint (línea base de números mágicos, ADR 0007).
+eslint-suppressions.json
