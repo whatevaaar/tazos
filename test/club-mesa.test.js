@@ -22,6 +22,7 @@ function lienzo() {
       nivel--;
     },
     beginPath() {},
+    setLineDash() {},
     moveTo() {},
     stroke() {},
     fill() {},
@@ -43,9 +44,9 @@ function lienzo() {
 }
 const project = ({ x, z }) => [195 + 50 * x, 380 + 40 * z];
 const named = (i) => (i ? "El Número Cero" : "Tú");
-function papel(at) {
+function papel(at, revision = 2) {
   const s = { bag: [], next: 1 };
-  const r = run.begin(s, { seed: 23, revision: 2 });
+  const r = run.begin(s, { seed: 23, revision });
   r.at = at;
   r.log = ORDER.slice(0, at).map((enc) => ({
     enc,
@@ -190,4 +191,59 @@ test("La quinta huella requiere tres victorias, no solo tres pases", () => {
   assert.match(hoja(), /quinta/);
   log[1].winner = 1;
   assert.doesNotMatch(hoja(), /quinta/);
+});
+
+import { examen } from "../src/modes/club/examen.js";
+import { intro, between } from "../src/modes/club/view.js";
+test("Las cuatro mesas nuevas proyectan sus vidas y describen su apuesta real", () => {
+  for (const at of [0, 1, 2, 3]) {
+    const s = papel(at, 3),
+      r = s.progress.club.run;
+    assert.ok(intro(r).rule);
+    assert.ok(between(run.between(s), s.progress.club).next.note);
+    const m = run.match(s);
+    const l = pintar(m);
+    assert.ok(l.aros.length >= m.table.length);
+    const ficha = hud(m, named);
+    assert.equal(ficha.sides[0].value, at === 3 ? 3 : 4);
+    assert.ok(pause(m).rule);
+    const puntos = m.positions.map(({ p }) => ({ ...p, r: 1 }));
+    const tiro = examen.cpu(m, puntos);
+    assert.ok(Number.isFinite(tiro.x) && Number.isFinite(tiro.z));
+    if (at !== 3) {
+      m.dry = 4;
+      assert.match(hud(m, named).chip, /DIRECTO/);
+      m.dry = 0;
+      m.table = m.table.slice(0, 2);
+      assert.match(hud(m, named).chip, /SÚBITA/);
+    }
+  }
+});
+test("La moneda se ofrece sólo con bote y cobrar entrega el turno una vez", () => {
+  const m = run.match(papel(1, 3));
+  let turnos = 0;
+  const ctrl = shell({ turnReady: () => turnos++ });
+  const boton = { classList: { add() {}, remove() {} }, hidden: true };
+  assert.equal(ctrl.apuesta(m, boton), false);
+  m.examen.bote = 2;
+  assert.ok(ctrl.apuesta(m, boton));
+  assert.equal(boton.textContent, "Cobrar 2");
+  assert.ok(ctrl.apuesta(m, boton, true));
+  assert.equal(ctrl.apuesta(m, boton, true), false);
+  assert.equal(turnos, 1);
+  assert.equal(m.turn, 1);
+  assert.equal(m.examen.bote, 0);
+});
+test("Cero permite reincorporar exactamente una reserva en un lugar libre", () => {
+  const m = run.match(papel(3, 3));
+  const reserva = m.examen.reserva[0].tid;
+  const snap = m.positions.map(({ p, q }, i) => ({
+    p: i ? { ...p, z: -2 } : { x: 0, y: 0, z: 0 },
+    q,
+  }));
+  assert.equal(examen.onResolve(m, { snap: () => snap }), "rebuild");
+  assert.equal(m.examen.reserva.length, 0);
+  assert.equal(m.table.at(-1).tid, reserva);
+  assert.equal(m.positions.length, m.table.length);
+  assert.equal(m.examen.vacio.done, false);
 });
