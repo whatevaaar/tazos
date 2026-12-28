@@ -1,5 +1,4 @@
-// Prototipo de Cero. Las distancias usan las unidades de la mesa.
-// Se evalúa la posición en reposo, antes de devolver piezas al círculo.
+// Cero mide en unidades de la mesa tras devolver las piezas al círculo.
 export function abrirVacio(table, radioMesa, rondas = 6) {
   if (
     ![0, 1].every((side) => table.some((d) => d.owner === side)) ||

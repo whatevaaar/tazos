@@ -151,7 +151,7 @@ export function match(s) {
   const { stake } = encounter(run);
   run.next += stake.rival.length;
   run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
-  if (run.revision === 2) preparar(run.match, run);
+  if (run.revision === 2) preparar(run.match);
   return run.match;
 }
 
@@ -200,6 +200,7 @@ export function commit(s, { now = 0 } = {}) {
     res = run?.match && outcome(run.match);
   if (!res) return null;
   const enc = run.match.enc,
+    volteo = run.match.examen?.volteo,
     start = run.pool.length,
     pool = [...res.hands.kept, ...res.hands.gained].map(piece);
   if (run.seguro != null) {
@@ -215,7 +216,7 @@ export function commit(s, { now = 0 } = {}) {
   const flips = res.score[0] + (res.tb?.[0] ?? 0);
   if (
     !pool.length ||
-    (!flips && !(run.revision === 2 && enc === "cero")) ||
+    (run.revision === 2 ? enc !== "cero" && !volteo : !flips) ||
     (enc === "cero" && res.winner !== 0)
   )
     return close(p, "fail", now);

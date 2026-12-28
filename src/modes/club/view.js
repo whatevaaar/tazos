@@ -11,7 +11,7 @@ import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
 import { pistas } from "./examen.js";
-import { setup } from "./match.js";
+import { of, setup } from "./match.js";
 import { rivalStake } from "./run.js";
 import { cerradura, marcas, svg } from "./arte.js";
 
@@ -422,9 +422,13 @@ export function hud(m, named) {
         ? ""
         : "ROJO · CERO"
       : m.examen && m.enc === "fortuna"
-        ? "MONEDA · SEGURO"
+        ? m.table.some((d) => d.tid === m.examen.moneda)
+          ? "MONEDA · SEGURO"
+          : "SIN MONEDA"
         : m.examen && m.enc === "quebranto"
-          ? "GRIETAS"
+          ? "GRIETAS · " +
+            Math.max(0, ...m.examen.golpes.map((g) => g.n)) +
+            "/3"
           : esc(brief[m.enc]) +
             " · Saldo " +
             (m.won[0].length + m.table.filter((d) => d.owner === 0).length),
@@ -440,7 +444,8 @@ export const pause = (m) => ({
   rule: esc(m.examen ? pistas[m.enc] : rules[m.enc]),
   how: m.examen?.vacio
     ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
-    : HOW + "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
+    : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
+      "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
 });
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.

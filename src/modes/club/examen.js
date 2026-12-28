@@ -14,12 +14,11 @@ const sitio = (x, z, level = 0) => ({
   p: { x, y: 0.091 + level * 0.182, z },
   q: { x: 0, y: 0, z: 0, w: 1 },
 });
-export function preparar(m, r) {
+export function preparar(m) {
   const a = (m.examen = {
     golpes: [],
     sello: null,
     apuesta: false,
-    seguro: r.seguro ?? null,
   });
   if (m.enc === "cero") {
     // Seis plazas sin superposición incluso con jumbos. El excedente
@@ -155,6 +154,7 @@ export const examen = {
     const a = m.examen;
     if (!a) return;
     if (a.vacio) return cierre(m, ctx);
+    if (ctx.who === 0 && ctx.n) a.volteo = true;
     if (m.enc === "fortuna") fortuna(m, ctx);
     if (m.enc === "quebranto") fractura(m, ctx, emit);
   },

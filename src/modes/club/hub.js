@@ -165,6 +165,7 @@ export function shell(host) {
         name: opt.name,
         note: opt.bloqueada ? "La caja exige dos piezas." : opt.note,
       };
+      page.title = "Trato privado";
       page.rows = [];
       page.actions = [
         ...(opt.bloqueada ? [] : [[opt.label, "aceptar", "gold"]]),
@@ -418,9 +419,12 @@ export function shell(host) {
           type,
           d,
           d.i == null ? null : host.point(d.i),
-          type === "quiebre" ? host.kit.url(m.won[1].at(-1)) : null,
+          type === "quiebre"
+            ? host.kit.url(m.examen ? m.table[d.i] : m.won[1].at(-1))
+            : null,
         );
     }
+    if (m.examen && type === "quiebre") return;
     const t = view.note(type, d, m?.enc);
     if (t) notes.push(t);
   }
@@ -428,6 +432,10 @@ export function shell(host) {
   // Nada se guarda antes de ready() (turnReady) salvo la liquidación.
   function settled({ who, n, ids, next }, silent = false) {
     const said = notes;
+    const activa = slot().run.match;
+    if (activa.examen?.aviso) said.push(activa.examen.aviso);
+    if (!silent && activa.examen?.vacio && activa.examen.aviso)
+      host.sound?.(2, 0.45, 0.53);
     notes = [];
     if (next === "go") {
       host.turnReady();
@@ -436,9 +444,7 @@ export function shell(host) {
           n && m.turn === who
             ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
             : "";
-      host.notice(
-        [line, m.examen?.aviso, ...new Set(said)].filter(Boolean).join(" · "),
-      );
+      host.notice([line, ...new Set(said)].filter(Boolean).join(" · "));
       return;
     }
     // "refill" no llega: el desempate del Club (sudden) es sobre la mesa

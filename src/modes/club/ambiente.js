@@ -1,4 +1,5 @@
 export const ambiente = `
+.expediente .trato {margin:4dvh auto 3dvh}
 .expediente .trato .hoja{
  display:grid;justify-items:center;gap:2dvh;padding:5dvh 6% 3dvh;
  background:var(--club-marfil) center/230px,#ead6af;

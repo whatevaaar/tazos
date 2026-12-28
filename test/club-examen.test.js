@@ -94,3 +94,11 @@ test("Un folio nuevo juega las cuatro aperturas con física real", () => {
   assert.ok(rows.every((r) => r.shots[0] > 0));
   assert.deepEqual(rows[3].flips, [0, 0]);
 });
+
+test("Un derrumbe sin volteos no acredita al aspirante", () => {
+  const { s } = folio(2);
+  const m = run.match(s);
+  m.won[0].push(m.table.pop());
+  m.fmt.winner = 0;
+  assert.equal(run.commit(s), "fail");
+});
