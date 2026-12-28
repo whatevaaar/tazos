@@ -3,7 +3,9 @@
 //
 // 1. ☰ mientras el rival levanta su tazo: con la pausa abierta no tira, y
 //    Continuar retoma su turno una sola vez (calle, Canal 99 y Club). De a
-//    devis, Abandonar desde ahí liquida una sola vez.
+//    devis, Abandonar desde ahí liquida una sola vez. En el Club, el
+//    examinador puede ganar la prueba en ese mismo turno: entonces no vuelve
+//    el tuyo, sale su hoja, y también una sola vez.
 // 2. ☰ con la partida ya liquidada (caen los últimos tazos): sale el
 //    resultado, no una pausa, y no vuelve a salir sobre otra pantalla.
 // 3. La tarjeta de preguntas dice siempre lo que pregunta quien la abre,
@@ -33,6 +35,12 @@ await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const url = `http://127.0.0.1:${server.address().port}/Tazos.html?prueba&club`;
 const W = 390,
   H = 844;
+// La suerte del rival, fija: Math.random da siempre lo mismo. Con una semilla
+// no basta (las chispas también sortean, y cuántas veces depende de los
+// cuadros). Sin fijarla, el examinador ganaba en su primer turno una de cada
+// diez veces y la prueba esperaba 60 s un turno que ya no venía.
+const FALLA = 0.5, // no voltea: el turno pasa a ti
+  GANA = 0.8; // se lleva lo que apostaste
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -99,7 +107,7 @@ function menuInWindup() {
 // La partida en la mesa, sea de la calle, de Canal 99 o del Club.
 const table = (s) => s.active ?? s.progress?.club?.run?.match;
 
-async function open(save, windup) {
+async function open(save, { windup = false, luck = FALLA } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
     hasTouch: true,
@@ -108,6 +116,7 @@ async function open(save, windup) {
   const page = await context.newPage(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript((luck) => (Math.random = () => luck), luck);
   await page.addInitScript((save) => {
     localStorage.setItem("tazos.v1", save);
     window.__writes = [];
@@ -164,8 +173,8 @@ const myTurn = (page) =>
   );
 
 const failed = [];
-async function test(name, save, body, windup = false) {
-  const t = await open(save, windup),
+async function test(name, save, body, how) {
+  const t = await open(save, how),
     t0 = Date.now();
   try {
     await body(t);
@@ -216,8 +225,33 @@ try {
         }
         assert.equal(seen.at(-1).turn, 0);
       },
-      true,
+      { windup: true },
     );
+  await test(
+    "☰ con el rival en vuelo · el examinador gana la prueba",
+    exam(1),
+    async (t) => {
+      const from = await heldStill(t);
+      await t.press("Continuar");
+      const sheet = t.page.locator("section .sello");
+      await sheet.waitFor({ timeout: 30000 });
+      assert.equal(await sheet.textContent(), "REPROBADO");
+      const { run: left, last } = (await t.read()).progress.club;
+      assert.deepEqual([left, last.outcome, last.quit], [null, "fail", false]);
+      // Una hoja, una liquidación, y nada detrás; se puede seguir.
+      const count = (await t.writes()).length;
+      await t.page.waitForTimeout(QUIET);
+      assert.equal((await t.writes()).length, count, "liquida una vez");
+      const seen = (await t.writes()).slice(from).map(table);
+      assert.ok(
+        seen.some((m) => m?.pending),
+        "tiró al continuar",
+      );
+      await t.press("Reintentar");
+      await t.page.locator("section .hoja").waitFor();
+    },
+    { windup: true, luck: GANA },
+  );
   {
     const save = street(true, 1),
       after = structuredClone(save);
@@ -238,7 +272,7 @@ try {
         assert.deepEqual(uids(s), uids(after), "cede los suyos, una vez");
         assert.deepEqual(s.rivals.lola, after.rivals.lola);
       },
-      true,
+      { windup: true },
     );
   }
 
