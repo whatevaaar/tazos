@@ -228,8 +228,10 @@ export function createAlbum(host) {
       ],
     );
     const free = panel.querySelector(".actions button");
-    packs.countdown(free, (left) => {
-      free.textContent = left ? "Sobre en " + left : "Abrir sobre";
+    packs.countdown(free, (left, welcome) => {
+      free.textContent = left
+        ? "Sobre en " + left
+        : "Abrir sobre" + (welcome ? " · " + welcome : "");
       free.className = left ? "later" : "gold";
     });
     function change(key, value) {

@@ -16,6 +16,7 @@
 //
 // view           (M10) las vistas puras de sus pantallas (view.js, para
 //                src/ui/screens.js): matchEnd, el fin de una partida.
+// css            las fichas de repetidos de la apuesta (repes.js)
 // shell(host)     (hub.js) sus pantallas: la apuesta, la reta, el resultado y
 //                lo que dice su pausa. game.js lo crea una vez.
 // progress       (M6) los eventos que la partida avisa al terminar
@@ -25,6 +26,7 @@ import * as progress from "./progress.js";
 import { encounters, of } from "./encounters.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
+import { css } from "./repes.js";
 
 export default {
   id: "calle",
@@ -44,5 +46,6 @@ export default {
   },
   progress,
   view,
+  css,
   shell,
 };

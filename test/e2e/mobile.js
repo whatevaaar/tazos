@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { family, members, finish4, names } from "../../src/collection.js";
+import { fresh as newAccount } from "../../src/collection.js";
 import {
   lineup,
   plan,
@@ -13,6 +14,7 @@ import {
 } from "../../src/modes/canal99/canal.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { draw } from "../../src/rng.js";
+import { migrate } from "../../src/save.js";
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
@@ -505,7 +507,7 @@ try {
   // De a devis: the stake is sealed by holding, and quitting says what it cost.
   await tap("Jugar");
   await tap("De a devis");
-  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  for (let i = 0; i < 3; i++) await page.locator("#grid .pon").nth(i).tap();
   await page.getByText(/^Jugar con /).tap();
   assert.equal(await page.locator(".ritual .side > span").count(), 6);
   await tap("Cambiar");
@@ -1401,11 +1403,9 @@ try {
   assert.deepEqual(errors, []);
   await page.close();
   // A new player can opt out before the very first throw.
-  const intro = await browser.newPage({
-    viewport: { width: 320, height: 568 },
-    hasTouch: true,
-    isMobile: true,
-  });
+  const finger = { hasTouch: true, isMobile: true },
+    small = { width: 320, height: 568 },
+    intro = await browser.newPage({ viewport: small, ...finger });
   intro.on("pageerror", (e) => errors.push(e.message));
   await intro.goto(
     new URL("../../Tazos.html", import.meta.url).href + "?prueba",
@@ -1433,13 +1433,13 @@ try {
   // The free pack's 24 h wait, without ?prueba, on a fake clock so the
   // countdown can be run forward.
   const start = Date.UTC(2026, 11, 26, 18),
-    timed = await browser.newPage({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true,
-    });
+    tall = { width: 390, height: 844 },
+    timed = await browser.newPage({ viewport: tall, ...finger });
   timed.on("pageerror", (e) => errors.push(e.message));
   await timed.clock.install({ time: start });
+  // Una cuenta de antes: la nueva abre con los de bienvenida (bienvenida.js).
+  const veteran = JSON.stringify(migrate(newAccount()));
+  await timed.addInitScript((s) => (localStorage["tazos.v1"] ??= s), veteran);
   await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
