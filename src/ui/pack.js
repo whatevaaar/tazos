@@ -1,3 +1,4 @@
+import { cursed } from "../dungeon.js";
 // The pack screen and its clock (out of game.js): one free pack every 24 h,
 // the tear, the tazos poured on the floor and the reveal of each one. What
 // comes in a pack is src/collection.js; the fall, src/render/pack.js.
@@ -144,7 +145,7 @@ export function createPack(host) {
     }
     function lift(i, done) {
       const d = pieces[i],
-        special = d.aqua || d.holo || d.k === 2,
+        special = cursed(d.id) || d.aqua || d.holo || d.k === 2,
         el = scene.els[i],
         from = el.getBoundingClientRect(),
         o = document.createElement("div");
@@ -173,7 +174,8 @@ export function createPack(host) {
         feel("flip");
       }
       const disc = o.querySelector(".disc");
-      if (d.aqua && !reduce.matches) kit.light(d, disc, true)(0, 0);
+      if ((d.aqua || cursed(d.id)) && !reduce.matches)
+        kit.light(d, disc, true)(0, 0);
       const to = disc.getBoundingClientRect(),
         start =
           "translate(" +
@@ -247,7 +249,7 @@ export function createPack(host) {
     }
     function label(i) {
       const d = pieces[i],
-        special = d.aqua || d.holo || d.k === 2,
+        special = cursed(d.id) || d.aqua || d.holo || d.k === 2,
         el = scene.els[i],
         box = el.getBoundingClientRect(),
         root = panel.querySelector(".spill").getBoundingClientRect(),

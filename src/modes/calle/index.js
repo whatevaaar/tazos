@@ -36,8 +36,9 @@ export default {
     // rivales y la reta.
     grupos: {
       calle:
-        /^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+        /^assets\/mazmorra-infinita\/|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
     },
+    llaves: /^assets\/mazmorra-infinita\/[a-z-]+\.webp$/,
     usa: ["calle"],
     espera: "Juntando los tazos…",
   },

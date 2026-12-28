@@ -1,3 +1,4 @@
+import { cursed } from "../dungeon.js";
 // The album (out of game.js): the collection with its filters, and one tazo
 // up close (the vitrina), to turn it over with the finger and pick the
 // launcher. What fills each slot is src/collection.js; the vitrina's markup,
@@ -33,7 +34,7 @@ import { finishName, launchWith, vitrina } from "../ui.js";
 
 // Order of the copies of a character, by finish4: Aqua first, then metálico,
 // plástico, jumbo and holográfico.
-const SHELF = [1, 3, 2, 0, 0, 0, -1];
+const SHELF = [1, 3, 2, 0, 0, 0, -1, -2];
 // First design of Gen II, and the album's filter for the mastery editions.
 const GEN_II = 24,
   MASTERY = 5;
@@ -83,9 +84,10 @@ export function createAlbum(host) {
         alternate: exclusive(id) && d.edition == null ? kit.flip(id) : null,
         back: kit.backs[family(id)].src,
         group: families[family(id)],
-        generation: exclusive(id)
-          ? ""
-          : " · Gen " + (id < GEN_II ? "I" : id < PACKED ? "II" : "III"),
+        generation:
+          cursed(id) || exclusive(id)
+            ? ""
+            : " · Gen " + (id < GEN_II ? "I" : id < PACKED ? "II" : "III"),
         launcher: state.launcher,
         origin: (o) => provenance(o, rivals),
       }),
@@ -149,7 +151,9 @@ export function createAlbum(host) {
     };
     show(angle);
     disc.onpointerdown = (e) => {
+      if (from) return;
       disc.setPointerCapture(e.pointerId);
+      if (!turned) relight.press?.(e, () => feel("reveal", { ui: true }));
       from = { x: e.clientX, y: e.clientY, a: angle };
       moved = 0;
       disc.classList.add("held");
@@ -159,6 +163,7 @@ export function createAlbum(host) {
       const dx = e.clientX - from.x,
         dy = e.clientY - from.y;
       moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+      if (moved >= DRAG.tap) relight.release?.();
       angle = from.a + dx * DRAG.turn;
       show(angle, Math.max(-DRAG.max, Math.min(DRAG.max, -dy * DRAG.tilt)));
     };
@@ -166,7 +171,9 @@ export function createAlbum(host) {
       if (!from) return;
       // A tap turns it over; a drag keeps the nearest side.
       angle =
-        moved < DRAG.tap ? from.a + HALF : Math.round(angle / HALF) * HALF;
+        !relight.release?.() && moved < DRAG.tap
+          ? from.a + HALF
+          : Math.round(angle / HALF) * HALF;
       const previous = turned;
       turned = Math.round(angle / HALF) % 2 !== 0;
       if (previous !== turned) feel("flip", { ui: true });
@@ -208,7 +215,7 @@ export function createAlbum(host) {
         )
         .join("")}</div>
       <div class="filters">
-        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial", "Aqua"], 1)}
+        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial", "Aqua", "Maldito"], 1)}
         ${select("group", "Familia", ["Familias", ...shownFamilies(state.bag)], 1)}
         ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
       </div>

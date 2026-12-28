@@ -1,3 +1,6 @@
+import { cast, dungeon, keyFor } from "./src/dungeon.js";
+import { PACKED } from "./src/collection.js";
+import { seal } from "./src/render/curse.js";
 import g58 from "./assets/gen3/58.webp";
 import g59 from "./assets/gen3/59.webp";
 import g60 from "./assets/gen3/60.webp";
@@ -162,6 +165,7 @@ export const fronts = [
   g63,
   g64,
   g65,
+  ...cast.map((name) => keyFor(name)),
 ].map(load);
 export const backs = [
   criptidos,
@@ -188,6 +192,9 @@ export const flips = [
   c9bcanal99,
   k0eclipse,
 ].map(load);
+for (const [i, id] of dungeon.entries())
+  flips[id - PACKED] = load(keyFor(cast[i], true));
+backs.push(seal());
 export const statik = load(c9estatica);
 export const floating = load(gfloat);
 export { loaded };

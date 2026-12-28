@@ -112,7 +112,7 @@ export function open(
   // ("strike", at: that body), the first touch of the pile ("hit", at: the
   // point), and landings and rubs ("fall", "floor", "roll", "slide").
   // onContact may answer a blast ({ r, s }): the engine pushes the pieces.
-  function feedback(event, impulse, kind, at) {
+  function feedback(event, impulse, kind, at, touched) {
     if (event === "strike") {
       const i = g.pieces.indexOf(at);
       each("onContact", { event, i });
@@ -122,7 +122,13 @@ export function open(
     let blast = null;
     for (const mod of mods)
       blast = mod.onContact?.(m, { event, at }, emit) ?? blast;
-    emit("contact", { event, impulse, kind, at });
+    emit("contact", {
+      event,
+      impulse,
+      kind,
+      at,
+      ...(touched ? { target: g.pieces.indexOf(touched) } : {}),
+    });
     if (!blast) return;
     burst(g.pieces, at, blast);
     emit("blast", { at, ...blast });

@@ -1,3 +1,5 @@
+import { cursed } from "../dungeon.js";
+import { rim } from "./curse.js";
 // The face of each tazo, painted once per art key (src/artkeys.js) and kept:
 // its art, the second take of the two-take finishes and Canal 99's marks. The
 // WebGL faces, the prints and the menus all start from these canvases.
@@ -283,6 +285,7 @@ export function createFaces(art) {
     else if (id >= ATLAS.first) cut(c, art.atlas, ATLAS, id);
     else cut(c, art.img, SHEET, id);
     if (take === "b") c.drawImage(art.flips[id - PACKED], 0, 0, SIZE, SIZE);
+    if (cursed(id)) rim(c, id);
     if (mark) stamp(c, mark);
     faces.set(key, v);
     return v;
