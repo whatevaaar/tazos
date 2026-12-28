@@ -32,8 +32,8 @@ import {
   edge,
 } from "./src/render/finishes.js";
 import { compare } from "./src/render/compare.js";
+import { createFaces } from "./src/render/faces.js";
 import {
-  editions,
   progress,
   settleProgress,
   recordShot,
@@ -71,7 +71,7 @@ import { prompt as installPrompt, onChange as onInstall } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
 import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
-import { names, twoTake, family, finish, PACKED } from "./src/collection.js";
+import { names, finish, PACKED } from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as screens from "./src/ui/screens.js";
@@ -80,190 +80,15 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
-const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
+const { artKey, variant, maskId, tazoArt: art } = keys;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
-const specialArt = imagen(editionSheet);
-const images = new Map();
-function artwork(key) {
-  if (images.has(key)) return images.get(key);
-  const v = document.createElement("canvas");
-  v.width = v.height = 384;
-  // Fase 72: kept in memory, not on the GPU. These faces are painted once
-  // and then read back (WebGL upload, the metal and foil prints, the WebP
-  // of each face): from a GPU canvas each read waited on the GPU (seconds
-  // per face with a software GPU).
-  const c = v.getContext("2d", { willReadFrequently: true }),
-    { id: i, edition, mark: badge, take } = parseArtKey(key);
-  c.beginPath();
-  c.arc(192, 192, 192, 0, 7);
-  c.clip();
-  if (edition != null) {
-    // The mastery fronts already include their own circular rim (2×2 sheet).
-    if (edition > 3) throw new RangeError("editions.webp: " + key);
-    const side = specialArt.naturalWidth / 2,
-      x = (edition % 2) * side,
-      y = edition >= 2 ? side : 0;
-    c.drawImage(specialArt, x, y, side, side, -3, -3, 390, 390);
-  } else if (i >= 12) drawFront(c, fronts[i - 12], v.width);
-  else if (i >= 3)
-    c.drawImage(
-      $("#atlas"),
-      (i % 3) * 320 + 4,
-      Math.floor((i - 3) / 3) * 320 + 4,
-      312,
-      312,
-      0,
-      0,
-      384,
-      384,
-    );
-  else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (take === "b") c.drawImage(flips[i - PACKED], 0, 0, 384, 384);
-  if (badge) stamp(c, badge);
-  images.set(key, v);
-  return v;
-}
-// Canal 99 marks, readable from above at a glance.
-function stamp(c, badge) {
-  c.save();
-  if (badge === 1 || badge === 5) armor(c, badge === 5);
-  else {
-    const color = ["#e2552b", "#6bd34d", "#ff7ad9"][badge - 2];
-    c.lineWidth = 26;
-    c.strokeStyle = color;
-    c.beginPath();
-    c.arc(192, 192, 178, 0, 7);
-    c.stroke();
-    c.fillStyle = color;
-    c.strokeStyle = "#16130f";
-    c.lineWidth = 8;
-    c.beginPath();
-    if (badge === 2) {
-      // The professor's target: a crosshair.
-      c.arc(192, 192, 46, 0, 7);
-      c.moveTo(192, 110);
-      c.lineTo(192, 274);
-      c.moveTo(110, 192);
-      c.lineTo(274, 192);
-      c.lineWidth = 14;
-      c.strokeStyle = color;
-      c.stroke();
-    } else if (badge === 3) {
-      // Mugre: a triangle on top.
-      c.moveTo(192, 8);
-      c.lineTo(232, 70);
-      c.lineTo(152, 70);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    } else {
-      // Pelusa: a dot on top.
-      c.arc(192, 44, 34, 0, 7);
-      c.fill();
-      c.stroke();
-    }
-  }
-  c.restore();
-}
-// Capitán Mandíbula's armour (fase 65). Intact: a bright steel band with
-// rivets and a shield on top, over art left crisp (it used to be washed out
-// under a white glaze). Broken: the band in pieces, dark, cracked through.
-function armor(c, broken) {
-  const steel = c.createLinearGradient(0, 0, 384, 384);
-  (broken
-    ? ["#6e7781", "#3b4148", "#5d646c", "#2b3036"]
-    : ["#ffffff", "#9fb2c4", "#eef4f9", "#7b8ea1"]
-  ).forEach((v, i) => steel.addColorStop(i / 3, v));
-  c.lineWidth = 40;
-  c.strokeStyle = "#16130f";
-  c.beginPath();
-  c.arc(192, 192, 170, 0, 7);
-  c.stroke();
-  c.lineWidth = 30;
-  c.strokeStyle = steel;
-  if (broken) {
-    // Four shards with gaps, and the gaps charred.
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.arc(192, 192, 170, k * 1.571 + 0.32, k * 1.571 + 1.36);
-      c.stroke();
-    }
-  } else {
-    c.beginPath();
-    c.arc(192, 192, 170, 0, 7);
-    c.stroke();
-  }
-  // Rivets around the band.
-  c.fillStyle = broken ? "#2b3036" : "#f6f9fc";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2 + 0.26;
-    if (broken && k % 3 === 2) continue;
-    c.beginPath();
-    c.arc(192 + Math.cos(a) * 170, 192 + Math.sin(a) * 170, 7, 0, 7);
-    c.fill();
-    c.stroke();
-  }
-  // The shield on top: whole, or split by a jagged crack.
-  c.save();
-  c.translate(192, 46);
-  c.beginPath();
-  c.moveTo(-34, -30);
-  c.lineTo(34, -30);
-  c.lineTo(30, 10);
-  c.quadraticCurveTo(18, 32, 0, 42);
-  c.quadraticCurveTo(-18, 32, -30, 10);
-  c.closePath();
-  c.fillStyle = broken ? "#4b5259" : "#cfe0ee";
-  c.fill();
-  c.lineWidth = 7;
-  c.stroke();
-  if (broken) {
-    c.strokeStyle = "#ff6a2b";
-    c.lineWidth = 6;
-    c.beginPath();
-    c.moveTo(-6, -30);
-    c.lineTo(6, -10);
-    c.lineTo(-8, 6);
-    c.lineTo(5, 24);
-    c.lineTo(-2, 42);
-    c.stroke();
-  } else {
-    c.fillStyle = "#16130f";
-    c.fillRect(-4, -20, 8, 44);
-    c.fillRect(-22, -4, 44, 8);
-  }
-  c.restore();
-  if (broken) {
-    // Cracks running in from the band.
-    c.strokeStyle = "#16130fcc";
-    c.lineWidth = 5;
-    c.beginPath();
-    for (const [a, l] of [
-      [0.32, 70],
-      [1.9, 56],
-      [3.46, 64],
-      [5.03, 50],
-    ]) {
-      const x = 192 + Math.cos(a) * 155,
-        y = 192 + Math.sin(a) * 155;
-      c.moveTo(x, y);
-      c.lineTo(
-        x - Math.cos(a - 0.3) * l * 0.5,
-        y - Math.sin(a - 0.3) * l * 0.5,
-      );
-      c.lineTo(x - Math.cos(a + 0.2) * l, y - Math.sin(a + 0.2) * l);
-    }
-    c.stroke();
-  }
-}
-function reverse(key) {
-  const { id, edition, take } = parseArtKey(key);
-  const back = backs[family(editions[edition]?.id ?? id)];
-  return take === "b" && twoTake(id) !== "eclipse" ? statik : back;
-}
+const { artwork, reverse } = createFaces({
+  ...{ drawFront, fronts, flips, backs, statik },
+  img: document.querySelector("img"),
+  atlas: document.querySelector("#atlas"),
+  editions: imagen(editionSheet),
+});
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
   return !quiet && !document.hidden && haptics.play(event, options);
@@ -645,7 +470,6 @@ const $ = (s) => document.querySelector(s),
   // the table until the tazos are down, then this one.
   over = document.createElement("canvas"),
   overlay = over.getContext("2d"),
-  img = $("img"),
   buttons = [...document.querySelectorAll("footer button")];
 over.className = "over";
 over.setAttribute("aria-hidden", "true");

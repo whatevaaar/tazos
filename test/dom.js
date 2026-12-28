@@ -178,6 +178,30 @@ class Node_ {
   }
 }
 
+// Un contexto 2D que anota cada llamada y cada propiedad: log, en orden, y
+// count(op).
+export function pen() {
+  const log = [],
+    own = {
+      log,
+      count: (op) => log.filter(([k]) => k === op).length,
+      measureText: (s) => ({ width: s.length * 8 }),
+    };
+  return new Proxy(own, {
+    get: (o, k) =>
+      k in o
+        ? o[k]
+        : (...a) => {
+            log.push([k, ...a]);
+            if (/^create/.test(k))
+              return {
+                addColorStop: (...s) => log.push(["addColorStop", ...s]),
+                setTransform: (...s) => log.push(["pattern", ...s]),
+              };
+          },
+    set: (o, k, v) => (log.push([k, v]), true),
+  });
+}
 export const element = (tag = "section") => new Node_(tag);
 // Pone `document` y un <section> conectado, y devuelve lo que game.js da a
 // cada pantalla: el panel, screen() y un kit que pinta con texto.
