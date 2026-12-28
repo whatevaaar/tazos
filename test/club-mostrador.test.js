@@ -16,13 +16,17 @@ function abrir(at, seed = 1) {
     save: () => ui.save++,
     panel: {
       querySelector: () => boton,
-      querySelectorAll: () => ui.piezas,
+      querySelectorAll: (selector) =>
+        selector === "button.oferta-club" ? ui.ofertas : ui.piezas,
     },
   };
   mostrador(
     host,
     s,
     (page, on) => {
+      ui.ofertas = page.actions
+        .filter((a) => a[2] === "oferta-club")
+        .map(() => ({ dataset: {}, setAttribute() {} }));
       ui.pagina = page;
       ui.on = on;
       ui.piezas = Array.from(
@@ -73,6 +77,7 @@ test("El precio visible coincide con las piezas que exige cada oferta", () => {
   for (let seed = 1; seed <= 12; seed++) {
     const u = abrir(2, seed);
     const o = ofertas(u.r)[0];
+    assert.ok(u.ofertas[0].dataset.precio);
     u.on.trato0();
     assert.equal(u.pagina.title, o.nombre);
     for (let i = 0; i < (o.seguro ? 2 : o.precio); i++) {

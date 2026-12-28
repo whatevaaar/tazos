@@ -139,11 +139,25 @@ export function fondo(c, m, project, s) {
   }
   c.restore();
 }
+const SOLAPE = 0.65;
 export function marcasMesa(c, m, pieces, project, s) {
   c.save();
+  const centros = m.examen.vidas ? pieces.map((b) => b.translation()) : null;
   for (const [i, d] of m.table.entries()) {
     if (!pieces[i]) continue;
-    const [x, y] = project(pieces[i].translation());
+    const p = centros?.[i] ?? pieces[i].translation();
+    if (
+      centros &&
+      d.tid !== m.examen.marca &&
+      centros.some(
+        (q, j) =>
+          q.y > p.y &&
+          m.table[j].owner === d.owner &&
+          Math.hypot(p.x - q.x, p.z - q.z) < SOLAPE,
+      )
+    )
+      continue;
+    const [x, y] = project(p);
     if (m.examen.vacio || m.examen.vidas) {
       aro(
         c,

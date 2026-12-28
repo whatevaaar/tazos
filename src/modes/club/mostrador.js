@@ -45,7 +45,7 @@ export function mostrador(host, s, paint, sheet, now) {
     for (const [i, o] of lista.entries()) {
       if (r.pool.length <= o.precio) continue;
       const key = "trato" + i;
-      actions.push([o.nombre + " · " + o.precio, key]);
+      actions.push([o.nombre, key, "oferta-club"]);
       on[key] = () => elegir(i);
     }
     if (opciones.length) {
@@ -53,31 +53,49 @@ export function mostrador(host, s, paint, sheet, now) {
       on.salir = () => elegir("retiro");
     }
     actions.push(["Volver a la hoja", "sheet", "small"]);
-    paint(
-      rewardReveal(
-        {
-          ...base,
-          title: "El Cambista",
-          quote: {
-            text:
-              "Saldo " +
-              r.pool.length +
-              " · " +
-              (r.lanzador
-                ? r.lanzador.k === 1
-                  ? "Jumbo"
-                  : "Metálico"
-                : "Lanzador de la casa") +
-              (r.compra === r.at ? " · Trato cerrado" : " · Un trato por mesa"),
-          },
-          items: [],
-          pick: null,
-          actions,
+    const pagina = rewardReveal(
+      {
+        ...base,
+        title: "El Cambista",
+        quote: {
+          text:
+            "Saldo " +
+            r.pool.length +
+            " · " +
+            (r.lanzador
+              ? r.lanzador.k === 1
+                ? "Jumbo"
+                : "Metálico"
+              : "Lanzador de la casa") +
+            (r.compra === r.at ? " · Trato cerrado" : " · Un trato por mesa"),
         },
-        host.kit,
-      ),
-      on,
+        items: [],
+        pick: null,
+        actions,
+      },
+      host.kit,
     );
+    const maximo = 6;
+    pagina.body =
+      '<div class="canje" aria-hidden="true">' +
+      r.pool
+        .slice(0, maximo)
+        .map(
+          (d) =>
+            '<i style="background-image:url(' + host.kit.url(d) + ')"></i>',
+        )
+        .join("") +
+      "</div>" +
+      pagina.body;
+    paint(pagina, on);
+    const visibles = lista.filter((o) => r.pool.length > o.precio);
+    host.panel.querySelectorAll("button.oferta-club").forEach((el, i) => {
+      const o = visibles[i];
+      el.dataset.precio = o.precio
+        ? o.precio + (o.precio === 1 ? " tazo" : " tazos")
+        : "Sin costo";
+      el.setAttribute("aria-label", o.nombre + " · " + el.dataset.precio);
+    });
   }
   function elegir(tipo) {
     const retiro = tipo === "retiro",
@@ -120,6 +138,7 @@ export function mostrador(host, s, paint, sheet, now) {
       },
       host.kit,
     );
+    page.body = '<div class="seleccion-club"></div>' + page.body;
     const botones = () => host.panel.querySelectorAll("button.premio");
     function pintar() {
       const confirmar = host.panel.querySelector("button.gold");

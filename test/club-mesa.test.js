@@ -203,7 +203,13 @@ test("Las cuatro mesas nuevas proyectan sus vidas y describen su apuesta real", 
     assert.ok(between(run.between(s), s.progress.club).next.note);
     const m = run.match(s);
     const l = pintar(m);
-    assert.ok(l.aros.length >= m.table.length);
+    if (at === 3) assert.ok(l.aros.length >= m.table.length);
+    else {
+      assert.equal(l.aros.length, 2);
+      const abierta = structuredClone(m);
+      abierta.positions[0].p.x = 0;
+      assert.equal(pintar(abierta).aros.length, 3);
+    }
     const ficha = hud(m, named);
     assert.equal(ficha.sides[0].value, at === 3 ? 3 : 4);
     assert.ok(pause(m).rule);
