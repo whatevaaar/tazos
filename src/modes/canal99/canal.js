@@ -167,7 +167,7 @@ export const shows = {
     rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar un tazo, lo que voltees vale doble.",
     discs: 7,
     walls: true,
-    style: { aim: 1.15, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    style: { aim: 1.35, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
       start: ["¡Aquí se rueda con estilo, carnal!", "¡A rodar!"],
       throw: ["¡Kickflip!", "¡Ollie, carnal!"],
@@ -232,10 +232,10 @@ export const shows = {
     // Fase 69: the final boss throws the heaviest launcher there is, metal
     // (types[2] in physics.js: the radius of a plastic one, 2.5 times its
     // mass, little bounce), with the steadiest hand on the channel.
-    // Aim 0.7 -> 0.55 with it: the aprendiz beat him ~69% at the first try
-    // (fase 66); now about half (`npm run campaign`).
+    // Aim 0.7 -> 0.55 with it, and 0.42 with the calmer pulse (ADR 0009): the
+    // aprendiz beats him about half the time (`npm run campaign`).
     launcher: 2,
-    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
+    style: { aim: 0.42, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],

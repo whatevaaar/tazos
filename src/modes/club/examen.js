@@ -1,4 +1,5 @@
 import { opened } from "../../match/format.js";
+import { EMPUJE } from "./config.js";
 import { objetivo, capturas, resolver, especial } from "./vidas.js";
 import { abrirVacio, resolverVacio } from "./supervivencia.js";
 
@@ -139,7 +140,6 @@ function cierre(m, ctx) {
   m.fmt.draw = v.winner == null;
   return "end";
 }
-const DESVIO = 0.36;
 export const examen = {
   steady(m, who) {
     return !who && !!m.examen?.firme;
@@ -161,12 +161,14 @@ export const examen = {
     if (!p) return null;
     return {
       x:
-        p.x * 0.92 +
-        (m.examen.final ? Math.cos(m.examen.vacio.tiros) * DESVIO : 0),
-      z: p.z * 0.92,
-      p: 0.72,
+        p.x * EMPUJE.alcance +
+        (m.examen.final
+          ? Math.cos(m.examen.vacio.tiros + m.fmt.box.s) * EMPUJE.desvio
+          : 0),
+      z: p.z * EMPUJE.alcance,
+      p: EMPUJE.power,
       angle: Math.atan2(-p.x, p.z),
-      tilt: 0.8,
+      tilt: EMPUJE.tilt,
     };
   },
   onContact(m, ev) {
