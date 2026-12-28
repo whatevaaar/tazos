@@ -335,3 +335,35 @@ test("pausa de la calle: cómo se gana y, de a devis, lo que está en juego", ()
   assert.doesNotMatch(mentis, /En juego/);
   assert.match(devis, /Gana quien se lleve más\.<br>En juego: tus 3 tazos\./);
 });
+
+test("Vitrina: segunda toma, copia activa y procedencia al cambiar de tazo", () => {
+  const tito = { id: 55, uid: 1, k: 0 };
+  const other = { ...tito, uid: 2 };
+  const props = {
+    background: '" style="background-image:url(frente)',
+    alternate: "toma-b.webp",
+    back: "reverso.webp",
+    group: "Canal 99",
+    generation: "",
+    launcher: other.uid,
+    origin: (o) => "Premio " + o.uid,
+  };
+  const html = ui.vitrina(tito, [tito, other], props);
+  assert.match(html, /class="lent lenticular".*url\(toma-b.webp\)/);
+  assert.match(html, /url\(reverso.webp\)/);
+  assert.match(html, /#56 · Canal 99/);
+  assert.match(html, /data-uid="1" class="on"/);
+  assert.match(html, /data-uid="2" class=""/);
+  assert.match(html, /Copia 2 · Lenticular · Lanzador/);
+  assert.match(html, /Premio 1.*Premio 2/);
+  const metal = { id: 0, uid: 3, k: 2 };
+  const plain = ui.vitrina(metal, [metal], {
+    ...props,
+    alternate: null,
+    group: "Críptidos",
+    generation: " · Gen I",
+  });
+  assert.match(plain, /class="disc metal"/);
+  assert.match(plain, /#1 · Críptidos · Gen I/);
+  assert.doesNotMatch(plain, /class="lent|Copia 1|Lanzador/);
+});
