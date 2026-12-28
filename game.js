@@ -2482,7 +2482,7 @@ function warm() {
 function masteryPage() {
   const v = logrosView(state, progress(state).news.splice(0));
   save();
-  paint(logrosPage(v, kit), { pack: () => openPack(true), home });
+  paint(logrosPage(v, kit), { pack: () => openPack("mastery"), home });
   wireLogros(panel, v, (i) =>
     inspect(
       state.bag.find((d) => d.edition === i),
@@ -2779,13 +2779,13 @@ function countdown(b, show) {
 }
 let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
-function openPack(bonus = false) {
-  const gift = bonus === "gift";
-  if (!bonus) lastPack(state, store);
+function openPack(source = "daily") {
+  const gift = source === "gift";
+  if (source === "daily") lastPack(state, store);
   const have = owned(),
     pieces = gift
       ? claimGift(state, Date.now())
-      : bonus === true
+      : source === "mastery"
         ? bonusPack(state, Date.now())
         : pack(state, Date.now(), testing);
   if (!pieces.length) return home();
