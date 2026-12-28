@@ -8,7 +8,7 @@ const dark = ["#1a062b", "#ad38ff", "#ffe5ff"],
 function surface() {
   const el = document.createElement("canvas");
   el.width = el.height = size;
-  return el.getContext("2d");
+  return el.getContext("2d", { willReadFrequently: true });
 }
 function line(c, path, color, width) {
   c.strokeStyle = color;
@@ -114,9 +114,9 @@ function fracture(x, y, p, reach) {
   path.closePath();
   return path;
 }
-export function paint(c, id, art, x, y, p, pulse = 0) {
+export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
   const color = redemption(id) ? gold : dark;
-  const base = art(artKey({ id })),
+  const base = underlay ?? art(artKey({ id })),
     other = art(artKey({ id, take: "b" }));
   c.clearRect(0, 0, size, size);
   c.drawImage(p === 1 ? other : base, 0, 0, size, size);
@@ -212,7 +212,8 @@ export function inspectCurse(id, disc, art, reduce, reveal) {
   const born = performance.now();
   function tick(t) {
     if (!el.isConnected) return;
-    if (t - last >= interval && !document.hidden) {
+    const steady = reduce.matches && last >= 0 && start === null && !p;
+    if (!steady && t - last >= interval && !document.hidden) {
       last = t;
       if (start !== null && t - start >= delay) {
         active = true;

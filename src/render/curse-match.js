@@ -31,11 +31,21 @@ function strike(d, body, hit) {
   if (!s) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
-    s = { c: canvas.getContext("2d"), target: 0, step: -1 };
+    s = {
+      c: canvas.getContext("2d", { willReadFrequently: true }),
+      target: 0,
+      step: -1,
+    };
     prints.set(key, s);
   }
   if (s.target === 1) return;
-  if (!s.target) s.point = localPoint(body, hit.at);
+  // Keep the old fractures underneath the next contact, even across a restack.
+  if (s.target) {
+    const previous = s.c.canvas.cloneNode();
+    previous.getContext("2d").drawImage(s.c.canvas, 0, 0);
+    s.previous = previous;
+  }
+  s.point = localPoint(body, hit.at);
   s.start = s.target;
   s.target = advanceCurse(s.start, hit.impulse);
   s.time = performance.now();
@@ -66,8 +76,10 @@ export function stains(list, m, art, reduce, dispose) {
     if (step < frames) moving = true;
     if (step !== s.step) {
       s.step = step;
-      const p = s.start + ((s.target - s.start) * step) / frames;
-      paint(s.c, d.id, art, ...s.point, p);
+      const spread = s.target === 1 ? 1 : s.target - s.start;
+      const p = (spread * step) / frames;
+      paint(s.c, d.id, art, ...s.point, p, 0, s.previous);
+      if (step === frames) s.previous = null;
       s.c.canvas.dirty = true;
     }
     item.print = s.c.canvas;
