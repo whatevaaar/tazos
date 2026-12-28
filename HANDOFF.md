@@ -52,7 +52,7 @@ Verificar con `npm run club`, `npm test` y la apertura en iPhone. En Chromium se
 - Integrada (#143): `arq/m8f-estado`, base `main`: M8f del ADR 0005. La partida de Canal 99 deja `m.canal`: dice su modo (`m.mode`, `m.enc`), los contadores van a `m.fmt` y el estado de cada modificador a `m.mods[id]`. El guardado sube a v5, con el paso para la partida en la mesa y la que espera. Resultados idénticos; el hash de estado del golden cambia a propósito. Ver «Estado de la partida (M8f)» en §5.
 - Integrada (#148): `arq/m11-progresion`, base `main`: M11 del ADR 0005. La cuenta de Canal 99 pasa de `state.canal` a su slot, `state.progress.canal99` (con `flags.told`), con `mode.save` y `upgradeTito` en `src/modes/canal99/save.js`; la programación es un `RunDefinition` (`run.js`). El guardado sube a v6. Resultados idénticos. Ver «Progresión de Canal 99 (M11)» en §5.
 - Integrada (#166): `repo/adr-numeros-magicos`, base `main`: [ADR 0007](docs/adr/0007-sin-numeros-magicos.md) (aceptada), sin números mágicos. Regla de ESLint `tazos/no-magic-numbers` (`tools/eslint-numeros.js`) en `npm run lint`, con la línea base por archivo en `eslint-suppressions.json` (1593 literales en 59 archivos; solo baja con `npm run lint:prune`) y la regla `numeros` de `check:repo` (`tools/check-numeros.js`). Ejemplos extraídos sin cambio de juego: `LAUNCH` (lanzamiento, `src/match/physics.js`) y `ODDS` (probabilidades de sobre, `src/collection.js`). Ver «Reglas del repo y ADRs» en §5.
-- Actualizado: 2026-12-28 (tres arreglos de la pausa y las preguntas, ver «La pausa y las preguntas» en §6; antes, M11: la progresión de Canal 99; antes, C5, M8f, C4, C3, C1 y M8b–e, ADR 0005).
+- Actualizado: 2026-12-28 (las pantallas salen de `game.js`, ver «Pantallas fuera de game.js» en §6; antes, tres arreglos de la pausa y las preguntas, ver «La pausa y las preguntas» en §6; antes, M11: la progresión de Canal 99; antes, C5, M8f, C4, C3, C1 y M8b–e, ADR 0005).
 
 ## 2. Visión de producto
 
@@ -242,7 +242,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 
 | Archivo | Responsabilidad |
 |---|---|
-| game.js | Orquestación, interacción, renderizado y pantallas |
+| game.js | La mesa: render, tiro, turnos, Canal 99 en vivo y qué pantalla sigue |
 | src/match/physics.js | Simulación física, colisiones e impulsos |
 | src/match/gesture.js | Interpretación del gesto táctil |
 | src/match/camera.js | Rotación y seguimiento |
@@ -266,6 +266,9 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/artkeys.js | Llaves de arte (M3): `artKey`/`parseArtKey`/`variant` (texto con un campo por parte, con aserción de rango), `tazoArt(d)`, `badge(d)` y `maskId`. Solo en memoria: el guardado no guarda llaves |
 | src/ui/logros.js / src/ui/logros-css.js | La pantalla de Logros (`logrosPage`, `wireLogros`) y el aviso de desbloqueo de los resultados (`unlockNotice`); su CSS se inserta al final del body |
 | src/ui.js / src/ui-css.js | Piezas de pantalla de UX-3: `novato` (primer arranque), asiento del tutorial, acciones/etiquetas, sacudida del sobre, textos; la tarjeta de la pausa de todos los modos (`pausa`, UX-4); y el CSS de esas pantallas (se inserta al final del body al cargar, porque el build no empaqueta CSS suelto) |
+| src/ui/home.js / src/ui/settings.js | El inicio con «A jugar» (cada modo aporta su tarjeta y sus renglones) y Ajustes |
+| src/ui/album.js / src/ui/pack.js | El álbum con la vitrina, y el sobre con su reloj |
+| src/modes/calle/hub.js | Las pantallas de la calle (`shell(host)`): la apuesta y su ritual, la reta, el resultado y la salida de la pausa |
 | src/modes/canal99/canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
 | src/rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
 | src/modes/canal99/themes.js | Canal 99: el `Theme` de cada programa (M9; era `cortinillas.js`): piso, cortinilla, corte, sting y háptico, más los sonidos de los comerciales; el CSS vive en index.html (dato puro) |
@@ -294,6 +297,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/e2e/audio.js | Regresión del audio que se apagaba (#162) con el AudioContext de Chromium espiado: menú, suspendido/«interrupted», ocultar y volver, cerrado, nada acumulado dormido, recarga a mitad de tiro, Sonido no/sí |
 | test/e2e/pausa.js | UX-4: la pausa de la calle espera al caer el tazo y es la de Canal 99; el globo del poder a 390×660 |
 | test/e2e/pausa-turno.js | Nada sigue corriendo detrás de una pantalla: el rival no tira en pausa, el resultado sale una vez y cada pregunta trae su texto |
+| test/e2e/devis.js | De a devis de principio a fin: preparar, sellar, jugar entera y liquidar una vez |
+| test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/modes-assets.test.js | Assets por modo (M12): forma de la declaración, un paquete por WebP, la calle y Canal 99 como con UX-1, el Club fuera de `inicio` |
 | test/saves.test.js, test/golden.test.js, test/artkeys.test.js, test/e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
@@ -331,7 +336,7 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
 - **Lint:** ESLint 10, flat config (`eslint.config.js`): recomendadas, `no-unused-vars` y `no-undef` con globals de navegador para el juego, de Node + navegador para herramientas y pruebas (por `page.evaluate`) y de service worker para `sw.js`. Los hallazgos que tocan lógica no se arreglaron: llevan `// eslint-disable-next-line` con «Deuda F0» (`lastX`/`lastY` y `airTimer` en `game.js`, `show` en `canal.js`, el `null` inicial de `shot` en `campaign.js`).
-- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js` y `carga.js`), `lint`, `format`, `format:check`, `balance:quick`.
+- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `devis.js` y `carga.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
 - **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
@@ -1008,7 +1013,7 @@ Hallazgos 2, 3 y 6 de la auditoría UI del 26-dic más las decisiones del PO sob
 
 Las decisiones del PO sobre los pendientes de UX-2. Capturas antes/después en 320×568, 390×660, 390×844 y 430×932 (y con movimiento reducido): `C:\Users\emili\Código\tazos-ux4-capturas\` (`antes/`, `despues/`, y `cap.mjs`, el recorrido que las toma). No toca loader, build ni service worker.
 
-- **Una sola pausa** (`pause()` en `game.js`, `ui.pausa` en `src/ui.js`). La calle (de a mentís, de a devis, reta) y Canal 99 abren la misma: la regla en su tarjeta (`.regla`), Continuar a todo lo ancho y abajo, en una fila, Sonido como ícono de bocina (tachada si está apagado; nombre accesible «Sonido: sí/no») y las salidas del modo. Cada modo trae sus datos y nada más: `streetPause()` → `ui.calle(real)`: la regla («Tres tazos por lado. Si volteas, repites.»), «Cómo se gana: Gana quien se lleve más.» y, solo de a devis, «En juego: tus 3 tazos.»; y «Abandonar» («Abandonar y ceder los restantes» de a devis); `onAirPause()` → regla del programa, mangas de Tito, «Cómo se gana», «Salir y seguir después» y «Rendirse · …». El CSS (`section.pausa`, `src/ui-css.js`) pasó de columnas fijas (`48px 1fr 1fr`) a una fila flexible: sirve con una salida o con dos. Sigue respetando «Pausa al caer»: el ☰ en pleno tiro no la abre hasta que cae el tazo.
+- **Una sola pausa** (`pause()` en `game.js`, `ui.pausa` en `src/ui.js`). La calle (de a mentís, de a devis, reta) y Canal 99 abren la misma: la regla en su tarjeta (`.regla`), Continuar a todo lo ancho y abajo, en una fila, Sonido como ícono de bocina (tachada si está apagado; nombre accesible «Sonido: sí/no») y las salidas del modo. Cada modo trae sus datos y nada más: `pause()` del hub de la calle → `house(real)`: la regla («Tres tazos por lado. Si volteas, repites.»), «Cómo se gana: Gana quien se lleve más.» y, solo de a devis, «En juego: tus 3 tazos.»; y «Abandonar» («Abandonar y ceder los restantes» de a devis); `onAirPause()` → regla del programa, mangas de Tito, «Cómo se gana», «Salir y seguir después» y «Rendirse · …». El CSS (`section.pausa`, `src/ui-css.js`) pasó de columnas fijas (`48px 1fr 1fr`) a una fila flexible: sirve con una salida o con dos. Sigue respetando «Pausa al caer»: el ☰ en pleno tiro no la abre hasta que cae el tazo.
 - **Letrero de la reta.** Se queda «Tira Ana» (decisión del PO), verificado en las capturas.
 - **Poder de las Chicas en pantallas bajas** (`hud.globo`, `src/hud.js`). Donde solo cabe el ícono (menos de 750 px de alto: 390×660, 320×568), tocar el marcador (todo él; el ícono es un `<button>` con `aria-expanded`) saca la etiqueta completa como globo bajo el encabezado: «Itzel: gravedad 75 % · sigue Vicky en 2 turnos», en altas y bajas (el marcador va en mayúsculas; el globo no). Se cierra solo a los 3 s, con otro toque o al tocar fuera. No estorba el tiro: el globo no recibe toques (`pointer-events: none`) y el «tocar fuera» escucha `pointerdown` en captura y pasivo, sin detenerlo, así que el mismo deslizón que lo cierra lanza el tazo. El marcador crece a ~51 px de área táctil con padding y margen negativo (no se mueve nada). Con movimiento reducido aparece sin animación. Desde 750 px de alto la etiqueta ya está a la vista y tocar no hace nada.
 - **Orden del menú del novato.** Se queda Calentar → Canal 99 → Jugar (decisión del PO).
@@ -1034,6 +1039,15 @@ Tres bugs de la auditoría del 28-dic, reproducidos en el navegador. Sin cambios
 - **El resultado de la calle salía encima de otra pantalla.** Tras el último tiro la partida ya está liquidada y guardada (`finish`), pero durante ~1.4 s ☰ ofrecía Abandonar y luego el temporizador pintaba el resultado donde estuvieras. Ahora ☰ muestra el resultado de una vez, como en el Club, y abrir cualquier pantalla cancela el temporizador (`ending`). Nadie gana ni pierde tazos distintos.
 - **La calle preguntaba con el texto de un patrocinador.** `question()` es la única que abre `#ask`, y quien pregunta pone siempre su texto y sus dos botones.
 - **Pruebas:** `test/e2e/pausa-turno.js`, en `test:e2e`. Los seis casos fallan con el `game.js` anterior. `game.js` 4432 → 4429.
+
+### Pantallas fuera de game.js (pila/2-pantallas)
+
+`game.js` 4429 → 3439. Solo se movió código: 41 estados de inicio, Ajustes, álbum, sobre, preparación y resultado dan los mismos píxeles, HTML, azar gastado, guardados, vibración y foco que antes (misma semilla, sin animaciones).
+
+- **Cómo se conectan.** Cada pantalla es una función `create…(host)` (o `shell(host)` en un modo) que game.js llama una vez; su encabezado lista lo que pide, doce entradas a lo más. `kit` es lo que comparten: cómo se pinta un tazo.
+- **Qué se quedó.** `home()` decide qué espera en la mesa y luego llama al menú. «Proponer torre» es de la mesa. `masteryPage` son once líneas que unen piezas.
+- **`src/mastery.js` no se importa desde un modo:** lee el registro, y el ciclo cambiaría el orden en que se suscriben al bus. Por eso el hub de la calle recibe `ended`.
+- **Bug anotado, sin arreglar.** Con movimiento reducido, si un tazo cae de cara, `pour()` avisa antes de devolver la escena: `openPack` truena («reading 'els'») y la pantalla del sobre se queda sin salidas hasta recargar (1 de 44 sobres en la prueba). Los tazos ya están guardados. Existía antes de moverlo.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 
