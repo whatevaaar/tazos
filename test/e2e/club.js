@@ -201,6 +201,8 @@ try {
     await tap("Volver a la hoja");
     await tap("Aceptar la prueba");
     await myTurn(page);
+    assert.equal(await page.locator("main.campaign #say").count(), 1);
+    assert.equal(await page.locator("#piles > div > span:visible").count(), 0);
     // C4: el motivo del examinador sobre la mesa, sin recibir toques.
     if (first.motif) {
       const motif = page.locator(".motivo-mesa." + first.css);

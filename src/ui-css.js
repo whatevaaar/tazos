@@ -105,9 +105,7 @@ section:has(.regla) .actions button {
   white-space: normal;
 }
 
-/* La pausa (UX-2 en Canal 99; UX-4 también en la calle, decisión del PO):
-   Continuar a todo lo ancho; abajo, en una fila, Sonido como ícono y las
-   salidas del modo lado a lado (Salir y Rendirse, o Abandonar). */
+/* Con dos salidas, el sonido comparte la primera fila con Continuar. */
 section.pausa .actions {
   flex-flow: row wrap;
   gap: 8px;
@@ -124,11 +122,22 @@ section.pausa .actions .gold {
 section.pausa .actions button.sound {
   flex: 0 0 48px;
 }
+section.pausa .actions:has(button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(50% - 63px)) 48px;
+  gap: 12px 10px;
+}
+section.pausa .actions:has(button:nth-child(4)) .gold {
+  grid-column: span 2;
+}
+section.pausa .actions button:nth-child(4) {
+  grid-column: span 2;
+}
 section.pausa .actions button:not(.gold) {
   min-height: 52px;
-  padding: 4px 6px;
+  padding: 9px 6px;
   font-size: clamp(15px, 4.4vw, 18px);
-  line-height: 1.05;
+  line-height: 1.2;
 }
 section.pausa .actions button.sound {
   padding: 0;

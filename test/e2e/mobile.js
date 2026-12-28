@@ -1,3 +1,4 @@
+import { checkVitrina } from "./vitrina.js";
 import { checkRims } from "./rims.js";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -286,6 +287,9 @@ try {
   await tap("Menú principal");
   // The menu keeps one big action; places to visit wait in the dock.
   assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
+  await page.locator(".hero").tap();
+  await page.locator(".shelf .next").tap();
+  await tap("Menú principal");
   await tap("Logros");
   // Logros por modo: abre en Calle (lo demás, test/e2e/logros.js).
   assert.equal(await page.locator(".feat:visible").count(), 6);
@@ -686,6 +690,12 @@ try {
     await page.locator(".regla").innerText(),
     /Gana quien voltee más/,
   );
+  const rows = await page
+    .locator("section.pausa .actions button")
+    .evaluateAll((bs) => bs.map((b) => b.offsetTop));
+  assert.equal(rows[0], rows[1]);
+  assert.equal(rows[2], rows[3]);
+  assert.ok(rows[2] > rows[0]);
   await tap("Sonido: sí");
   assert.equal((await read()).quiet, true);
   await tap("Sonido: no");
@@ -1388,25 +1398,7 @@ try {
   await tap("Ver en el álbum");
   assert.equal(await page.locator(".vitrina .lent").count(), 1);
   assert.match(await page.locator(".copies").innerText(), /Lenticular/);
-  // Read actual pixels: a failed shader can leave the CSS thumbnail visible.
-  await tap("Volver al álbum");
-  await page.locator('#grid [data-id="0"]').tap();
-  const prints = [];
-  for (const uid of finishIds) {
-    await page.locator(`.copies [data-uid="${uid}"]`).tap();
-    const face = page.locator(".vitrina .front canvas");
-    const sample = () => face.evaluate((c) => c.toDataURL("image/png"));
-    const before = await sample();
-    await face.scrollIntoViewIfNeeded();
-    const box = await face.boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6);
-    assert.notEqual(await sample(), before, "el reflejo responde al arrastre");
-    await page.mouse.up();
-    prints.push(before);
-  }
-  assert.equal(new Set(prints).size, 2, "Cristal y Cromo son distintos");
+  await checkVitrina(page, tap, finishIds);
   assert.deepEqual(errors, []);
   await page.close();
   // A new player can opt out before the very first throw.

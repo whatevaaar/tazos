@@ -78,7 +78,7 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 4456
+        "lines": 4455
       },
       "index.html": {
         "lines": 4767
@@ -87,7 +87,7 @@
         "lines": 1022
       },
       "test/e2e/mobile.js": {
-        "lines": 1517
+        "lines": 1509
       },
       "test/physics.test.js": {
         "lines": 2773

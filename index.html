@@ -822,7 +822,7 @@
         backface-visibility: hidden;
         box-shadow:
           0 0 0 3px var(--ink),
-          6px 8px 0 var(--ink);
+          0 5px 0 var(--ink);
         overflow: hidden;
       }
       .vitrina .back {
@@ -2787,7 +2787,7 @@
       /* The host speaks in a lower third: the show's tazo as the portrait,
          paper and ink like the turn sign, always in the same place (row 2,
          left), never over the pile, the pin or the line under your tazo. */
-      main.onair #say {
+      main.campaign #say {
         top: 13%;
         left: 5%;
         display: flex;
@@ -2796,7 +2796,7 @@
         box-sizing: border-box;
         min-height: 46px;
         max-width: 60%;
-        padding: 4px 12px 4px 4px;
+        padding: 4px 12px;
         background: var(--paper);
         color: var(--ink);
         border: 3px solid var(--ink);
@@ -2806,7 +2806,7 @@
           700 15px/1.15 "Barlow Condensed",
           sans-serif;
       }
-      main.onair #say .cara {
+      main.campaign #say .cara {
         flex-shrink: 0;
         width: 34px;
         height: 34px;
@@ -2814,13 +2814,13 @@
         border: 2px solid var(--ink);
         background: center / cover;
       }
-      main.onair #say span {
+      main.campaign #say span {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
       }
-      main.onair #say.in {
+      main.campaign #say.in {
         animation: tercio 0.22s ease-out;
       }
       @keyframes tercio {
@@ -2830,25 +2830,25 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        main.onair #say.in {
+        main.campaign #say.in {
           animation: none;
         }
       }
       @media (max-height: 640px), (max-width: 340px) {
-        main.onair #say {
+        main.campaign #say {
           font-size: 14px;
         }
       }
       /* Narrow phones put the header on 3% margins: both rows follow. */
       @media (max-width: 380px), (max-height: 540px) {
-        main.onair #say {
+        main.campaign #say {
           left: 3%;
         }
       }
       /* Fase 68: on the air the score names both sides; the piles do not
          label them again (yours is by your thumb, theirs up top). The help
          and the sound live in the pause. */
-      main.onair #piles > div > span {
+      main.campaign #piles > div > span {
         display: none;
       }
       /* A manga closing on Tito's show: one big card, then the table. */
