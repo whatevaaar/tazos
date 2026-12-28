@@ -1,5 +1,7 @@
 import { createAlbum } from "./src/ui/album.js";
+import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
+import { createSettings } from "./src/ui/settings.js";
 import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -32,7 +34,6 @@ import {
 import { compare } from "./src/render/compare.js";
 import {
   editions,
-  quests,
   progress,
   settleProgress,
   recordShot,
@@ -46,7 +47,6 @@ import {
   cue,
   sound,
   listen,
-  setSound,
   applause,
   rehearse,
   hiss,
@@ -56,13 +56,7 @@ import * as registro from "./src/modes/index.js";
 import { createStage, look, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
-import {
-  levels,
-  preferences,
-  contactCue,
-  captureCue,
-  girlCue,
-} from "./src/fx/haptic-patterns.js";
+import { contactCue, captureCue, girlCue } from "./src/fx/haptic-patterns.js";
 import {
   departed,
   finishMiss,
@@ -82,21 +76,15 @@ import {
   RING,
   WALL,
 } from "./src/match/physics.js";
-import {
-  offer as installable,
-  prompt as installPrompt,
-  onChange as onInstall,
-} from "./install.js";
+import { prompt as installPrompt, onChange as onInstall } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
 import { round, toss, regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import {
   names,
-  catalog,
   twoTake,
   family,
   label,
-  owned,
   finish,
   offer,
   stock,
@@ -1645,7 +1633,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         }),
     );
     buttons[0].click();
-    if (state.quiet) sfx(false);
+    if (state.quiet) settings.sfx(false);
     $("#tip-next").onclick = () => {
       setLesson((state.coach ?? 0) + 1);
       coach();
@@ -2169,7 +2157,7 @@ const club = modos.club.shell({
     eng.world.pieces[i] && project(eng.world.pieces[i].translation()),
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
-  back: modes,
+  back: () => front.modes(),
 });
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
@@ -2249,6 +2237,43 @@ const packs = createPack({
 });
 const album = createAlbum({
   ...{ state, save, panel, screen, kit, feel, home, packs },
+});
+const settings = createSettings({
+  ...{ state, save, panel, screen, feel, haptics, install, home },
+  tutorial: {
+    on: tutorialOn,
+    set: (on) => setLesson(on ? 0 : COACH.length),
+  },
+});
+const front = createHome({
+  ...{ state, panel, screen, kit, packs, album, home, warm },
+  campaign: () => ({ ...tvView.card(state), open: con.canal99(canal) }),
+  ways: () => [
+    ["Canal 99", con.canal99(canal), "tv", tvView.card(state).way],
+    [
+      "De a mentís",
+      con.calle(() => prepare(false)),
+      "gold",
+      "Práctica: nadie se queda con nada",
+    ],
+    [
+      "De a devis",
+      con.calle(() => prepare(true)),
+      "",
+      "Lo que volteas es tuyo. Lo que te voltean, no",
+    ],
+    [
+      "Reta con un amigo",
+      con.calle(() => friends()),
+      "",
+      "Dos en un mismo teléfono",
+    ],
+    ["Calentar", warm, "", "Tú solo contra la torre, para agarrar el pulso"],
+    ...club.menu(),
+    ["Volver", home, "small"],
+  ],
+  logros: con.canal99(masteryPage),
+  settings: settings.open,
 });
 // Captured tazos stack beside their new owner during the match.
 const inflight = [0, 0];
@@ -2377,7 +2402,6 @@ function masteryPage() {
 
 function home() {
   if (location.hash === "#practica") location.hash = "";
-  const how = installable();
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   $("#tv").classList.remove("tito", "fin");
   $("#turno").hidden = true;
@@ -2393,208 +2417,8 @@ function home() {
   // A Canal 99 prize decided but never opened waits for you here.
   if (tv.slotOf(state)?.prize?.opened === false) return prize();
   if (club.mail()) return; // C2: the Club's letter, after results and prizes
-  // Your own launcher in the middle: the menu is about your tazos. Tapping it
-  // opens its page in the album, where another can take its place.
-  const mine = launcher(),
-    tour = tv.slotOf(state)?.tour,
-    show = tour && tv.showing(tour),
-    sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id)),
-    novice = ui.novato(state);
-  screen(
-    "TAZOS",
-    (warning ? "<small>" + warning + "</small>" : "") +
-      '<div class="grow"></div>' +
-      '<div class="hero" role="button" tabindex="0" aria-label="Cambiar lanzador">' +
-      face({ id: sides[0], k: 0 }) +
-      face(mine ?? { id: 0, k: 0 }) +
-      face({ id: sides[1], k: 0 }) +
-      (mine
-        ? `<small class="caption"><strong>${mine.edition != null ? editions[mine.edition].name : names[mine.id]}</strong>
-            ${mine.edition != null ? editions[mine.edition].material : finishName(mine)} · <u>Cambiar lanzador</u></small>`
-        : "") +
-      "</div>" +
-      '<div class="grow"></div>',
-    [
-      // First time here, the warm-up leads: it is where the throw is taught.
-      // After that it waits with the other ways to play. UX-2: a veteran
-      // from before `warmed` is not new (ui.novato): Jugar leads.
-      ...(state.warmed
-        ? []
-        : [["Calentar · aprende a tirar", warm, novice && "gold"]]),
-      ["Jugar", modes, novice ? "play" : "gold play"],
-    ],
-  );
-  const hero = $(".hero");
-  hero.onclick = () =>
-    mine
-      ? album.inspect(mine, false, { back: ["Menú principal", home] })
-      : album.open();
-  hero.onkeydown = (e) =>
-    (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
-  const channel = document.createElement("div");
-  channel.className = "channel";
-  channel.innerHTML = `<button>
-    ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
-    <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
-      <small class="pendiente">${
-        show
-          ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigue: ") +
-            show.hour +
-            " " +
-            show.name
-          : "Ver programación"
-      }</small>
-    </span><i aria-hidden="true">›</i></button>`;
-  channel.firstElementChild.onclick = con.canal99(canal);
-  // UX-2: someone new reads Calentar first, then the campaign.
-  panel.insertBefore(channel, panel.querySelector(novice ? ".play" : "button"));
-  // Places to visit sit in a dock under the thumb. New ones join the dock
-  // instead of pushing the column down.
-  const dock = document.createElement("div"),
-    later = packs.wait(),
-    spots = [
-      [
-        "Álbum",
-        owned(state.bag).size + "/" + catalog(state.bag),
-        () => album.open(),
-      ],
-      later
-        ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", () => {}, "ready"],
-    ];
-  dock.className = "dock";
-  for (const [name, note, fn, cls] of spots) {
-    const b = document.createElement("button");
-    b.className = cls || "";
-    const icon = cls
-      ? '<path fill="#ed6743" d="M8 2h28v36H8z"/><path d="M8 7h28M8 33h28"/><circle cx="22" cy="20" r="9" fill="#ffd34d"/><path fill="#173735" d="M23 12l-6 9h5l-2 7 7-10h-5z"/>'
-      : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
-    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
-      <b>${name}</b><span>${note}</span>
-      ${cls ? "" : `<progress aria-label="Colección" value="${owned(state.bag).size}" max="${catalog(state.bag)}"></progress>`}`;
-    b.onclick = fn;
-    dock.append(b);
-  }
-  const free = dock.lastElementChild;
-  packs.countdown(free, (left) => {
-    free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
-    free.className = left ? "later" : "ready";
-  });
-  panel.classList.toggle("novato", novice);
-  const achievements = document.createElement("button"),
-    p = progress(state);
-  achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
-  achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
-    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
-  achievements.onclick = con.canal99(masteryPage);
-  dock.append(achievements);
-  packs.gift(dock);
-  panel.append(dock);
-  // Settings in a corner, with a dot while the phone can still install it.
-  const gear = document.createElement("button");
-  gear.className = "gear" + (how === "prompt" || how === "ios" ? " dot" : "");
-  gear.setAttribute("aria-label", "Ajustes");
-  gear.innerHTML = cog;
-  gear.onclick = settings;
-  panel.prepend(gear);
+  front.menu(warning);
   atHome = true;
-}
-const cog =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
-// Sound, installing and anything else that is not playing.
-function settings() {
-  const how = installable(),
-    on = !state.quiet,
-    pref = preferences(state.haptics),
-    names = ["no", "suave", "normal", "intensa"],
-    rows = [
-      [
-        "Sonido: " + (on ? "sí" : "no"),
-        () => (sfx(!on), settings()),
-        "",
-        "Golpes, caídas y el sobre al romperse",
-      ],
-    ];
-  if (haptics.available)
-    rows.push(
-      [
-        "Vibración: " + names[levels.indexOf(pref.level)],
-        () => {
-          setHaptics({
-            ...pref,
-            level: levels[(levels.indexOf(pref.level) + 1) % levels.length],
-          });
-          settings();
-          feel("impact");
-        },
-        "",
-        "Toca para cambiar la intensidad",
-      ],
-      [
-        "Vibración en menús: " + (pref.ui ? "sí" : "no"),
-        () => {
-          setHaptics({ ...pref, ui: !pref.ui });
-          settings();
-        },
-        "",
-        "Independiente de los golpes y el sonido",
-      ],
-    );
-  else
-    rows.push([
-      "Vibración no disponible",
-      () => {},
-      "later",
-      "Este navegador no ofrece vibración",
-    ]);
-  rows.push([
-    "Tutorial: " + (tutorialOn() ? "sí" : "no"),
-    () => {
-      setLesson(tutorialOn() ? COACH.length : 0);
-      settings();
-    },
-    "",
-    "Consejos antes del primer tiro en Calentar",
-  ]);
-  if (how === "prompt" || how === "ios")
-    rows.push([
-      "Instalar en el teléfono",
-      how === "ios" ? steps : () => install().then(settings),
-      "",
-      "Pantalla completa y se juega sin internet",
-    ]);
-  screen("Ajustes", "", [...rows, ["Volver", home, "small"]]);
-  panel
-    .querySelectorAll(":scope > button")
-    .forEach((b, i) => rows[i] && (b.dataset.note = rows[i][3]));
-}
-// One big "Jugar"; the ways to play, each with what it means.
-function modes() {
-  const t = tv.slotOf(state)?.tour;
-  screen("A jugar", "", [
-    ["Canal 99", con.canal99(canal), "tv"],
-    ["De a mentís", con.calle(() => prepare(false)), "gold"],
-    ["De a devis", con.calle(() => prepare(true))],
-    ["Reta con un amigo", con.calle(() => friends())],
-    ["Calentar", warm],
-    ...club.menu(),
-    ["Volver", home, "small"],
-  ]);
-  const notes = [
-    t
-      ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigues en: ") +
-        tv.showing(t).hour +
-        " " +
-        tv.showing(t).name
-      : "Un canal que ayer no existía · su premio no sale en sobres",
-    "Práctica: nadie se queda con nada",
-    "Lo que volteas es tuyo. Lo que te voltean, no",
-    "Dos en un mismo teléfono",
-    "Tú solo contra la torre, para agarrar el pulso",
-  ];
-  panel
-    .querySelectorAll(":scope > button")
-    .forEach((b, i) => notes[i] && (b.dataset.note = notes[i]));
 }
 // The browser can offer (or withdraw) its install dialog after the menu is up.
 let atHome = false;
@@ -2602,37 +2426,6 @@ onInstall(() => atHome && !match && home());
 async function install() {
   await installPrompt();
   if (atHome) home();
-}
-function setHaptics(value) {
-  state.haptics = preferences(value);
-  haptics.configure(state.haptics);
-  save();
-}
-// Sound on or off, remembered between visits. Fase 68: it lives in the
-// menus (Ajustes and the pause), not as a chip over the table.
-function sfx(on) {
-  setSound(on);
-  state.quiet = !on;
-  save();
-}
-const soundRow = (back) => [
-  "Sonido: " + (state.quiet ? "no" : "sí"),
-  () => (sfx(!!state.quiet), back()),
-  "small sound" + (state.quiet ? " off" : ""),
-];
-// Safari has no install dialog: show the taps it takes.
-const share =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function steps() {
-  screen(
-    "Instálalo",
-    '<ol class="steps"><li>Toca <b>Compartir</b> ' +
-      share +
-      "<small>En la barra de Safari. Si no lo ves, está en el menú ⋯</small></li>" +
-      "<li>Elige <b>Agregar a inicio</b></li><li>Toca <b>Agregar</b></li></ol>" +
-      "<small>Ábrelo desde el ícono: pantalla completa y sin internet.</small>",
-    [["Listo", home, "gold"]],
-  );
 }
 // quick: practice rematch straight to the table with the same stake.
 function prepare(real, again = false, quick = false) {
@@ -3592,7 +3385,7 @@ function tvGuide() {
         },
         "gold",
       ],
-      ["Volver", modes, "small"],
+      ["Volver", front.modes, "small"],
     ],
   );
   panel.className = "programacion";
@@ -3864,7 +3657,7 @@ function pause() {
       },
       "gold",
     ],
-    soundRow(pause),
+    settings.soundRow(pause),
     ...how.exits,
   ]);
   panel.classList.add("pausa");
