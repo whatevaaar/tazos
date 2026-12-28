@@ -753,6 +753,12 @@ Verificación: `test/invitacion.test.js`, `test/e2e/invitacion.js` (nuevo en `te
 
 La decisión no cambia; se completa lo que M11 dejó al hub. `modes.canal99.shell(host)` (`hub.js`) lleva sus pantallas sobre `run`, y `modes.canal99.live(host)` (`live.js`), el programa en la mesa. `modes.calle.shell(host)` (`calle/hub.js`), las de la calle. game.js busca qué shell es dueño de la partida (`owns(m)`) y le pregunta en los mismos puntos: `foe`, `line`, `heard`, `settled(res, silent, m)`, `pause(m)`. Un modo no importa `src/mastery.js` ni `src/ui.js` (leen el registro): recibe `ended(m, outcome)` en su `host`.
 
+### 2026-12-28 · La entrada de cada modo al inicio
+
+La decisión no cambia; `shell.menu()` pasa a `shell.entry()`, igual en los tres modos: `{ group, ongoing, card?, rows }`, o `null` si el modo todavía no se muestra (el contrato completo, en `src/ui/home.js`). El inicio ordena por `ongoing` y pinta; no conoce modos. Canal 99 declara `css` con su identidad en el inicio. §3.11: el Club pide su paquete en segundo plano también con un intento en curso, para el retrato de su tarjeta.
+
+Verificación: `test/home-screen.test.js` (con un tercer modo de prueba), `test/e2e/inicio.js` y `test/e2e/carga.js` (4d).
+
 ## Enmienda · Examen del Club v2 (27 dic 2026)
 
 La liquidación en `run.commit` exige saldo positivo y al menos un volteo del aspirante por mesa. Se suman marcador y desempate. En las primeras tres mesas se admite perder por puntos. Ante Cero solo se admite la victoria. El saldo de un intento reprobado puede ser positivo y queda en el historial. La colección permanente permanece intacta.

@@ -12,7 +12,8 @@
 // 4. Assets por modo (M12, ADR 0005 §3.11): sin red y sin guardado tras la
 //    primera visita, cada modo abre por su puerta con lo de la caché; y la
 //    puerta de un modo cuyos assets no llegan espera con su aviso y abre al
-//    llegar. Con guardado, el arranque no espera el paquete del Club.
+//    llegar. Con guardado, el arranque no espera el paquete del Club, ni
+//    con un intento a medias: su tarjeta sale sin retrato y no salta.
 // 5. C2: el paquete del Club no se precarga para todos (ni el cargador ni
 //    el service worker lo bajan). Con una invitación pendiente se pide en
 //    segundo plano tras el primer cuadro, el service worker lo guarda al
@@ -27,6 +28,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fresh } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
+import { modes } from "../../src/modes/index.js";
 
 const dist = fileURLToPath(new URL("../../dist/", import.meta.url));
 const viejo = fileURLToPath(new URL("../fixtures/sw-viejo/", import.meta.url));
@@ -255,6 +257,52 @@ try {
     soltar();
     await aviso.waitFor({ state: "detached" });
     await page.locator(".expediente-hub").waitFor();
+    await ctx.close();
+  }
+
+  // 4d. Un intento del Club a medias: el inicio sale sin esperar el paquete,
+  // con la marca en lugar del retrato; al llegar, el retrato se pone solo y
+  // nada cambia de lugar.
+  {
+    const { ctx, page } = await contexto();
+    let soltar;
+    const llega = new Promise((ok) => (soltar = ok));
+    await page.route(/\/a\/club\./, async (route) => {
+      await llega;
+      await route.continue();
+    });
+    const s = { ...migrate(fresh()), warmed: true, coach: 9 };
+    s.inbox.push({ id: "club:invite", state: "opened", at: 1 });
+    modes.club.run.begin(s, { seed: 5 });
+    await page.addInitScript(
+      (save) => localStorage.setItem("tazos.v1", save),
+      JSON.stringify(s),
+    );
+    await page.goto(base);
+    await page.locator(".dock").waitFor();
+    const foto = page.locator(".campana.club .foto");
+    const cajas = () =>
+      page
+        .locator(".campana, .campana .foto, .campana small, .play, .dock")
+        .evaluateAll((l) =>
+          l.map((e) => {
+            const { x, y, width, height } = e.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          }),
+        );
+    assert.ok(await foto.locator("svg").isVisible(), "la marca");
+    assert.ok(await foto.locator("img").isHidden(), "sin retrato todavía");
+    const antes = await cajas();
+    if (process.env.CAPTURAS)
+      await page.screenshot({
+        path: process.env.CAPTURAS + "/sin-retrato.png",
+      });
+    soltar();
+    await foto.locator("img[src]").waitFor({ timeout: 60000 });
+    await hasta(page, function retrato() {
+      return document.querySelector(".campana .foto img").naturalWidth > 0;
+    });
+    assert.deepEqual(await cajas(), antes, "nada salta");
     await ctx.close();
   }
 

@@ -1,6 +1,22 @@
-// The menu (out of game.js): your launcher, the campaign's card, the dock and
+// The menu (out of game.js): your launcher, the campaigns' cards, the dock and
 // «A jugar». What waits on the table is game.js home()'s; this only paints.
-// It knows no mode: each one brings its card and its ways to play.
+// It knows no mode: each one brings an entry, all with the same shape, and a
+// new mode only adds its own to host.entries().
+//
+// entry = {
+//   group     where its rows go in «A jugar» (GROUPS): "campana", "rapida"…
+//   ongoing   something left halfway: its card goes first
+//   card      a campaign's card, or nothing: { title, note, art, cls, open }.
+//             art is HTML for a square that keeps its size, decorative (what
+//             it says is in the text); cls names its looks, which the mode
+//             paints in its own css (home-css.js)
+//   rows      its rows in «A jugar»: [text, fn, class, note]
+// }
+// A mode with nothing to show yet returns null and leaves no trace.
+//
+// Order: what is halfway goes first; the rest, as the modes come. With
+// several halfway it stays as they come: the save has no date for when each
+// was last played.
 //
 // host = {
 //   state          the save
@@ -8,9 +24,7 @@
 //   screen(title, body, actions)  paints one
 //   kit            how a tazo is painted: face
 //   packs, album   the pack's button and the collection (pack.js, album.js)
-//   campaign()     the campaign's card: { title, note, tazo | null, mark,
-//                  open }
-//   ways()         the rows of «A jugar»: [text, fn, class, note]
+//   entries()      what each mode brings, in their order (null: nothing)
 //   home()         back here, through whatever waits on the table
 //   warm()         Calentar
 //   logros()       the achievements
@@ -20,23 +34,34 @@ import { catalog, names, owned } from "../collection.js";
 import { offer } from "../../install.js";
 import { editions, progress, quests } from "../mastery.js";
 import { finishName, novato } from "../ui.js";
+import "./home-css.js";
 
 // The tazos beside your launcher; one that is your launcher gives way to the
 // next design of the first dozen.
 const SIDES = [7, 9],
   GEN_I = 12;
+// The groups of «A jugar».
+const GROUPS = [
+  ["campana", "Campañas"],
+  ["rapida", "Partidas rápidas"],
+  ["practica", "Práctica"],
+];
 const cog =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 
 export function createHome(host) {
   const { state, panel, screen, kit, packs, album } = host,
-    { campaign, ways, home, warm, logros, settings } = host;
+    { home, warm, logros, settings } = host;
+  const entries = () =>
+    host
+      .entries()
+      .filter(Boolean)
+      .sort((a, b) => !!b.ongoing - !!a.ongoing);
   // warning: what the save has to say, if anything.
   function menu(warning) {
     // Your own launcher in the middle: the menu is about your tazos. Tapping it
     // opens its page in the album, where another can take its place.
     const mine = state.bag.find((d) => d.uid === state.launcher),
-      card = campaign(),
       how = offer(),
       sides = SIDES.map((id) => (id === mine?.id ? (id + 1) % GEN_I : id)),
       novice = novato(state);
@@ -72,17 +97,22 @@ export function createHome(host) {
     hero.onkeydown = (e) =>
       (e.key === "Enter" || e.key === " ") &&
       (e.preventDefault(), hero.click());
-    const channel = document.createElement("div");
-    channel.className = "channel";
-    channel.innerHTML = `<button>
-    ${card.tazo ? kit.face(card.tazo) : '<b aria-hidden="true">' + card.mark + "</b>"}
-    <span>${card.title}
-      <small class="pendiente">${card.note}</small>
-    </span><i aria-hidden="true">›</i></button>`;
-    channel.firstElementChild.onclick = card.open;
-    // UX-2: someone new reads Calentar first, then the campaign.
+    // One card per campaign, all the same size.
+    const campaigns = document.createElement("div");
+    campaigns.className = "campanas";
+    for (const { card } of entries()) {
+      if (!card) continue;
+      const b = document.createElement("button");
+      b.className = "campana " + card.cls;
+      b.innerHTML = `<span class="arte" aria-hidden="true">${card.art}</span>
+      <span><strong>${card.title}</strong> <small>${card.note}</small></span>
+      <i aria-hidden="true">›</i>`;
+      b.onclick = card.open;
+      campaigns.append(b);
+    }
+    // UX-2: someone new reads Calentar first, then the campaigns.
     panel.insertBefore(
-      channel,
+      campaigns,
       panel.querySelector(novice ? ".play" : "button"),
     );
     // Places to visit sit in a dock under the thumb. New ones join the dock
@@ -136,13 +166,41 @@ export function createHome(host) {
     gear.onclick = settings;
     panel.prepend(gear);
   }
-  // One big "Jugar"; the ways to play, each with what it means.
+  // One big "Jugar"; the ways to play by group, each with what it means.
   function modes() {
-    const rows = ways();
-    screen("A jugar", "", rows);
-    panel
-      .querySelectorAll(":scope > button")
-      .forEach((b, i) => rows[i][3] && (b.dataset.note = rows[i][3]));
+    const all = [
+      ...entries(),
+      {
+        group: "practica",
+        rows: [
+          ["Calentar", warm, "", "Tú solo contra la torre, para agarrar pulso"],
+        ],
+      },
+    ];
+    screen("A jugar", "", [["Volver", home, "small"]]);
+    const list = document.createElement("div");
+    list.className = "modos";
+    for (const [group, title] of GROUPS) {
+      const rows = all.filter((e) => e.group === group).flatMap((e) => e.rows);
+      if (!rows.length) continue;
+      const box = document.createElement("div");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-labelledby", "g-" + group);
+      box.innerHTML = `<h2 id="g-${group}">${title}</h2>`;
+      rows.forEach(([text, fn, cls, note], i) => {
+        const b = document.createElement("button"),
+          id = "m-" + group + i;
+        b.className = "modo " + (cls || "");
+        // Its name is the mode; what it means is read after it.
+        b.setAttribute("aria-labelledby", id);
+        b.setAttribute("aria-describedby", id + "-d");
+        b.innerHTML = `<span id="${id}">${text}</span><small id="${id}-d">${note}</small>`;
+        b.onclick = fn;
+        box.append(b);
+      });
+      list.append(box);
+    }
+    panel.insertBefore(list, panel.querySelector("button"));
   }
   return { menu, modes };
 }

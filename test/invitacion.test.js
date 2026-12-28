@@ -324,7 +324,7 @@ test("C2 · mail: sin el paquete del Club la carta espera (y lo pide)", () => {
   assert.equal(shell.mail(), false);
   assert.equal(status(s), "pending", "sin entregar");
   assert.ok(log.some(([k]) => k === "precarga"));
-  assert.deepEqual(shell.menu(), [], "nada en «Jugar» todavía");
+  assert.equal(shell.entry(), null, "ni tarjeta ni renglón todavía");
   setReady(true);
   assert.equal(shell.mail(), true);
   assert.equal(last().page.tone, club.carta.TONE);
@@ -337,7 +337,12 @@ test("C2 · sin carta ni socio, el paquete del Club no se pide", () => {
   assert.equal(shell.mail(), false);
   assert.ok(!log.some(([k]) => k === "precarga"));
   assert.equal(shell.visible(), false);
-  assert.deepEqual(shell.menu(), []);
+  assert.equal(shell.entry(), null);
+  run.begin(s, { seed: 1 });
+  shell.mail();
+  assert.equal(log.filter(([k]) => k === "precarga").length, 1, "a medias, sí");
+  log.length = 0;
+  s.progress.club.run = null;
   run.slot(s).member = { number: "0001" };
   shell.mail();
   assert.ok(
@@ -398,7 +403,7 @@ test("C2 · la carta: entregada antes de pintar, abierta antes de animar", () =>
   assert.equal(log.filter(([k]) => k === "sound").length, 1);
   // El Club queda en «Jugar».
   assert.equal(shell.visible(), true);
-  assert.equal(shell.menu()[0][0], "El Club del Último Tazo");
+  assert.equal(shell.entry().rows[0][0], "El Club del Último Tazo");
 });
 
 test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente", async () => {
@@ -435,7 +440,7 @@ test("C2 · «Más tarde»: entregada, en «Jugar» y no vuelve sola en la sesi�
   last().on.later();
   assert.deepEqual(log.at(-1), ["home"]);
   assert.equal(shell.mail(), false);
-  const [[label, fn]] = shell.menu();
+  const [[label, fn]] = shell.entry().rows;
   assert.equal(label, "Una carta para ti");
   assert.equal(shell.visible(), false, "el Club todavía no");
   fn();
@@ -453,7 +458,7 @@ test("C2 · ?club sigue siendo el flag de desarrollo", () => {
   try {
     const shell = club.shell(h);
     assert.equal(shell.visible(), true);
-    assert.equal(shell.menu()[0][0], "El Club del Último Tazo");
+    assert.equal(shell.entry().rows[0][0], "El Club del Último Tazo");
   } finally {
     globalThis.location = was;
   }

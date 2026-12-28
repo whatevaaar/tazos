@@ -36,12 +36,12 @@ import { disponible, apuesta } from "./cambista.js";
 //   C2 que ya cumplía recibe la carta así, en el inicio.
 // - La carta solo se muestra con el paquete del Club listo (con[ID].ready):
 //   abrirla y no poder entrar sería peor. Mientras tanto, con una carta por
-//   mostrar o siendo socio, se pide en segundo plano (precarga); si llega
+//   mostrar, un intento en curso o siendo socio, se pide en segundo plano (precarga); si llega
 //   con el jugador en el inicio, la carta aparece ahí.
 // - Se guarda entregada antes de pintarla y abierta antes de animar la
 //   apertura. Entregada y sin abrir, sale una vez por sesión en el inicio y
-//   siempre en «Jugar» («Una carta para ti»). Abierta, el Club queda en
-//   «Jugar» para siempre.
+//   siempre en su tarjeta y en «A jugar» («Una carta para ti»). Abierta, el
+//   Club queda ahí para siempre (portada.js).
 //
 // Guardado (riesgos de C1 y M10):
 // - La prueba se guarda con la mesa lista para el turno: turnReady (ready()
@@ -71,6 +71,7 @@ import * as view from "./view.js";
 import * as socio from "./socio.js";
 import * as unlock from "./unlock.js";
 import * as carta from "./carta.js";
+import * as portada from "./portada.js";
 
 // ?club en la URL: el flag de desarrollo y de los e2e (C3). Abre el Club
 // sin invitación; un jugador no lo tiene.
@@ -349,7 +350,7 @@ export function shell(host) {
     !!host.panel.querySelector(":scope > .dock") &&
     !host.panel.ownerDocument.getElementById("sintoniza");
   // El paquete del Club, en segundo plano, solo si hace falta: una carta
-  // por mostrar o un socio. Si llega con el jugador en el inicio y la carta
+  // por mostrar, un intento o un socio. Si llega con el jugador en el inicio y la carta
   // espera, aparece ahí.
   function prefetch() {
     if (!unlock.wanted(s())) return;
@@ -409,15 +410,11 @@ export function shell(host) {
       home: host.home,
     });
   }
-  // El acceso en «Jugar»: el Club, una vez abierta la carta (o con ?club);
-  // la carta, mientras esté entregada sin abrir.
-  function menu() {
-    const k = unlock.status(s()),
-      via = (fn) => (assets() ? assets()(fn) : fn);
-    if (k === "opened" || dev())
-      return [["El Club del Último Tazo", via(open)]];
-    if (k === "delivered") return [["Una carta para ti", via(letter)]];
-    return [];
+  // Lo que aporta al inicio y a «A jugar» (portada.js).
+  function entry() {
+    const via = (fn) => (assets() ? assets()(fn) : fn),
+      on = { open: via(open), letter: via(letter), dev: dev() };
+    return portada.entry(s(), host.kit, on);
   }
 
   // ── La mesa ────────────────────────────────────────────────────────────
@@ -534,7 +531,7 @@ export function shell(host) {
   return {
     // C2: se ve con la carta abierta; ?club lo abre para desarrollo.
     visible: () => dev() || unlock.opened(s()),
-    menu,
+    entry,
     mail,
     live,
     open,

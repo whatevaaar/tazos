@@ -52,7 +52,8 @@ const chosen = (t) => t.panel.querySelectorAll("#grid .selected").length;
 
 test("la calle: sus tres renglones en «A jugar»", () => {
   const t = rig(),
-    rows = t.street.menu();
+    { group, rows } = t.street.entry();
+  assert.equal(group, "rapida");
   assert.deepEqual(
     rows.map((r) => r[0]),
     ["De a mentís", "De a devis", "Reta con un amigo"],
@@ -146,7 +147,7 @@ test("de a mentís: recuerda los tres últimos y la revancha va directo a la mes
 
 test("la reta: nombres limpios, seis tazos prestados y a la mesa", () => {
   const t = rig();
-  t.street.menu()[2][1]();
+  t.street.entry().rows[2][1]();
   t.panel.querySelector("#one").value = '<b>"Ana"</b>';
   t.panel.querySelector("#two").value = "  ";
   t.press("¡A jugar!");

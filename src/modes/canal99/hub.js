@@ -13,6 +13,7 @@
 //   feel(cue, o)   haptics (ADR 0002)
 //   escena         the stage (src/present/stage.js): dresses and cuts
 //   home(), back() the menu, and «A jugar»
+//   con            the doors of src/activos.js: con.canal99(open)
 //   inspect(d)     a tazo's page in the album
 //   ended(m, outcome)  tells the progress bus (mastery.js reads the modes'
 //                  registry, so it cannot be imported from inside a mode)
@@ -31,6 +32,7 @@ import * as tv from "./canal.js";
 import { run } from "./run.js";
 import { commercial, spots, themes } from "./themes.js";
 import {
+  card,
   keepsake as keepsakeView,
   matchEnd,
   prizeBag,
@@ -480,5 +482,17 @@ export function shell(host) {
   });
   // A prize decided but never opened waits at the menu too.
   const waiting = () => tv.slotOf(state)?.prize?.opened === false;
-  return { open, waiting, prize, settle, aired, pause };
+  // What it brings to the menu and to «A jugar» (src/ui/home.js).
+  function entry() {
+    const { ongoing, title, note, way, tazo } = card(state),
+      art = tazo ? kit.face(tazo) : '<span class="mosca">99</span>',
+      cls = "canal",
+      enter = host.con.canal99(() => open());
+    return {
+      ...{ group: "campana", ongoing },
+      card: { title, note, art, cls, open: enter },
+      rows: [["Canal 99", enter, cls, way]],
+    };
+  }
+  return { entry, open, waiting, prize, settle, aired, pause };
 }
