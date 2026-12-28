@@ -41,6 +41,8 @@ test("novato: abrir el sobre gratis o mirar Canal 99 no lo quita", () => {
   s.last = 1;
   s.progress = {
     canal99: { tours: 0, wins: 0, found: [], tour: null, prize: null },
+    // Entrar al expediente sin presentarse.
+    club: { attempts: 0, passed: 0, run: null },
   };
   s.mastery = { stats: {}, earned: {}, packs: [], news: [] };
   assert.equal(ui.novato(s), true);
@@ -53,6 +55,7 @@ test("novato: cualquier rastro de juego lo quita", () => {
     (s) => (s.progress = { canal99: { tour: { at: 0 } } }),
     (s) => (s.progress = { canal99: { tours: 1 } }),
     (s) => (s.progress = { canal99: { parked: {} } }),
+    (s) => (s.progress = { club: { attempts: 1, run: null } }),
     (s) => (s.mastery = { stats: { wins: 1 } }),
     (s) => s.bag.push({ id: 3, k: 0, uid: 20, got: { how: "reta" } }),
     (s) => s.bag.push({ id: 3, k: 0, uid: 20 }),

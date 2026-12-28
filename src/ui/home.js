@@ -6,7 +6,9 @@
 // entry = {
 //   group     where its rows go in «A jugar» (GROUPS): "campana", "rapida"…
 //   ongoing   something left halfway: its card goes first
-//   card      a campaign's card, or nothing: { title, note, art, cls, open }.
+//   card      a campaign's card, or nothing: { title, note, art, cls, open,
+//             priority? }. priority (0 if missing) puts it above the others,
+//             even one halfway; it does not move its rows in «A jugar».
 //             art is HTML for a square that keeps its size, decorative (what
 //             it says is in the text); cls names its looks, which the mode
 //             paints in its own css (home-css.js)
@@ -94,14 +96,20 @@ export function createHome(host) {
       mine
         ? album.inspect(mine, false, { back: ["Menú principal", home] })
         : album.open();
-    hero.onkeydown = (e) =>
-      (e.key === "Enter" || e.key === " ") &&
-      (e.preventDefault(), hero.click());
+    // Returning false would cancel the key: Tab could never leave.
+    hero.onkeydown = (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      hero.click();
+    };
     // One card per campaign, all the same size.
     const campaigns = document.createElement("div");
     campaigns.className = "campanas";
-    for (const { card } of entries()) {
-      if (!card) continue;
+    const cards = entries()
+      .map((e) => e.card)
+      .filter(Boolean)
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+    for (const card of cards) {
       const b = document.createElement("button");
       b.className = "campana " + card.cls;
       b.innerHTML = `<span class="arte" aria-hidden="true">${card.art}</span>

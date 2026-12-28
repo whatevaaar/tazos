@@ -14,16 +14,26 @@ export const guide = (t) =>
     };
   });
 
+// Las programaciones ganadas (el slot) y, de ellas, las que salieron sin
+// gastar una revancha (Logros, «Sin revancha»): la mejor marca que se guarda.
+const won = (n, perfect) =>
+  !n
+    ? "Cinco programas por ganar"
+    : n +
+      (n === 1 ? " programación ganada" : " programaciones ganadas") +
+      (perfect ? "\u00a0· " + perfect + " sin revancha" : "");
+
 // Su tarjeta en el inicio (title, note y el tazo del programa, o null: la
 // mosca del canal) y su renglón en «A jugar» (way). ongoing: hay una
-// programación al aire. s: el guardado.
+// programación al aire. Sin ella, presume lo ganado. s: el guardado.
 export function card(s) {
-  const tour = tv.slotOf(s)?.tour;
+  const slot = tv.slotOf(s),
+    tour = slot?.tour;
   if (!tour)
     return {
       ongoing: false,
       title: "Canal 99 · TeleTazos",
-      note: "Cinco programas por ganar",
+      note: won(slot?.wins, s.mastery?.stats?.perfect),
       way: "Un canal que ayer no existía · su premio no sale en sobres",
       tazo: null,
     };

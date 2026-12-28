@@ -264,16 +264,20 @@ export function commit(s, { now = 0 } = {}) {
   run.match = null;
   // El formato separa los volteos del desempate de los del marcador.
   const flips = res.score[0] + (res.tb?.[0] ?? 0);
-  if (
+  const failed =
     !pool.length ||
     (run.revision === VERSION_VIDAS
       ? res.winner !== 0
       : run.revision === 2
         ? enc !== "cero" && !volteo
         : !flips) ||
-    (enc === "cero" && res.winner !== 0)
-  )
-    return close(p, "fail", now);
+    (enc === "cero" && res.winner !== 0);
+  // Ganar la prueba es una ronda ganada, como un programa de Canal 99 (en las
+  // revisiones viejas se avanza aun perdiendo por puntos: eso no cuenta). Una
+  // sola vez: la partida ya salió del run y se guarda junto con el contador.
+  const won = !failed && res.winner === 0;
+  emit(s, { type: "match:end", mode: ID, at: now, won });
+  if (failed) return close(p, "fail", now);
   run.at++;
   if (run.at < ORDER.length) return "next";
   run.done = true;

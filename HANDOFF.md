@@ -1083,20 +1083,22 @@ Tres bugs de la auditoría del 28-dic, reproducidos en el navegador. Sin cambios
 El dueño jugó el Club completo y lo sintió como un añadido: Canal 99 tenía tarjeta en el inicio y el Club, un renglón sin descripción debajo de Calentar. Ahora cada campaña tiene su tarjeta, del mismo tamaño, y «A jugar» va por grupos. Sin cambios de reglas, guardado ni dificultad.
 
 - **El contrato.** Cada shell trae `entry()` y `game.js` las junta en `entries`; `home.js` no conoce modos. `{ group, ongoing, card: { title, note, art, cls, open }, rows: [[texto, fn, clase, descripción]] }`, o `null` si no hay nada que mostrar. `group` es `campana`, `rapida` o `practica`. La forma es de `home-css.js`; la identidad la pone el CSS del modo sobre `cls` con `--id-fondo`, `--id-texto`, `--id-acento` e `--id-sombra`. Un tercer modo suma su `entry()` y su lugar en la lista de `game.js`.
-- **Orden.** Primero lo que está a medias. Con las dos a medias (o ninguna), Canal 99 y luego el Club: el guardado no tiene fecha de la última jugada (`tour` no guarda ninguna y `run.started` es del inicio del intento), así que saberlo pediría un campo nuevo. El orden fijo es el orden en que se descubren, y es el mismo en «A jugar».
+- **Orden.** La carta sin abrir va primero, aun con una campaña a medias: `card.priority` (0 si falta) ordena solo las tarjetas, no «A jugar». Luego lo que está a medias. Con las dos a medias (o ninguna), Canal 99 y luego el Club: el guardado no tiene fecha de la última jugada (`tour` no guarda ninguna y `run.started` es del inicio del intento), así que saberlo pediría un campo nuevo. El orden fijo es el orden en que se descubren, y es el mismo en «A jugar».
 - **Lo que dice el Club** (`portada.js`): invitación a presentarse, «Vuelve a presentarte · llegaste a la 2 de 4», prueba, tazos y examinador en curso, aprobado sin elegir su tazo, o socio con su número, rango y récord. Solo nombra al examinador que el expediente ya destapó.
+- **Lo que presume Canal 99** sin programación en curso: «2 programaciones ganadas · 1 sin revancha» (`progress.canal99.wins` y `mastery.stats.perfect`). Sin nada ganado, «Cinco programas por ganar».
+- **Rondas ganadas.** `run.commit` del Club emite `match:end` (`won` si ganaste la prueba): suma una a `matches.won`, sin contar lo jugado antes ni repetir al recargar. Ese contador solo lo lee la invitación (`INVITE`), que un jugador del Club ya abrió. Logros usa los suyos (`mastery.stats`) y el Club no declara ninguno: no cambian metas ni sobres. Con `?club` y sin invitación, diez rondas sí encolan la carta (solo desarrollo).
+- **Jugador nuevo.** `ui.novato` cuenta un intento del Club (`attempts`) como haber jugado; mirar el expediente, no.
+- **Teclado.** El lanzador del inicio atrapaba el foco (su `onkeydown` devolvía `false` y cancelaba Tab); ya se puede seguir a las tarjetas.
 - **La sorpresa.** Sin invitación, o con ella pendiente, `entry()` da `null`: ni tarjeta ni hueco. Entregada y sin abrir, en su lugar está «Una carta para ti», sin nombrar al Club.
 - **Carga.** El retrato está en el paquete del Club. Mientras no llega se ve la marca del examinador (SVG en el código) en el mismo recuadro, y `data-activo` pone la imagen sin mover nada. `unlock.wanted` suma el intento en curso: el paquete se pide en segundo plano, tras el primer cuadro. La primera descarga no lleva arte nuevo.
 - **Pantallas chicas.** Con dos tarjetas en 320×568 el lanzador se achica; «Jugar» y el dock quedan en el mismo sitio en todos los estados.
 - **Pruebas:** `test/home-screen.test.js` (orden, estados, un tercer modo, nada del Club antes de la invitación), `test/e2e/inicio.js` y `test/e2e/carga.js` (4d: el retrato que llega tarde).
 - **Dónde más el Club queda de segunda (propuestas, sin hacer):**
-  1. Logros: el Club no tiene pestaña ni metas, y aprobarlo no suma nada. Darle `progress.logros` (primer examinador, aprobar, socio de honor), visible solo tras la carta. Cambia el total de 21 y los sobres de logro.
-  2. «Rondas ganadas» (`matches.won`): las pruebas del Club no emiten `match:end`; los programas de Canal 99 sí.
-  3. `ui.novato`: reconoce a quien ya jugó Canal 99, pero no un intento del Club. Sumar `attempts`.
-  4. Álbum: el Eclipse sale bajo el filtro «Lenticular», pensado para Canal 99. Un filtro «Dos tomas», o uno propio.
-  5. La espera: quien abrió la carta pero no tiene intento ni es socio siempre pasa por «Abriendo el expediente…». Pedir el paquete también con la carta abierta (2.2 MB en segundo plano).
-  6. HANDOFF §3 «Modos» solo describe la calle: faltan las dos campañas.
-  7. Ajustes y el resultado de la calle no nombran a ninguna campaña: sin cambios.
+  1. (Irá con el rediseño del Cambista.) Logros: el Club no tiene pestaña ni metas, y aprobarlo no suma nada. Darle `progress.logros` (primer examinador, aprobar, socio de honor), visible solo tras la carta. Cambia el total de 21 y los sobres de logro.
+  2. Álbum: el Eclipse sale bajo el filtro «Lenticular», pensado para Canal 99. Un filtro «Dos tomas», o uno propio.
+  3. La espera: quien abrió la carta pero no tiene intento ni es socio siempre pasa por «Abriendo el expediente…». Pedir el paquete también con la carta abierta (2.2 MB en segundo plano).
+  4. HANDOFF §3 «Modos» solo describe la calle: faltan las dos campañas.
+  5. Ajustes y el resultado de la calle no nombran a ninguna campaña: sin cambios.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

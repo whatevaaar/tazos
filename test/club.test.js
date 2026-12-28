@@ -643,6 +643,48 @@ test("cuenta el desempate, se puede perder con saldo y Cero exige victoria", () 
     assert.equal(run.commit(s), id === "cero" ? "fail" : "next");
   }
   assert.equal(run.slot(s).member, null);
+  assert.equal(s.stats["matches.won"], 0, "avanzar perdiendo no es ganar");
+});
+
+test("rondas ganadas: cada prueba ganada suma una, también al recargar", () => {
+  let s = account();
+  const rounds = () => s.stats["matches.won"],
+    mastery = clone(s.mastery ?? null);
+  run.begin(s, { seed: 12, revision: 3 });
+  for (const i of ORDER.keys()) {
+    run.match(s);
+    // Retomar la prueba a medias no cuenta.
+    s = reload(s);
+    assert.equal(rounds(), i);
+    if (ORDER[i] === "cero") {
+      // Ante Cero ganas con lo tuyo que sobrevive en la mesa.
+      const m = run.match(s);
+      m.table = m.table.filter((d) => d.owner === 0);
+      fmt(m).winner = m.examen.vacio.winner = 0;
+    } else force(s, true);
+    assert.equal(run.commit(s, { now: 6 }), i < 3 ? "next" : "complete");
+    // Liquidada: ni pedirla otra vez ni recargar la vuelve a contar.
+    assert.equal(run.commit(s, { now: 7 }), null);
+    s = reload(s);
+    assert.equal(rounds(), i + 1);
+  }
+  run.choose(s, 0);
+  assert.equal(rounds(), 4, "elegir el tazo no suma");
+  // Reprobar y rendirse, tampoco.
+  run.begin(s, { seed: 3, revision: 3 });
+  force(s, false);
+  assert.equal(run.commit(s), "fail");
+  run.begin(s, { seed: 4, revision: 3 });
+  run.quit(s);
+  assert.equal(rounds(), 4);
+  assert.deepEqual(s.mastery ?? null, mastery, "ni logros ni sobres");
+  assert.deepEqual(s.inbox, [], "un socio no recibe otra invitación");
+});
+
+test("rondas ganadas: lo aprobado antes no suma al cargar", () => {
+  const s = account();
+  Object.assign(run.slot(s), { attempts: 3, passed: 2, best: 6 });
+  assert.equal(reload(s).stats["matches.won"], 0);
 });
 
 test("Cero fija la puntería al abrir una mesa de siete o más", () => {

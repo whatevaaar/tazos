@@ -41,6 +41,15 @@ const member = (s) => {
   });
   return s;
 };
+const champion = (s) => {
+  (s.progress ??= {}).canal99 = {
+    ...modes.canal99.save.init(),
+    tours: 14,
+    wins: 12,
+  };
+  s.mastery = { stats: { perfect: 3 }, earned: {}, packs: [], news: [] };
+  return s;
+};
 const CANAL = /^canal 99 · teletazos/i,
   AIR = /^canal 99 · programa 1 de 5/i,
   CLUB = /^el club del último tazo/i,
@@ -49,10 +58,19 @@ const CANAL = /^canal 99 · teletazos/i,
 const cases = {
   nuevo: [base(), [CANAL]],
   veterano: [veteran(), [CANAL]],
-  carta: [invited(veteran(), "delivered"), [CANAL, CARTA], { later: true }],
+  carta: [invited(veteran(), "delivered"), [CARTA, CANAL], { later: true }],
+  "carta y Canal 99 a medias": [
+    tuned(invited(veteran(), "delivered")),
+    [CARTA, AIR],
+    { later: true },
+  ],
+  "Canal 99 ganado": [
+    champion(veteran()),
+    [/^canal 99 · teletazos\s+12 programaciones ganadas\s· 3 sin revancha/i],
+  ],
   "nuevo con carta": [
     invited(base(), "delivered"),
-    [CANAL, CARTA],
+    [CARTA, CANAL],
     { later: true },
   ],
   "Club sin intento": [open(), [CANAL, CLUB]],
@@ -158,18 +176,20 @@ try {
   }
 
   // Con teclado: cada tarjeta lleva a su lugar, y el foco se ve.
-  for (const [save, how, name, lands] of [
-    [open(), {}, "El Club del Último Tazo", ".expediente-hub"],
+  for (const [save, how, at, name, lands] of [
+    [open(), {}, 1, "El Club del Último Tazo", ".expediente-hub"],
     [
       invited(veteran(), "delivered"),
       { later: true },
+      0,
       "Una carta para ti",
       ".carta",
     ],
   ]) {
     const { context, page, errors } = await visit(save, [390, 844], how);
-    const card = page.locator(".campana").nth(1);
-    await page.locator(".campana").first().focus();
+    const card = page.locator(".campana").nth(at);
+    // La parada anterior: el lanzador o la otra tarjeta.
+    await page.locator(".hero, .campana").nth(at).focus();
     await page.keyboard.press("Tab");
     assert.ok(await card.evaluate((e) => e === document.activeElement));
     assert.equal(

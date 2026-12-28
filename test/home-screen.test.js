@@ -173,7 +173,7 @@ const examined = (s, at = 0) => {
 };
 const tuned = (s) => {
   const tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0 };
-  s.progress.canal99 = { v: 1, found: [], prize: null, tour };
+  (s.progress ??= {}).canal99 = { v: 1, found: [], prize: null, tour };
   return s;
 };
 const titles = (t) =>
@@ -204,13 +204,41 @@ test("antes de la invitación, nada delata al Club", () => {
 test("la carta sin abrir ocupa su lugar, sin decir de quién es", () => {
   const t = rig(invited(veteran(), "delivered"));
   t.front.menu("");
-  assert.deepEqual(titles(t), [CANAL, "Una carta para ti"]);
+  assert.deepEqual(titles(t), ["Una carta para ti", CANAL]);
   assert.doesNotMatch(t.panel.textContent, /Club|prueba/i);
-  t.panel.querySelectorAll(".campana")[1].click();
+  t.panel.querySelector(".campana").click();
   t.front.modes();
   assert.doesNotMatch(t.panel.textContent, /Club|prueba/i);
   t.press("Una carta para ti");
   assert.deepEqual(t.log, ["club", "club"]);
+});
+
+test("la carta va antes que una campaña a medias; en «A jugar», no", () => {
+  const t = rig(tuned(invited(veteran(), "delivered")));
+  t.front.menu("");
+  assert.deepEqual(titles(t), [
+    "Una carta para ti",
+    "Canal 99 · Programa 1 de 2",
+  ]);
+  t.front.modes();
+  const rows = t.panel.querySelectorAll(".modo span").map((b) => b.textContent);
+  assert.deepEqual(rows.slice(0, 2), ["Canal 99", "Una carta para ti"]);
+});
+
+test("Canal 99 presume lo ganado solo sin programación en curso", () => {
+  const { card } = modes.canal99.view,
+    s = tuned(veteran()),
+    slot = s.progress.canal99;
+  slot.wins = 2;
+  assert.match(card(s).note, /^Sigue: /);
+  slot.tour = null;
+  assert.equal(card(s).note, "2 programaciones ganadas");
+  s.mastery = { stats: { perfect: 1 } };
+  assert.equal(card(s).note, "2 programaciones ganadas\u00a0· 1 sin revancha");
+  slot.wins = 1;
+  assert.match(card(s).note, /^1 programación ganada\s/);
+  slot.wins = 0;
+  assert.equal(card(s).note, "Cinco programas por ganar");
 });
 
 test("orden: primero lo que está a medias; si no, el de siempre", () => {

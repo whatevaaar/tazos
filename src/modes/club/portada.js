@@ -116,6 +116,8 @@ export function entry(s, kit, { open, letter, dev = false }) {
     card: {
       ...{ title, note: "Sin remitente. Sigue cerrada" },
       ...{ art: SOBRE, cls: "correo", open: letter },
+      // Una carta por abrir se ve antes que cualquier campaña.
+      priority: 1,
     },
     rows: [[title, letter, "correo", "Sin remitente. Sigue cerrada"]],
   };
