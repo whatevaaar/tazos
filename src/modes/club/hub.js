@@ -51,6 +51,7 @@
 //   retoma la prueba (y un tiro a medias se resuelve igual, replay). Salir y
 //   seguir después la deja guardada con `live` en false.
 import { sealed } from "./ritual.js";
+import { trato, moneda, firmar } from "./gestos.js";
 import { oferta, decidir, propuesta } from "./pacto.js";
 import { fondo, marcasMesa, sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
@@ -102,7 +103,10 @@ export function shell(host) {
         if (u) root.style.setProperty("--club-" + k, "url(" + u + ")");
       };
     for (const [k, key] of Object.entries(view.papel)) set(k, key);
-    for (const [id, t] of Object.entries(themes)) set("borde-" + id, t.border);
+    for (const [id, t] of Object.entries(themes)) {
+      set("borde-" + id, t.border);
+      set("examinador-" + id, t.portrait);
+    }
   }
   // El tema del examinador de la prueba en curso (o null).
   const theme = (r) =>
@@ -167,18 +171,19 @@ export function shell(host) {
       };
       page.title = "Trato privado";
       page.rows = [];
-      page.actions = [
-        ...(opt.bloqueada ? [] : [[opt.label, "aceptar", "gold"]]),
-        ["Pasar", "pasar", "small"],
-      ];
+      page.actions = [["Pasar", "pasar", "small"]];
       page.pick = null;
       const dialog = screens.runSheet(page, host.kit);
       dialog.body =
         '<div class="trato ' + oferta(r) + '">' + dialog.body + "</div>";
+      const aceptar = () => acuerdo(true);
       paint(dialog, {
-        aceptar: () => acuerdo(true),
+        aceptar,
         pasar: () => acuerdo(false),
       });
+      trato(host.panel, oferta(r), opt, aceptar, () =>
+        host.kit.art(view.ficha("cero")),
+      );
       return;
     }
     if (b.rules) {
@@ -198,6 +203,7 @@ export function shell(host) {
         hub: () => hub(),
       },
     );
+    firmar(host.panel);
     const pieces = host.panel.querySelectorAll?.(".pieza") ?? [];
     for (const piece of pieces)
       piece.onclick = () => {
@@ -269,6 +275,12 @@ export function shell(host) {
       host.feel("defeat", { ui: true });
     };
     const stamp = host.panel.querySelector?.(".sello");
+    if (stamp?.parentElement) {
+      const prensa = stamp.ownerDocument.createElement("div");
+      prensa.className = "prensa";
+      stamp.replaceWith(prensa);
+      prensa.append(stamp);
+    }
     if (
       stamp?.getAnimations?.().some((a) => a.animationName === "club-golpe")
     ) {
@@ -410,6 +422,18 @@ export function shell(host) {
   // turno siguiente (antes, turnReady borraría la línea).
   function heard(type, d) {
     const m = s().progress?.[ID]?.run?.match;
+    if (type === "cobro" && m?.examen && !reduced()) {
+      const intervalo = 180,
+        tamano = 76;
+      host.fly?.(
+        m.table[d.i],
+        host.point(d.i),
+        tamano,
+        d.lado,
+        d.n * intervalo,
+      );
+      return;
+    }
     if (!m || !["volado", "funda", "quiebre"].includes(type)) return;
     if (!reduced()) {
       const root = host.panel.ownerDocument.querySelector?.(".motivo-mesa");
@@ -528,6 +552,7 @@ export function shell(host) {
     fondo,
     marcasMesa,
     apuesta(m, boton, cambiar = false) {
+      boton.classList?.remove("apuesta", "arriesga");
       if (
         !m?.examen ||
         m.enc !== "fortuna" ||
@@ -546,6 +571,9 @@ export function shell(host) {
         );
       }
       boton.hidden = false;
+      boton.classList?.add("apuesta");
+      boton.classList?.toggle("arriesga", m.examen.apuesta);
+      moneda(boton);
       boton.textContent = m.examen.apuesta ? "Cancelar doble" : "Doble";
       return true;
     },

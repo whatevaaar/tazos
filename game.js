@@ -2153,7 +2153,7 @@ const kit = {
 const club = modos.club.shell({
   state: () => state,
   ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
-  ...{ con, sound },
+  ...{ con, sound, fly },
   point: (i) =>
     eng.world.pieces[i] && project(eng.world.pieces[i].translation()),
   table: (m) => (match = m) && board(),

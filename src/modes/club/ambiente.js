@@ -7,18 +7,38 @@ export const ambiente = `
 }
 .expediente .trato .proximo{display:flex;flex-direction:column;text-align:center;gap:10px}
 .expediente .trato .proximo small{max-width:25ch;font:600 18px/1.2 "Barlow Condensed",sans-serif}
-.trato .hoja::before{
+.expediente .trato .hoja > .objeto{padding:0;position:relative;overflow:hidden;touch-action:none;border-radius:2px;
  content:"";width:min(48vw,26dvh);aspect-ratio:1.65;
  border:3px double #93795b;transform:rotate(5deg);box-shadow:2px 6px 6px #35150066;
  background:radial-gradient(circle at 50% 56%,#7f2020 7%,#ad4b36 8% 10%,transparent 11%),
  linear-gradient(30deg,#24232b 49%,#87694d 50%,transparent 51%) left top/50% 100% no-repeat,
  linear-gradient(-30deg,#24232b 49%,#87694d 50%,transparent 51%) right top/50% 100% no-repeat,#17151b
 }
-.custodia .hoja::before{
+.expediente .custodia .hoja > .objeto{
  background:repeating-radial-gradient(circle,#aa803f 0 3%,#212629 4% 9%,#8c8272 10% 11%,#383e40 12% 18%,#27282b 19% 100%);
  border:8px ridge #646165
 }
-.archivo .hoja::before{background:repeating-linear-gradient(#19161c 0 8px,#dbc497 8px 16px);border:8px solid #362926}
+.expediente .archivo .hoja > .objeto{background-size:cover;filter:grayscale(1);background:repeating-linear-gradient(#19161c 0 8px,#dbc497 8px 16px);border:8px solid #362926}
+
+.expediente .archivo .hoja > .objeto {background-size:cover;background-position:center 28%;aspect-ratio:1.1;width:min(32vw,19dvh)}
+.trato .objeto::after{content:"";position:absolute;inset:0;pointer-events:none}
+.sobre .objeto::after{top:35%;height:5px;background:#dcb289;border-block:1px dashed #433229;width:var(--corte,0%)}
+.expediente .trato .saldo .token{position:relative;z-index:2}
+.expediente .trato .objeto+small{font:600 16px "Barlow Condensed",sans-serif;color:#622522}
+section.expediente:has(.carpeta) button.gold{position:relative;z-index:3;background:#8f2630;color:#ffefd6;border:4px double #ffdd9c;transform:rotate(-1deg);box-shadow:0 4px #4c1929}
+.motivo-mesa.c-fortuna{--ficha:var(--club-examinador-fortuna)}
+.motivo-mesa.c-quebranto{--ficha:var(--club-examinador-quebranto)}
+.motivo-mesa.c-coleccionista{--ficha:var(--club-examinador-coleccionista)}
+.motivo-mesa.c-cero{--ficha:var(--club-examinador-cero)}
+.motivo-mesa:is(.c-coleccionista,.c-fortuna,.c-quebranto,.c-cero):not([data-outro])::after{content:"";position:fixed;inset:auto auto 77% 4%;width:min(12vw,7dvh);aspect-ratio:4/5;background:var(--ficha) center/cover;border:3px solid #f2dbad;box-shadow:1px 3px 6px #140614a6;transform:rotate(-8deg)}
+#stack.apuesta{touch-action:none;min-height:62px;min-width:62px;max-width:84px;aspect-ratio:1;border:5px double #70340f;border-radius:50%;background:radial-gradient(circle at 38% 25%,#fff6ae,#efac34 63%,#925123);color:#48200b;box-shadow:0 4px #70340f,0 7px 8px #0007;white-space:normal;font:16px/1 Anton,sans-serif}
+#stack.apuesta.arriesga{color:#fff5cf;background:#8f2630;border-color:#fdcf62}
+@media(prefers-reduced-motion:no-preference){
+ #stack.apuesta.arriesga{animation:club-moneda .46s ease-out}
+ button.gold:active{transform:scale(.94)}
+}
+@keyframes club-moneda{from{transform:translateY(-30px) rotateY(540deg)}to{transform:none}
+}
 .expediente .conocida .retrato{filter:sepia(.9) contrast(1.3);transform:rotate(-6deg)}
 .expediente .visados .quinta{opacity:.38;transform:rotate(30deg)}
 .expediente .hoja .foto-baja{

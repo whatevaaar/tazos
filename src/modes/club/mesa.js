@@ -1,3 +1,4 @@
+const radioMoneda = 0.34;
 const cerradura = { ancho: 0.07, alto: 0.14, trazo: 3 };
 import { derrumbe, espiral } from "./profundidad.js";
 // La física conserva los índices de la torre hasta liquidar cada tiro.
@@ -64,6 +65,12 @@ function aro(c, x, y, r, color, w) {
 }
 export function fondo(c, m, project, s) {
   const a = m.examen;
+  if (a.apuesta) {
+    c.save();
+    c.fillStyle = "#d586151c";
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    c.restore();
+  }
   c.save();
   if (a.vacio) {
     const [x, y] = project({ x: 0, y: 0, z: 0 });
@@ -150,6 +157,16 @@ export function marcasMesa(c, m, pieces, project, s) {
       c.textAlign = "center";
       c.fillStyle = "#733810";
       c.fillText("Ⅱ", x, y + s * 0.1);
+      if (m.examen.toco || m.examen.aviso === "La moneda te cubrió") {
+        const radio = s * radioMoneda;
+        c.beginPath();
+        c.moveTo(x, y - radio);
+        c.lineTo(x - radio / 2, y);
+        c.lineTo(x, y);
+        c.lineTo(x - radio / 2, y + radio);
+        c.strokeStyle = "#501f22";
+        c.stroke();
+      }
     }
   }
   c.restore();
