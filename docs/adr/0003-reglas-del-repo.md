@@ -12,11 +12,12 @@ Las reglas que no se verifican se olvidan. Por eso cada regla de este ADR la rev
 
 ### 1. Markdown
 
-En `main` solo hay cuatro clases de `.md`:
+En `main` hay cinco clases de `.md`:
 
 - `README.md`: qué es el juego y cómo correrlo.
 - `HANDOFF.md`: la referencia viva (estado, guías, pendientes).
 - `docs/adr/NNNN-titulo.md`: decisiones (ver ADR 0004).
+- `docs/Lore/universo.md` conserva el canon narrativo de cada mundo.
 - `assets/canal99/GUIA-ESTETICA.md`: la fuente de verdad estética, que se entrega a quien genera arte fuera del repo. (Desde la enmienda del 2026-12-26 es `docs/estetica/canal99.md`; ver «Enmiendas».)
 
 Cualquier otro `.md` (planes, notas de integración, READMEs de carpeta) se fusiona en el HANDOFF o en un ADR. Al adoptar esta regla se fusionaron y borraron `PLAN-MAESTRIAS.md` (HANDOFF §6), `assets/canal99/INTEGRACION-ASSETS.md`, `assets/gen1/README.md` y `assets/gen2/README.md` (HANDOFF §4.1, «Integrar arte»).
@@ -94,3 +95,9 @@ Amplía la regla 1 sin cambiar su intención: pocos `.md`, cada uno en un lugar 
 - **Cómo pedir una excepción**, paso 2: un `.md` permanente va en `markdown.allowed` (o en `docs/estetica/` si es guía estética); uno temporal, en `markdown.temporary` con motivo y condición de retiro.
 
 Verificación: `tools/check-repo.js` y `test/check-repo.test.js`, con casos para `docs/estetica/` y para excepciones temporales con y sin motivo.
+
+### Enmienda del 2026-12-28 · Canon narrativo
+
+Las familias y campañas pueden compartir mundo. Para conservar nombres, relaciones y reglas de ficción entre entregas, se admite una ficha permanente por universo en `docs/Lore/`. El nombre usa minúsculas ASCII, dígitos y guiones con extensión `.md`. La regla solo cubre archivos directos. Las guías visuales siguen en `docs/estetica/` y los planes de trabajo quedan fuera del canon.
+
+Verificación con `npm run check:repo` y `test/check-repo.test.js`.
