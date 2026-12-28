@@ -180,10 +180,10 @@ class Node_ {
 
 // Un contexto 2D que anota cada llamada y cada propiedad: log, en orden, y
 // count(op).
-export function pen() {
+export function pen(canvas = null) {
   const log = [],
     own = {
-      log,
+      ...{ log, canvas },
       count: (op) => log.filter(([k]) => k === op).length,
       measureText: (s) => ({ width: s.length * 8 }),
     };

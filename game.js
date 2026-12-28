@@ -25,14 +25,11 @@ import {
   floors,
   brands,
 } from "./art.js";
-import {
-  finish as visualFinish,
-  finishes,
-  updateLens,
-  edge,
-} from "./src/render/finishes.js";
+import { updateLens } from "./src/render/finishes.js";
 import { compare } from "./src/render/compare.js";
 import { createFaces } from "./src/render/faces.js";
+import { createFlat } from "./src/render/flat.js";
+import { createTable } from "./src/render/table.js";
 import { createView } from "./src/render/view.js";
 import {
   progress,
@@ -65,7 +62,6 @@ import {
   normal,
   TILT,
   FORCE,
-  RING,
   WALL,
 } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
@@ -81,7 +77,7 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
-const { artKey, variant, maskId, tazoArt: art } = keys;
+const { artKey, maskId, tazoArt: art } = keys;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
 const { artwork, reverse } = createFaces({
@@ -464,6 +460,16 @@ function effects(c) {
 }
 // The camera over the table (src/render/view.js).
 const view = createView();
+const tabletop = createTable(view, () => roof());
+// The tazos without WebGL.
+const flat = createFlat(
+  view,
+  {
+    ...{ artwork, reverse },
+    print: (key, style) => printFace(artwork(key), maskId(key), style),
+  },
+  CLUB_OUTLINE,
+);
 let orbit = null;
 let held;
 const $ = (s) => document.querySelector(s),
@@ -483,7 +489,6 @@ let eng,
   shotArt = artKey({ id: 0 }),
   kind = 0,
   count = 0,
-  texture,
   drag = null,
   target = null;
 function resize() {
@@ -494,235 +499,9 @@ function resize() {
     layer.width = view.W * d;
     layer.height = view.H * d;
   }
-  texture = concrete(view.W, view.H);
+  tabletop.resize();
   // Tito's studio washes (CSS) reach 90% of the table's width.
   $("#tv").style.setProperty("--lavado", Math.round(view.W * 0.9) + "px");
-}
-// Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
-// Illustrated sidewalk: flat tone, halftone shading, inked cracks.
-function concrete(W, H) {
-  const t = document.createElement("canvas");
-  t.width = W;
-  t.height = H;
-  const g = t.getContext("2d"),
-    cx = W * 0.45,
-    cy = H * 0.4;
-  g.fillStyle = "#6f695e";
-  g.fillRect(0, 0, W, H);
-  // Halftone: dots grow toward the edges instead of a soft gradient.
-  const step = 8;
-  g.fillStyle = "#2b2721";
-  for (let y = 0; y < H + step; y += step)
-    for (let x = (y / step) % 2 ? step / 2 : 0; x < W + step; x += step) {
-      const d = Math.hypot((x - cx) / W, (y - cy) / H),
-        r = Math.max(0, (d - 0.28) * 7.5);
-      if (r < 0.35) continue;
-      g.beginPath();
-      g.arc(x, y, Math.min(step * 0.62, r), 0, 7);
-      g.fill();
-    }
-  // A few light speckles keep it from reading as plastic.
-  g.fillStyle = "#8a8376";
-  for (let i = 0; i < (W * H) / 900; i++) {
-    g.beginPath();
-    g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 1.4, 0, 7);
-    g.fill();
-  }
-  // Long inked hairline cracks.
-  g.strokeStyle = "#1d1a1699";
-  g.lineCap = g.lineJoin = "round";
-  for (let i = 0; i < 3; i++) {
-    let x = Math.random() * W,
-      y = Math.random() * H,
-      dir = Math.random() * Math.PI * 2;
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let j = 0; j < 22; j++) {
-      dir += (Math.random() - 0.5) * 0.9;
-      g.lineTo((x += Math.cos(dir) * 14), (y += Math.sin(dir) * 9));
-    }
-    g.stroke();
-  }
-  return t;
-}
-// Slab joints live in the world, so they turn and slide with the view.
-function joints(c) {
-  c.save();
-  for (const [color, dy] of [
-    ["#1d1a16b0", 0],
-    ["#8a8376", 2.5],
-  ]) {
-    c.strokeStyle = color;
-    c.lineWidth = dy ? 1.5 : 3;
-    c.beginPath();
-    for (let k = -4; k <= 4; k++) {
-      const v = k * 13 + 6.5;
-      for (const [p, q] of [
-        [
-          { x: v, y: 0, z: -60 },
-          { x: v, y: 0, z: 60 },
-        ],
-        [
-          { x: -60, y: 0, z: v },
-          { x: 60, y: 0, z: v },
-        ],
-      ]) {
-        const [x1, y1] = view.project(p),
-          [x2, y2] = view.project(q);
-        c.moveTo(x1, y1 + dy);
-        c.lineTo(x2, y2 + dy);
-      }
-    }
-    c.stroke();
-  }
-  c.restore();
-}
-// Hand-drawn chalk: two slightly different passes that never quite close.
-const wobble = Array.from({ length: 2 }, () =>
-  [0, 1, 2, 3].map(() => Math.random() * 7),
-);
-// Rocco's two walls (fase 65): real slabs, not a chalk line, and the one at
-// the far side of the screen says it is the one to bank off. Whichever wall
-// the camera puts at the back is that one.
-function walls(c) {
-  const sides = [-WALL, WALL]
-    .map((z) => ({
-      z,
-      foot: [-3.4, 3.4].map((x) => view.project({ x, y: 0, z })),
-      top: [-3.4, 3.4].map((x) => view.project({ x, y: 1.2, z })),
-    }))
-    .sort((a, b) => a.foot[0][1] + a.foot[1][1] - b.foot[0][1] - b.foot[1][1]);
-  sides.forEach(({ foot, top }, n) => {
-    const far = n === 0;
-    c.save();
-    c.globalAlpha = far ? 1 : 0.55;
-    c.beginPath();
-    c.moveTo(...foot[0]);
-    c.lineTo(...foot[1]);
-    c.lineTo(...top[1]);
-    c.lineTo(...top[0]);
-    c.closePath();
-    c.fillStyle = "#7a6f60";
-    c.fill();
-    c.lineWidth = 3;
-    c.strokeStyle = "#16130f";
-    c.stroke();
-    // Yellow-and-black hazard tape along the top.
-    c.lineWidth = 7;
-    c.strokeStyle = "#ffd34d";
-    c.beginPath();
-    c.moveTo(...top[0]);
-    c.lineTo(...top[1]);
-    c.stroke();
-    c.setLineDash([10, 10]);
-    c.strokeStyle = "#16130f";
-    c.stroke();
-    c.restore();
-    if (!far) return;
-    // The label sits on the face of the wall, clear of the nav above it.
-    // Fase 68: on short phones the wall sits behind the nav row (the lower
-    // third, the sponsor): the label then reads just under that row.
-    const x = (foot[0][0] + foot[1][0]) / 2,
-      y = Math.max(
-        (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6,
-        roof() + 20,
-      );
-    c.save();
-    c.font = "15px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 4;
-    c.strokeStyle = "#16130f";
-    c.strokeText("REBOTA AQUÍ: VALE DOBLE", x, y);
-    c.fillStyle = "#ffd34d";
-    c.fillText("REBOTA AQUÍ: VALE DOBLE", x, y);
-    c.restore();
-  });
-}
-function circle(c) {
-  c.save();
-  if (aire.walled(match)) walls(c);
-  c.lineCap = "round";
-  wobble.forEach(([p, q, gap, start], pass) => {
-    c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
-    c.lineWidth = pass ? 1.6 : 3;
-    c.beginPath();
-    for (let i = 0; i <= 118; i++) {
-      const a = start + (i / 120) * Math.PI * 2,
-        r =
-          RING +
-          0.07 * Math.sin(a * 3 + p) +
-          0.035 * Math.sin(a * 8 + q) +
-          pass * 0.07,
-        [x, y] = view.project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
-      const skip = Math.sin(a * 5 + gap) > 0.93;
-      c[i && !skip ? "lineTo" : "moveTo"](x, y);
-    }
-    c.stroke();
-  });
-  c.restore();
-}
-const fallbackPrints = new Map();
-function printed(key, style) {
-  if (style < 2) return artwork(key);
-  const cacheKey = key + "#" + style;
-  if (!fallbackPrints.has(cacheKey))
-    fallbackPrints.set(cacheKey, printFace(artwork(key), maskId(key), style));
-  return fallbackPrints.get(cacheKey);
-}
-// Canvas2D draws the outline under the print in the same local transform.
-// Every entry, including the held launcher, supplies its rigid body.
-function draw(c, x, y, r, i, b, slide = 0, outline = null) {
-  const q = rotateFace(b.rotation(), view.yaw);
-  const { x: a, y: h, z: j, w: k } = q;
-  const style = visualFinish(i, b.kind),
-    material = finishes[style];
-  const A = 1 - 2 * (h * h + j * j),
-    B = 1.6 * (a * j - h * k) - 1.2 * (a * h + j * k),
-    C = 2 * (a * j + h * k),
-    D = 0.8 * (1 - 2 * (a * a + h * h)) - 1.2 * (h * j - a * k);
-  c.save();
-  c.translate(x, y);
-  for (let n = 5; n >= 0; n--) {
-    c.save();
-    c.translate(0, n * r * 0.023);
-    c.transform(A, B, C, D, 0, 0);
-    c.beginPath();
-    c.arc(0, 0, r, 0, 7);
-    if (outline) {
-      c.strokeStyle = outline;
-      c.lineWidth = view.S * 2 * CLUB_OUTLINE;
-      c.stroke();
-    }
-    c.fillStyle = n > 0 ? edge(i, material.side) : "#fff2cd";
-    c.fill();
-    if (!n) {
-      c.clip();
-      const front = A * D - B * C > 0,
-        image = front ? artwork : reverse;
-      if (!front) c.scale(1, -1);
-      c.drawImage(front ? printed(i, style) : image(i), -r, -r, 2 * r, 2 * r);
-      if (slide) {
-        c.save();
-        if (r < 48) c.globalAlpha = slide;
-        else {
-          c.beginPath();
-          for (let n = 0; n < 24; n++)
-            c.rect(-r + (n * r) / 12, -r, (slide * r) / 12, 2 * r);
-          c.clip();
-        }
-        c.drawImage(image(variant(i, { take: "b" })), -r, -r, 2 * r, 2 * r);
-        c.restore();
-      }
-      c.beginPath();
-      c.arc(0, 0, r, 0, 7);
-      c.strokeStyle = front ? material.rim : finishes[0].rim;
-      c.lineWidth = r * 2 * (front ? material.width : finishes[0].width);
-      c.stroke();
-    }
-    c.restore();
-  }
-  c.restore();
 }
 function shake(now) {
   jolt(recoilTransform(now, kickTime, kickAngle, kick));
@@ -731,90 +510,6 @@ function shake(now) {
 function jolt(transform) {
   for (const el of document.querySelectorAll("main > canvas"))
     el.style.transform = transform;
-}
-// All campaign floors: one tile is TILE world units, its centre on the pile, and
-// it turns and slides with the view like the slab joints do.
-const TILE = 10,
-  patterns = {};
-// Fase 72: the pattern is made from a canvas copy of the floor, painted once.
-// Made from the <img>, the browser went back to the image on every frame
-// (decode and upload of a 1024 px tile): with the CPU at 4x a throw ran at
-// ~40 ms a frame on every show; from the copy, at 60 fps.
-function tile(img) {
-  const t = document.createElement("canvas");
-  t.width = img.naturalWidth;
-  t.height = img.naturalHeight;
-  t.getContext("2d").drawImage(img, 0, 0);
-  return t;
-}
-function stage(c, t) {
-  const { W, H, S, X, Z, yaw } = view;
-  const img = ground(t?.floor);
-  if (!img?.complete || !img.naturalWidth) return false;
-  const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
-    cos = Math.cos(yaw) * S,
-    sin = Math.sin(yaw) * S;
-  p.setTransform(
-    new DOMMatrix([
-      cos,
-      -0.8 * sin,
-      sin,
-      0.8 * cos,
-      W / 2 - S * X,
-      H * CY - 0.8 * S * Z,
-    ])
-      .translate(-TILE / 2, -TILE / 2)
-      .scale(TILE / img.naturalWidth),
-  );
-  c.fillStyle = p;
-  c.fillRect(0, 0, W, H);
-  // Toned down and darker at the edges, so the tazos stay the loudest thing.
-  const v = c.createRadialGradient(
-    W / 2,
-    H * CY,
-    0,
-    W / 2,
-    H * CY,
-    Math.hypot(W, H) * 0.6,
-  );
-  v.addColorStop(0, "#0d181833");
-  v.addColorStop(1, "#0d1818b0");
-  c.fillStyle = v;
-  c.fillRect(0, 0, W, H);
-  if (aire.studio(match)) studio(c);
-  return true;
-}
-// Full-screen screen blending forced a canvas readback and doubled
-// frame time on throws in Tito’s show (CPU throttled 4x vs. the scene
-// without it). The two washes never move on screen, so they are CSS now,
-// painted once (`#tv.tito` in index.html); only the key light follows the
-// pile, added ("lighter" blends without a read back) over its own square.
-function studio(c) {
-  const [x, y] = view.project({ x: 0, y: 0, z: 0 }),
-    r = RING * view.S * 1.15,
-    g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, "#fff1c43a");
-  g.addColorStop(1, "#fff1c400");
-  c.save();
-  c.globalCompositeOperation = "lighter";
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
-  c.restore();
-}
-function shade(c, x, y, rx, blur) {
-  // shadowBlur counted device pixels and spread about twice its sigma.
-  const soft = blur / (cv.width / view.W),
-    inner = Math.max(0, rx - soft / 2),
-    outer = rx + soft;
-  c.save();
-  c.translate(x, y);
-  c.scale(1, 0.8);
-  const g = c.createRadialGradient(0, 0, inner, 0, 0, outer);
-  g.addColorStop(0, "#00000055");
-  g.addColorStop(1, "#00000000");
-  c.fillStyle = g;
-  c.fillRect(-outer, -outer, 2 * outer, 2 * outer);
-  c.restore();
 }
 let settleFrame;
 function render() {
@@ -825,12 +520,10 @@ function render() {
   if (!W || !H) return;
   clearLayer(table, W, H);
   clearLayer(overlay, W, H);
-  if (!stage(c, themeOf(match))) {
-    c.drawImage(texture, 0, 0);
-    joints(c);
-  }
+  if (tabletop.floor(c, ground(themeOf(match)?.floor)) && aire.studio(match))
+    tabletop.light(c);
   if (match?.examen) club.fondo(c, match, project, S);
-  else circle(c);
+  else tabletop.circle(c, aire.walled(match));
   let list = eng.world.pieces.map((b, i) => ({
     b,
     outline: club.contorno(match, (shown ?? match?.table)?.[i]),
@@ -846,7 +539,7 @@ function render() {
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
-    shade(
+    tabletop.shade(
       c,
       x + S * (0.06 + q.y * 0.09),
       y + S * (0.07 + q.y * 0.04),
@@ -909,7 +602,7 @@ function render() {
   else {
     hideDiscs();
     for (let { b, r, i, slide, outline } of list)
-      draw(c, ...project(b.translation()), r * S, i, b, slide, outline);
+      flat(c, ...project(b.translation()), r * S, i, b, slide, outline);
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
@@ -2040,7 +1733,7 @@ const shells = [
 ];
 const packs = createPack({
   ...{ state, store, save, panel, screen, kit, feel, reduce, home },
-  concrete: () => texture,
+  concrete: tabletop.slab,
   load: con.calle,
   album: () => album.open(),
 });
