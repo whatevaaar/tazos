@@ -172,7 +172,7 @@ try {
     const s1 = await read();
     assert.deepEqual(club_(s1).once, ["rules"]);
     assert.equal(club_(s1).run.folio, "0001");
-    assert.equal(club_(s1).run.pool.length, 1);
+    assert.equal(club_(s1).run.pool.length, 4);
     // Recargar en la hoja: al inicio, y el expediente sigue sin reglas.
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
@@ -197,7 +197,7 @@ try {
     }
     assert.match(
       await page.locator("section").innerText(),
-      /TÚ APUESTAS · 1 TAZO[\s\S]*EL COLECCIONISTA PONE · 2 TAZOS/i,
+      /TÚ APUESTAS · 4 TAZOS[\s\S]*EL COLECCIONISTA PONE · 3 TAZOS/i,
     );
     await tap("Volver a la hoja");
     await tap("Aceptar la prueba");
@@ -232,9 +232,9 @@ try {
     const s2 = await read(),
       m = match_(s2);
     assert.ok(club_(s2).run.live);
-    assert.ok(m.positions?.length === 3 && !m.pending);
+    assert.ok(m.positions?.length === 7 && !m.pending);
     assert.ok(!s2.active, "una prueba no va en state.active");
-    assert.match(await page.locator("output").innerText(), /FUNDAS/);
+    assert.match(await page.locator("output").innerText(), /VIDAS/);
     start = s2;
     assert.deepEqual(errors, []);
     await context.close();
@@ -349,7 +349,7 @@ try {
     const sheet = await page.locator(".hoja").innerText();
     assert.match(sheet, /FOLIO 0001/i);
     assert.match(sheet, /Última prueba\s*1 de 4 · El Coleccionista/);
-    assert.match(sheet, /Al empezar esa prueba\s*1 tazo/);
+    assert.match(sheet, /Al empezar esa prueba\s*4 tazos/);
     assert.match(sheet, /Saldo final\s*0 tazos/);
     const failed = await read();
     assert.equal(club_(failed).run, null);

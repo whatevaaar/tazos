@@ -63,6 +63,10 @@ function aro(c, x, y, r, color, w) {
   c.lineWidth = w;
   c.stroke();
 }
+const ANCHO_MARCA = 0.11,
+  INICIAL = 0.15,
+  AVANCE = 0.85,
+  TRAZO = 6;
 export function fondo(c, m, project, s) {
   const a = m.examen;
   if (a.apuesta) {
@@ -75,6 +79,22 @@ export function fondo(c, m, project, s) {
   if (a.vacio) {
     const [x, y] = project({ x: 0, y: 0, z: 0 });
     const r = a.vacio.radio * s;
+    if (a.final) {
+      const v = a.vacio;
+      c.save();
+      c.setLineDash([TRAZO, TRAZO]);
+      aro(
+        c,
+        x,
+        y,
+        s *
+          v.radioMesa *
+          (INICIAL + (AVANCE * (Math.floor(v.tiros / 2) + 1)) / v.rondas),
+        "#ff967b",
+        2,
+      );
+      c.restore();
+    }
     const halo = c.createRadialGradient(x, y, r * 0.6, x, y, 5 * s);
     halo.addColorStop(0, "#ed372318");
     halo.addColorStop(1, m.table.length <= 2 ? "#03020bf2" : "#04031170");
@@ -124,14 +144,21 @@ export function marcasMesa(c, m, pieces, project, s) {
   for (const [i, d] of m.table.entries()) {
     if (!pieces[i]) continue;
     const [x, y] = project(pieces[i].translation());
-    if (m.examen.vacio) {
+    if (m.examen.vacio || m.examen.vidas) {
       aro(
         c,
         x,
         y,
         s * (d.k === 1 ? 1.31 : 1),
-        d.owner ? "#ff4028" : "#fff4be",
-        s * 0.065,
+        d.tid === m.examen.marca && m.examen.marca != null
+          ? "#fff490"
+          : d.owner
+            ? "#ff4028"
+            : "#ffb322",
+        s *
+          (d.tid === m.examen.marca && m.examen.marca != null
+            ? ANCHO_MARCA
+            : 0.065),
       );
       continue;
     }

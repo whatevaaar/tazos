@@ -10,6 +10,7 @@ import { names, materials, takeNames, twoTake } from "../../collection.js";
 import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
+import { VERSION_VIDAS, SEQUIA, instrucciones, vidas } from "./vidas.js";
 import { pistas } from "./examen.js";
 import { of, setup } from "./match.js";
 import { rivalStake } from "./run.js";
@@ -233,7 +234,19 @@ export function between(b, p) {
     folio: "Folio " + esc(b.folio),
     title: prev ? "Siguiente prueba" : "Expediente abierto",
     stamp: null,
-    rules: b.rules ? RULES : null,
+    rules:
+      b.rules && p.run.revision === VERSION_VIDAS
+        ? {
+            title: "La apuesta",
+            items: [
+              "Ámbar es tuyo. Ataca el rojo.",
+              "Vacía su pila antes de perder la tuya.",
+              "Cuatro fallos seguidos activan captura por golpe directo.",
+            ],
+          }
+        : b.rules
+          ? RULES
+          : null,
     once: b.rules,
     rows,
     pick: "intro",
@@ -241,7 +254,10 @@ export function between(b, p) {
     next: {
       name: alias(b.next),
       portrait: ficha(b.next),
-      note: esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
+      note:
+        p.run.revision === VERSION_VIDAS
+          ? instrucciones[b.next]
+          : esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
       inspect: true,
     },
     credential: null,
@@ -374,11 +390,13 @@ export function intro(run, rand = Math.random) {
       text: "“" + esc(speak(o.lines, "start", rand)) + "”",
     },
     rule:
-      run.revision === 2
-        ? esc(pistas[id])
-        : id === "cero"
-          ? esc(rules[id])
-          : null,
+      run.revision === VERSION_VIDAS
+        ? instrucciones[id]
+        : run.revision === 2
+          ? esc(pistas[id])
+          : id === "cero"
+            ? esc(rules[id])
+            : null,
     how: null,
     stake: [
       {
@@ -413,25 +431,41 @@ export function hud(m, named) {
     sides: [0, 1].map((i) => ({
       // Sin «El», «Madame» ni «Don»: el marcador cabe en 320 px.
       name: esc(i ? corto(named(i)) : named(i)).toUpperCase(),
-      value: vacio ? m.table.filter((d) => d.owner === i).length : v.score[i],
+      value: m.examen?.vidas
+        ? vidas(m, i)
+        : vacio
+          ? m.table.filter((d) => d.owner === i).length
+          : v.score[i],
       on: m.turn === i,
     })),
-    count: vacio ? (m.table.length <= 2 ? "" : "EN PIE") : v.count,
-    chip: vacio
-      ? m.table.length <= 2
-        ? ""
-        : "ROJO · CERO"
-      : m.examen && m.enc === "fortuna"
-        ? m.table.some((d) => d.tid === m.examen.moneda)
-          ? "MONEDA · SEGURO"
-          : "SIN MONEDA"
-        : m.examen && m.enc === "quebranto"
-          ? "GRIETAS · " +
-            Math.max(0, ...m.examen.golpes.map((g) => g.n)) +
-            "/3"
-          : esc(brief[m.enc]) +
-            " · Saldo " +
-            (m.won[0].length + m.table.filter((d) => d.owner === 0).length),
+    count: m.examen?.vidas
+      ? "VIDAS"
+      : vacio
+        ? m.table.length <= 2
+          ? ""
+          : "EN PIE"
+        : v.count,
+    chip: m.examen?.vidas
+      ? m.dry >= SEQUIA
+        ? "GOLPE DIRECTO"
+        : m.table.length === 2
+          ? "MUERTE SÚBITA"
+          : "ÁMBAR · TÚ"
+      : vacio
+        ? m.table.length <= 2
+          ? ""
+          : "ROJO · CERO"
+        : m.examen && m.enc === "fortuna"
+          ? m.table.some((d) => d.tid === m.examen.moneda)
+            ? "MONEDA · SEGURO"
+            : "SIN MONEDA"
+          : m.examen && m.enc === "quebranto"
+            ? "GRIETAS · " +
+              Math.max(0, ...m.examen.golpes.map((g) => g.n)) +
+              "/3"
+            : esc(brief[m.enc]) +
+              " · Saldo " +
+              (m.won[0].length + m.table.filter((d) => d.owner === 0).length),
   };
 }
 
@@ -441,11 +475,15 @@ export const corto = (name) =>
 
 // La pausa de una prueba (src/ui.js pausa): la regla y cómo se gana.
 export const pause = (m) => ({
-  rule: esc(m.examen ? pistas[m.enc] : rules[m.enc]),
-  how: m.examen?.vacio
-    ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
-    : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
-      "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
+  rule: m.examen?.vidas
+    ? instrucciones[m.enc]
+    : esc(m.examen ? pistas[m.enc] : rules[m.enc]),
+  how: m.examen?.vidas
+    ? "Vacía la pila roja. Tras cuatro fallos basta golpear directamente."
+    : m.examen?.vacio
+      ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
+      : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
+        "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
 });
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.
