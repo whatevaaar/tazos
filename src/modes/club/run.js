@@ -1,3 +1,4 @@
+import { apuesta, retirarables } from "./cambista.js";
 import { iniciar, VERSION_VIDAS, INICIO, APUESTAS } from "./vidas.js";
 // El intento del Club (ADR 0005 §3.6, C1): la colección temporal, la
 // apuesta total, cero termina y las recompensas. Puro: sin DOM ni física;
@@ -75,6 +76,7 @@ const piece = (d) => ({
   k: d.k,
   ...(d.holo ? { holo: true } : {}),
   play: true,
+  ...(d.origen ? { origen: d.origen } : {}),
   tid: d.tid,
 });
 // Acabados en el orden de RARITY: plástico, holo, jumbo, metálico.
@@ -143,7 +145,7 @@ export function rivalStake(run) {
 // no tiene poderes).
 export const encounter = (run) => ({
   encounter: encounters[ORDER[run.at]],
-  stake: { player: run.pool, rival: rivalStake(run) },
+  stake: { player: apuesta(run), rival: rivalStake(run) },
   extraMods: [],
 });
 
@@ -154,12 +156,25 @@ export function match(s) {
   if (!run || run.done) return null;
   if (run.match) return run.match;
   const { stake } = encounter(run);
+  if (run.revision === VERSION_VIDAS) {
+    run.banca = run.pool.filter((d) => !stake.player.includes(d));
+    if (ORDER[run.at] === "cero") {
+      stake.player = [...stake.player, ...run.banca];
+      run.banca = [];
+    }
+  }
   run.next += stake.rival.length;
   run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
   if (run.revision === VERSION_VIDAS && ORDER[run.at] !== "cero")
     iniciar(run.match);
   else if (run.revision >= 2)
     preparar(run.match, run.revision === VERSION_VIDAS);
+  if (run.revision === VERSION_VIDAS) {
+    const m = run.match;
+    if (run.lanzador) m.lanzador = run.lanzador;
+    if (run.repetir) m.examen.repetir = true;
+    if (run.firme) m.examen.firme = true;
+  }
   return run.match;
 }
 
@@ -210,7 +225,18 @@ export function commit(s, { now = 0 } = {}) {
   const enc = run.match.enc,
     volteo = run.match.examen?.volteo,
     start = run.pool.length,
-    pool = [...res.hands.kept, ...res.hands.gained].map(piece);
+    pool = [...(run.banca ?? []), ...res.hands.kept, ...res.hands.gained].map(
+      piece,
+    );
+  if (run.revision === VERSION_VIDAS) {
+    for (const d of pool)
+      if (!run.pool.some((t) => t.tid === d.tid))
+        d.origen = encounters[enc].opponent.name;
+    delete run.banca;
+    delete run.elegidos;
+    delete run.firme;
+    delete run.repetir;
+  }
   if (run.seguro != null) {
     const pieza = run.pool.find((d) => d.tid === run.seguro);
     if (pieza && !pool.some((d) => d.tid === pieza.tid))
@@ -292,7 +318,12 @@ export function choose(s, picks, { now = 0 } = {}) {
         id,
         k,
         ...(holo ? { holo } : {}),
-        got: { how: "club", folio: run.folio, at: now },
+        got: {
+          how: "club",
+          folio: run.folio,
+          at: now,
+          ...(run.pool[i].origen ? { origen: run.pool[i].origen } : {}),
+        },
       };
     }),
     ID + ":pick:" + run.folio,
@@ -327,4 +358,25 @@ function close(p, outcome, now, quitted = false) {
   };
   p.run = null;
   return outcome;
+}
+
+export function retirar(s, tid, now) {
+  const p = slot(s),
+    r = p.run;
+  const d = retirarables(r).find((t) => t.tid === tid);
+  if (!d) return null;
+  const [premio] = grant(
+    s,
+    [
+      {
+        id: d.id,
+        k: d.k,
+        holo: !!d.holo,
+        got: { how: "club", folio: r.folio, at: now, origen: d.origen },
+      },
+    ],
+    ID + ":pick:" + r.folio,
+  );
+  close(p, "retirada", now);
+  return premio;
 }

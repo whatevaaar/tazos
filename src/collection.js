@@ -318,6 +318,7 @@ export function provenance(d, rivals) {
   if (g.how === "canal") return "Premio de Canal 99" + when;
   if (g.how === "socio") return "Credencial del Club · no se arriesga" + when;
   // The Club's picks carry their attempt's folio (src/modes/club/run.js).
+  if (g.folio && g.origen) return "Club · " + g.origen + when;
   if (g.folio) return "Saldo de un examen del Club" + when;
   if (g.how === "despedida")
     return "Despedida de Canal 99 · no se arriesga" + when;

@@ -33,7 +33,9 @@ export const rules = {
       m.fullStake = true;
   },
   launcher: (m, who) =>
-    who ? (encounters[m.enc]?.opponent.launcher.k ?? 0) : HOUSE.k,
+    who
+      ? (encounters[m.enc]?.opponent.launcher.k ?? 0)
+      : (m.lanzador?.k ?? HOUSE.k),
 };
 
 // El encuentro de una partida guardada, o null si no es del Club.
