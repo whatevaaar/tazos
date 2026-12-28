@@ -54,7 +54,7 @@ export function finishName(d) {
   if (e) return "Maestría · " + e.name + " · " + e.material;
   const two = twoTake(d.id);
   if (two) return takeNames[two];
-  return d.holo ? "Holográfico" : materials[d.k];
+  return d.aqua ? "Aqua" : d.holo ? "Holográfico" : materials[d.k];
 }
 
 export const copyName = (d, copies, finish, launcher) =>

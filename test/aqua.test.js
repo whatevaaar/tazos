@@ -43,3 +43,52 @@ test("Aqua · 50 partidas, ocho acabados, tres flotantes acotados, sin deriva a 
       assert.ok(s.wave < rest + 0.001);
     }
 });
+import {
+  albumSlots,
+  discover,
+  stock,
+  fresh,
+  offer,
+  finish,
+  roll,
+  finish4,
+  shownFamilies,
+  family,
+} from "../src/collection.js";
+test("Gen III · 40 combinaciones, sin descubrir el Club", () => {
+  const combos = new Set();
+  for (let i = 48; i < 56; i++) {
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    for (let j = 0; j < 100; j++) {
+      const draws = [(i + 0.5) / 56, (j + 0.5) / 100],
+        d = roll(() => draws.shift());
+      assert.equal(d.id, i + 10);
+      counts[finish4(d)]++;
+      combos.add(d.id + ":" + finish4(d));
+    }
+    assert.deepEqual(counts, [57, 8, 20, 10, 0, 0, 5]);
+  }
+  assert.equal(combos.size, 40);
+  assert.equal(albumSlots([], { kind: 6, group: family(58) }).length, 8);
+  assert.ok(shownFamilies([]).includes("Refrescos Radioactivos"));
+  assert.ok(!shownFamilies([]).includes("El Club"));
+});
+test("Aqua · el primer refresco del sobre se garantiza una vez y sobrevive al cambio de dueño", () => {
+  const s = fresh(),
+    d = { id: 58, k: 2, uid: s.next++ };
+  discover(s, [d]);
+  s.bag.push(d);
+  assert.ok(d.aqua);
+  assert.equal(d.k, 0);
+  stock(s);
+  const [r] = offer(s, [d]);
+  assert.ok(r.aqua);
+  s.active = { real: true, won: [[r], [d]] };
+  const result = finish(s);
+  assert.ok(result.gained[0].aqua);
+  assert.ok(s.rivals.lola.bag.find((t) => t.from === "you").aqua);
+  s.bag = [];
+  assert.ok(
+    !discover(JSON.parse(JSON.stringify(s)), [{ id: 58, k: 0 }])[0].aqua,
+  );
+});

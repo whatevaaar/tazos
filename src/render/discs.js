@@ -1,4 +1,4 @@
-import { floating } from "../../art.js";
+import { floating } from "./aqua.js";
 import {
   AQUA,
   drink,
@@ -163,7 +163,7 @@ export function warmDiscs(keys, artwork, reverse) {
   for (const key of keys)
     for (const image of [artwork(key), reverse(key)])
       renderer.initTexture(texture(image));
-  if (floating.naturalWidth) renderer.initTexture(texture(floating));
+  if (floating?.naturalWidth) renderer.initTexture(texture(floating));
   renderer.initTexture(masks);
   // The program is shared by every slot: one textured slot compiles it.
   const [key] = keys,

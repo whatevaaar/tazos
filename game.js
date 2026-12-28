@@ -1,4 +1,5 @@
-import { AQUA } from "./src/render/aqua.js";
+import { inspectorLight } from "./src/render/inspection.js";
+import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
 import { thumbnailCache } from "./src/render/thumbnails.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
@@ -10,6 +11,7 @@ import {
   warmDiscs,
 } from "./src/render/discs.js";
 import {
+  floating,
   drawFront,
   fronts,
   backs,
@@ -119,6 +121,7 @@ import * as hud from "./src/hud.js";
 // Art keys (M3): render-only. Storage, family and reverse keep the original
 // character.
 import * as keys from "./src/artkeys.js";
+registerAtlas(floating);
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
 const { canal99: tv, commercial, spots } = registro;
 const { rivals, line, restack, modes: modos } = registro;
@@ -2311,7 +2314,11 @@ function inspect(d, flipped = false, browse = null) {
   const id = d.id,
     copies = state.bag
       .filter((o) => o.id === id)
-      .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
+      .sort(
+        (a, b) =>
+          [1, 3, 2, 0, 0, 0, -1][finish4(a)] -
+          [1, 3, 2, 0, 0, 0, -1][finish4(b)],
+      ),
     shelf = browse?.items
       ? browse.items.map((o) => o.id)
       : roster.flat().filter((n) => owned().has(n)),
@@ -2333,7 +2340,9 @@ function inspect(d, flipped = false, browse = null) {
       alternate: exclusive(id) && d.edition == null ? flip(id) : null,
       back: backs[family(id)].src,
       group: families[family(id)],
-      generation: exclusive(id) ? "" : " · Gen " + (id < 24 ? "I" : "II"),
+      generation: exclusive(id)
+        ? ""
+        : " · Gen " + (id < 24 ? "I" : id < PACKED ? "II" : "III"),
       launcher: state.launcher,
       origin: (o) => provenance(o, rivals),
     }),
@@ -2372,32 +2381,13 @@ function inspect(d, flipped = false, browse = null) {
   // Turn with the finger; let go and it settles on whichever side faces you.
   const disc = panel.querySelector(".disc");
   const style = printStyle(d);
-  // Idle thumbnail work can reuse the printer without changing this copy.
-  let preview;
-  function relight(a, tilt) {
-    if (style < 2 || d.edition != null) return;
-    const frame = finishPrint(
-      artwork(artKey({ id })),
-      id,
-      style,
-      Math.sin((a * Math.PI) / 180),
-      -Math.sin((tilt * Math.PI) / 180),
-    );
-    if (!frame) {
-      preview?.canvas.remove();
-      preview = null;
-      return;
-    }
-    if (!preview) {
-      const canvas = document.createElement("canvas");
-      canvas.width = frame.width;
-      canvas.height = frame.height;
-      canvas.setAttribute("aria-hidden", "true");
-      disc.querySelector(".front").prepend(canvas);
-      preview = canvas.getContext("2d");
-    }
-    preview.drawImage(frame, 0, 0);
-  }
+  const relight = inspectorLight(
+    d,
+    disc,
+    style,
+    artwork(artKey({ id })),
+    reduce,
+  );
   let turned = flipped,
     angle = flipped ? 180 : 0,
     from = null,
@@ -2817,7 +2807,7 @@ function openPack(bonus = false) {
     '<div class="spill"><div class="plane"></div>' +
       '<div class="packet"><div class="strip"><span class="rip"></span></div><div class="body"><span class="logos">' +
       logos +
-      "</span><b>TAZOS</b><small>3 piezas · Gen I · II</small></div></div>" +
+      "</span><b>TAZOS</b><small>3 piezas · Gen I · II · III</small></div></div>" +
       '<div class="tags"></div></div><small class=hint>Desliza el dedo sobre la tira para romperlo</small>',
     [
       ["Ver álbum", () => collection(), "gold"],
@@ -2857,7 +2847,7 @@ function openPack(bonus = false) {
   }
   function lift(i, done) {
     const d = pieces[i],
-      special = d.holo || d.k === 2,
+      special = d.aqua || d.holo || d.k === 2,
       el = scene.els[i],
       from = el.getBoundingClientRect(),
       o = document.createElement("div");
@@ -2954,7 +2944,7 @@ function openPack(bonus = false) {
   }
   function label(i) {
     const d = pieces[i],
-      special = d.holo || d.k === 2,
+      special = d.aqua || d.holo || d.k === 2,
       el = scene.els[i],
       box = el.getBoundingClientRect(),
       root = $(".spill").getBoundingClientRect(),
@@ -3074,7 +3064,7 @@ function collection(scroll = 0) {
         )
         .join("")}</div>
       <div class="filters">
-        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial"], 1)}
+        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial", "Aqua"], 1)}
         ${select("group", "Familia", ["Familias", ...shownFamilies(state.bag)], 1)}
         ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
       </div>

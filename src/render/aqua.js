@@ -26,7 +26,7 @@ const motion = {
   impulse: 0.036,
   limit: 5,
   surface: 0.32,
-  spacing: 0.37,
+  spacing: 0.34,
   kick: 0.17,
 };
 const home = { left: -0.65, right: 0.65, low: -0.48, high: 0.18 };
@@ -78,10 +78,12 @@ export function advance(s, spec, now, x, y, axis) {
       b = f[i + 1];
     v[i] += dx * motion.kick + delta * b;
     v[i + 1] += dy * motion.kick - delta * a;
-    const side = (i - 2) * motion.surface;
+    const side = (i - 2) * motion.spacing;
     const height = Math.min(
       motion.surface,
-      spec.lift + (i === 2 ? 0 : -motion.kick),
+      i === 2
+        ? home.low + spec.lift * motion.kick
+        : spec.lift - (i === 0 ? motion.kick : motion.surface),
     );
     for (let j = 0; j < steps; j++) {
       v[i] =
@@ -122,7 +124,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,soda+.38*bubbles,wet);
 diffuseColor.rgb+=.48*band(depth,.013+aa)+.18*band(depth-.036,.009);
 vec2 tile=vec2(mod(aqua.w,4.),1.-floor(aqua.w/4.));
 for(int j=0;j<3;j++){
- vec2 f=(p-fruit[j])/.38+.5;
+ vec2 f=(p-fruit[j])/.30+.5;
  if(all(greaterThan(f,vec2(.01)))&&all(lessThan(f,vec2(.99)))){
   vec4 piece=texture2D(floaters,(tile+f)/vec2(4.,2.));
   diffuseColor.rgb=mix(diffuseColor.rgb,piece.rgb+.035*drinkColor,piece.a);
@@ -173,4 +175,35 @@ export function animateLiquid(u, state, spec, b, axis, quality, now) {
     advance(state, spec, now, v?.x ?? 0, -(v?.z ?? 0), axis);
   }
   applyLiquid(u, state);
+}
+
+export let floating;
+export function registerAtlas(image) {
+  floating = image;
+}
+const glass = { level: 0.29, diameter: 0.15, columns: 4 };
+export function stillAqua(ctx, original, spec, w) {
+  ctx.drawImage(original, 0, 0, w, w);
+  ctx.beginPath();
+  ctx.arc(w / 2, w / 2, w / 2, 0, 2 * Math.PI);
+  ctx.clip();
+  ctx.fillStyle = spec.color + "55";
+  ctx.fillRect(0, w * glass.level, w, w);
+  ctx.fillStyle = "#ffffffbb";
+  ctx.fillRect(0, w * glass.level, w, 2);
+  const cell = floating.width / glass.columns,
+    side = w * glass.diameter,
+    points = resting();
+  for (let i = 0; i < points.length; i += 2)
+    ctx.drawImage(
+      floating,
+      (spec.index % glass.columns) * cell,
+      Math.floor(spec.index / glass.columns) * cell,
+      cell,
+      cell,
+      (w * (1 + points[i]) - side) / 2,
+      (w * (1 - points[i + 1]) - side) / 2,
+      side,
+      side,
+    );
 }
