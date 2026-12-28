@@ -102,6 +102,8 @@ export const families = [
 const SECRET = [MEMBER];
 const secret = (bag, id) =>
   SECRET.includes(id) && !bag.some((d) => d.id === id);
+// The designs you have.
+export const owned = (bag) => new Set(bag.map((d) => d.id));
 // How many designs the album counts for this bag.
 export const catalog = (bag) =>
   names.length - SECRET.filter((id) => secret(bag, id)).length;

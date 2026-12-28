@@ -1,4 +1,4 @@
-import { claimGift, giftButton, packArt, lastPack } from "./src/aqua-gift.js";
+import { createPack } from "./src/ui/pack.js";
 import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -35,7 +35,6 @@ import {
   progress,
   settleProgress,
   recordShot,
-  bonusPack,
   logrosView,
 } from "./src/mastery.js";
 import { logrosPage, wireLogros } from "./src/ui/logros.js";
@@ -73,7 +72,6 @@ import {
   rotateFace,
   CY,
 } from "./src/match/camera.js";
-import { pour, spot } from "./src/render/pack.js";
 import {
   ready,
   dt,
@@ -93,10 +91,6 @@ import { flick, aim, grip, release } from "./src/match/gesture.js";
 import { round, toss, regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import {
-  pack,
-  packClock,
-  packWait,
-  waitLabel,
   names,
   shownFamilies,
   catalog,
@@ -106,6 +100,7 @@ import {
   albumSlots,
   finish4,
   label,
+  owned,
   finish,
   offer,
   stock,
@@ -2166,6 +2161,11 @@ const kit = {
   icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
   art: artUrl,
   face: (d) => face(d),
+  title: (d) => title(d),
+  // What goes in the class and style of a face, and the light of a big one.
+  background: (d) => faceBackground(d),
+  light: (...args) => lightDisc(...args),
+  backs,
 };
 const club = modos.club.shell({
   state: () => state,
@@ -2247,6 +2247,12 @@ const token = (d, note = "") =>
   title(d) +
   (note ? "<em>" + note + "</em>" : "") +
   "</span>";
+const packs = createPack({
+  ...{ state, store, save, panel, screen, kit, feel, reduce, home },
+  concrete: () => texture,
+  load: con.calle,
+  album: () => collection(),
+});
 // Captured tazos stack beside their new owner during the match.
 const inflight = [0, 0];
 function piles() {
@@ -2325,7 +2331,7 @@ function inspect(d, flipped = false, browse = null) {
       ),
     shelf = browse?.items
       ? browse.items.map((o) => o.id)
-      : roster.flat().filter((n) => owned().has(n)),
+      : roster.flat().filter((n) => owned(state.bag).has(n)),
     at = shelf.indexOf(id),
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
@@ -2484,7 +2490,7 @@ function warm() {
 function masteryPage() {
   const v = logrosView(state, progress(state).news.splice(0));
   save();
-  paint(logrosPage(v, kit), { pack: () => openPack("mastery"), home });
+  paint(logrosPage(v, kit), { pack: () => packs.open("mastery"), home });
   wireLogros(panel, v, (i) =>
     inspect(
       state.bag.find((d) => d.edition === i),
@@ -2570,12 +2576,16 @@ function home() {
   // Places to visit sit in a dock under the thumb. New ones join the dock
   // instead of pushing the column down.
   const dock = document.createElement("div"),
-    later = wait(),
+    later = packs.wait(),
     spots = [
-      ["Álbum", owned().size + "/" + catalog(state.bag), () => collection()],
+      [
+        "Álbum",
+        owned(state.bag).size + "/" + catalog(state.bag),
+        () => collection(),
+      ],
       later
         ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", con.calle(() => openPack()), "ready"],
+        : ["Sobre", "¡Gratis!", () => {}, "ready"],
     ];
   dock.className = "dock";
   for (const [name, note, fn, cls] of spots) {
@@ -2586,15 +2596,14 @@ function home() {
       : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
     b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
       <b>${name}</b><span>${note}</span>
-      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${catalog(state.bag)}"></progress>`}`;
+      ${cls ? "" : `<progress aria-label="Colección" value="${owned(state.bag).size}" max="${catalog(state.bag)}"></progress>`}`;
     b.onclick = fn;
     dock.append(b);
   }
   const free = dock.lastElementChild;
-  countdown(free, (left) => {
+  packs.countdown(free, (left) => {
     free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
     free.className = left ? "later" : "ready";
-    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
   });
   panel.classList.toggle("novato", novice);
   const achievements = document.createElement("button"),
@@ -2604,7 +2613,7 @@ function home() {
     <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
   achievements.onclick = con.canal99(masteryPage);
   dock.append(achievements);
-  giftButton(dock, state, store, con.calle, openPack);
+  packs.gift(dock);
   panel.append(dock);
   // Settings in a corner, with a dot while the phone can still install it.
   const gear = document.createElement("button");
@@ -2750,279 +2759,6 @@ function steps() {
     [["Listo", home, "gold"]],
   );
 }
-// One free pack every 24 h. ?prueba skips the wait (tests and playtests).
-const testing = new URLSearchParams(location.search).has("prueba");
-// "5 h 12 min" until the next free pack, or "" when one is waiting.
-function wait() {
-  if (testing) return "";
-  if (packClock(state, Date.now())) save();
-  return waitLabel(packWait(state, Date.now()));
-}
-// Tapping the pack before its day shakes it and says how long is left.
-const soon = (b, left) => ui.nudge(b, "Vuelve en " + left, feel);
-// The free pack's button, wherever it is, sets itself from the wait now and
-// keeps counting down: when the day is up it becomes the pack, no reload.
-let packTick;
-function countdown(b, show) {
-  const set = () => {
-    const left = wait();
-    show(left);
-    b.setAttribute(
-      "aria-label",
-      left ? "Siguiente sobre en " + left : "Sobre gratis",
-    );
-    return left;
-  };
-  clearInterval(packTick);
-  if (set())
-    packTick = setInterval(() => {
-      if (!b.isConnected || !set()) clearInterval(packTick);
-    }, 15000);
-}
-let floor;
-// A pack is committed when opened; tearing and flipping only reveal it.
-function openPack(source = "daily") {
-  const gift = source === "gift";
-  if (source === "daily") lastPack(state, store);
-  const have = owned(),
-    pieces = gift
-      ? claimGift(state, Date.now())
-      : source === "mastery"
-        ? bonusPack(state, Date.now())
-        : pack(state, Date.now(), testing);
-  if (!pieces.length) return home();
-  save();
-  screen(
-    gift ? "Tu regalo" : "Tu sobre",
-    packArt(gift, pieces, backs, family),
-    [
-      ["Ver álbum", () => collection(), "gold"],
-      ["Menú principal", home],
-    ],
-  );
-  const actions = [...panel.querySelectorAll(":scope > button")];
-  actions.forEach((el) => (el.hidden = true));
-  const packet = $(".packet"),
-    hint = $(".hint");
-  // The same concrete as the table.
-  floor ??= "url(" + texture.toDataURL("image/jpeg", 0.8) + ")";
-  $(".plane").style.setProperty("--floor", floor);
-  let opened = 0,
-    scene,
-    x0 = null;
-  const shown = new Set(),
-    queue = [],
-    fresh = pieces.map((d) => !have.has(d.id) && !!have.add(d.id));
-  let lifted = false;
-  // Each tazo that turns face up rises to full size before it rests.
-  function reveal(i) {
-    if (shown.has(i)) return;
-    shown.add(i);
-    queue.push(i);
-    next();
-  }
-  function next() {
-    if (lifted || !queue.length) return;
-    lifted = true;
-    const i = queue.shift();
-    lift(i, () => {
-      lifted = false;
-      label(i);
-      next();
-    });
-  }
-  function lift(i, done) {
-    const d = pieces[i],
-      special = d.aqua || d.holo || d.k === 2,
-      el = scene.els[i],
-      from = el.getBoundingClientRect(),
-      o = document.createElement("div");
-    o.className = "lift" + (special ? " special" : "");
-    o.innerHTML =
-      '<div class="disc' +
-      (d.k === 2 ? " metal" : "") +
-      '"><i class="front' +
-      faceBackground(d) +
-      '"></i></div><h2>' +
-      names[d.id] +
-      '</h2><span class="sub">' +
-      finishName(d) +
-      " · " +
-      families[family(d.id)] +
-      "</span>" +
-      (fresh[i] ? "<strong>¡Nuevo!</strong>" : "<small>Repe</small>") +
-      "<em>Toca para seguir</em>";
-    panel.append(o);
-    el.style.visibility = "hidden";
-    if (special) {
-      sound(cue("hit", 2), 0.7, 0.85);
-      feel("reveal");
-    } else {
-      sound(cue("hit", 0), 0.4, 1.3);
-      feel("flip");
-    }
-    const disc = o.querySelector(".disc");
-    if (d.aqua && !reduce.matches) lightDisc(d, disc, true)(0, 0);
-    const to = disc.getBoundingClientRect(),
-      start =
-        "translate(" +
-        (from.left + from.width / 2 - to.left - to.width / 2) +
-        "px," +
-        (from.top + from.height / 2 - to.top - to.height / 2) +
-        "px) scale(" +
-        from.width / to.width +
-        ")",
-      time = reduce.matches ? 0 : 650;
-    disc.animate(
-      [
-        { transform: start + " rotateY(0)" },
-        {
-          transform: "translate(0,0) scale(1.06) rotateY(330deg)",
-          offset: 0.75,
-        },
-        { transform: "translate(0,0) scale(1) rotateY(360deg)" },
-      ],
-      { duration: time, easing: "cubic-bezier(.3,.7,.4,1)" },
-    );
-    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time * 0.4 });
-    let leaving = false;
-    o.onclick = () => {
-      if (leaving) return;
-      leaving = true;
-      const back = disc.animate([{ transform: "none" }, { transform: start }], {
-        duration: time * 0.6,
-        easing: "ease-in",
-        fill: "forwards",
-      });
-      o.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: time * 0.6,
-        fill: "forwards",
-      });
-      const end = () => {
-        o.remove();
-        el.style.visibility = "";
-        done();
-      };
-      if (time) back.onfinish = end;
-      else end();
-    };
-  }
-  // Under its tazo, but never over another label nor past the screen edge.
-  function place(tag, box, root) {
-    const others = [...$(".tags").children]
-        .filter((t) => t !== tag)
-        .map((o) => ({
-          x: parseFloat(o.style.left),
-          y: parseFloat(o.style.top),
-          w: o.offsetWidth,
-          h: o.offsetHeight,
-        })),
-      { x, y } = spot(
-        {
-          x: box.left + box.width / 2 - root.left,
-          y: box.bottom - root.top + 4,
-        },
-        { w: tag.offsetWidth, h: tag.offsetHeight },
-        others,
-        { w: root.width, h: root.height },
-      );
-    tag.style.left = x + "px";
-    tag.style.top = y + "px";
-  }
-  function label(i) {
-    const d = pieces[i],
-      special = d.aqua || d.holo || d.k === 2,
-      el = scene.els[i],
-      box = el.getBoundingClientRect(),
-      root = $(".spill").getBoundingClientRect(),
-      tag = document.createElement("em");
-    tag.innerHTML = title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
-    $(".tags").append(tag);
-    place(tag, box, root);
-    el.classList.add("shown");
-    if (special) el.classList.add("special");
-    if (++opened === pieces.length) {
-      hint.textContent = gift
-        ? "Tu sobre diario sigue intacto"
-        : testing
-          ? ""
-          : "El próximo sobre llega en 24 h";
-      actions.forEach((b) => (b.hidden = false));
-    }
-  }
-  function pourOut() {
-    scene = pour(
-      $(".plane"),
-      pieces.map((d) => ({
-        kind: d.k,
-        r: types[d.k][0],
-        front: url(d),
-        back: backs[family(d.id)].src,
-        metal: d.k === 2,
-        holo: d.holo,
-      })),
-      {
-        instant: reduce.matches,
-        onImpact: (i, v) => sound(cue("hit", 0), Math.min(0.5, v / 40), 1.4),
-        // Whatever lands face up is revealed by the fall itself.
-        onFace: reveal,
-      },
-    );
-    hint.textContent = "Toca cada tazo para voltearlo";
-    scene.els.forEach((el, i) => {
-      el.onclick = (e) => {
-        // A face-down tazo under the finger wins over a revealed one on top:
-        // tapping where they overlap flips the hidden one.
-        const under = document
-          .elementsFromPoint(e.clientX, e.clientY)
-          .map((n) => n.closest?.(".tz"));
-        const hidden = scene.els.findIndex(
-          (x, k) => !shown.has(k) && under.includes(x),
-        );
-        if (hidden >= 0) scene.hop(hidden);
-        else if (!shown.has(i)) scene.hop(i);
-        else if (!lifted) {
-          lifted = true;
-          lift(i, () => {
-            lifted = false;
-            next();
-          });
-        }
-      };
-    });
-  }
-  function tear() {
-    if (packet.classList.contains("torn")) return;
-    packet.classList.add("torn");
-    sound(cue("slide"), 0.5, 1.2);
-    feel("tear");
-    hint.textContent = "";
-    const wait = reduce.matches ? 0 : 380;
-    setTimeout(() => packet.classList.add("pour"), wait);
-    setTimeout(pourOut, wait * 1.6);
-    setTimeout(() => (packet.hidden = true), wait * 2.6);
-  }
-  // Drag along the strip to rip it; a plain tap tears it too.
-  packet.onpointerdown = (e) => {
-    x0 = e.clientX;
-    packet.setPointerCapture(e.pointerId);
-  };
-  packet.onpointermove = (e) => {
-    if (x0 == null) return;
-    const rip = Math.min(1, Math.abs(e.clientX - x0) / packet.offsetWidth);
-    packet.style.setProperty("--rip", rip);
-    if (rip > 0.55) {
-      x0 = null;
-      tear();
-    }
-  };
-  packet.onpointerup = packet.onpointercancel = (e) => {
-    if (x0 != null && Math.abs(e.clientX - x0) < 8) tear();
-    else packet.style.setProperty("--rip", 0);
-    x0 = null;
-  };
-}
-const owned = () => new Set(state.bag.map((d) => d.id));
 function collection(scroll = 0) {
   const slots = albumSlots(state.bag, album),
     have = slots.filter((slot) => slot.copies.length),
@@ -3048,7 +2784,7 @@ function collection(scroll = 0) {
     "Álbum",
     `
     <div class="album-tools">
-      <div class="totals">${owned().size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
+      <div class="totals">${owned(state.bag).size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
       <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
         .map(
           (label, i) =>
@@ -3069,10 +2805,9 @@ function collection(scroll = 0) {
     ],
   );
   const free = $(".actions button");
-  countdown(free, (left) => {
+  packs.countdown(free, (left) => {
     free.textContent = left ? "Sobre en " + left : "Abrir sobre";
     free.className = left ? "later" : "gold";
-    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
   });
   function change(key, value) {
     album[key] = Number(value);
