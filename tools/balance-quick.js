@@ -133,7 +133,7 @@ info("entre dos buenos gana quien abre", pct(opener("bueno", PULSE.games)));
 
 // Campaign slice: worker threads, each job with its own seed, so it does not
 // depend on the stream above.
-const sat = await slice({ accounts: 4, each: 2 });
+const sat = await slice({ accounts: 4, each: 2, frames: 6 });
 info(
   "Canal 99, programaciones completas",
   PROFILES.map((w) => w + " " + pct(sat[w])).join(" · "),

@@ -701,7 +701,7 @@ if (
 // (accounts × schedules each), the eight from those show odds, and the
 // camera. Small enough for CI (four cores), wide enough not to flicker.
 export const CAMPAIGN = [0.35, 0.6];
-export async function slice({ accounts = 12, each = 6 } = {}) {
+export async function slice({ accounts = 12, each = 6, frames = 60 } = {}) {
   const jobs = PROFILES.flatMap((who) =>
       Array.from(
         { length: who === "aprendiz" ? accounts : accounts / 2 },
@@ -738,6 +738,6 @@ export async function slice({ accounts = 12, each = 6 } = {}) {
       );
     }
   }
-  out.cam = await camera(6);
+  out.cam = await camera(frames);
   return out;
 }
