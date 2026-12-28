@@ -168,3 +168,50 @@ export const calle = (real) => ({
   rule: "Tres tazos por lado. Si volteas, repites.",
   how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
 });
+
+export function vitrina(
+  d,
+  copies,
+  { background, alternate, back, group, generation, launcher, origin },
+) {
+  const id = d.id;
+  return (
+    '<div id="inspect" class="vitrina"><div class="disc' +
+    (d.k === 2 ? " metal" : "") +
+    '"><i class="front' +
+    background +
+    '">' +
+    // Take B shows through as you drag: stripes or Eclipse (ui-css.js).
+    (alternate
+      ? '<i class="lent ' +
+        twoTake(id) +
+        '" style="background-image:url(' +
+        alternate +
+        ')"></i>'
+      : "") +
+    '</i><i class="back" style="background-image:url(' +
+    back +
+    ')"></i></div></div><div class="shelf"><button class="prev" aria-label="Anterior">‹</button><small>#' +
+    (id + 1) +
+    " · " +
+    group +
+    generation +
+    "<br>Arrastra para darle la vuelta</small>" +
+    '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
+    copies
+      .map(
+        (o) =>
+          '<button data-uid="' +
+          o.uid +
+          '" class="' +
+          (o === d ? "on" : "") +
+          '"><span class="fin">' +
+          copyName(o, copies, finishName, launcher) +
+          '</span><span class="from">' +
+          origin(o) +
+          "</span></button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}

@@ -85,6 +85,7 @@ import k0back from "./assets/club/papel/forro.webp";
 // UX-1: each import is the asset's key; src/activos.js makes the image and
 // sets its src when its bundle arrives (inicio, or resto for Canal 99).
 const load = imagen;
+const offsets = new Map();
 export const fronts = [
   nessie,
   jersey,
@@ -131,7 +132,18 @@ export const fronts = [
   c9ultraGalloZ,
   c9tito,
   c9canal99,
-].map(load);
+].map((key) => {
+  const image = load(key);
+  // Center of the printed ring in the 320px master: (157,160).
+  const shift = 0.009375;
+  if (key === c9tito) offsets.set(image, shift);
+  return image;
+});
+export function drawFront(ctx, image, size) {
+  ctx.drawImage(image, 0, 0, size, size);
+  const dx = offsets.get(image);
+  if (dx) ctx.drawImage(image, dx * size, 0, size, size);
+}
 export const backs = [
   criptidos,
   invasores,

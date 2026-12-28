@@ -7,7 +7,16 @@ import {
   hideDiscs,
   warmDiscs,
 } from "./src/render/discs.js";
-import { fronts, backs, flips, statik, loaded, floors, brands } from "./art.js";
+import {
+  drawFront,
+  fronts,
+  backs,
+  flips,
+  statik,
+  loaded,
+  floors,
+  brands,
+} from "./art.js";
 import {
   finish as visualFinish,
   finishes,
@@ -134,7 +143,7 @@ function artwork(key) {
       x = (edition % 2) * side,
       y = edition >= 2 ? side : 0;
     c.drawImage(specialArt, x, y, side, side, -3, -3, 390, 390);
-  } else if (i >= 12) c.drawImage(fronts[i - 12], 0, 0, 384, 384);
+  } else if (i >= 12) drawFront(c, fronts[i - 12], v.width);
   else if (i >= 3)
     c.drawImage(
       $("#atlas"),
@@ -2073,12 +2082,14 @@ function say(event) {
       "url(" + url({ id: tv.shows[tv.show(match)].id, k: 0 }) + ")";
     words.textContent = tv.say(match, event);
     el.replaceChildren(cara, words);
+  } else if (club.owns(match)) {
+    const words = document.createElement("span");
+    words.textContent =
+      club.line(match, event) ?? line(pal(), event, Math.random, !!match?.real);
+    el.replaceChildren(words);
   } else
     el.textContent =
-      foe().name +
-      ": " +
-      (club.line(match, event) ??
-        line(pal(), event, Math.random, !!match?.real));
+      foe().name + ": " + line(pal(), event, Math.random, !!match?.real);
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
@@ -2093,9 +2104,12 @@ function say(event) {
 }
 // Fase 68: the lower third never runs under the action buttons on its
 // right (Cargar, the sponsor), whichever of them are showing.
+function isCampaign() {
+  return tv.isOn(match) || (!!match && club.owns(match));
+}
 function fitSay() {
   const el = $("#say");
-  if (!tv.isOn(match) || el.hidden) return;
+  if (el.hidden || !isCampaign()) return;
   el.style.maxWidth = "";
   // Its resting place, not where its entrance slide has it right now.
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
@@ -2301,14 +2315,14 @@ function inspect(d, flipped = false, browse = null) {
     copies = state.bag
       .filter((o) => o.id === id)
       .sort((a, b) => [1, 3, 2, 0][finish4(a)] - [1, 3, 2, 0][finish4(b)]),
-    shelf = browse
+    shelf = browse?.items
       ? browse.items.map((o) => o.id)
       : roster.flat().filter((n) => owned().has(n)),
     at = shelf.indexOf(id),
     go = (step) => {
       const next = shelf[(at + step + shelf.length) % shelf.length];
       inspect(
-        browse?.items.find((o) => o.id === next) ??
+        browse?.items?.find((o) => o.id === next) ??
           state.bag.find((o) => o.id === next),
         false,
         browse,
@@ -2317,43 +2331,15 @@ function inspect(d, flipped = false, browse = null) {
     };
   screen(
     names[id],
-    '<div id="inspect" class="vitrina"><div class="disc' +
-      (d.k === 2 ? " metal" : "") +
-      '"><i class="front' +
-      faceBackground(d) +
-      '">' +
-      // Take B shows through as you drag: stripes or Eclipse (ui-css.js).
-      (exclusive(id) && d.edition == null
-        ? '<i class="lent ' +
-          twoTake(id) +
-          '" style="background-image:url(' +
-          flip(id) +
-          ')"></i>'
-        : "") +
-      '</i><i class="back" style="background-image:url(' +
-      backs[family(id)].src +
-      ')"></i></div></div><div class="shelf"><button class="prev" aria-label="Anterior">‹</button><small>#' +
-      (id + 1) +
-      " · " +
-      families[family(id)] +
-      (exclusive(id) ? "" : " · Gen " + (id < 24 ? "I" : "II")) +
-      "<br>Arrastra para darle la vuelta</small>" +
-      '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
-      copies
-        .map(
-          (o) =>
-            '<button data-uid="' +
-            o.uid +
-            '" class="' +
-            (o === d ? "on" : "") +
-            '"><span class="fin">' +
-            ui.copyName(o, copies, finishName, state.launcher) +
-            '</span><span class="from">' +
-            provenance(o, rivals) +
-            "</span></button>",
-        )
-        .join("") +
-      "</div>",
+    ui.vitrina(d, copies, {
+      background: faceBackground(d),
+      alternate: exclusive(id) && d.edition == null ? flip(id) : null,
+      back: backs[family(id)].src,
+      group: families[family(id)],
+      generation: exclusive(id) ? "" : " · Gen " + (id < 24 ? "I" : "II"),
+      launcher: state.launcher,
+      origin: (o) => provenance(o, rivals),
+    }),
     [
       d.uid === state.launcher
         ? [ui.launchWith(d, copies, state.launcher), null, "label"]
@@ -2367,7 +2353,10 @@ function inspect(d, flipped = false, browse = null) {
             },
             "gold",
           ],
-      ["Volver al álbum", () => collection(browse?.scroll ?? 0)],
+      browse?.back ?? [
+        "Volver al álbum",
+        () => collection(browse?.scroll ?? 0),
+      ],
     ],
   );
   panel.querySelector(".prev").onclick = () => go(-1);
@@ -2421,8 +2410,8 @@ function inspect(d, flipped = false, browse = null) {
     relight(a, tilt);
     disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
     disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
-    const t = Math.sin((a * Math.PI) / 180) * 3 - tilt / 30;
-    disc.style.setProperty("--t", Math.max(0, Math.min(1, t)));
+    const t = Math.hypot(Math.sin((a * Math.PI) / 180) * 3, tilt / 30);
+    disc.style.setProperty("--t", Math.min(1, t));
     if (exclusive(id) && d.edition == null) {
       const next = lensState(alternate, a, t);
       if (from && next && !alternate) feel("lens", { ui: true });
@@ -2512,7 +2501,13 @@ function masteryPage() {
   const v = logrosView(state, progress(state).news.splice(0));
   save();
   paint(logrosPage(v, kit), { pack: () => openPack(true), home });
-  wireLogros(panel, v, (i) => inspect(state.bag.find((d) => d.edition === i)));
+  wireLogros(panel, v, (i) =>
+    inspect(
+      state.bag.find((d) => d.edition === i),
+      false,
+      { back: ["Volver a Logros", masteryPage] },
+    ),
+  );
 }
 
 function home() {
@@ -2521,7 +2516,7 @@ function home() {
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   $("#tv").classList.remove("tito", "fin");
   $("#turno").hidden = true;
-  $("main").classList.remove("onair", "mesa");
+  $("main").classList.remove("onair", "mesa", "campaign");
   $("nav").prepend($("#home"));
   match = state.active;
   if (match) {
@@ -2565,7 +2560,10 @@ function home() {
     ],
   );
   const hero = $(".hero");
-  hero.onclick = () => (mine ? inspect(mine) : collection());
+  hero.onclick = () =>
+    mine
+      ? inspect(mine, false, { back: ["Menú principal", home] })
+      : collection();
   hero.onkeydown = (e) =>
     (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
   const channel = document.createElement("div");
@@ -3355,6 +3353,7 @@ function board() {
   if (tv.boss(match)) $("#tv").style.setProperty("--estatica", snow());
   $("#rating").hidden = true;
   $("main").classList.toggle("onair", tv.isOn(match));
+  $("main").classList.toggle("campaign", isCampaign());
   // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
   // as the turn sign; off the table (Calentar) it stays in the nav.
   $("main").classList.toggle("mesa", !!match);
