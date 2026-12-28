@@ -113,6 +113,13 @@ vec2 local=vec2(dot(p,vec2(axis.y,-axis.x)),dot(p,axis));
 float level=.42+wave*sin(5.*local.x+aqua.x*6.);
 float depth=level-local.y;
 float wet=smoothstep(-aa,aa,depth);
+if(inspection.z<.5){
+ // Table: one sample of the print. The moving surface and fruit carry
+ // at game scale, refraction and carbonation are reserved for close-ups.
+ vec3 wetPaint=diffuseColor.rgb*mix(vec3(1.),drinkColor,.38)+drinkColor*.09;
+ diffuseColor.rgb=mix(diffuseColor.rgb,wetPaint,wet)+.48*max(0.,1.-abs(depth)*30.);
+ edge=vec3(.35,.63,.75)+.53*max(0.,1.-abs(radius-.98)*50.);
+}else{
 vec2 refractUv=vMapUv+axis*(.012*band(depth,.05)+.002*sin(local.x*9.+aqua.x*3.));
 vec3 base=texture2D(map,refractUv).rgb;
 vec3 soda=base*mix(vec3(1.),drinkColor,.38)+drinkColor*.09;
@@ -122,17 +129,22 @@ float seed=facetHash(floor(grid));
 float bubbles=band(length(fract(grid)-.5)-.16,.04+aa*2.)*step(1.-fizz*.48,seed);
 diffuseColor.rgb=mix(diffuseColor.rgb,soda+.38*bubbles,wet);
 diffuseColor.rgb+=.48*band(depth,.013+aa)+.18*band(depth-.036,.009);
-vec2 tile=vec2(mod(aqua.w,4.),1.-floor(aqua.w/4.));
-for(int j=0;j<3;j++){
- vec2 f=(p-fruit[j])/.30+.5;
- if(all(greaterThan(f,vec2(.01)))&&all(lessThan(f,vec2(.99)))){
-  vec4 piece=texture2D(floaters,(tile+f)/vec2(4.,2.));
-  diffuseColor.rgb=mix(diffuseColor.rgb,piece.rgb+.035*drinkColor,piece.a);
- }
-}
 float shine=band(radius-.92,.016)*(.5+.5*sin(5.*p.x+phase));
 diffuseColor.rgb+=shine*.5+.09*band(p.x+.6*p.y+phase-.4,.11);
 edge=vec3(.35,.63,.75)+.53*band(radius-.98,.012);
+}
+vec2 tile=vec2(mod(aqua.w,4.),1.-floor(aqua.w/4.));
+// A fragment can see only the frontmost object where their bounds overlap.
+vec2 target=vec2(2.);
+for(int j=0;j<3;j++){
+ vec2 f=p-fruit[j];
+ if(max(abs(f.x),abs(f.y))<.146)target=f;
+}
+if(target.x<1.){
+ vec2 f=target/.30+.5;
+ vec4 piece=texture2D(floaters,(tile+f)/vec2(4.,2.));
+ diffuseColor.rgb=mix(diffuseColor.rgb,piece.rgb+.035*drinkColor,piece.a);
+}
 `;
 // Ordered back to front. Freeze only the moving layer on covered discs;
 // retain the opaque backing and rim for the exposed arc of a stack.

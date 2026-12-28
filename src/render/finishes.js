@@ -74,7 +74,7 @@ export function surface(material) {
     shader.fragmentShader =
       `
       varying vec2 eyeTilt;
-      uniform vec4 aqua;uniform vec2 fruit[3];uniform sampler2D floaters;uniform vec3 drinkColor;uniform float wave,fizz;
+      uniform vec3 inspection;uniform vec4 aqua;uniform vec2 fruit[3];uniform sampler2D floaters;uniform vec3 drinkColor;uniform float wave,fizz;
  uniform sampler2D alternate, subject;
       uniform vec4 cell;
       uniform float slide, styleId, rimWidth;

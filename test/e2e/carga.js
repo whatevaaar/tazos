@@ -130,12 +130,24 @@ try {
   // 1. Primera visita.
   {
     const { ctx, page } = await contexto();
+    // Timestamp the first visible dock frame in the page. A busy runner
+    // can receive Playwright's waitFor result after deferred requests begin.
+    await page.addInitScript(() => {
+      const frame = () => {
+        const dock = document.querySelector(".dock");
+        if (dock?.getBoundingClientRect().width)
+          window.firstDockFrame = Date.now();
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
     const t0 = Date.now();
     await page.goto(base);
     const barra = page.locator("#boot .barra");
     assert.equal(await barra.getAttribute("role"), "progressbar");
     await page.locator(".dock").waitFor();
-    const abierto = Date.now();
+    await page.waitForFunction(() => window.firstDockFrame);
+    const abierto = await page.evaluate(() => window.firstDockFrame);
     const primeros = pedidos.filter((p) => p.t >= t0 && p.t <= abierto);
     for (const g of ["rapier", "juego", "inicio"])
       assert.ok(
