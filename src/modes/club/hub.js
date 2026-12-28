@@ -1,3 +1,5 @@
+import { mostrador } from "./mostrador.js";
+import { disponible, apuesta } from "./cambista.js";
 // El shell del Club (ADR 0005 §3.1 `hub`, C3): el expediente, las hojas del
 // intento y la partida en vivo sobre la mesa de game.js. Las vistas son
 // puras (view.js) y las pantallas, las de todos (src/ui/screens.js); esto
@@ -191,16 +193,17 @@ export function shell(host) {
       run.seen(s(), b.rules);
       host.save();
     }
+    const hoja = view.between(b, slot());
+    if (disponible(r)) {
+      hoja.actions.splice(1, 0, ["El Cambista", "cambiar"]);
+      hoja.rows.push(["Tu apuesta", String(apuesta(r).length)]);
+    }
     paint(
-      sealed(
-        screens.runSheet(view.between(b, slot()), host.kit),
-        slot().run.log,
-        false,
-        b.folio,
-      ),
+      sealed(screens.runSheet(hoja, host.kit), slot().run.log, false, b.folio),
       {
         enter,
         intro,
+        cambiar: () => mostrador(host, s(), paint, sheet, now),
         hub: () => hub(),
       },
     );
@@ -539,7 +542,8 @@ export function shell(host) {
     owns,
     foe: (m) => of(m)?.opponent ?? null,
     // El lanzador lo presta la casa (config.js HOUSE).
-    launcher: (m) => (of(m) ? { id: HOUSE.id, k: HOUSE.k } : null),
+    launcher: (m) =>
+      of(m) ? (m.lanzador ?? { id: HOUSE.id, k: HOUSE.k }) : null,
     line: (m, event, rand = Math.random) =>
       m?.examen?.vacio
         ? null

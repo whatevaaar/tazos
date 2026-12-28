@@ -1,3 +1,4 @@
+import { pruebaCambista } from "./cambista.js";
 import { restaurarMesa } from "./piso.js";
 // C3 · el Club del Último Tazo en el navegador (Playwright, Tazos.html).
 // Prueba ingreso, persistencia, reanudación y veredicto con el motor real.
@@ -775,6 +776,7 @@ try {
     await context.close();
     done("El sobre y Doble se conservan al reanudar");
   }
+  await pruebaCambista({ open, veteran, run, ORDER, club_, done });
 } finally {
   await browser.close();
   server.close();

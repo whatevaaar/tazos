@@ -11,6 +11,7 @@ import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
 import { VERSION_VIDAS, SEQUIA, instrucciones, vidas } from "./vidas.js";
+import { apuesta } from "./cambista.js";
 import { pistas } from "./examen.js";
 import { of, setup } from "./match.js";
 import { rivalStake } from "./run.js";
@@ -347,7 +348,7 @@ export const pick = (p) => ({
   items: p.run.pool.map((d) => ({
     tazo: shown(d),
     name: esc(names[d.id]),
-    note: esc(finish(d)),
+    note: esc([finish(d), d.origen].filter(Boolean).join(" · ")),
   })),
   pick: "keep",
   actions: [],
@@ -400,8 +401,8 @@ export function intro(run, rand = Math.random) {
     how: null,
     stake: [
       {
-        label: "Tú apuestas · " + tazos(run.pool.length),
-        items: run.pool.map(item),
+        label: "Tú apuestas · " + tazos(apuesta(run).length),
+        items: apuesta(run).map(item),
         tone: "mine",
       },
       {

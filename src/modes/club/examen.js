@@ -140,6 +140,9 @@ function cierre(m, ctx) {
 }
 const DESVIO = 0.36;
 export const examen = {
+  steady(m, who) {
+    return !who && !!m.examen?.firme;
+  },
   onThrow(m) {
     if (m.examen?.vidas) {
       delete m.examen.directo;
@@ -193,6 +196,12 @@ export const examen = {
   onResolve(m, ctx, emit) {
     const a = m.examen;
     if (!a) return;
+    if (a.repetir && !ctx.who && !ctx.n && a.vidas) {
+      a.repetir = false;
+      m.turn = 0;
+      a.aviso = "Segundo tiro";
+      return "go";
+    }
     if (a.vidas) {
       especial(m, ctx);
       if (m.enc === "quebranto") fractura(m, ctx, emit);
