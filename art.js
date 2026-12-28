@@ -195,7 +195,11 @@ export const flips = [
 fronts.push(...cast.map((name) => load(keyFor(name))));
 for (const [i, id] of dungeon.entries())
   flips[id - PACKED] = load(keyFor(cast[i], true));
-backs.push(seal());
+let dungeonBack;
+Object.defineProperty(backs, backs.length, {
+  enumerable: true,
+  get: () => (dungeonBack ??= seal()),
+});
 export const statik = load(c9estatica);
 export const floating = load(gfloat);
 export { loaded };

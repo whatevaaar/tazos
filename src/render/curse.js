@@ -50,9 +50,8 @@ export function seal() {
   const goldWidth = 4;
   line(c, gate, "#ffda90", goldWidth);
   rim(c, 0);
-  const image = new Image();
-  image.src = c.canvas.toDataURL();
-  return image;
+  // A canvas is ready synchronously for WebGL and the fallback. The album uses its URL.
+  return Object.assign(c.canvas, { src: c.canvas.toDataURL() });
 }
 const teeth = 240,
   span = tau / teeth,
