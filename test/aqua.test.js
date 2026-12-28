@@ -139,7 +139,7 @@ test("Aqua · cobertura proyectada, reposo y despertar por impacto", () => {
   assert.equal(u.aqua.value[0], s.time);
 });
 test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correcta por marca", () => {
-  const atlas = { width: 512 },
+  const atlas = { width: 1024 },
     front = { width: 294 };
   registerAtlas(atlas);
   for (let n = 0; n < 8; n++) {
@@ -176,7 +176,7 @@ test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correct
       assert.equal(image, atlas);
       assert.deepEqual(
         [x, y, w, h],
-        [128 * (n % 4), 128 * Math.floor(n / 4), 128, 128],
+        [256 * (n % 4), 256 * Math.floor(n / 4), 256, 256],
       );
       assert.ok(
         left >= 0 && top >= 0 && left + width <= 294 && top + height <= 294,
