@@ -44,6 +44,8 @@ export const fundas = ({ from = 1 } = {}) => ({
           ) < 3.15
         ) {
           delete d.funda;
+          if (who === 0 && !ids.includes(j))
+            (m.examen.abiertas ??= []).push(d.tid);
           emit("funda", { i: j });
         } else if (ids.includes(j)) back.push(j);
       }

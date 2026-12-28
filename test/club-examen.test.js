@@ -102,3 +102,20 @@ test("Un derrumbe sin volteos no acredita al aspirante", () => {
   m.fmt.winner = 0;
   assert.equal(run.commit(s), "fail");
 });
+test("El golpe de apertura sin captura retiene la mano una sola vez", () => {
+  const m = run.match(folio().s),
+    f = fundas();
+  examen.onContact(m, { event: "hit", at: m.positions[1].p });
+  f.onSettle(m, [], 0, () => {});
+  m.turn = 1;
+  examen.onResolve(m, { who: 0, n: 0 });
+  assert.equal(m.turn, 0);
+  assert.deepEqual(
+    m.examen.abiertas,
+    m.table.slice(1).map((d) => d.tid),
+  );
+  examen.onThrow(m);
+  m.turn = 1;
+  examen.onResolve(m, { who: 0, n: 0 });
+  assert.equal(m.turn, 1);
+});

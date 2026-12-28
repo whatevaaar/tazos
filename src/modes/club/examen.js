@@ -1,7 +1,7 @@
 import { abrirVacio, resolverVacio } from "./supervivencia.js";
 
 export const pistas = {
-  coleccionista: "Apunta al sello. Un golpe preciso abre vitrinas vecinas.",
+  coleccionista: "Rompe el sello y vuelve a tirar. Elige qué pieza capturar.",
   fortuna:
     "Activa Doble antes de tirar. Voltea y cobra otra pieza o pierde una. La moneda cubre el fallo.",
   quebranto:
@@ -112,6 +112,7 @@ function cierre(m, ctx) {
 export const examen = {
   onThrow(m) {
     if (m.examen) delete m.examen.aviso;
+    if (m.examen) delete m.examen.abiertas;
   },
   cpu(m, pts) {
     if (!m.examen?.vacio) return null;
@@ -141,7 +142,7 @@ export const examen = {
     a.impacto = { x, z };
     if (m.enc !== "coleccionista") return;
     const i = m.positions.findIndex(
-      ({ p }, i) => m.table[i].funda && distancia({ x, z }, p) < 0.92,
+      ({ p }, i) => m.table[i].funda && distancia({ x, z }, p) < 0.88,
     );
     if (i < 0) return;
     a.sello = i;
@@ -154,6 +155,11 @@ export const examen = {
     const a = m.examen;
     if (!a) return;
     if (a.vacio) return cierre(m, ctx);
+    // El formato cuenta el tiro y conserva su límite de racha.
+    if (a.abiertas?.length && !ctx.who && !m.fmt?.duel) {
+      m.turn = ctx.who;
+      a.aviso = "Vitrina abierta · Elige tu objetivo";
+    }
     if (ctx.who === 0 && ctx.n) a.volteo = true;
     if (m.enc === "fortuna") fortuna(m, ctx);
     if (m.enc === "quebranto") fractura(m, ctx, emit);
