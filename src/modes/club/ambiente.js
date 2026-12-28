@@ -26,16 +26,16 @@ export const ambiente = `
 .expediente .trato .saldo .token{position:relative;z-index:2}
 .expediente .trato .objeto+small{font:600 16px "Barlow Condensed",sans-serif;color:#622522}
 section.expediente:has(.carpeta) button.gold{position:relative;z-index:3;background:#8f2630;color:#ffefd6;border:4px double #ffdd9c;transform:rotate(-1deg);box-shadow:0 4px #4c1929}
-.motivo-mesa.c-fortuna{--ficha:var(--club-examinador-fortuna)}
-.motivo-mesa.c-quebranto{--ficha:var(--club-examinador-quebranto)}
-.motivo-mesa.c-coleccionista{--ficha:var(--club-examinador-coleccionista)}
-.motivo-mesa.c-cero{--ficha:var(--club-examinador-cero)}
-.motivo-mesa:is(.c-coleccionista,.c-fortuna,.c-quebranto,.c-cero):not([data-outro])::after{content:"";position:fixed;inset:auto auto 77% 4%;width:min(12vw,7dvh);aspect-ratio:4/5;background:var(--ficha) center/cover;border:3px solid #f2dbad;box-shadow:1px 3px 6px #140614a6;transform:rotate(-8deg)}
+main:has(.motivo-mesa.c-fortuna) #piles{--ficha:var(--club-examinador-fortuna)}
+main:has(.motivo-mesa.c-quebranto) #piles{--ficha:var(--club-examinador-quebranto)}
+main:has(.motivo-mesa.c-coleccionista) #piles{--ficha:var(--club-examinador-coleccionista)}
+main:has(.motivo-mesa.c-cero) #piles{--ficha:var(--club-examinador-cero)}
+main:has(.motivo-mesa:is(.c-coleccionista,.c-fortuna,.c-quebranto,.c-cero):not([data-outro])) #piles::before{content:"";position:fixed;inset:auto auto 77% 4%;pointer-events:none;width:min(12vw,7dvh);aspect-ratio:4/5;background:var(--ficha) center/cover;border:3px solid #f2dbad;box-shadow:1px 3px 6px #140614a6;transform:rotate(-8deg)}
 #stack.apuesta{touch-action:none;min-height:62px;min-width:62px;max-width:84px;aspect-ratio:1;border:5px double #70340f;border-radius:50%;background:radial-gradient(circle at 38% 25%,#fff6ae,#efac34 63%,#925123);color:#48200b;box-shadow:0 4px #70340f,0 7px 8px #0007;white-space:normal;font:16px/1 Anton,sans-serif}
 #stack.apuesta.arriesga{color:#fff5cf;background:#8f2630;border-color:#fdcf62}
 @media(prefers-reduced-motion:no-preference){
  #stack.apuesta.arriesga{animation:club-moneda .46s ease-out}
- button.gold:active{transform:scale(.94)}
+ section.expediente:has(.carpeta) button.gold:active{transform:scale(.94)}
 }
 @keyframes club-moneda{from{transform:translateY(-30px) rotateY(540deg)}to{transform:none}
 }
