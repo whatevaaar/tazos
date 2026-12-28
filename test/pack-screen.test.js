@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { stage, element } from "./dom.js";
 import { createPack } from "../src/ui/pack.js";
 import { ready } from "../src/match/physics.js";
+import { pour } from "../src/render/pack.js";
 import { DAY, fresh } from "../src/collection.js";
 import { migrate } from "../src/save.js";
 import { seeded } from "../src/rng.js";
@@ -39,6 +40,8 @@ const frames = () => {
 test("sobre: se guarda antes de mostrarlo, y se abre con un toque en la tira", async () => {
   frames();
   mock.timers.enable({ apis: ["Date"], now: NOW });
+  // La misma caída en cada corrida.
+  mock.method(Math, "random", seeded(7));
   const t = rig(),
     had = t.state.bag.length;
   t.packs.open();
@@ -64,19 +67,20 @@ test("sobre: se guarda antes de mostrarlo, y se abre con un toque en la tira", a
   assert.equal(t.log.filter((x) => x === "tear").length, 1);
   await wait(700);
   assert.equal(t.panel.querySelectorAll(".tz").length, 3);
-  // Los que ya cayeron de cara salieron solos; los demás, al tocarlos.
-  for (let i = 0; i < 400; i++) {
-    if (t.panel.querySelectorAll(".tags em").length === 3) break;
-    const up = t.panel.querySelector(".lift");
+  // Los que ya cayeron de cara salieron solos; los demás, al tocarlos ya
+  // quietos. Cada toque es una caída nueva.
+  const tags = () => t.panel.querySelectorAll(".tags em").length;
+  for (let i = 0, was = ""; tags() < 3; i++) {
+    assert.ok(i < 2000, "no se abrió");
+    await wait(20);
+    const tazos = t.panel.querySelectorAll(".tz"),
+      now = tazos.map((x) => x.style.transform).join(),
+      up = t.panel.querySelector(".lift");
     if (up) up.click();
-    else if (i % 40 === 39)
-      t.panel
-        .querySelectorAll(".tz")
-        .find((x) => !x.classList.contains("shown"))
-        ?.click();
-    await wait(10);
+    else if (now === was)
+      tazos.find((x) => !x.classList.contains("shown"))?.click();
+    was = now;
   }
-  assert.equal(t.panel.querySelectorAll(".tags em").length, 3);
   assert.equal(t.button("Ver álbum").hidden, false);
   assert.equal(
     t.panel.querySelector(".hint").textContent,
@@ -88,7 +92,53 @@ test("sobre: se guarda antes de mostrarlo, y se abre con un toque en la tira", a
   t.packs.open();
   assert.equal(t.log.at(-1), "home");
   assert.equal(t.state.bag.length, had + 3);
+  mock.restoreAll();
   mock.timers.reset();
+});
+
+// Sin animación la caída entera corre dentro de pour(): un tazo que queda de
+// cara avisa antes de que haya escena. Se busca una semilla en que pasa.
+test("sobre: con movimiento reducido, un tazo que cae de cara también se abre", async () => {
+  const list = [0, 0, 0].map((kind) => ({ kind, r: 1 })),
+    lands = (seed) => {
+      const up = [];
+      const plane = stage().panel;
+      pour(plane, list, {
+        instant: true,
+        rand: seeded(seed),
+        onFace: (i) => up.push(i),
+      }).stop();
+      return up.length;
+    };
+  let seed = 1;
+  while (!lands(seed)) assert.ok(++seed < 500, "ninguna cae de cara");
+  const t = rig({ reduce: true }),
+    random = Math.random;
+  // Tres de plástico, como los de la búsqueda.
+  Math.random = () => 0.5;
+  t.packs.open();
+  assert.ok(t.state.bag.slice(-3).every((d) => d.k === 0));
+  const packet = t.panel.querySelector(".packet");
+  packet.onpointerdown({ clientX: 0, pointerId: 1 });
+  packet.onpointerup({ clientX: 0 });
+  Math.random = seeded(seed);
+  try {
+    await wait(20);
+  } finally {
+    Math.random = random;
+  }
+  assert.ok(t.panel.querySelector(".lift"), "el que cayó de cara sale solo");
+  for (let i = 0; i < 20; i++) {
+    const up = t.panel.querySelector(".lift");
+    if (up) up.click();
+    else
+      t.panel
+        .querySelectorAll(".tz")
+        .find((x) => !x.classList.contains("shown"))
+        ?.click();
+  }
+  assert.equal(t.panel.querySelectorAll(".tags em").length, 3);
+  assert.equal(t.button("Menú principal").hidden, false, "hay salida");
 });
 
 test("sobre: el regalo y el de maestría no gastan el del día", () => {

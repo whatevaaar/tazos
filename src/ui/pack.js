@@ -268,6 +268,9 @@ export function createPack(host) {
       }
     }
     function pourOut() {
+      // Without motion the whole fall runs inside pour(): what lands face up
+      // then waits for the scene to exist.
+      const early = [];
       scene = pour(
         panel.querySelector(".plane"),
         pieces.map((d) => ({
@@ -287,7 +290,7 @@ export function createPack(host) {
               SOUND.landRate,
             ),
           // Whatever lands face up is revealed by the fall itself.
-          onFace: reveal,
+          onFace: (i) => (scene ? reveal(i) : early.push(i)),
         },
       );
       hint.textContent = "Toca cada tazo para voltearlo";
@@ -312,6 +315,7 @@ export function createPack(host) {
           }
         };
       });
+      early.forEach(reveal);
     }
     function tear() {
       if (packet.classList.contains("torn")) return;
