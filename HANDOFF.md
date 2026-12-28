@@ -4,6 +4,8 @@
 
 ## 1. Proyecto
 
+**Gen III · 28 dic 2026.** Refrescos Radioactivos ocupa 58–65. Consultar [ADR 0008](docs/adr/0008-aqua.md) y [guía visual](docs/estetica/refrescos.md). El límite PACKED sigue en 48 para campañas y tomas alternativas. Los sorteos generales usan el catálogo elegible.
+
 **Club v2 · 27 dic 2026.** Esta actualización sustituye las condiciones de avance históricas de C1. Se exige al menos un volteo y saldo positivo en cada prueba. En la final se exige también victoria. Cero usa la apuesta de entrada para fijar su puntería durante esa mesa. Ver la enmienda del ADR 0005 y la guía de estética. La primera ceremonia queda registrada en `progress.club.once`. Al volver a aprobar se elige directamente una pieza después del sello.
 
 Verificar con `npm run club`, `npm test` y la apertura en iPhone. En Chromium se reprodujo el recorte al restablecer la transformación 2D con DPR 2 y 3. Sigue pendiente confirmar el desencadenante en Safari físico.

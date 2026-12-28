@@ -1,3 +1,4 @@
+import { AQUA, drink, stillAqua } from "./aqua.js";
 import { count, columns, size, data } from "./masks.js";
 
 export const atlas = new Image();
@@ -12,6 +13,10 @@ export function printFace(original, id, style) {
   const canvas = document.createElement("canvas");
   const w = (canvas.width = canvas.height = original.width);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (style === AQUA) {
+    stillAqua(ctx, original, drink(id), w);
+    return canvas;
+  }
   ctx.drawImage(
     atlas,
     (id % columns) * size,

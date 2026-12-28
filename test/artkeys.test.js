@@ -210,13 +210,12 @@ test("C5 · Eclipse: el tazo del Club pide su segunda imagen con @b", async () =
   );
   assert.notEqual(b, variant(artKey({ id: PACKED }), { take: "b" }));
   // Sin sumandos: art.js pone sus dos tomas donde el id las busca, la A en
-  // fronts[57 - 12] (fuera de la lista que lee tools/masks.py) y la B en
+  // fronts[57 - 12] y la B en
   // flips[57 - 48], justo después de la última de Canal 99.
   const art = fs.readFileSync(new URL("../art.js", import.meta.url), "utf8");
   assert.ok(!/\b10000\b/.test(art));
   assert.match(art, /c9bcanal99,\s+k0eclipse,\s+\]\.map\(load\)/);
-  assert.match(art, /c9canal99,\s+\]\.map\(load\)/, "fronts: 12…56");
-  assert.match(art, /fronts\.push\(load\(k0front\)\)/);
+  assert.match(art, /c9canal99,\s+k0front,\s+g58,/, "Eclipse sigue en 57");
   // El render de la mesa reconoce el diseño (discs.js → uniforme eclipse).
   const discs = fs.readFileSync(
     new URL("../src/render/discs.js", import.meta.url),

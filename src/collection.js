@@ -66,10 +66,18 @@ export const names = [
   // Given once, with the membership (src/modes/club/run.js). Never in a
   // pack, a rival's bag, a starting collection or an examiner's stake.
   "El Número Cero",
+  "Naranjazo",
+  "Limón Sónico",
+  "Chicle Boom",
+  "Cola Nuclear",
+  "Uva Brava",
+  "Mango Mambo",
+  "Hielo Loco",
+  "Tamarindo TNT",
 ];
-// Only these come out of packs and rival top-ups.
+// Legacy campaign pool and offset for alternate artwork.
 export const PACKED = 48;
-export const exclusive = (id) => id >= PACKED;
+export const exclusive = (id) => id >= PACKED && id <= MEMBER;
 // The Club's tazo (C5): the only one of its family.
 export const MEMBER = 57;
 // The two-take finishes (ADR 0005 §4) belong to the design, like its art:
@@ -87,6 +95,7 @@ export const families = [
   "Yōkai",
   "Canal 99",
   "El Club",
+  "Refrescos Radioactivos",
 ];
 // The Club stays a secret until its tazo is yours: its design and family
 // are out of the album (slots, totals and the family filter) until then.
@@ -98,9 +107,10 @@ export const catalog = (bag) =>
   names.length - SECRET.filter((id) => secret(bag, id)).length;
 // The families the album offers to filter by.
 export const shownFamilies = (bag) =>
-  secret(bag, MEMBER) ? families.slice(0, -1) : families;
+  families.filter((_, i) => !secret(bag, roster[i][0]));
 // Who belongs where, in album order. A fixed table, never a formula, so a
 // new generation never moves a saved tazo to another page. Append only.
+const sodas = [58, 59, 60, 61, 62, 63, 64, 65];
 export const roster = [
   [0, 12, 1, 13, 2, 14, 3, 15],
   [4, 16, 5, 17, 6, 18, 7, 19],
@@ -110,13 +120,21 @@ export const roster = [
   [40, 41, 42, 43, 44, 45, 46, 47],
   [48, 49, 50, 51, 52, 53, 54, 55, 56],
   [MEMBER],
+  sodas,
 ];
+const eligible = roster
+  .flat()
+  .filter((id) => !exclusive(id))
+  .sort((a, b) => a - b);
+const drawId = (rand) => eligible[Math.floor(rand() * eligible.length)];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
 const where = new Map(home);
 export const family = (id) => where.get(id);
 export const members = (f) => roster[f];
 // Finishes in album order: plástico, holográfico, jumbo, metálico.
-export const finish4 = (d) => (d.holo ? 1 : d.k === 0 ? 0 : d.k + 1);
+export const AQUA_FILTER = 6;
+export const finish4 = (d) =>
+  d.aqua ? AQUA_FILTER : d.holo ? 1 : d.k === 0 ? 0 : d.k + 1;
 // A repe has a twin of the same character and finish; an único is the only copy of its character.
 export function label(bag, d) {
   const twins = bag.filter((o) => o.id === d.id);
@@ -171,6 +189,8 @@ export const crew = (rand = Math.random) =>
 // holographic Yeti survives yetiKeep of the time (holo * yetiKeep ≈ yetiHolo),
 // with at most yetiRerolls tries.
 export const ODDS = {
+  sodaHoloEnd: 0.38,
+  sodaAquaEnd: 0.43,
   metal: 0.1,
   jumbo: 0.3,
   holo: 0.11,
@@ -178,19 +198,37 @@ export const ODDS = {
   yetiKeep: 0.07,
   yetiRerolls: 64,
 };
+const aquaCopy = (id) => ({ id, k: 0, holo: false, aqua: true });
+// The first soda in a regular pack is Aqua. Never change the stake or
+// a promised mastery finish. Persist discovery even after a lost wager.
+export function discover(s, pieces) {
+  const first = pieces.find((d) => sodas.includes(d.id));
+  if (first && !s.aquaSeen) {
+    s.aquaSeen = true;
+    if (!s.bag.some((d) => d.aqua) && !pieces.some((d) => d.aqua))
+      Object.assign(first, aquaCopy(first.id));
+  }
+  return pieces;
+}
 export function roll(rand = Math.random) {
-  const id = Math.floor(rand() * PACKED),
+  const id = drawId(rand),
     r = rand(),
     k = r < ODDS.metal ? 2 : r < ODDS.jumbo ? 1 : 0;
+  if (sodas.includes(id)) {
+    if (r >= ODDS.sodaHoloEnd && r < ODDS.sodaAquaEnd) return aquaCopy(id);
+    return { id, k, holo: k === 0 && r < ODDS.sodaHoloEnd };
+  }
   const holo = id === 0 ? ODDS.yetiHolo : ODDS.holo;
   return { id, k, holo: k === 0 && rand() < holo };
 }
 // A forced category for rival top-ups. The holographic Yeti keeps its odds.
-export function rollAs(k, holo, rand = Math.random) {
-  let id = Math.floor(rand() * PACKED);
+export const campaignRoll = (k, holo, rand) =>
+  rollAs(k, holo, rand, (r) => Math.floor(r() * PACKED));
+export function rollAs(k, holo, rand = Math.random, pick = drawId) {
+  let id = pick(rand);
   for (let tries = 0; holo && id === 0 && tries < ODDS.yetiRerolls; tries++) {
     if (rand() < ODDS.yetiKeep) break;
-    id = Math.floor(rand() * PACKED);
+    id = pick(rand);
   }
   return { id, k, holo: !!holo };
 }
@@ -219,16 +257,26 @@ export function pack(s, now, instant = false) {
   s.last = now;
   return grant(
     s,
-    Array.from({ length: 3 }, () => ({
-      ...roll(),
-      got: { how: "sobre", at: now },
-    })),
+    discover(
+      s,
+      Array.from({ length: 3 }, () => ({
+        ...roll(),
+        got: { how: "sobre", at: now },
+      })),
+    ),
   );
 }
-const same = (a, b) => a.k === b.k && !!a.holo === !!b.holo;
+const same = (a, b) =>
+  a.k === b.k && !!a.holo === !!b.holo && !!a.aqua === !!b.aqua;
 // The rival always holds at least three of every category she may have to match.
 export function stock(s, who = "lola", rand = Math.random) {
   const r = s.rivals[who];
+  const required = 3;
+  for (let i = r.bag.filter((d) => d.aqua).length; i < required; i++)
+    r.bag.push({
+      ...aquaCopy(sodas[Math.floor(rand() * sodas.length)]),
+      rid: r.next++,
+    });
   for (const [k, holo] of [
     [0, false],
     [0, true],
@@ -236,7 +284,8 @@ export function stock(s, who = "lola", rand = Math.random) {
     [2, false],
   ]) {
     let n = r.bag.filter((d) => same(d, { k, holo })).length;
-    for (; n < 3; n++) r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
+    for (; n < required; n++)
+      r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
   }
 }
 // Each tazo at risk is matched by one of the same material, preferring pieces
@@ -278,7 +327,12 @@ export function finish(s, quit = false, now = Date.now()) {
   result.gained = m.won[0].filter((d) => d.rid && !d.play);
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
   r.bag = r.bag.filter((d) => !result.gained.some((g) => g.rid === d.rid));
-  const strip = ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) });
+  const strip = ({ id, k, holo, aqua }) => ({
+    id,
+    k,
+    ...(aqua ? { aqua } : {}),
+    ...(holo ? { holo } : {}),
+  });
   result.gained = grant(
     s,
     result.gained.map((d) => ({
@@ -333,6 +387,7 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
   const slots = new Map();
   for (const id of group < 0 ? names.keys() : members(group)) {
     if (secret(bag, id)) continue;
+    if (kind === AQUA_FILTER && !sodas.includes(id)) continue;
     if (kind === 5 && ![0, 1, 9, 48].includes(id)) continue;
     if (kind >= 0 && kind !== 5 && exclusive(id) !== (kind === 4)) continue;
     slots.set(id, { id, copies: [], latest: 0 });
@@ -343,7 +398,8 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
     slot.copies.push(d);
     slot.latest = Math.max(slot.latest, d.uid);
   }
-  const rank = (d) => [1, 3, 2, 0, 4, -1][albumFinish(d)];
+  const aquaRank = -2;
+  const rank = (d) => (d.aqua ? aquaRank : [1, 3, 2, 0, 4, -1][albumFinish(d)]);
   for (const slot of slots.values()) {
     slot.copies.sort((a, b) => rank(a) - rank(b) || b.uid - a.uid);
   }

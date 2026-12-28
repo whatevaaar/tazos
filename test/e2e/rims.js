@@ -19,6 +19,7 @@ export async function checkRims(browser, save) {
           const uid = Math.max(...save.bag.map((d) => d.uid)) + 1;
           const got = { how: "inicial" };
           save.bag.push(
+            { id: 58, k: 0, aqua: true, uid: uid + 2, got },
             { id: 12, k: 2, uid, got },
             { id: 12, k: 0, holo: true, uid: uid + 1, got },
           );
@@ -28,9 +29,11 @@ export async function checkRims(browser, save) {
       );
       await page.goto(new URL("../../Tazos.html", import.meta.url).href);
       await page.locator(".dock button").filter({ hasText: "Álbum" }).click();
-      for (const kind of ["3", "1"]) {
+      for (const kind of ["3", "1", "6"]) {
         await page.locator('[data-key="kind"]').selectOption(kind);
-        const card = page.locator('#grid [data-id="12"]');
+        const card = page.locator(
+          `#grid [data-id="${kind === "6" ? 58 : 12}"]`,
+        );
         const tile = card.locator(".face");
         const detail = page.locator("#inspect .front");
         const rim = (locator) =>
@@ -44,7 +47,13 @@ export async function checkRims(browser, save) {
         const small = await rim(tile);
         await card.click();
         const large = await rim(detail);
-        assert.equal(small.css, fallback);
+        if (kind === "6")
+          assert.match(
+            await page.locator(".shelf small").innerText(),
+            /Gen III/i,
+          );
+        // Aqua paints its acrylic rim in Canvas2D too.
+        assert.equal(small.css, fallback && kind !== "6");
         assert.deepEqual(large, small);
         assert.equal(await detail.locator("canvas").count(), fallback ? 0 : 1);
         await page.getByText("Volver al álbum", { exact: true }).click();
@@ -53,4 +62,12 @@ export async function checkRims(browser, save) {
       await page.close();
     }
   }
+}
+
+export async function waitForPending(page) {
+  await page.waitForFunction(
+    () => !JSON.parse(localStorage.getItem("tazos.v1")).active?.pending,
+    null,
+    { timeout: 6000 },
+  );
 }

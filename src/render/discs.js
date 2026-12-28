@@ -1,3 +1,13 @@
+import { floating } from "./aqua.js";
+import {
+  AQUA,
+  drink,
+  detail,
+  projectLiquid,
+  animateLiquid,
+  liquid,
+  applyLiquid,
+} from "./aqua.js";
 import * as T from "three";
 import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
@@ -76,6 +86,13 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
+  if (style === AQUA) {
+    const spec = drink(id);
+    u.aqua.value[3] = spec.index;
+    u.floaters.value = texture(floating);
+    u.drinkColor.value.copy(tint(spec.color));
+    u.fizz.value = spec.fizz;
+  }
   u.pancho.value = id === 48;
   u.eclipse.value = twoTake(id) === "eclipse";
   u.rimColor.value.copy(tint(finishes[style].rim));
@@ -83,6 +100,8 @@ function face(material, image, alternate, slide, style, id = 0) {
 }
 // One reusable offscreen pass for cached prints and the inspection view.
 // A snapshot must be consumed before the next call (drawImage/toBlob/toDataURL).
+const still = liquid(),
+  baths = new WeakMap();
 let printer;
 function makePrinter() {
   const canvas = document.createElement("canvas");
@@ -97,18 +116,19 @@ function makePrinter() {
   const printScene = new T.Scene();
   printScene.add(plane);
   masks.needsUpdate = true;
-  return (image, id, style, x, y) => {
+  return (image, id, style, x, y, state) => {
     if (context.isContextLost()) return null;
     face(material, image, null, 0, style, id);
+    if (style === AQUA) applyLiquid(material.userData.optics, state ?? still);
     material.userData.optics.inspection.value = [x, y, 1];
     gpu.render(printScene, camera);
     return canvas;
   };
 }
-export function finishPrint(image, id, style, x = 0, y = 0) {
+export function finishPrint(image, id, style, x = 0, y = 0, state) {
   if (style < 2 || id == null || id >= count) return null;
   if (printer === undefined) printer = makePrinter();
-  return printer?.(image, id, style, x, y) ?? null;
+  return printer?.(image, id, style, x, y, state) ?? null;
 }
 
 // Fase 72: the WebGL canvas is its own layer, stacked right over the table
@@ -143,6 +163,7 @@ export function warmDiscs(keys, artwork, reverse) {
   for (const key of keys)
     for (const image of [artwork(key), reverse(key)])
       renderer.initTexture(texture(image));
+  if (floating?.naturalWidth) renderer.initTexture(texture(floating));
   renderer.initTexture(masks);
   // The program is shared by every slot: one textured slot compiles it.
   const [key] = keys,
@@ -173,12 +194,16 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   globalThis.__discs?.push(
     list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
   );
+  if (list.some((item) => finish(item.i, item.b.kind) === AQUA)) {
+    for (const item of list)
+      projectLiquid(item, turn(item.b.translation(), yaw));
+  }
   list.forEach(({ b, i, r, slide, outline }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
-      key = variant(i, { holo: false }),
+      key = variant(i, { holo: false, aqua: false }),
       second = slide && variant(key, { take: "b" });
     line.material.color.copy(outline ? tint(outline) : ink.color);
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));
@@ -190,6 +215,22 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       style,
       maskId(i),
     );
+    if (style === AQUA) {
+      if (!baths.has(b)) baths.set(b, liquid());
+      const axis = Math.atan2(
+        2 * (q.w * q.y + q.x * q.z),
+        1 - 2 * (q.y * q.y + q.z * q.z),
+      );
+      animateLiquid(
+        disc.material[1].userData.optics,
+        baths.get(b),
+        drink(maskId(i)),
+        b,
+        axis,
+        detail(list, n),
+        performance.now(),
+      );
+    }
     face(
       disc.material[2],
       reverse(key),

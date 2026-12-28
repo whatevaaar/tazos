@@ -32,7 +32,8 @@ export default {
     // Frentes de cada generación y reversos de Gen II en adelante: sobres,
     // rivales y la reta.
     grupos: {
-      calle: /^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+      calle:
+        /^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
     },
     usa: ["calle"],
     espera: "Juntando los tazos…",

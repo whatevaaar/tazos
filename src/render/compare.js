@@ -61,7 +61,7 @@ export function compare(artwork, reverse, render = discs) {
         a = (n % 2 && n > 3 ? -angle * 1.8 : angle) * rad,
         t = spin * rad;
       item.i = artKey({
-        id: n >= 6 ? MEMBER : n >= 4 && id < PACKED ? PACKED : id,
+        id: n >= 6 ? MEMBER : n >= 4 && !twoTake(id) ? PACKED : id,
         holo: style === 3,
       });
       item.slide = undefined;
@@ -95,7 +95,7 @@ export function compare(artwork, reverse, render = discs) {
       ctx.fillText(
         n < 4
           ? finishes[style].name
-          : (n < 6 && id < PACKED ? names[PACKED] + " · " : "") +
+          : (n < 6 && !twoTake(id) ? names[PACKED] + " · " : "") +
               takeNames[twoTake(parseArtKey(i).id)] +
               (n % 2 ? " ↺ " : " ↻ ") +
               Math.round(slide * 100) +

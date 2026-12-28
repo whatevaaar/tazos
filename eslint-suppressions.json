@@ -21,7 +21,7 @@
   },
   "src/collection.js": {
     "tazos/no-magic-numbers": {
-      "count": 16
+      "count": 15
     }
   },
   "src/fx/effects.js": {
