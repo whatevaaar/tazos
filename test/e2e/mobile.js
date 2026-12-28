@@ -507,7 +507,7 @@ try {
   // De a devis: the stake is sealed by holding, and quitting says what it cost.
   await tap("Jugar");
   await tap("De a devis");
-  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  for (let i = 0; i < 3; i++) await page.locator("#grid .pon").nth(i).tap();
   await page.getByText(/^Jugar con /).tap();
   assert.equal(await page.locator(".ritual .side > span").count(), 6);
   await tap("Cambiar");

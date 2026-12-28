@@ -48,6 +48,7 @@ function rig() {
       );
   return { ...s, log, state, mine, street, cell, match: () => match };
 }
+const all = (t) => t.panel.querySelector('[data-ver="todos"]').click();
 const chosen = (t) => t.panel.querySelectorAll("#grid .selected").length;
 
 test("la calle: sus tres renglones en «A jugar»", () => {
@@ -72,6 +73,7 @@ test("de a devis: empieza vacía, tres a lo más y algo en riesgo", () => {
   const t = rig(),
     safe = t.state.bag.filter((d) => d.safe && d.uid !== t.state.launcher);
   t.street.prepare(true);
+  all(t);
   assert.deepEqual(t.log, ["sin mesa", "save"], "surte a los rivales y guarda");
   assert.equal(chosen(t), 0);
   assert.equal(t.button("Jugar con Lola").disabled, true);
@@ -93,10 +95,122 @@ test("de a devis: empieza vacía, tres a lo más y algo en riesgo", () => {
   assert.deepEqual(t.log, ["select", "select"]);
 });
 
+// Las fichas de Repetidos, en orden: qué dicen y sus botones.
+const fichas = (t) =>
+  t.panel.querySelectorAll("#grid .repe").map((el) => ({
+    id: Number(el.querySelector(".face").dataset.id),
+    times: el.querySelector(".count").textContent,
+    says: el.querySelector(".cuantas").textContent,
+    put: () => el.querySelector(".pon").click(),
+    take: el.querySelector(".quita"),
+  }));
+const tab = (t, id) => t.panel.querySelector(`[data-ver="${id}"]`);
+const add = (t, ...list) =>
+  grant(
+    t.state,
+    list.map((d) => ({ k: 0, ...d, got: { how: "sobre", at: 0 } })),
+  );
+
+test("de a devis: abre en Repetidos, una ficha por personaje y acabado", () => {
+  const t = rig();
+  // Tres Devoralunas de plástico más y dos Kraken metálicos.
+  add(
+    t,
+    { id: 24 },
+    { id: 24 },
+    { id: 24 },
+    { id: 30, k: 2 },
+    { id: 30, k: 2 },
+  );
+  t.street.prepare(true);
+  assert.equal(tab(t, "repes").getAttribute("aria-pressed"), "true");
+  assert.equal(tab(t, "repes").textContent, "Repetidos (7)");
+  assert.equal(tab(t, "todos").textContent, "Todos (15)");
+  // Más copias primero; a igualdad, el plástico antes que el metálico.
+  assert.deepEqual(
+    fichas(t).map((f) => [f.id, f.times, f.says]),
+    [
+      [24, "×4", "Te sobran 3"],
+      [1, "×2", "Te sobra 1"],
+      [2, "×2", "Te sobra 1"],
+      [4, "×2", "Te sobra 1"],
+      [30, "×2", "Te sobra 1"],
+    ],
+  );
+  assert.equal(t.panel.querySelector(".aviso"), null);
+});
+
+test("de a devis: tocar la ficha pone una, «−» la quita, y siempre conservas una", () => {
+  const t = rig();
+  t.street.prepare(true);
+  t.log.length = 0;
+  fichas(t)[0].put();
+  let [first] = fichas(t);
+  assert.equal(first.says, "Pones 1 de 1");
+  assert.match(t.panel.textContent, /Llevas 1 de 3/);
+  first.put();
+  assert.equal(fichas(t)[0].says, "Pones 1 de 1", "la protegida se queda");
+  assert.deepEqual(t.log, ["select"], "lo que no cambia no vibra");
+  fichas(t)[0].take.click();
+  [first] = fichas(t);
+  assert.deepEqual([first.says, first.take], ["Te sobra 1", null]);
+  for (const i of [0, 1, 2]) fichas(t)[i].put();
+  assert.equal(t.button("Jugar con Lola").disabled, false);
+  // Con tres puestos no entra otro.
+  add(t, { id: 24 });
+  t.street.prepare(true);
+  for (const i of [0, 1, 2, 3]) fichas(t)[i].put();
+  assert.equal(fichas(t).filter((f) => f.take).length, 3);
+});
+
+test("de a devis: filtro y rival no pierden lo elegido ni el lugar de la lista", () => {
+  const t = rig(),
+    grid = () => t.panel.querySelector("#grid");
+  t.street.prepare(true);
+  fichas(t)[0].put();
+  grid().scrollTop = 40;
+  tab(t, "todos").click();
+  assert.equal(grid().scrollTop, 0);
+  assert.equal(chosen(t), 1, "se ve puesto en Todos");
+  t.cell(t.mine[0]).click();
+  grid().scrollTop = 90;
+  t.panel.querySelector('[data-who="chuy"]').click();
+  assert.equal(grid().scrollTop, 90);
+  tab(t, "repes").click();
+  assert.equal(grid().scrollTop, 40);
+  assert.match(t.panel.textContent, /Llevas 2 de 3/);
+  fichas(t)[1].put();
+  t.press("Jugar con " + rivals.chuy.name);
+  t.press("Cambiar");
+  assert.equal(grid().scrollTop, 40);
+  assert.match(t.panel.textContent, /Llevas 3 de 3/);
+});
+
+test("de a devis: sin repetidos abre en Todos; con pocos, lo dice", () => {
+  const t = rig();
+  t.state.bag = t.state.bag.filter((d) => d.safe || d.id >= 24);
+  t.street.prepare(true);
+  assert.equal(tab(t, "todos").getAttribute("aria-pressed"), "true");
+  assert.match(t.cell(t.mine[0]).textContent, /¡Único! · en riesgo/);
+  tab(t, "repes").click();
+  assert.match(t.panel.querySelector(".aviso").textContent, /No tienes/);
+  add(t, { id: 24 });
+  t.street.prepare(true);
+  assert.equal(fichas(t).length, 1);
+  assert.match(t.panel.querySelector(".aviso").textContent, /no llegas a tres/);
+});
+
+test("de a mentís no lleva filtro", () => {
+  const t = rig();
+  t.street.prepare(false);
+  assert.equal(t.panel.querySelector(".filtro"), null);
+});
+
 test("de a devis: otro rival se guarda, y se sella manteniendo", () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   const t = rig();
   t.street.prepare(true);
+  all(t);
   t.panel.querySelector('[data-who="chuy"]').click();
   assert.equal(t.state.foe, "chuy");
   for (const d of t.mine) t.cell(d).click();
@@ -174,6 +288,7 @@ function playing(real) {
   const t = rig();
   t.street.prepare(real);
   if (real) {
+    all(t);
     for (const d of t.mine) t.cell(d).click();
     t.press("Jugar con Lola");
     t.panel.querySelector(".hold").onclick({ detail: 0 });
