@@ -66,6 +66,7 @@ function fortuna(m, ctx) {
     const lado = ctx.n ? 0 : 1;
     const i = m.table.findIndex((d) => d.owner !== lado);
     if (i >= 0 && (ctx.n || !a.toco)) {
+      ctx.emit?.("cobro", { i, lado, n: ctx.n });
       guardar(m, [i], ctx, lado);
       a.aviso = ctx.n
         ? "Doble · cobras otra pieza"

@@ -1,12 +1,5 @@
 // C3 · el Club del Último Tazo en el navegador (Playwright, Tazos.html).
-//
-// 1. Acceso: sin ?club no hay botón (hasta la invitación, C2).
-// 2. Un intento reprobado, con semilla fija: expediente, primera hoja con
-//    las reglas (su llave guardada antes de pintar, no se repite al
-//    recargar), la hoja de la prueba, la mesa (guardada después de ready),
-//    recargar en pleno vuelo resuelve el mismo tiro que no recargar, salir
-//    y seguir después, y rendirse = REPROBADO con su hoja. Reintentar abre
-//    otro folio sin reglas.
+// Prueba ingreso, persistencia, reanudación y veredicto con el motor real.
 // 3. Un intento completo aprobado: las cuatro pruebas, cada una a un tiro de
 //    cerrarse (armada en Node con el run real: la semilla fija la apuesta y
 //    la mesa; el tiro final se juega en la mesa), con su hoja entre
@@ -774,7 +767,15 @@ try {
     await tap("Jugar");
     await tap("El Club del Último Tazo");
     await tap("Seguir el examen");
-    await tap("Abrir el sobre");
+    const sobre = page.locator(".sobre .objeto");
+    const rect = await sobre.boundingBox();
+    await page.mouse.move(rect.x + 12, rect.y + rect.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width - 12, rect.y + rect.height / 2, {
+      steps: 10,
+    });
+    await page.mouse.up();
+    await sobre.waitFor({ state: "detached" });
     const elegida = club_(await read()).run;
     assert.ok(elegida.pool[0].holo);
     await tap("Aceptar la prueba");
