@@ -29,14 +29,30 @@ Cómo se aplica la regla:
 
 - La habilidad se nota más por tiro, y pegar fuerte sigue siendo una apuesta.
 - Nadie pierde sin tirar.
-- La ventaja cambia de lado: entre dos manos buenas quien abre gana cerca del 18 % de las veces y entre dos expertas, cerca del 2 %, porque el segundo casi no falla y encuentra la torre con dos tazos menos. Es conocido y aceptado al elegir una regla sin excepciones; el volado reparte quién abre.
+- La ventaja cambia de lado: entre dos manos buenas quien abre gana cerca del 18 % de las veces y entre dos expertas, cerca del 3 %, porque el segundo casi no falla y encuentra la torre con dos tazos menos. Es conocido y aceptado al elegir una regla sin excepciones; el volado reparte quién abre.
 - Los rivales de la calle, los anfitriones de Canal 99 y los examinadores del Club se volvieron a ajustar. Los golden de campaña y del Club se regeneraron por este cambio.
 - Rayos X vale menos a fuerza media, donde el pulso ya casi no pesa, y conserva su valor en los tiros fuertes.
+
+## Alternativas medidas para la apertura
+
+Con el pulso nuevo, 300 partidas espejo por mano (42 donde se indica). Cuánto gana quien abre, sin contar empates. El dueño decidió quedarse con la regla de este ADR; esto queda por si hace falta retomarlo.
+
+| Regla en la calle | Novato | Casual | Bueno | Experto | Casi perfecto |
+|---|---|---|---|---|---|
+| **La de este ADR** | 52 % | 31 % | 15 % | 3 % | 0 % |
+| Más un tope de dos tiros por turno | 51 % | 42 % | 20 % | 3 % | 0 % |
+| Más un tope de tres (42 partidas) | 43 % | 34 % | 19 % | 2 % | 0 % |
+| El primer tiro de cada quien no repite (42) | 57 % | 75 % | 90 % | 95 % | 100 % |
+| Lo mismo, con tope de dos (42) | 50 % | 76 % | 93 % | 95 % | 100 % |
+| Saque de tres: el primer tiro repite, una vez, si voltea tres | 53 % | 45 % | 47 % | 45 % | 52 % |
+| Cuatro tazos por lado, tope de dos y desempate de un tiro cada quien | 50 % | 54 % | 53 % | 50 % | 50 % |
+
+Con seis tazos y dos volteos por tiro bueno, la partida son tres tiros buenos y gana quien tira dos: la regla decide quién es. Con ocho, dos manos buenas quedan 4–4 y decide el desempate. Esa opción cuesta partidas más largas (9 tiros contra 5.5), un desempate en casi todas las partidas entre expertos, apostar cuatro tazos y reajustar a Lola, Chuy, Canal 99 y el Club.
 
 ## Alternativas descartadas
 
 - **Un pulso distinto por modo:** el mismo gesto daría resultados distintos según la pantalla.
-- **Repetir en el primer tiro solo si volteas tres:** equilibra mejor abrir (51 % entre iguales), pero es una excepción que explicar.
+- **Repetir en el primer tiro solo si volteas tres:** equilibra mejor abrir (tabla de arriba), pero es una excepción que explicar.
 - **Bajar el pulso sin tocar la apertura:** quien abre vacía la torre todavía más seguido.
 
 ## Verificación
