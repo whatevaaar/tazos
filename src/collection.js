@@ -66,6 +66,14 @@ export const names = [
   // Given once, with the membership (src/modes/club/run.js). Never in a
   // pack, a rival's bag, a starting collection or an examiner's stake.
   "El Número Cero",
+  "Naranjazo",
+  "Limón Sónico",
+  "Chicle Boom",
+  "Cola Nuclear",
+  "Uva Brava",
+  "Mango Mambo",
+  "Hielo Loco",
+  "Tamarindo TNT",
 ];
 // Legacy campaign pool and offset for alternate artwork.
 export const PACKED = 48;
@@ -87,6 +95,7 @@ export const families = [
   "Yōkai",
   "Canal 99",
   "El Club",
+  "Refrescos Radioactivos",
 ];
 // The Club stays a secret until its tazo is yours: its design and family
 // are out of the album (slots, totals and the family filter) until then.
@@ -110,7 +119,13 @@ export const roster = [
   [40, 41, 42, 43, 44, 45, 46, 47],
   [48, 49, 50, 51, 52, 53, 54, 55, 56],
   [MEMBER],
+  [58, 59, 60, 61, 62, 63, 64, 65],
 ];
+const eligible = roster
+  .flat()
+  .filter((id) => !exclusive(id))
+  .sort((a, b) => a - b);
+const drawId = (rand) => eligible[Math.floor(rand() * eligible.length)];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
 const where = new Map(home);
 export const family = (id) => where.get(id);
@@ -179,18 +194,20 @@ export const ODDS = {
   yetiRerolls: 64,
 };
 export function roll(rand = Math.random) {
-  const id = Math.floor(rand() * PACKED),
+  const id = drawId(rand),
     r = rand(),
     k = r < ODDS.metal ? 2 : r < ODDS.jumbo ? 1 : 0;
   const holo = id === 0 ? ODDS.yetiHolo : ODDS.holo;
   return { id, k, holo: k === 0 && rand() < holo };
 }
 // A forced category for rival top-ups. The holographic Yeti keeps its odds.
-export function rollAs(k, holo, rand = Math.random) {
-  let id = Math.floor(rand() * PACKED);
+export const campaignRoll = (k, holo, rand) =>
+  rollAs(k, holo, rand, (r) => Math.floor(r() * PACKED));
+export function rollAs(k, holo, rand = Math.random, pick = drawId) {
+  let id = pick(rand);
   for (let tries = 0; holo && id === 0 && tries < ODDS.yetiRerolls; tries++) {
     if (rand() < ODDS.yetiKeep) break;
-    id = Math.floor(rand() * PACKED);
+    id = pick(rand);
   }
   return { id, k, holo: !!holo };
 }

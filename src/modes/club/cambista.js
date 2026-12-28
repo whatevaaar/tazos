@@ -1,4 +1,4 @@
-import { rollAs } from "../../collection.js";
+import { campaignRoll } from "../../collection.js";
 import { seeded } from "../../rng.js";
 import { VERSION_VIDAS } from "./vidas.js";
 const FINAL = 3,
@@ -50,7 +50,7 @@ export function comprar(r, index, ids, protegido) {
   if (o.pacto) {
     r.pacto = true;
     r.pool.push({
-      ...rollAs(2, false, seeded(r.seed ^ r.next)),
+      ...campaignRoll(2, false, seeded(r.seed ^ r.next)),
       tid: r.next++,
       play: true,
       origen: "Pacto de sangre",
@@ -60,7 +60,7 @@ export function comprar(r, index, ids, protegido) {
   if (o.k) r.lanzador = { id: pago[0].id, k: o.k };
   if (o.sobre)
     r.pool.push({
-      ...rollAs(0, true, seeded(r.seed ^ r.next)),
+      ...campaignRoll(0, true, seeded(r.seed ^ r.next)),
       tid: r.next++,
       play: true,
       origen: "El Cambista",

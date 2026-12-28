@@ -1,3 +1,13 @@
+import g58 from "./assets/gen3/58.webp";
+import g59 from "./assets/gen3/59.webp";
+import g60 from "./assets/gen3/60.webp";
+import g61 from "./assets/gen3/61.webp";
+import g62 from "./assets/gen3/62.webp";
+import g63 from "./assets/gen3/63.webp";
+import g64 from "./assets/gen3/64.webp";
+import g65 from "./assets/gen3/65.webp";
+import gback from "./assets/gen3/back.webp";
+import gfloat from "./assets/gen3/float.webp";
 import { imagen, url, loaded } from "./src/activos.js";
 // Fronts for IDs 12 onward (append-only) and one back per family.
 import nessie from "./assets/gen1/fronts/nessie.webp";
@@ -143,6 +153,15 @@ export const fronts = [
   c9ultraGalloZ,
   c9tito,
   c9canal99,
+  k0front,
+  g58,
+  g59,
+  g60,
+  g61,
+  g62,
+  g63,
+  g64,
+  g65,
 ].map(load);
 export const backs = [
   criptidos,
@@ -153,6 +172,7 @@ export const backs = [
   b2yokai,
   c9reverso,
   k0back,
+  gback,
 ].map(load);
 // Take B of each two-take tazo, in ID order (48 onward: Canal 99 and the
 // Club's Eclipse), and Canal 99's static back.
@@ -169,10 +189,7 @@ export const flips = [
   k0eclipse,
 ].map(load);
 export const statik = load(c9estatica);
-// The Club's tazo (57) goes after the list on purpose: tools/masks.py builds
-// the subject atlas from the list as written, and a plastic Eclipse needs no
-// mask (src/render/discs.js skips ids past the atlas). Still fronts[id - 12].
-fronts.push(load(k0front));
+export const floating = load(gfloat);
 export { loaded };
 // Canal 99: each show plays on its own floor, a seamless tile drawn in the
 // world (see game.js). Shows without one keep the banqueta. Keyed by the

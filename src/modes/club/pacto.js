@@ -1,5 +1,5 @@
 import { seeded } from "../../rng.js";
-import { rollAs } from "../../collection.js";
+import { campaignRoll } from "../../collection.js";
 
 // Determinista por folio y prueba. La oferta solo se consume al decidir.
 export function oferta(r) {
@@ -23,7 +23,7 @@ export function decidir(r, acepta) {
       const d = r.pool.at(-1);
       let next;
       for (let i = 0; i < 20; i++) {
-        next = rollAs(0, true, rng);
+        next = campaignRoll(0, true, rng);
         if (next.id !== d.id) break;
       }
       r.pool[r.pool.length - 1] = { ...next, tid: r.next++, play: true };

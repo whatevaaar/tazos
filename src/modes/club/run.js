@@ -24,7 +24,7 @@ import { iniciar, VERSION_VIDAS, INICIO, APUESTAS } from "./vidas.js";
 // Flujo: begin → [between → match → (el motor juega m) → commit] × 4 →
 // choose. commit y choose se guardan antes de mostrar nada: recargar en
 // cualquier punto retoma donde iba, y ninguna recompensa se repite.
-import { rollAs, MEMBER } from "../../collection.js";
+import { campaignRoll, MEMBER } from "../../collection.js";
 import { grant, emit } from "../../progress/bus.js";
 import { seeded } from "../../rng.js";
 import { ORDER, START, STAKE, RARITY, REWARD } from "./config.js";
@@ -103,7 +103,7 @@ export function begin(s, { seed, now = 0, revision = 1 }) {
   const r = seeded(mix(seed, 99)),
     pool = Array.from(
       { length: revision === VERSION_VIDAS ? INICIO : START.n },
-      (_, i) => piece({ ...rollAs(START.k, START.holo, r), tid: i + 1 }),
+      (_, i) => piece({ ...campaignRoll(START.k, START.holo, r), tid: i + 1 }),
     );
   p.run = {
     ...(revision >= 2 ? { revision } : {}),
@@ -121,7 +121,7 @@ export function begin(s, { seed, now = 0, revision = 1 }) {
 }
 
 // La apuesta del examinador de la prueba `at`: el doble de tu pool (al
-// menos STAKE.min y a lo más STAKE.rivalMax), del catálogo de sobres (collection.js rollAs), con la
+// menos STAKE.min y a lo más STAKE.rivalMax), del catálogo de sobres (collection.js campaignRoll), con la
 // rareza del examinador. Sale de la semilla del intento: la misma prueba
 // pone siempre lo mismo.
 export function rivalStake(run) {
@@ -136,7 +136,7 @@ export function rivalStake(run) {
           );
   return Array.from({ length: n }, (_, i) => {
     const [k, holo] = FINISH[finishOf(RARITY[id], r)];
-    return piece({ ...rollAs(k, holo, r), tid: run.next + i });
+    return piece({ ...campaignRoll(k, holo, r), tid: run.next + i });
   });
 }
 
@@ -239,7 +239,7 @@ export function commit(s, { now = 0 } = {}) {
       for (let i = 0; i < total; i++) {
         const tid = run.next++;
         pool.push({
-          ...rollAs(0, true, seeded(mix(run.seed, tid))),
+          ...campaignRoll(0, true, seeded(mix(run.seed, tid))),
           tid,
           play: true,
           origen: "Racha de Fortuna",
