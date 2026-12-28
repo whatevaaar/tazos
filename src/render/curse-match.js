@@ -72,9 +72,10 @@ export function stains(list, m, art, reduce, dispose) {
     if (!cursed(d?.id)) continue;
     const s = prints.get(identity(d));
     if (!s) continue;
-    const step = reduce
-      ? frames
-      : Math.min(frames, Math.floor(((now - s.time) * frames) / travel));
+    const step =
+      reduce || s.step === frames
+        ? frames
+        : Math.min(frames, Math.floor(((now - s.time) * frames) / travel));
     if (step < frames) moving = true;
     if (step !== s.step) {
       s.step = step;
