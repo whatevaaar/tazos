@@ -310,6 +310,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`, `canal-hub`, `canal-live`) y un contexto 2D que anota (`faces`, `table`, `aim`, `sparks`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/e2e/inicio.js | El inicio y «A jugar» en 320×568 y 390×844: tarjetas, orden, tamaño, que quepan, el Club callado antes de la invitación y el teclado |
+| test/welcome.test.js / test/e2e/bienvenida.js | Los sobres de bienvenida: quién, garantía, recarga y efectos; la pantalla desde una cuenta nueva |
 | test/modes-assets.test.js | Assets por modo (M12): forma de la declaración, un paquete por WebP, la calle y Canal 99 como con UX-1, el Club fuera de `inicio` |
 | test/saves.test.js, test/golden.test.js, test/artkeys.test.js, test/e2e/caracterizacion.js | Caracterización (F1): guardados, golden de campaña, llaves de arte, recarga a mitad de tiro |
 
@@ -346,7 +347,7 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
 - **Lint:** ESLint 10, flat config (`eslint.config.js`): recomendadas, `no-unused-vars` y `no-undef` con globals de navegador para el juego, de Node + navegador para herramientas y pruebas (por `page.evaluate`) y de service worker para `sw.js`. Los hallazgos que tocan lógica no se arreglaron: llevan `// eslint-disable-next-line` con «Deuda F0» (`lastX`/`lastY` y `airTimer` en `game.js`, `show` en `canal.js`, el `null` inicial de `shot` en `campaign.js`).
-- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `devis.js`, `canal99.js`, `dibujo.js`, `carga.js`, `club.js`, `invitacion.js`, `inicio.js`, `logros.js` y `audio.js`), `lint`, `format`, `format:check`, `balance:quick`.
+- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `devis.js`, `canal99.js`, `dibujo.js`, `carga.js`, `club.js`, `invitacion.js`, `inicio.js`, `bienvenida.js`, `logros.js` y `audio.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
 - **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
@@ -1099,6 +1100,16 @@ El dueño jugó el Club completo y lo sintió como un añadido: Canal 99 tenía 
   3. La espera: quien abrió la carta pero no tiene intento ni es socio siempre pasa por «Abriendo el expediente…». Pedir el paquete también con la carta abierta (2.2 MB en segundo plano).
   4. HANDOFF §3 «Modos» solo describe la calle: faltan las dos campañas.
   5. Ajustes y el resultado de la calle no nombran a ninguna campaña: sin cambios.
+
+### Tres sobres de bienvenida (feat/bienvenida-y-repetidos)
+
+Pedido del dueño: que quien empieza tenga algo interesante más allá de sus protegidos.
+
+- **Quién.** Solo una cuenta nueva (`save.js` `loadSave`, también al empezar de nuevo sobre un guardado ilegible). `s.welcome = { left, special }` es opcional: un guardado existente no lo tiene y no recibe nada, sin subir de versión.
+- **Qué.** Tres sobres de tres, con el azar de siempre (`src/welcome.js`). Si en los dos primeros no salió un holográfico, un metálico o un Aqua, el tercero lo asegura. No miran ni mueven `last`: el diario sigue con su reloj.
+- **Dónde.** El botón Sobre los ofrece antes que el diario («3 de bienvenida») y el resultado, «Abrir otro · quedan 2». Se comprometen al abrirlos, como cualquier sobre; si otra pestaña ya abrió uno, la página se recarga.
+- **Efectos.** Ningún logro ni sobre de logro se dispara por abrirlos, y `novato()` no cambia: Calentar sigue al frente. **Ojo:** sus diseños cuentan en `designs.new` y la invitación del Club pide diez. Solos no alcanzan (nueve a lo más), pero con el regalo Aqua o el sobre diario la carta suele llegar en la primera sesión. Los umbrales de `INVITE` no se tocaron: decisión pendiente del PO.
+- **Pruebas:** `test/welcome.test.js`, `test/pack-screen.test.js`, `test/home-screen.test.js` y `test/e2e/bienvenida.js`.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

@@ -15,6 +15,7 @@
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
 import { crew, fresh, names, STARTER } from "./collection.js";
 import { modes } from "./modes/index.js";
+import { newcomer, valid } from "./welcome.js";
 
 export const KEY = "tazos.v1";
 export const VERSION = 6;
@@ -160,6 +161,11 @@ function normalize(d, rand, lost) {
   if (d.canal != null && !isObject(d.canal)) {
     lost.push("canal");
     delete d.canal;
+  }
+  // Los sobres de bienvenida (welcome.js): solo los trae una cuenta nueva.
+  if (d.welcome !== undefined && !valid(d.welcome)) {
+    lost.push("sobres de bienvenida");
+    delete d.welcome;
   }
   progress(d, lost);
   slots(d, lost);
@@ -317,7 +323,7 @@ export function loadSave(
     const store = repository(storage);
     if (raw == null)
       return {
-        state: migrate(fresh(rand), rand),
+        state: newcomer(migrate(fresh(rand), rand)),
         store,
         warning: "",
         status: "nueva",
@@ -340,7 +346,7 @@ export function loadSave(
       if (reason === "futura") return safe("futura", WARN.futura);
       if (!key) return safe("segura");
       // Dañado: se empieza de nuevo y se guarda ya, con el original a salvo.
-      const state = migrate(fresh(rand), rand);
+      const state = newcomer(migrate(fresh(rand), rand));
       store.write(state);
       return { state, store, warning: WARN.corrupto, status: "corrupto" };
     }

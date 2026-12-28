@@ -152,9 +152,13 @@ export function createHome(host) {
     }
     // The pack's button: its tap is the pack's.
     const free = dock.lastElementChild;
-    packs.countdown(free, (left) => {
-      free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
-      free.className = left ? "later" : "ready";
+    packs.countdown(free, (left, welcome) => {
+      free.querySelector("span").textContent = left
+        ? "en " + left
+        : welcome
+          ? welcome + " de bienvenida"
+          : "¡Gratis!";
+      free.className = left ? "later" : welcome ? "ready welcome" : "ready";
     });
     panel.classList.toggle("novato", novice);
     const achievements = document.createElement("button"),

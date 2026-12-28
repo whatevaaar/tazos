@@ -10,6 +10,7 @@ import { pour } from "../src/render/pack.js";
 import { DAY, fresh } from "../src/collection.js";
 import { migrate } from "../src/save.js";
 import { seeded } from "../src/rng.js";
+import { newcomer, welcomeLeft } from "../src/welcome.js";
 await ready;
 
 const NOW = Date.UTC(2026, 11, 28, 12);
@@ -151,6 +152,69 @@ test("sobre: el regalo y el de maestría no gastan el del día", () => {
   assert.equal(t.log.at(-1), "home", "el regalo es uno");
   t.packs.open("mastery");
   assert.equal(t.log.at(-1), "home", "sin sobres de logro no hay nada");
+});
+
+// Rompe el sobre y voltea sus tazos hasta que salen las acciones.
+async function openAll(t) {
+  const packet = t.panel.querySelector(".packet");
+  packet.onpointerdown({ clientX: 0, pointerId: 1 });
+  packet.onpointerup({ clientX: 0 });
+  await wait(20);
+  for (let i = 0; i < 40; i++) {
+    const up = t.panel.querySelector(".lift");
+    if (up) up.click();
+    else
+      t.panel
+        .querySelectorAll(".tz")
+        .find((x) => !x.classList.contains("shown"))
+        ?.click();
+  }
+}
+
+test("bienvenida: van antes que el diario, uno tras otro, y se puede salir", async () => {
+  const t = rig({ last: Date.now(), reduce: true }),
+    b = element("button"),
+    seen = [];
+  newcomer(t.state);
+  t.packs.countdown(b, (...a) => seen.push(a));
+  assert.deepEqual(seen, [["", 3]], "aunque el diario espere");
+  assert.match(b.getAttribute("aria-label"), /bienvenida, quedan 3$/);
+  b.click();
+  assert.equal(t.title(), "Bienvenida");
+  assert.equal(welcomeLeft(t.state), 2);
+  assert.deepEqual(
+    t.log.slice(-2),
+    ["save", "screen"],
+    "guardado y luego visto",
+  );
+  await openAll(t);
+  assert.match(t.panel.querySelector(".hint").textContent, /diario sigue/);
+  assert.equal(t.button("Menú principal").hidden, false);
+  t.press("Abrir otro · quedan 2");
+  assert.equal(welcomeLeft(t.state), 1);
+  t.press("Abrir otro · queda 1");
+  assert.equal(t.button("Abrir otro"), undefined, "era el último");
+  assert.equal(t.button("Ver álbum").className, "gold");
+  t.packs.countdown(b, (...a) => seen.push(a));
+  assert.match(seen.at(-1)[0], /h/, "el diario sigue en su espera");
+  assert.equal(seen.at(-1)[1], 0);
+});
+
+test("bienvenida: si otra pestaña abrió uno, se recarga sin abrir nada", () => {
+  const ahead = { welcome: { left: 2, special: false } },
+    t = rig({ store: { read: () => ahead } });
+  newcomer(t.state);
+  const was = globalThis.location,
+    had = t.state.bag.length;
+  let reloads = 0;
+  globalThis.location = { reload: () => reloads++ };
+  try {
+    t.packs.open("welcome");
+  } finally {
+    globalThis.location = was;
+  }
+  assert.equal(reloads, 1);
+  assert.equal(t.state.bag.length, had);
 });
 
 test("sobre: el botón cuenta el tiempo, se queja antes y luego abre", () => {
