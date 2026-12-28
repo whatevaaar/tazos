@@ -119,6 +119,8 @@ try {
   assert.match(await page.locator(".foes .on").innerText(), /Lola/);
   assert.equal(await chosen.count(), 0, "una apuesta empieza vacía");
   assert.equal(await play.isDisabled(), true);
+  // Los repetidos tienen su recorrido (repetidos.js).
+  await page.locator('[data-ver="todos"]').evaluate((b) => b.click());
   const safe = save.bag.filter((d) => d.safe && d.uid !== save.launcher);
   for (const d of safe.slice(0, 3)) await pick(d);
   assert.equal(await play.isDisabled(), true, "puros protegidos: no se juega");

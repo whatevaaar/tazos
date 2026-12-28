@@ -29,6 +29,7 @@ import {
 import { REPEAT } from "../../match/format.js";
 import { round, toss } from "../../match/rules.js";
 import { matchEndScreen } from "../../ui/screens.js";
+import * as repes from "./repes.js";
 import { rivals } from "./rivals.js";
 import { house, matchEnd } from "./view.js";
 
@@ -123,6 +124,12 @@ export function shell(host) {
     for (const who in rivals) stock(state, who);
     save();
     const owned = ownedIn(state.bag);
+    // De a devis opens on your repes, if you have any; the filter changes
+    // what you see, never what you have put down.
+    const twins = real ? repes.repes(state.bag, state.launcher) : [],
+      counts = { repes: repes.spare(twins), todos: pool.length },
+      scroll = {};
+    let view = counts.repes ? "repes" : "todos";
     function slot(d, i) {
       if (!mine[i])
         return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
@@ -151,6 +158,13 @@ export function shell(host) {
         )
         .join("") +
       "</div>";
+    // Draws again after a change, with each list where you left it.
+    const keep = () => (scroll[view] = grid().scrollTop);
+    function redraw(change) {
+      keep();
+      change();
+      choose();
+    }
     function choose() {
       const theirs = offer(state, mine, state.foe);
       paint(
@@ -166,7 +180,11 @@ export function shell(host) {
               : "Nada cambia en tu colección.<br>") +
             "Lanzas con " +
             kit.title(launcher()) +
-            ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
+            " · " +
+            (real ? "Llevas " + mine.length + " de " + STAKE : "Elige tres") +
+            "</small>" +
+            (real ? repes.filter(view, counts) : "") +
+            '<div id="grid"></div><div class="offer"><small>' +
             foe().name +
             " pone</small><div>" +
             [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
@@ -179,13 +197,15 @@ export function shell(host) {
         {
           go: () => {
             if (mine.length !== STAKE) return;
-            if (real) return ritual();
+            if (real) return (keep(), ritual());
             start();
           },
           home,
         },
       );
       after();
+      // A practice rematch goes straight to the table: no list to move.
+      if (grid()) grid().scrollTop = scroll[view] ?? 0;
     }
     // De a devis: both stakes land on the table face to face, and the deal is
     // sealed by holding, not by a tap that could be a slip.
@@ -277,11 +297,13 @@ export function shell(host) {
       panel.querySelectorAll(".foes button").forEach(
         (b) =>
           (b.onclick = () => {
-            state.foe = b.dataset.who;
+            redraw(() => (state.foe = b.dataset.who));
             save();
-            choose();
           }),
       );
+      for (const b of panel.querySelectorAll(".filtro button"))
+        b.onclick = () => redraw(() => (view = b.dataset.ver));
+      if (real && view === "repes") return fichas();
       for (const d of pool) {
         const b = document.createElement("button");
         b.className = mine.includes(d) ? "selected" : "";
@@ -297,16 +319,38 @@ export function shell(host) {
                   unico: "¡Único! · en riesgo",
                 }[label(state.bag, d)]);
         b.onclick = () => {
-          const y = grid().scrollTop,
-            previous = mine.length;
-          if (mine.includes(d)) mine = mine.filter((v) => v !== d);
-          else if (mine.length < STAKE) mine.push(d);
-          choose();
-          grid().scrollTop = y;
-          if (previous !== mine.length) feel("select", { ui: true });
+          if (mine.includes(d)) stake(mine.filter((v) => v !== d));
+          else if (mine.length < STAKE) stake([...mine, d]);
         };
         grid().append(b);
       }
+    }
+    function stake(list) {
+      redraw(() => (mine = list));
+      feel("select", { ui: true });
+    }
+    // Your repes: a tap puts one more down, «−» takes one back.
+    function fichas() {
+      for (const g of twins) {
+        const el = document.createElement("div"),
+          on = repes.placed(g, mine);
+        el.className = "repe" + (on ? " selected" : "");
+        el.innerHTML = repes.ficha(g, mine, kit);
+        el.querySelector(".pon").onclick = () => {
+          const d = mine.length < STAKE && repes.next(g, mine);
+          if (d) stake([...mine, d]);
+        };
+        if (on)
+          el.querySelector(".quita").onclick = () =>
+            stake(repes.without(g, mine));
+        grid().append(el);
+      }
+      if (counts.repes >= STAKE) return;
+      const small = document.createElement("small");
+      small.className = "aviso";
+      small.style.gridColumn = twins.length + 1 + " / -1";
+      small.textContent = repes.hint(counts.repes);
+      grid().append(small);
     }
     choose();
   }
