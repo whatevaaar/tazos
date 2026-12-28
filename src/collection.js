@@ -110,7 +110,7 @@ export const shownFamilies = (bag) =>
   families.filter((_, i) => !secret(bag, roster[i][0]));
 // Who belongs where, in album order. A fixed table, never a formula, so a
 // new generation never moves a saved tazo to another page. Append only.
-const sodas = [58, 59, 60, 61, 62, 63, 64, 65];
+export const sodas = [58, 59, 60, 61, 62, 63, 64, 65];
 export const roster = [
   [0, 12, 1, 13, 2, 14, 3, 15],
   [4, 16, 5, 17, 6, 18, 7, 19],
@@ -198,14 +198,17 @@ export const ODDS = {
   yetiKeep: 0.07,
   yetiRerolls: 64,
 };
-const aquaCopy = (id) => ({ id, k: 0, holo: false, aqua: true });
+export const aquaCopy = (id) => ({ id, k: 0, holo: false, aqua: true });
 // The first soda in a regular pack is Aqua. Never change the stake or
 // a promised mastery finish. Persist discovery even after a lost wager.
 export function discover(s, pieces) {
   const first = pieces.find((d) => sodas.includes(d.id));
   if (first && !s.aquaSeen) {
     s.aquaSeen = true;
-    if (!s.bag.some((d) => d.aqua) && !pieces.some((d) => d.aqua))
+    if (
+      !s.bag.some((d) => d.aqua && d.got?.how !== "regalo-aqua") &&
+      !pieces.some((d) => d.aqua)
+    )
       Object.assign(first, aquaCopy(first.id));
   }
   return pieces;
@@ -368,6 +371,7 @@ export function provenance(d, rivals) {
   if (!g) return d.safe ? "Protegida" : "De tu colección";
   if (g.how === "mastery") return "Maestría · Protegido" + when;
   if (g.how === "inicial") return "Protegida";
+  if (g.how === "regalo-aqua") return "Regalo Aqua" + when;
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
   if (g.how === "socio") return "Credencial del Club · no se arriesga" + when;

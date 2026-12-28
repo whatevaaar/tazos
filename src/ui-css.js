@@ -2,6 +2,15 @@
 // (al final del body), así que ganan a igual especificidad. El build no
 // empaqueta CSS suelto: este módulo lo inserta al cargarse.
 export const css = `
+.dock:has(.aqua-gift){gap:5px}
+.dock:has(.aqua-gift) button{padding-inline:1px;min-width:0}
+.dock:has(.aqua-gift) b{font-size:clamp(16px,4.7vw,22px)}
+.dock:has(.aqua-gift) span{font-size:clamp(11px,3.2vw,13px)}
+.dock .aqua-gift{border-color:#77efff;background:linear-gradient(155deg,#14687a,#152345)}
+.dock .aqua-gift span{color:#8ffaff;opacity:1}
+.packet.aqua-pack .body,.packet.aqua-pack .strip{background:repeating-linear-gradient(115deg,#007588 0 13px,#005b7d 13px 26px);color:#fff}
+.packet.aqua-pack b{color:#9cffff}
+
 /* Tutorial: bajo el HUD de arriba, nunca sobre la torre (src/ui.js, seat). */
 #coach {
   position: absolute;

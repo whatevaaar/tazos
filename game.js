@@ -1,3 +1,4 @@
+import { claimGift, giftButton, packArt, lastPack } from "./src/aqua-gift.js";
 import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -2481,7 +2482,7 @@ function warm() {
 function masteryPage() {
   const v = logrosView(state, progress(state).news.splice(0));
   save();
-  paint(logrosPage(v, kit), { pack: () => openPack(true), home });
+  paint(logrosPage(v, kit), { pack: () => openPack("mastery"), home });
   wireLogros(panel, v, (i) =>
     inspect(
       state.bag.find((d) => d.edition === i),
@@ -2601,6 +2602,7 @@ function home() {
     <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
   achievements.onclick = con.canal99(masteryPage);
   dock.append(achievements);
+  giftButton(dock, state, store, con.calle, openPack);
   panel.append(dock);
   // Settings in a corner, with a dot while the phone can still install it.
   const gear = document.createElement("button");
@@ -2775,34 +2777,22 @@ function countdown(b, show) {
       if (!b.isConnected || !set()) clearInterval(packTick);
     }, 15000);
 }
-// Another tab may have opened today's pack since this one loaded.
-function lastPack() {
-  try {
-    const saved = store?.read().last;
-    if (saved != null && saved > (state.last ?? -Infinity)) state.last = saved;
-  } catch {}
-}
 let floor;
 // A pack is committed when opened; tearing and flipping only reveal it.
-function openPack(bonus = false) {
-  if (bonus !== true) lastPack();
+function openPack(source = "daily") {
+  const gift = source === "gift";
+  if (source === "daily") lastPack(state, store);
   const have = owned(),
-    pieces =
-      bonus === true
+    pieces = gift
+      ? claimGift(state, Date.now())
+      : source === "mastery"
         ? bonusPack(state, Date.now())
         : pack(state, Date.now(), testing);
   if (!pieces.length) return home();
   save();
-  const logos = [0, 2, 4]
-    .map((f) => '<i style="background-image:url(' + backs[f].src + ')"></i>')
-    .join("");
   screen(
-    "Tu sobre",
-    '<div class="spill"><div class="plane"></div>' +
-      '<div class="packet"><div class="strip"><span class="rip"></span></div><div class="body"><span class="logos">' +
-      logos +
-      "</span><b>TAZOS</b><small>3 piezas · Gen I · II · III</small></div></div>" +
-      '<div class="tags"></div></div><small class=hint>Desliza el dedo sobre la tira para romperlo</small>',
+    gift ? "Tu regalo" : "Tu sobre",
+    packArt(gift, pieces, backs, family),
     [
       ["Ver álbum", () => collection(), "gold"],
       ["Menú principal", home],
@@ -2950,7 +2940,11 @@ function openPack(bonus = false) {
     el.classList.add("shown");
     if (special) el.classList.add("special");
     if (++opened === pieces.length) {
-      hint.textContent = testing ? "" : "El próximo sobre llega en 24 h";
+      hint.textContent = gift
+        ? "Tu sobre diario sigue intacto"
+        : testing
+          ? ""
+          : "El próximo sobre llega en 24 h";
       actions.forEach((b) => (b.hidden = false));
     }
   }
