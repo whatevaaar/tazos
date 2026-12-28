@@ -1,22 +1,110 @@
 // Atlas row-major, origin at the upper left. Viscosity dampens the wave.
 // Negative buoyancy sinks, positive buoyancy pulls toward the meniscus.
+export const AQUA = 4;
+const FIRST = 58;
 export const drinks = [
-  ["#ff8300", 0.35, 0.8, 0.5],
-  ["#99ea10", 0.15, 0.9, 0.65],
-  ["#ff48b8", 0.85, 0.25, 0.15],
-  ["#a7460d", 0.27, 1, 0.2],
-  ["#8d31ea", 0.46, 0.4, -0.5],
-  ["#ffb700", 0.77, 0.18, 0.1],
-  ["#33cfff", 0.09, 0.6, 0.95],
-  ["#c74611", 0.63, 0.32, -0.8],
-].map(([color, viscosity, fizz, lift], index) => ({
-  color,
-  viscosity,
-  fizz,
-  lift,
-  index,
-}));
-export const drink = (id) => drinks[id - 58];
+  { color: "#ff8300", viscosity: 0.35, fizz: 0.8, lift: 0.5 },
+  { color: "#99ea10", viscosity: 0.15, fizz: 0.9, lift: 0.65 },
+  { color: "#ff48b8", viscosity: 0.85, fizz: 0.25, lift: 0.15 },
+  { color: "#a7460d", viscosity: 0.27, fizz: 1, lift: 0.2 },
+  { color: "#8d31ea", viscosity: 0.46, fizz: 0.4, lift: -0.5 },
+  { color: "#ffb700", viscosity: 0.77, fizz: 0.18, lift: 0.1 },
+  { color: "#33cfff", viscosity: 0.09, fizz: 0.6, lift: 0.95 },
+  { color: "#c74611", viscosity: 0.63, fizz: 0.32, lift: -0.8 },
+].map((spec, index) => ({ ...spec, index }));
+export const drink = (id) => drinks[id - FIRST];
+const HZ = 120;
+const motion = {
+  rest: 0.024,
+  peak: 0.27,
+  step: 1 / HZ,
+  maxTime: 0.08,
+  ms: 1000,
+  drag: 3,
+  spring: 14,
+  wall: 0.8,
+  impulse: 0.036,
+  limit: 5,
+  surface: 0.32,
+  spacing: 0.37,
+  kick: 0.17,
+};
+const home = { left: -0.65, right: 0.65, low: -0.48, high: 0.18 };
+export const resting = () =>
+  new Float32Array([home.left, home.high, home.right, home.high, 0, home.low]);
+const FLOAT_COMPONENTS = 6;
+export function liquid() {
+  return {
+    fruit: resting(),
+    velocity: new Float32Array(FLOAT_COMPONENTS),
+    last: null,
+    time: 0,
+    wave: motion.rest,
+    x: 0,
+    y: 0,
+    axis: 0,
+  };
+}
+const clamp = (v) => Math.max(-motion.limit, Math.min(motion.limit, v));
+export function advance(s, spec, now, x, y, axis) {
+  const dt = Math.min(
+    motion.maxTime,
+    Math.max(0, (now - (s.last ?? now)) / motion.ms),
+  );
+  const dx = s.last === null ? 0 : clamp(s.x - x),
+    dy = s.last === null ? 0 : clamp(s.y - y);
+  s.last = now;
+  s.x = x;
+  s.y = y;
+  s.time += dt;
+  const delta = Math.atan2(Math.sin(axis - s.axis), Math.cos(axis - s.axis));
+  s.axis = axis;
+  const force = Math.hypot(dx, dy) + Math.abs(delta);
+  s.wave = Math.min(
+    motion.peak,
+    motion.rest +
+      (s.wave - motion.rest + force * motion.impulse) *
+        Math.exp(-motion.drag * dt),
+  );
+  const sn = Math.sin(axis),
+    cs = Math.cos(axis),
+    v = s.velocity,
+    f = s.fruit;
+  const steps = Math.max(1, Math.ceil(dt / motion.step)),
+    h = dt / steps;
+  const damping = Math.exp(-h * motion.drag * (1 + spec.viscosity));
+  for (let i = 0; i < f.length; i += 2) {
+    let a = f[i],
+      b = f[i + 1];
+    v[i] += dx * motion.kick + delta * b;
+    v[i + 1] += dy * motion.kick - delta * a;
+    const side = (i - 2) * motion.surface;
+    const height = Math.min(
+      motion.surface,
+      spec.lift + (i === 2 ? 0 : -motion.kick),
+    );
+    for (let j = 0; j < steps; j++) {
+      v[i] =
+        (v[i] + (side * cs + height * sn - a) * motion.spring * h) * damping;
+      v[i + 1] =
+        (v[i + 1] + (height * cs - side * sn - b) * motion.spring * h) *
+        damping;
+      a += v[i] * h;
+      b += v[i + 1] * h;
+    }
+    const scale = Math.max(1, Math.hypot(a, b) / motion.wall);
+    f[i] = a / scale;
+    f[i + 1] = b / scale;
+  }
+  return s;
+}
+export function applyLiquid(u, s) {
+  u.aqua.value[0] = s.time;
+  u.aqua.value[1] = Math.sin(s.axis);
+  u.aqua.value[2] = Math.cos(s.axis);
+  u.wave.value = s.wave;
+  u.fruit.value = s.fruit;
+}
 export const liquidShader = `
 vec2 axis=vec2(aqua.y,aqua.z);
 vec2 local=vec2(dot(p,vec2(axis.y,-axis.x)),dot(p,axis));

@@ -1,4 +1,4 @@
-import { liquidShader } from "./aqua.js";
+import { AQUA, resting, liquidShader } from "./aqua.js";
 import { canal99 } from "../modes/index.js";
 import { twoTake } from "../collection.js";
 import { parseArtKey } from "../artkeys.js";
@@ -12,7 +12,7 @@ export const finishes = [
 ];
 // By art key (src/artkeys.js): a foil face is holographic whatever its kind.
 export const finish = (key, kind) =>
-  parseArtKey(key).aqua ? 4 : parseArtKey(key).holo ? 3 : kind;
+  parseArtKey(key).aqua ? AQUA : parseArtKey(key).holo ? 3 : kind;
 // Canal 99 marks that must read edge-on too (fase 65): Mandíbula's shield
 // shows bright steel on its rim, a broken one rust. By the key's mark.
 export const EDGES = { 1: "#dbe9f5", 5: "#d2541f" };
@@ -44,7 +44,7 @@ export function updateLens(list, now = performance.now()) {
 export function surface(material) {
   const uniforms = {
     aqua: { value: [0, 0, 1, 0] },
-    fruit: { value: new Float32Array([-0.66, 0.19, 0.67, 0.09, -0.26, -0.49]) },
+    fruit: { value: resting() },
     floaters: { value: null },
     drinkColor: { value: material.color.clone() },
     wave: { value: 0.044 },

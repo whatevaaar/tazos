@@ -1,3 +1,4 @@
+import { AQUA } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
 import { thumbnailCache } from "./src/render/thumbnails.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
@@ -2187,7 +2188,7 @@ function save() {
 }
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
-const printStyle = (d) => (d.aqua ? 4 : d.holo ? 3 : d.k === 2 ? 2 : 0);
+const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
 const { get: thumbnail, printAhead } = thumbnailCache(
   (d) => artKey({ id: d.id, edition: d.edition }) + "#" + printStyle(d),
   (d) => {

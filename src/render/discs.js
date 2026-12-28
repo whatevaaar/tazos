@@ -1,5 +1,5 @@
 import { floating } from "../../art.js";
-import { drink } from "./aqua.js";
+import { AQUA, drink, advance, liquid, applyLiquid } from "./aqua.js";
 import * as T from "three";
 import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
@@ -78,7 +78,7 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
-  if (style === 4) {
+  if (style === AQUA) {
     const spec = drink(id);
     u.aqua.value[3] = spec.index;
     u.floaters.value = texture(floating);
@@ -92,6 +92,8 @@ function face(material, image, alternate, slide, style, id = 0) {
 }
 // One reusable offscreen pass for cached prints and the inspection view.
 // A snapshot must be consumed before the next call (drawImage/toBlob/toDataURL).
+const still = liquid(),
+  baths = new WeakMap();
 let printer;
 function makePrinter() {
   const canvas = document.createElement("canvas");
@@ -106,18 +108,19 @@ function makePrinter() {
   const printScene = new T.Scene();
   printScene.add(plane);
   masks.needsUpdate = true;
-  return (image, id, style, x, y) => {
+  return (image, id, style, x, y, state) => {
     if (context.isContextLost()) return null;
     face(material, image, null, 0, style, id);
+    if (style === AQUA) applyLiquid(material.userData.optics, state ?? still);
     material.userData.optics.inspection.value = [x, y, 1];
     gpu.render(printScene, camera);
     return canvas;
   };
 }
-export function finishPrint(image, id, style, x = 0, y = 0) {
+export function finishPrint(image, id, style, x = 0, y = 0, state) {
   if (style < 2 || id == null || id >= count) return null;
   if (printer === undefined) printer = makePrinter();
-  return printer?.(image, id, style, x, y) ?? null;
+  return printer?.(image, id, style, x, y, state) ?? null;
 }
 
 // Fase 72: the WebGL canvas is its own layer, stacked right over the table
@@ -200,6 +203,23 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       style,
       maskId(i),
     );
+    if (style === AQUA) {
+      if (!baths.has(b)) baths.set(b, liquid());
+      const v = b.linvel?.(),
+        axis = Math.atan2(
+          2 * (q.w * q.y + q.x * q.z),
+          1 - 2 * (q.y * q.y + q.z * q.z),
+        );
+      const state = advance(
+        baths.get(b),
+        drink(maskId(i)),
+        performance.now(),
+        v?.x ?? 0,
+        -(v?.z ?? 0),
+        axis,
+      );
+      applyLiquid(disc.material[1].userData.optics, state);
+    }
     face(
       disc.material[2],
       reverse(key),
