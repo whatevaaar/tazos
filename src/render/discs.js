@@ -28,6 +28,9 @@ steps.minFilter = steps.magFilter = T.NearestFilter;
 steps.needsUpdate = true;
 // Ink outline: a slightly larger back-facing shell behind every disc.
 const ink = new T.MeshBasicMaterial({ color: 0x16130f, side: T.BackSide });
+export const CLUB_OUTLINE = 0.035;
+const OUTLINE = 0.06,
+  CLUB_HEIGHT = 1.2;
 const pool = [];
 function slot(n) {
   while (pool.length <= n) {
@@ -37,7 +40,7 @@ function slot(n) {
           surface(new T.MeshToonMaterial({ gradientMap: steps })),
         ),
       ]),
-      line = new T.Mesh(geo, ink);
+      line = new T.Mesh(geo, ink.clone());
     scene.add(line, disc);
     pool.push({ disc, line });
   }
@@ -170,13 +173,14 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   globalThis.__discs?.push(
     list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
   );
-  list.forEach(({ b, i, r, slide }, n) => {
+  list.forEach(({ b, i, r, slide, outline }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
       key = variant(i, { holo: false }),
       second = slide && variant(key, { take: "b" });
+    line.material.color.copy(outline ? tint(outline) : ink.color);
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));
     face(
       disc.material[1],
@@ -199,7 +203,8 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       m.quaternion.set(q.x, q.y, q.z, q.w);
     }
     disc.scale.set(r, 1, r);
-    line.scale.set(r + 0.06, 1.45, r + 0.06);
+    const radius = r + (outline ? CLUB_OUTLINE : OUTLINE);
+    line.scale.set(radius, outline ? CLUB_HEIGHT : 1.45, radius);
   });
   for (let n = list.length; n < pool.length; n++)
     pool[n].disc.visible = pool[n].line.visible = false;
