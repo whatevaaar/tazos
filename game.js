@@ -3058,7 +3058,7 @@ function collection(scroll = 0) {
       `<select aria-label="${label}" data-key="${key}">${values
         .map(
           (name, i) =>
-            `<option value="${i - offset}" ${album[key] === i - offset ? "selected" : ""}>${name}</option>`,
+            `<option value="${key === "group" && i ? families.indexOf(name) : i - offset}" ${album[key] === (key === "group" && i ? families.indexOf(name) : i - offset) ? "selected" : ""}>${name}</option>`,
         )
         .join("")}</select>`;
   screen(

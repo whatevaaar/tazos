@@ -67,9 +67,9 @@ export const names = [
   // pack, a rival's bag, a starting collection or an examiner's stake.
   "El Número Cero",
 ];
-// Only these come out of packs and rival top-ups.
+// Legacy campaign pool and offset for alternate artwork.
 export const PACKED = 48;
-export const exclusive = (id) => id >= PACKED;
+export const exclusive = (id) => id >= PACKED && id <= MEMBER;
 // The Club's tazo (C5): the only one of its family.
 export const MEMBER = 57;
 // The two-take finishes (ADR 0005 §4) belong to the design, like its art:
@@ -98,7 +98,7 @@ export const catalog = (bag) =>
   names.length - SECRET.filter((id) => secret(bag, id)).length;
 // The families the album offers to filter by.
 export const shownFamilies = (bag) =>
-  secret(bag, MEMBER) ? families.slice(0, -1) : families;
+  families.filter((_, i) => !secret(bag, roster[i][0]));
 // Who belongs where, in album order. A fixed table, never a formula, so a
 // new generation never moves a saved tazo to another page. Append only.
 export const roster = [
