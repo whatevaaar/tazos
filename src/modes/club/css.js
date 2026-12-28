@@ -419,4 +419,34 @@ section.expediente .hero-win small {
   .expediente-hub .disponibles {margin-top:4px}
   .expediente-hub .portada {padding-block:6px}
 }
+/* Hoja corta y paño de intercambio. */
+section.expediente .carpeta .hoja:has(.pieza) {min-height:min(60dvh,610px)}
+section.expediente .carpeta .hoja .proximo:has(button) {flex-direction:row;gap:14px;margin-block:12px}
+section.expediente .carpeta .hoja .proximo button {flex:none;width:min(45%,17dvh);margin:2px}
+section.expediente .carpeta .hoja .proximo small {text-align:left}
+section.expediente .carpeta .hoja button.pieza:not(:only-child) {width:min(23%,9dvh);margin:2px -1%}
+section.expediente .carpeta .hoja .saldo>div {display:flex;flex-wrap:wrap;justify-content:center;gap:0}
+section.expediente:has(.canje),section.expediente:has(.seleccion-club) {
+ background:radial-gradient(ellipse at 38% 20%,#29604bbe,#112a28ec 65%,#0b141a),var(--club-carpeta) center/270px;
+ padding:max(18px,4dvh) 6% max(14px, env(safe-area-inset-bottom));
+}
+section.expediente:has(.canje,.seleccion-club) h1 {color:#ffe0a0;border-bottom:1px dashed #ddad6d99;text-align:center;text-shadow:2px 3px #110f1b}
+section.expediente:has(.canje,.seleccion-club)>small {color:#fff0cf;text-align:center;font:600 17px/1.2 "Barlow Condensed",sans-serif}
+section.expediente .canje {display:flex;align-items:center;justify-content:center;padding:3dvh 0;isolation:isolate}
+.canje i {width:min(23%,12dvh);aspect-ratio:1;border-radius:50%;background-size:cover;margin-inline:-3%;transform:rotate(9deg);box-shadow:0 3px #150c1d,2px 6px 9px #090912ac}
+.canje i:nth-child(odd){transform:rotate(-12deg) translateY(-6%)}
+section.expediente:has(.canje)>button {margin:6px auto;min-height:45px}
+section.expediente:has(.canje)>button.oferta-club {
+ display:flex;align-items:center;justify-content:space-between;
+ text-align:left;font:clamp(16px,4.7vw,21px) Anton,sans-serif;
+ padding:9px 16px;min-height:clamp(52px,8dvh,80px);
+ background:var(--club-marfil) center/270px,#ffedcd;
+ border:0;border-radius:2px;transform:rotate(-1deg);
+ box-shadow:1px 4px 6px #0b1012bb,inset 0 0 11px #75331452;
+}
+section.expediente:has(.canje)>button.oferta-club:nth-child(odd){transform:rotate(1deg)}
+section.expediente button.oferta-club::after {content:attr(data-precio);border-left:2px dashed #92583780;padding-left:12px;font:800 17px "Barlow Condensed",sans-serif;color:#7b2438}
+section.expediente:has(.canje)>button.small {color:#f8e9c6;background:none;border:none;box-shadow:none;text-decoration:underline}
+section.expediente:has(.seleccion-club) .actions {background:linear-gradient(transparent,#102322 33%);z-index:4}
+section.expediente:has(.seleccion-club) button.premio {background:var(--club-marfil) center/230px;border-radius:2px;box-shadow:2px 4px 6px #050d10a1}
 `;
