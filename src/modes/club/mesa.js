@@ -1,3 +1,4 @@
+const cerradura = { ancho: 0.07, alto: 0.14, trazo: 3 };
 import { derrumbe, espiral } from "./profundidad.js";
 // La física conserva los índices de la torre hasta liquidar cada tiro.
 // Las fundas solo se pintan en reposo para no tapar las piezas en vuelo.
@@ -127,12 +128,23 @@ export function marcasMesa(c, m, pieces, project, s) {
       );
       continue;
     }
+    if (m.examen.abiertas?.includes(d.tid) && !m.turn)
+      aro(c, x, y, s, "#ffe493", cerradura.trazo);
     if (!d.funda && d.tid !== m.examen.moneda) continue;
     const coin = !d.funda;
     aro(c, x, y, s * (coin ? 0.38 : 0.22), coin ? "#713711" : "#eaffff", 2);
     c.fillStyle = coin ? "#ffc942" : "#9f1e29";
     c.fill();
     aro(c, x, y, s * (coin ? 0.29 : 0.12), coin ? "#ac6211" : "#ffdb8a", 1.5);
+    if (!coin) {
+      c.fillStyle = "#ffdf9b";
+      c.fillRect(
+        x - (s * cerradura.ancho) / 2,
+        y,
+        s * cerradura.ancho,
+        s * cerradura.alto,
+      );
+    }
     if (coin) {
       c.font = "bold " + Math.round(s * 0.32) + "px serif";
       c.textAlign = "center";
