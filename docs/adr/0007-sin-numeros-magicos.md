@@ -1,6 +1,6 @@
 # ADR 0007 · Sin números mágicos
 
-Estado: propuesta
+Estado: aceptada (2026-12-27).
 
 ## Contexto
 
