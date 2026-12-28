@@ -1,3 +1,4 @@
+import { restaurarMesa } from "./piso.js";
 // C3 · el Club del Último Tazo en el navegador (Playwright, Tazos.html).
 // Prueba ingreso, persistencia, reanudación y veredicto con el motor real.
 // 3. Un intento completo aprobado: las cuatro pruebas, cada una a un tiro de
@@ -224,26 +225,7 @@ try {
         const el = document.querySelector("main > canvas");
         return el.width === innerWidth * 2 && el.height === innerHeight * 2;
       });
-      const pixels = await page.evaluate(() => {
-        const base = document.querySelector("main > canvas"),
-          over = document.querySelector("canvas.over"),
-          ctx = base.getContext("2d"),
-          top = over.getContext("2d");
-        for (const g of [ctx, top]) {
-          g.resetTransform();
-          g.clearRect(0, 0, base.width, base.height);
-        }
-        top.fillRect(base.width - 1, base.height - 1, 1, 1);
-        base.dispatchEvent(new Event("contextrestored"));
-        const alpha = (g) =>
-          g.getImageData(base.width - 1, base.height - 1, 1, 1).data[3];
-        return [
-          alpha(ctx),
-          alpha(top),
-          ctx.getTransform().a,
-          top.getTransform().a,
-        ];
-      });
+      const pixels = await page.evaluate(restaurarMesa);
       assert.deepEqual(pixels, [255, 0, 2, 2]);
     }
     // La mesa se guarda después de ready(): con su foto, sin tiro.

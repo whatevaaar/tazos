@@ -978,7 +978,7 @@ function jolt(transform) {
   for (const el of document.querySelectorAll("main > canvas"))
     el.style.transform = transform;
 }
-// Canal 99 floors: one tile is TILE world units, its centre on the pile, and
+// All campaign floors: one tile is TILE world units, its centre on the pile, and
 // it turns and slides with the view like the slab joints do.
 const TILE = 10,
   patterns = {};
@@ -996,10 +996,6 @@ function tile(img) {
 function stage(t) {
   const img = ground(t?.floor);
   if (!img?.complete || !img.naturalWidth) return false;
-  if (match?.examen) {
-    c.drawImage(img, 0, 0, W, H);
-    return true;
-  }
   const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
     cos = Math.cos(yaw) * S,
     sin = Math.sin(yaw) * S;
