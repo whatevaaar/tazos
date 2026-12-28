@@ -28,7 +28,9 @@ import {
 import { updateLens } from "./src/render/finishes.js";
 import { compare } from "./src/render/compare.js";
 import { createFaces } from "./src/render/faces.js";
+import { createAim, cross } from "./src/render/aim.js";
 import { createFlat } from "./src/render/flat.js";
+import { createSparks } from "./src/render/sparks.js";
 import { createTable } from "./src/render/table.js";
 import { createView } from "./src/render/view.js";
 import {
@@ -55,15 +57,7 @@ import {
   rotateFace,
   CY,
 } from "./src/match/camera.js";
-import {
-  ready,
-  dt,
-  types,
-  normal,
-  TILT,
-  FORCE,
-  WALL,
-} from "./src/match/physics.js";
+import { ready, dt, types, normal } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
 import { regroup, stranded } from "./src/match/rules.js";
@@ -153,26 +147,31 @@ function heard(type, d) {
   } else if (type === "capture" || type === "miss") scored(d);
   else if (type === "blast") {
     // Gallo's charge lets go where everyone can see it (fase 65).
-    sponsorMark("zap", d.at);
+    spark("zap", d.at);
     if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
   } else if (type === "bank") {
     // Rocco: the bank that counts shows where it happened.
-    sponsorMark("bank", d.at);
+    spark("bank", d.at);
     if (!quiet) sound(cue("hit", 1), 0.5, 1.4);
     feel("bank");
   } else if (type === "glue") {
     // Chicles Pegatodo: the rival's first flip stays stuck, face up.
-    sponsorMark("gum", eng.world.pieces[d.i].translation());
+    spark("gum", eng.world.pieces[d.i].translation());
     sound(5, 0.55, 0.5);
   }
+}
+// Something of a show goes off over the table, where everyone can see it.
+const spark = (kind, at) => !quiet && sparks.mark(kind, at);
+function exact({ x, z }) {
+  spark("gold", { x, y: 0, z });
+  sound(4, 0.45, 2.4);
 }
 function feedback(event, impulse, k, at) {
   let power = null;
   if (event === "hit") {
     // Cereales Dinamita goes off on the first piece it meets.
-    if (fuse) {
-      fuse = null;
-      sponsorMark("boom", at);
+    if (sparks.snuff()) {
+      spark("boom", at);
       sound(cue("hit", 2), 0.9, 0.5);
       power = "dynamite";
     }
@@ -221,245 +220,17 @@ function feedback(event, impulse, k, at) {
     freeze = strength >= 0.45 ? 0.025 + 0.02 * strength : 0;
     kickTime = performance.now();
     kick = (3 + 8 * strength) * (k === 1 ? 1.2 : k === 2 ? 0.8 : 1);
-    dust(at, strength, k, foil);
+    sparks.dust(at, strength, k, foil);
   }
-}
-// Chalk dust where the shot lands: screen-space particles, gone in half a second.
-let puffs = [];
-function dust(at, strength, kind, foil) {
-  const now = performance.now(),
-    n = Math.round(8 + (kind === 1 ? 20 : 12) * strength);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
-    puffs.push({
-      color: foil
-        ? ["#95fff1", "#ffc0fc", "#fff799"][i % 3]
-        : kind === 2
-          ? "#c6e5ff"
-          : "#fff8e4",
-      at,
-      t: now,
-      a,
-      v: 0.6 + Math.random() * (0.8 + 1.6 * strength),
-      r: 2.5 + Math.random() * 3.5,
-    });
-  }
-}
-// "+1" and a ring over every tazo you flip, a rising clink for each.
-let pops = [];
-function celebrate(points, sweep = false) {
-  if (!points.length || quiet) return;
-  if (points.length >= 3) sound(sweep ? 1 : 0, 0.52, sweep ? 0.74 : 1.15);
-  const now = performance.now();
-  points.forEach(([x, y], j) => {
-    pops.push({ x, y, sweep, multi: points.length >= 3, t: now + j * 180 });
-    setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * Math.min(j, 5)), j * 180);
-  });
-  animate(now + 180 * points.length + 900);
-}
-// Canal 99 sponsors going off (fase 64), short and over the table: a fuse
-// trailing Dinamita's throw and its blast, Rayos X's gold ring where the
-// shot lands exactly, Pegatodo's gum on the tazo it holds.
-let fuse = null,
-  marks = [];
-// Fase 65 adds Gallo's charge letting go (zap) and Rocco's bank (bank).
-const LIFE = { boom: 750, gold: 1100, gum: 1300, zap: 900, bank: 900 };
-function sponsorMark(kind, at) {
-  if (quiet) return;
-  const now = performance.now();
-  marks.push({ kind, at, t: now });
-  animate(now + LIFE[kind]);
-}
-function exact(o) {
-  sponsorMark("gold", { x: o.x, y: 0, z: o.z });
-  sound(4, 0.45, 2.4);
-}
-function sponsorFx(c) {
-  const { S, project } = view;
-  const now = performance.now();
-  if (fuse && shot?.isEnabled()) {
-    fuse.push(project(shot.translation()));
-    if (fuse.length > 16) fuse.shift();
-  }
-  if (fuse && !reduce.matches)
-    fuse.forEach(([x, y], i) => {
-      const k = (i + 1) / fuse.length;
-      c.globalAlpha = 0.8 * k;
-      c.fillStyle = k > 0.7 ? "#ffe066" : "#ff7a1a";
-      c.beginPath();
-      c.arc(x, y, S * (0.12 + 0.3 * k), 0, 7);
-      c.fill();
-    });
-  marks = marks.filter((m) => now - m.t < LIFE[m.kind]);
-  for (const m of marks) {
-    const k = (now - m.t) / LIFE[m.kind],
-      [x, y] = project(m.at),
-      label = {
-        boom: "¡BOOM!",
-        gold: "EXACTO",
-        gum: "¡PEGADO!",
-        zap: "¡DESCARGA!",
-        bank: "¡REBOTE!",
-      }[m.kind];
-    c.save();
-    if (m.kind === "boom") {
-      for (const [col, f] of [
-        ["#ff3b1f", 1],
-        ["#ffb000", 0.65],
-      ]) {
-        c.globalAlpha = 1 - k;
-        c.strokeStyle = col;
-        c.lineWidth = 7 * (1 - k);
-        c.beginPath();
-        c.ellipse(
-          x,
-          y,
-          S * (0.6 + 2.6 * k * f),
-          S * (0.5 + 2 * k * f),
-          0,
-          0,
-          7,
-        );
-        c.stroke();
-      }
-    } else if (m.kind === "gold") {
-      c.globalAlpha = Math.min(1, 2.5 * (1 - k));
-      c.strokeStyle = "#ffc400";
-      c.shadowColor = "#ffe680";
-      c.shadowBlur = 12;
-      for (const f of [1, 1.35]) {
-        c.lineWidth = 3.5;
-        c.beginPath();
-        c.ellipse(x, y, S * 0.55 * f, S * 0.44 * f, 0, 0, 7);
-        c.stroke();
-      }
-    } else if (m.kind === "zap") {
-      // Gallo's charge: a jagged gold ring bursting out from the hit.
-      c.globalAlpha = 1 - k;
-      c.strokeStyle = "#ffe14d";
-      c.shadowColor = "#fff3a0";
-      c.shadowBlur = 10;
-      c.lineWidth = 4;
-      const r = S * (0.6 + 2.4 * k);
-      c.beginPath();
-      for (let i = 0; i <= 18; i++) {
-        const a = (i / 18) * Math.PI * 2,
-          f = i % 2 ? 0.82 : 1;
-        c[i ? "lineTo" : "moveTo"](
-          x + Math.cos(a) * r * f,
-          y + Math.sin(a) * r * f * 0.8,
-        );
-      }
-      c.stroke();
-    } else if (m.kind === "bank") {
-      // Rocco: a spark where the launcher met the wall.
-      c.globalAlpha = 1 - k;
-      c.strokeStyle = "#ff8a2b";
-      c.lineWidth = 4;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2,
-          l = S * (0.3 + 0.8 * k);
-        c.beginPath();
-        c.moveTo(x + Math.cos(a) * l * 0.4, y + Math.sin(a) * l * 0.4);
-        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-        c.stroke();
-      }
-    } else {
-      // Gum: a pink blob with strands stretching off it.
-      c.globalAlpha = Math.min(1, 3 * (1 - k));
-      c.fillStyle = "#ff6fb5";
-      c.strokeStyle = "#ff6fb5";
-      c.lineWidth = 3;
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * 7 + 0.4,
-          l = S * (0.5 + 0.5 * Math.sin(k * 3 + i));
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.7);
-        c.stroke();
-      }
-      c.beginPath();
-      c.ellipse(x, y, S * 0.42, S * 0.32, 0, 0, 7);
-      c.fill();
-    }
-    c.globalAlpha = Math.min(1, 3 * (1 - k));
-    c.font = Math.round(S * 0.5) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 5;
-    c.shadowBlur = 0;
-    c.strokeStyle = "#17211e";
-    let ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
-    // Fase 67: Rocco's wall is at the top of the picture, and «¡REBOTE!»
-    // rose over the scoreboard: past the header it reads under the spark.
-    if (ty - S * 0.5 < roof()) ty = y + S * (1.1 + 0.4 * Math.min(1, k * 2));
-    c.strokeText(label, x, ty);
-    c.fillStyle = {
-      boom: "#ff7a1a",
-      gold: "#ffc400",
-      gum: "#ff8fc6",
-      zap: "#ffe14d",
-      bank: "#ff8a2b",
-    }[m.kind];
-    c.fillText(label, x, ty);
-    c.restore();
-  }
-  c.globalAlpha = 1;
-}
-let until = 0;
-function animate(t) {
-  const running = until > performance.now();
-  until = Math.max(until, t);
-  if (running) return;
-  const tick = () => {
-    render();
-    if (performance.now() < until && !shot) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-function effects(c) {
-  const { S, project } = view;
-  const now = performance.now();
-  puffs = puffs.filter((p) => now - p.t < 520);
-  for (const p of puffs) {
-    const k = (now - p.t) / 520,
-      [x, y] = project(p.at),
-      d = S * p.v * (1 - (1 - k) ** 3);
-    c.globalAlpha = 0.75 * (1 - k);
-    c.fillStyle = p.color;
-    c.beginPath();
-    c.arc(
-      x + Math.cos(p.a) * d,
-      y + Math.sin(p.a) * d * 0.7,
-      p.r * (1 + k),
-      0,
-      7,
-    );
-    c.fill();
-  }
-  pops = pops.filter((p) => now - p.t < 900);
-  for (const p of pops) {
-    const k = (now - p.t) / 900;
-    if (k < 0) continue;
-    c.globalAlpha = 1 - k;
-    c.strokeStyle = p.sweep ? "#fff9bf" : "#ffd34d";
-    c.lineWidth = (p.sweep ? 9 : p.multi ? 6 : 4) * (1 - k);
-    c.beginPath();
-    c.ellipse(p.x, p.y, S * (0.9 + 1.4 * k), S * (0.7 + 1.1 * k), 0, 0, 7);
-    c.stroke();
-    c.globalAlpha = Math.min(1, (1 - k) * 2.5);
-    c.font = Math.round(S * 0.62) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 5;
-    c.strokeStyle = "#17211e";
-    const y = p.y - S * (0.8 + 2.6 * Math.min(1, k * 1.6));
-    c.strokeText("+1", p.x, y);
-    c.fillStyle = "#ffd34d";
-    c.fillText("+1", p.x, y);
-  }
-  c.globalAlpha = 1;
 }
 // The camera over the table (src/render/view.js).
 const view = createView();
+const guides = createAim(view, (points, view) => aire.clearOf(points, view));
+const sparks = createSparks(view, {
+  ...{ render, reduce },
+  flying: () => !!shot,
+  roof: () => roof(),
+});
 const tabletop = createTable(view, () => roof());
 // The tazos without WebGL.
 const flat = createFlat(
@@ -607,57 +378,29 @@ function render() {
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
-  if (lastHit) chalk(c, project(lastHit));
+  if (lastHit) cross(c, project(lastHit));
   marked(c);
-  target_(c);
-  effects(c);
-  sponsorFx(c);
-  if (drag && hand) gauge(c);
-  if (target) guide(c);
+  practice(c);
+  sparks.paint(c, shot);
+  if (drag && hand) guides.gauge(c, origin(), kind, hand.tilt, target?.power);
+  if (target)
+    guides.guide(
+      c,
+      target,
+      origin(),
+      kind,
+      eng.world.pieces,
+      !cpuTurn() && aire.exact(match),
+      !cpuTurn() && aire.walled(match),
+    );
 }
-// Profesor Desastre (fase 65): the marked tazo carries a green pin over the
-// pile, so it reads even half covered, with the turns left before it copies.
+// Profesor Desastre: the pin on the tazo he is about to copy.
 function marked(c) {
-  const { S, project } = view;
   const pin = aire.pin(match);
   if (!pin?.copying || shot) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
     b = eng.world.pieces[i];
-  if (!b) return;
-  const p = b.translation(),
-    [x, y] = project(p),
-    top = y - S * 1.55,
-    { left } = pin;
-  c.save();
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(x, y - S * 0.2);
-  c.lineTo(x, top + 13);
-  c.stroke();
-  c.fillStyle = "#e2552b";
-  c.lineWidth = 3.5;
-  c.beginPath();
-  c.arc(x, top, 13, 0, 7);
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.arc(x, top, 5, 0, 7);
-  c.moveTo(x, top - 13);
-  c.lineTo(x, top + 13);
-  c.moveTo(x - 13, top);
-  c.lineTo(x + 13, top);
-  c.stroke();
-  const label = "COPIA EN " + left + (left > 1 ? " TURNOS" : " TURNO");
-  c.font = "14px Anton, sans-serif";
-  c.textAlign = "center";
-  c.lineWidth = 4;
-  c.strokeText(label, x, top - 19);
-  c.fillStyle = "#ff7a45";
-  c.fillText(label, x, top - 19);
-  const w = c.measureText(label).width;
-  c.restore();
-  unblock(x - w / 2 - 4, x + w / 2 + 4, top - 37, top + 15);
+  if (b) unblock(...guides.pin(c, b.translation(), pin.left));
 }
 // The table on screen, for what a mode lays over it (canvas units).
 const tableView = () => ({
@@ -763,7 +506,8 @@ function fire(o) {
   shot = eng.fire(o);
   coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
-  fuse = o.blast && !quiet ? [] : null;
+  sparks.snuff();
+  if (o.blast && !quiet) sparks.light();
 }
 // Only an explicit tap advances the guide. A real throw retires the
 // whole guide, even on a miss. Keep the saved step used by older games.
@@ -829,63 +573,27 @@ function land() {
   resolving = !!match;
   if (!match) eng.world.w.removeRigidBody(shot);
   shot = null;
-  fuse = null;
+  sparks.snuff();
   view.fit(eng.world.pieces);
   status();
   if (match) return settle();
   const flipped = eng.world.pieces.filter((b) => normal(b) < 0),
     newly = flipped.filter((b) => !down.has(b));
-  celebrate(newly.map((b) => view.project(b.translation())));
+  if (!quiet) sparks.celebrate(newly.map((b) => view.project(b.translation())));
   feel(captureCue(newly.length));
   $("p").textContent = warmup(flipped);
   coach();
 }
-// Calentar's target, drawn over the pieces so the tower never hides it.
-function target_(c) {
-  const { S, project } = view;
+// Calentar's target, and its face for a moment once flipped.
+function practice(c) {
   // The target is an index into Calentar's tower (one is drawn at boot).
   // Leaving a match for the menu clears `match` but keeps its world until
   // the next reset(), with fewer pieces: any render() there (a resize, the
   // lens loop) threw "reading 'translation'" (the mobile.js flake).
   const b = !match && !shot && eng.world.pieces[challenge?.target];
-  if (b) {
-    const [x, y] = project(b.translation()),
-      r = S * types[b.kind][0];
-    c.save();
-    c.strokeStyle = "#ffd34d";
-    c.lineWidth = 3;
-    c.shadowColor = "#000c";
-    c.shadowBlur = 4;
-    c.setLineDash([6, 6]);
-    c.lineDashOffset = -performance.now() / 60;
-    c.beginPath();
-    c.ellipse(x, y, r * 1.25, r, 0, 0, 7);
-    c.stroke();
-    c.restore();
-  }
-  // A flipped target shows its face for a moment: the back says only the family.
-  const v = reveal && (performance.now() - reveal.at) / 1400;
-  if (v >= 1) reveal = null;
-  if (!reveal) return;
-  const [x, y] = project(reveal.p),
-    up = Math.min(1, v * 5),
-    fade = Math.min(1, (1 - v) * 4),
-    r = S * 1.15,
-    cy = y - S * 1.9 * up;
-  c.save();
-  c.globalAlpha = fade;
-  c.beginPath();
-  c.arc(x, cy, r + 4, 0, 7);
-  c.fillStyle = "#ffd34d";
-  c.shadowColor = "#000a";
-  c.shadowBlur = 10;
-  c.fill();
-  c.shadowBlur = 0;
-  c.beginPath();
-  c.arc(x, cy, r, 0, 7);
-  c.clip();
-  c.drawImage(artwork(reveal.i), x - r, cy - r, 2 * r, 2 * r);
-  c.restore();
+  if (b) guides.ring(c, b);
+  if (reveal && !guides.face(c, reveal.p, artwork(reveal.i), reveal.at))
+    reveal = null;
 }
 // Keeps where the piece lay, never the body: Reiniciar torre frees the world
 // (and every body in it) while the face may still be rising, and reading a
@@ -1276,228 +984,6 @@ function cancel() {
   drag = target = null;
   coach();
   render();
-}
-// A chalk cross where the last shot first touched the tower.
-function chalk(c, [x, y]) {
-  c.save();
-  c.strokeStyle = "#fff8e4dd";
-  c.lineWidth = 3;
-  c.lineCap = "round";
-  c.shadowColor = "#000a";
-  c.shadowBlur = 3;
-  c.beginPath();
-  c.moveTo(x - 8, y - 6);
-  c.lineTo(x + 8, y + 6);
-  c.moveTo(x + 7, y - 7);
-  c.lineTo(x - 7, y + 6);
-  c.stroke();
-  c.restore();
-}
-// Where the thumb started sets the tilt: higher is flatter.
-// Inked vertical scale: bands for the good stretch, a marker for the hand.
-function meter(c, x, top, bottom, f, bands, labels) {
-  const y = (v) => top + (bottom - top) * v;
-  c.save();
-  c.lineCap = "round";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 9;
-  c.beginPath();
-  c.moveTo(x, top);
-  c.lineTo(x, bottom);
-  c.stroke();
-  c.strokeStyle = "#f6ead0";
-  c.lineWidth = 4;
-  c.stroke();
-  for (const [from, to, color] of bands) {
-    c.strokeStyle = color;
-    c.beginPath();
-    c.moveTo(x, y(from));
-    c.lineTo(x, y(to));
-    c.stroke();
-  }
-  c.fillStyle = "#ffd34d";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.arc(x, y(Math.min(1, Math.max(0, f))), 7, 0, 7);
-  c.fill();
-  c.stroke();
-  c.font = "800 11px 'Barlow Condensed', sans-serif";
-  c.textAlign = "center";
-  c.fillStyle = "#f6ead0";
-  c.shadowColor = "#16130f";
-  c.shadowOffsetX = c.shadowOffsetY = 1.5;
-  c.fillText(labels[0], x, top - 9);
-  c.fillText(labels[1], x, bottom + 17);
-  c.restore();
-}
-// Where the thumb started sets the tilt; how fast it moves sets the force.
-function gauge(c) {
-  const { W, H, S } = view;
-  const r = S * types[kind][0],
-    top = H * 0.655,
-    bottom = H * 0.8,
-    tf = (v) => (v - 0.14) / 1.1,
-    right = Math.min(W - 24, origin() + r + 30),
-    left = Math.max(24, origin() - r - 30);
-  // Fase 69: Fin de transmisión's static gives way to both meters too.
-  aire.clearOf(
-    [right, left].flatMap((x) => [
-      [x, top - 16, 28],
-      [x, bottom + 16, 28],
-    ]),
-    view,
-  );
-  meter(
-    c,
-    right,
-    top,
-    bottom,
-    tf(hand.tilt),
-    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
-    ["PLANO", "CANTO"],
-  );
-  // Force reads bottom (soft) to top (hard): green bites, red gambles.
-  const pf = (v) => 1 - (v - 0.24) / 0.76;
-  meter(
-    c,
-    left,
-    top,
-    bottom,
-    pf(target?.power ?? 0.24),
-    [
-      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
-      [pf(1), pf(0.75), "#e2552b"],
-    ],
-    ["FUERTE", "SUAVE"],
-  );
-}
-// Rocco (fase 65): aiming at a wall, the guide shows the way back to the
-// pile and the ×2, so the bank shot can be planned instead of guessed.
-function bankHint(c, pt, angle, sx, sy) {
-  const { W, S, project } = view;
-  if (!aire.walled(match) || cpuTurn()) return;
-  const dz = -Math.cos(angle),
-    wall = Math.sign(dz) * WALL;
-  if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
-    return;
-  // Off the face of the wall, travelling the other way along z.
-  const dx = Math.sin(angle),
-    face = wall - Math.sign(dz) * 0.15,
-    hit = { x: pt.x + (dx * (face - pt.z)) / dz, z: face },
-    to = { x: hit.x + dx * 4.2, y: 0, z: hit.z - dz * 4.2 },
-    [hx, hy] = project({ ...hit, y: 0.3 }),
-    [tx, ty] = project(to);
-  c.save();
-  c.strokeStyle = "#ff8a2b";
-  c.lineWidth = 3;
-  c.setLineDash([6, 7]);
-  c.beginPath();
-  c.moveTo(hx, hy);
-  c.lineTo(tx, ty);
-  c.stroke();
-  c.setLineDash([]);
-  // Beside the ring: above it is the wall and the nav.
-  const right = sx < W / 2,
-    lx = sx + (right ? 1 : -1) * S * 1.25;
-  c.font = "17px Anton, sans-serif";
-  c.textAlign = right ? "left" : "right";
-  c.lineWidth = 5;
-  c.strokeStyle = "#16130f";
-  c.strokeText("REBOTE: DOBLE", lx, sy + S * 0.5);
-  c.fillStyle = "#ff8a2b";
-  c.fillText("REBOTE: DOBLE", lx, sy + S * 0.5);
-  c.restore();
-}
-function guide(c) {
-  const { W, H, S, yaw } = view;
-  const { x, y, power } = target;
-  c.save();
-  c.strokeStyle = "#ffdf68";
-  c.lineWidth = 2.5;
-  c.shadowColor = "#161a13";
-  c.shadowBlur = 4;
-  c.setLineDash([3, 8]);
-  c.beginPath();
-  c.moveTo(origin(), H * 0.74);
-  c.lineTo(x, y);
-  c.stroke();
-  c.setLineDash([]);
-  c.beginPath();
-  const r = S * types[kind][0],
-    a = target.angle,
-    l = r * Math.cos(target.tilt);
-  const pt = turn(
-    {
-      x: view.floorX(x),
-      z: view.floorZ(y),
-    },
-    -yaw,
-  );
-  const top = Math.max(
-    0,
-    ...eng.world.pieces.map((d) => {
-      let q = d.translation();
-      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
-        ? q.y + 0.09
-        : 0;
-    }),
-  );
-  const edge = y - 0.6 * S * top;
-  c.ellipse(
-    x - Math.sin(a) * l,
-    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
-    r,
-    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
-    a,
-    0,
-    7,
-  );
-  c.stroke();
-  // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
-  if (!cpuTurn() && aire.exact(match)) {
-    c.strokeStyle = "#ffc400";
-    c.shadowColor = "#ffe680";
-    c.shadowBlur = 10;
-    c.lineWidth = 3;
-    c.beginPath();
-    c.ellipse(x, edge, r * 1.3, r * 1.05, 0, 0, 7);
-    c.stroke();
-    c.shadowBlur = 0;
-    c.font = Math.round(S * 0.42) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 4;
-    c.strokeStyle = "#17211e";
-    c.strokeText("EXACTO", x, edge - r * 1.3);
-    c.fillStyle = "#ffc400";
-    c.fillText("EXACTO", x, edge - r * 1.3);
-    c.strokeStyle = "#ffdf68";
-    c.shadowColor = "#161a13";
-    c.shadowBlur = 4;
-  }
-  bankHint(c, pt, a + yaw, x, edge);
-  // Fase 69: Fin de transmisión never covers the ring or your launcher.
-  aire.clearOf(
-    [
-      [x, edge, r * 1.35 + 6],
-      [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
-    ],
-    view,
-  );
-  c.lineWidth = 4;
-  c.beginPath();
-  c.arc(x, edge, 4, 0, 7);
-  c.stroke();
-  c.beginPath();
-  c.arc(
-    origin(),
-    H * 0.742,
-    W * 0.124 * types[kind][0] + 9,
-    Math.PI,
-    Math.PI * (1 + power),
-  );
-  c.stroke();
-  c.restore();
 }
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
@@ -2006,7 +1492,8 @@ function settle() {
 // shot's worth).
 function scored({ who, n, from, tazos }) {
   const m = match;
-  celebrate(from.map(view.project), n >= 3 && !m.table.length);
+  if (!quiet)
+    sparks.celebrate(from.map(view.project), n >= 3 && !m.table.length);
   tazos.forEach((d, j) =>
     fly(d, view.project(from[j]), 2 * view.S * types[d.k][0], who, j * 180),
   );
