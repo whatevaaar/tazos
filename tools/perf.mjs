@@ -25,6 +25,7 @@ const args = process.argv.slice(2),
   html = path.resolve(args.find((a) => !a.startsWith("--")) ?? "Tazos.html");
 
 const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
   args: software
     ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
     : ["--enable-gpu", "--ignore-gpu-blocklist"],
@@ -110,7 +111,7 @@ const shows = {
   tito1: () => episode(saturday),
   titoFin: () => {
     const m = episode(saturday);
-    Object.assign(m.canal.tito, {
+    Object.assign(m.fmt.series, {
       manga: 2,
       shots: [2, 2],
       pts: [0, 0],
@@ -155,9 +156,11 @@ if (!only || only.includes("cortinilla")) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await page.evaluate((t) => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    s.canal ??= { tours: 0, wins: 0, found: [], tour: null, prize: null };
-    s.canal.tour = t;
-    s.canal.parked = null;
+    const c = ((s.progress ??= {}).canal99 ??= {
+      ...{ v: 1, tours: 0, wins: 0, found: [], prize: null, flags: {} },
+    });
+    c.tour = t;
+    c.parked = null;
     s.active = null;
     localStorage.setItem("tazos.v1", JSON.stringify(s));
   }, saturday);
