@@ -4,6 +4,7 @@
 // encounters  un Encounter por programa (encounters.js)
 // themes      { [id]: Theme } (M9, §3.7, themes.js): piso, cortinilla, corte
 //             y firma de cada programa; src/present/stage.js los aplica
+// css         su identidad en el inicio (css.js); lo demás, en index.html
 // rules       las reglas de los programas que todavía no son modificadores,
 //             en un solo objeto de hooks del motor (match.js), hasta M8b–e
 // modifiers   (M8a) los modificadores por id (mods/): los que nombra un
@@ -36,11 +37,13 @@ import { save } from "./save.js";
 import { run } from "./run.js";
 import { shell } from "./hub.js";
 import { live } from "./live.js";
+import { css } from "./css.js";
 
 export default {
   id: "canal99",
   encounters,
   themes,
+  css,
   rules,
   modifiers,
   extras: (m) => commercials(m.enc),

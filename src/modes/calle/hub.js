@@ -344,28 +344,31 @@ export function shell(host) {
       ],
     ],
   });
-  // The street's rows in «A jugar».
-  const menu = () => [
-    [
-      "De a mentís",
-      con.calle(() => prepare(false)),
-      "gold",
-      "Práctica: nadie se queda con nada",
+  // The street's rows in «A jugar» (src/ui/home.js).
+  const entry = () => ({
+    group: "rapida",
+    rows: [
+      [
+        "De a mentís",
+        con.calle(() => prepare(false)),
+        "",
+        "Sin riesgo: nadie se queda con nada",
+      ],
+      [
+        "De a devis",
+        con.calle(() => prepare(true)),
+        "",
+        "Lo que volteas es tuyo. Lo que te voltean, no",
+      ],
+      [
+        "Reta con un amigo",
+        con.calle(() => friends()),
+        "",
+        "Dos en un mismo teléfono",
+      ],
     ],
-    [
-      "De a devis",
-      con.calle(() => prepare(true)),
-      "",
-      "Lo que volteas es tuyo. Lo que te voltean, no",
-    ],
-    [
-      "Reta con un amigo",
-      con.calle(() => friends()),
-      "",
-      "Dos en un mismo teléfono",
-    ],
-  ];
+  });
   // Asked last: every match no campaign claims.
   const owns = (m) => !!m;
-  return { owns, menu, prepare, results, pause };
+  return { owns, entry, prepare, results, pause };
 }

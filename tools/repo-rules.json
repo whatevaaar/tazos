@@ -13,6 +13,7 @@
     ],
     "patterns": [
       "^docs/adr/\\d{4}-[a-z0-9-]+\\.md$",
+      "^docs/Lore/[a-z0-9-]+\\.md$",
       "^docs/estetica/[a-z0-9-]+\\.md$"
     ],
     "temporary": []
@@ -78,16 +79,16 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 1608
+        "lines": 1593
       },
       "index.html": {
-        "lines": 4767
+        "lines": 4699
       },
       "src/modes/canal99/canal.js": {
         "lines": 1017
       },
       "test/e2e/mobile.js": {
-        "lines": 1509
+        "lines": 1508
       },
       "test/physics.test.js": {
         "lines": 2763

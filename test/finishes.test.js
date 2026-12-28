@@ -130,3 +130,29 @@ test("El comparador cambia de ID, conserva dos referencias y avisa si falta WebG
   repaint();
   assert.match(labels.at(-1), /WebGL/);
 });
+
+test("Aqua · la impresión tapa agua y flotantes y conserva el fondo mojado", async (t) => {
+  globals(t, {
+    Image: class {
+      async decode() {}
+    },
+  });
+  const { restoreInk } = await import("../src/render/materials.js");
+  const wet = new Uint8ClampedArray([
+    0, 40, 200, 255, 0, 40, 200, 255, 0, 40, 200, 255,
+  ]);
+  const dry = new Uint8ClampedArray([
+    200, 40, 0, 255, 200, 40, 0, 255, 200, 40, 0, 255,
+  ]);
+  restoreInk(wet, dry, [255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255]);
+  assert.deepEqual([...wet.slice(0, 4)], [200, 40, 0, 255]);
+  assert.deepEqual([...wet.slice(4, 8)], [0, 40, 200, 255]);
+  assert.ok(wet[8] > 90 && wet[8] < 110);
+  const program = { ...ShaderLib.toon, uniforms: {} };
+  surface(new MeshToonMaterial()).onBeforeCompile(program);
+  const shader = program.fragmentShader,
+    sprite = shader.indexOf("textureGrad(floaters");
+  assert.ok(
+    sprite > 0 && shader.indexOf("mix(diffuseColor.rgb,inkLayer") > sprite,
+  );
+});

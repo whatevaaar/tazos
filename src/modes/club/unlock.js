@@ -31,6 +31,10 @@ export const opened = (s) => status(s) === "opened";
 export const check = (s, now) => conditions.check(s, invitation, now);
 export const deliver = (s, now) => conditions.deliver(s, invitation.id, now);
 export const open = (s, now) => conditions.open(s, invitation.id, now);
-// ¿Conviene tener el paquete del Club? Con una carta por mostrar o siendo
-// socio (activos.js lo baja en segundo plano solo entonces).
-export const wanted = (s) => waiting(s) || !!s.progress?.[ID]?.member;
+// ¿Conviene tener el paquete del Club? Con una carta por mostrar, un intento
+// en curso (el retrato de su tarjeta, portada.js) o siendo socio. activos.js
+// lo baja en segundo plano solo entonces.
+export const wanted = (s) => {
+  const p = s.progress?.[ID];
+  return waiting(s) || !!p?.run || !!p?.member;
+};

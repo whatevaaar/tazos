@@ -1,3 +1,4 @@
+import { checkAquaArt } from "./aqua-assets.js";
 import assert from "node:assert/strict";
 
 // Reuse the post-pack save in an isolated context. Both copies must expose
@@ -8,6 +9,7 @@ export async function checkRims(browser, save) {
       viewport: { width: 390, height: 844 },
     });
     try {
+      if (!fallback) await checkAquaArt(page);
       await page.addInitScript(
         ({ save, fallback }) => {
           if (fallback) {

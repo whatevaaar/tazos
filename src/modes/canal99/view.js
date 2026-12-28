@@ -14,27 +14,38 @@ export const guide = (t) =>
     };
   });
 
-// Su tarjeta en el inicio (title, note y el tazo del programa, o su marca) y
-// su renglón en «A jugar» (way). s: el guardado.
+// Las programaciones ganadas (el slot) y, de ellas, las que salieron sin
+// gastar una revancha (Logros, «Sin revancha»): la mejor marca que se guarda.
+const won = (n, perfect) =>
+  !n
+    ? "Cinco programas por ganar"
+    : n +
+      (n === 1 ? " programación ganada" : " programaciones ganadas") +
+      (perfect ? "\u00a0· " + perfect + " sin revancha" : "");
+
+// Su tarjeta en el inicio (title, note y el tazo del programa, o null: la
+// mosca del canal) y su renglón en «A jugar» (way). ongoing: hay una
+// programación al aire. Sin ella, presume lo ganado. s: el guardado.
 export function card(s) {
-  const tour = tv.slotOf(s)?.tour;
+  const slot = tv.slotOf(s),
+    tour = slot?.tour;
   if (!tour)
     return {
-      title: "CANAL 99 · CAMPAÑA",
-      note: "Ver programación",
+      ongoing: false,
+      title: "Canal 99 · TeleTazos",
+      note: won(slot?.wins, s.mastery?.stats?.perfect),
       way: "Un canal que ayer no existía · su premio no sale en sobres",
       tazo: null,
-      mark: "99",
     };
   const show = tv.showing(tour),
     parked = tv.canalOf(s).parked && "A medio programa: ",
     next = show.hour + " " + show.name;
   return {
-    title: `CANAL 99 · PROGRAMA ${tour.at + 1}/${tour.eps.length}`,
+    ongoing: true,
+    title: `Canal 99 · Programa ${tour.at + 1} de ${tour.eps.length}`,
     note: (parked || "Sigue: ") + next,
     way: (parked || "Sigues en: ") + next,
     tazo: { id: show.id, k: 0 },
-    mark: "99",
   };
 }
 

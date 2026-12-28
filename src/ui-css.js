@@ -185,11 +185,8 @@ section details summary {
   margin: -14px -6px;
 }
 
-/* Primer arranque: Calentar lleva la mano; Canal 99 y el sobre esperan. */
-section.novato .channel button {
-  opacity: 0.55;
-  filter: saturate(0.4);
-}
+/* Primer arranque: Calentar lleva la mano y el sobre espera (las campañas,
+   en ui/home-css.js). */
 section.novato .dock .ready {
   border-color: #fff4d544;
   animation: none;

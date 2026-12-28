@@ -73,7 +73,6 @@ import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
 const { artKey, maskId, tazoArt: art } = keys;
 const { rivals, line, restack, modes: modos } = registro;
-const tvView = modos.canal99.view;
 const { artwork, reverse } = createFaces({
   ...{ drawFront, fronts, flips, backs, statik },
   img: document.querySelector("img"),
@@ -1199,7 +1198,7 @@ const aire = modos.canal99.live({
   },
 });
 const channel = modos.canal99.shell({
-  ...{ state, save, panel, paint, kit, feel, escena, home },
+  ...{ state, save, panel, paint, kit, feel, escena, home, con },
   back: () => front.modes(),
   inspect: (d) => album.inspect(d),
   ended: (m, outcome) => settleProgress(state, m, modos.canal99, outcome),
@@ -1235,22 +1234,8 @@ const settings = createSettings({
 });
 const front = createHome({
   ...{ state, panel, screen, kit, packs, album, home, warm },
-  campaign: () => ({
-    ...tvView.card(state),
-    open: con.canal99(() => channel.open()),
-  }),
-  ways: () => [
-    [
-      "Canal 99",
-      con.canal99(() => channel.open()),
-      "tv",
-      tvView.card(state).way,
-    ],
-    ...street.menu(),
-    ["Calentar", warm, "", "Tú solo contra la torre, para agarrar el pulso"],
-    ...club.menu(),
-    ["Volver", home, "small"],
-  ],
+  // A new campaign joins here, and only here.
+  entries: () => [channel, club, street].map((mode) => mode.entry()),
   logros: con.canal99(masteryPage),
   settings: settings.open,
 });
