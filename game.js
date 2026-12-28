@@ -33,6 +33,7 @@ import {
 } from "./src/render/finishes.js";
 import { compare } from "./src/render/compare.js";
 import { createFaces } from "./src/render/faces.js";
+import { createView } from "./src/render/view.js";
 import {
   progress,
   settleProgress,
@@ -277,7 +278,8 @@ function exact(o) {
   sponsorMark("gold", { x: o.x, y: 0, z: o.z });
   sound(4, 0.45, 2.4);
 }
-function sponsorFx() {
+function sponsorFx(c) {
+  const { S, project } = view;
   const now = performance.now();
   if (fuse && shot?.isEnabled()) {
     fuse.push(project(shot.translation()));
@@ -418,7 +420,8 @@ function animate(t) {
   };
   requestAnimationFrame(tick);
 }
-function effects() {
+function effects(c) {
+  const { S, project } = view;
   const now = performance.now();
   puffs = puffs.filter((p) => now - p.t < 520);
   for (const p of puffs) {
@@ -459,28 +462,22 @@ function effects() {
   }
   c.globalAlpha = 1;
 }
-let yaw = 0,
-  orbit = null;
+// The camera over the table (src/render/view.js).
+const view = createView();
+let orbit = null;
 let held;
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   table = cv.getContext("2d"),
   // Fase 72: what goes over the tazos (chalk, aim, effects) has its own
-  // canvas above the WebGL layer (discs.js). `c` is the canvas being drawn:
-  // the table until the tazos are down, then this one.
+  // canvas above the WebGL layer (discs.js).
   over = document.createElement("canvas"),
   overlay = over.getContext("2d"),
   buttons = [...document.querySelectorAll("footer button")];
 over.className = "over";
 over.setAttribute("aria-hidden", "true");
 cv.after(over);
-let c = table,
-  W,
-  H,
-  S,
-  X,
-  Z,
-  eng,
+let eng,
   shot,
   resolving = false,
   shotArt = artKey({ id: 0 }),
@@ -490,16 +487,16 @@ let c = table,
   drag = null,
   target = null;
 function resize() {
-  W = cv.clientWidth;
-  H = cv.clientHeight;
+  view.W = cv.clientWidth;
+  view.H = cv.clientHeight;
   const d = Math.min(2, devicePixelRatio);
   for (const layer of [cv, over]) {
-    layer.width = W * d;
-    layer.height = H * d;
+    layer.width = view.W * d;
+    layer.height = view.H * d;
   }
-  texture = concrete(W, H);
+  texture = concrete(view.W, view.H);
   // Tito's studio washes (CSS) reach 90% of the table's width.
-  $("#tv").style.setProperty("--lavado", Math.round(W * 0.9) + "px");
+  $("#tv").style.setProperty("--lavado", Math.round(view.W * 0.9) + "px");
 }
 // Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
 // Illustrated sidewalk: flat tone, halftone shading, inked cracks.
@@ -550,7 +547,7 @@ function concrete(W, H) {
   return t;
 }
 // Slab joints live in the world, so they turn and slide with the view.
-function joints() {
+function joints(c) {
   c.save();
   for (const [color, dy] of [
     ["#1d1a16b0", 0],
@@ -571,8 +568,8 @@ function joints() {
           { x: 60, y: 0, z: v },
         ],
       ]) {
-        const [x1, y1] = project(p),
-          [x2, y2] = project(q);
+        const [x1, y1] = view.project(p),
+          [x2, y2] = view.project(q);
         c.moveTo(x1, y1 + dy);
         c.lineTo(x2, y2 + dy);
       }
@@ -588,12 +585,12 @@ const wobble = Array.from({ length: 2 }, () =>
 // Rocco's two walls (fase 65): real slabs, not a chalk line, and the one at
 // the far side of the screen says it is the one to bank off. Whichever wall
 // the camera puts at the back is that one.
-function walls() {
+function walls(c) {
   const sides = [-WALL, WALL]
     .map((z) => ({
       z,
-      foot: [-3.4, 3.4].map((x) => project({ x, y: 0, z })),
-      top: [-3.4, 3.4].map((x) => project({ x, y: 1.2, z })),
+      foot: [-3.4, 3.4].map((x) => view.project({ x, y: 0, z })),
+      top: [-3.4, 3.4].map((x) => view.project({ x, y: 1.2, z })),
     }))
     .sort((a, b) => a.foot[0][1] + a.foot[1][1] - b.foot[0][1] - b.foot[1][1]);
   sides.forEach(({ foot, top }, n) => {
@@ -642,9 +639,9 @@ function walls() {
     c.restore();
   });
 }
-function circle() {
+function circle(c) {
   c.save();
-  if (aire.walled(match)) walls();
+  if (aire.walled(match)) walls(c);
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -657,32 +654,13 @@ function circle() {
           0.07 * Math.sin(a * 3 + p) +
           0.035 * Math.sin(a * 8 + q) +
           pass * 0.07,
-        [x, y] = project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
+        [x, y] = view.project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
       const skip = Math.sin(a * 5 + gap) > 0.93;
       c[i && !skip ? "lineTo" : "moveTo"](x, y);
     }
     c.stroke();
   });
   c.restore();
-}
-function fit() {
-  X = Z = 0;
-  S = Math.min(W * 0.16, H * 0.075);
-  if (!eng.world.pieces.length) return;
-  const pts = eng.world.pieces.map((b) => turn(b.translation(), yaw));
-  const xs = pts.map((q) => q.x),
-    zs = pts.map((q) => q.z);
-  X = (Math.min(...xs) + Math.max(...xs)) / 2;
-  Z = (Math.min(...zs) + Math.max(...zs)) / 2;
-  S = Math.min(
-    S,
-    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
-    (H * 0.44) / (Math.max(...zs) - Math.min(...zs) + 2.9),
-  );
-}
-function project(point) {
-  const q = turn(point, yaw);
-  return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
 }
 const fallbackPrints = new Map();
 function printed(key, style) {
@@ -694,8 +672,8 @@ function printed(key, style) {
 }
 // Canvas2D draws the outline under the print in the same local transform.
 // Every entry, including the held launcher, supplies its rigid body.
-function draw(x, y, r, i, b, slide = 0, outline = null) {
-  const q = rotateFace(b.rotation(), yaw);
+function draw(c, x, y, r, i, b, slide = 0, outline = null) {
+  const q = rotateFace(b.rotation(), view.yaw);
   const { x: a, y: h, z: j, w: k } = q;
   const style = visualFinish(i, b.kind),
     material = finishes[style];
@@ -713,7 +691,7 @@ function draw(x, y, r, i, b, slide = 0, outline = null) {
     c.arc(0, 0, r, 0, 7);
     if (outline) {
       c.strokeStyle = outline;
-      c.lineWidth = S * 2 * CLUB_OUTLINE;
+      c.lineWidth = view.S * 2 * CLUB_OUTLINE;
       c.stroke();
     }
     c.fillStyle = n > 0 ? edge(i, material.side) : "#fff2cd";
@@ -769,7 +747,8 @@ function tile(img) {
   t.getContext("2d").drawImage(img, 0, 0);
   return t;
 }
-function stage(t) {
+function stage(c, t) {
+  const { W, H, S, X, Z, yaw } = view;
   const img = ground(t?.floor);
   if (!img?.complete || !img.naturalWidth) return false;
   const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
@@ -802,7 +781,7 @@ function stage(t) {
   v.addColorStop(1, "#0d1818b0");
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
-  if (aire.studio(match)) studio();
+  if (aire.studio(match)) studio(c);
   return true;
 }
 // Full-screen screen blending forced a canvas readback and doubled
@@ -810,9 +789,9 @@ function stage(t) {
 // without it). The two washes never move on screen, so they are CSS now,
 // painted once (`#tv.tito` in index.html); only the key light follows the
 // pile, added ("lighter" blends without a read back) over its own square.
-function studio() {
-  const [x, y] = project({ x: 0, y: 0, z: 0 }),
-    r = RING * S * 1.15,
+function studio(c) {
+  const [x, y] = view.project({ x: 0, y: 0, z: 0 }),
+    r = RING * view.S * 1.15,
     g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, "#fff1c43a");
   g.addColorStop(1, "#fff1c400");
@@ -822,9 +801,9 @@ function studio() {
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
-function shade(x, y, rx, blur) {
+function shade(c, x, y, rx, blur) {
   // shadowBlur counted device pixels and spread about twice its sigma.
-  const soft = blur / (cv.width / W),
+  const soft = blur / (cv.width / view.W),
     inner = Math.max(0, rx - soft / 2),
     outer = rx + soft;
   c.save();
@@ -839,17 +818,19 @@ function shade(x, y, rx, blur) {
 }
 let settleFrame;
 function render() {
+  const { W, H, S, X, Z, yaw, project } = view;
   cancelAnimationFrame(settleFrame);
-  c = table;
+  // The table until the tazos are down; then, what goes over them.
+  let c = table;
   if (!W || !H) return;
   clearLayer(table, W, H);
   clearLayer(overlay, W, H);
-  if (!stage(themeOf(match))) {
+  if (!stage(c, themeOf(match))) {
     c.drawImage(texture, 0, 0);
-    joints();
+    joints(c);
   }
   if (match?.examen) club.fondo(c, match, project, S);
-  else circle();
+  else circle(c);
   let list = eng.world.pieces.map((b, i) => ({
     b,
     outline: club.contorno(match, (shown ?? match?.table)?.[i]),
@@ -866,6 +847,7 @@ function render() {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
     shade(
+      c,
       x + S * (0.06 + q.y * 0.09),
       y + S * (0.07 + q.y * 0.04),
       S * r,
@@ -890,7 +872,7 @@ function render() {
             z: Z + (3.6 - ((CY - 0.15) * H) / S) / 0.8,
           }
         : {
-            x: X + (origin() - W / 2) / S,
+            x: view.floorX(origin()),
             y: 12,
             z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
           },
@@ -927,23 +909,23 @@ function render() {
   else {
     hideDiscs();
     for (let { b, r, i, slide, outline } of list)
-      draw(...project(b.translation()), r * S, i, b, slide, outline);
+      draw(c, ...project(b.translation()), r * S, i, b, slide, outline);
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
-  if (lastHit) chalk(project(lastHit));
-  marked();
-  target_();
-  effects();
-  sponsorFx();
-  if (drag && hand) gauge();
-  if (target) guide();
-  c = table;
+  if (lastHit) chalk(c, project(lastHit));
+  marked(c);
+  target_(c);
+  effects(c);
+  sponsorFx(c);
+  if (drag && hand) gauge(c);
+  if (target) guide(c);
 }
 // Profesor Desastre (fase 65): the marked tazo carries a green pin over the
 // pile, so it reads even half covered, with the turns left before it copies.
-function marked() {
+function marked(c) {
+  const { S, project } = view;
   const pin = aire.pin(match);
   if (!pin?.copying || shot) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
@@ -986,10 +968,10 @@ function marked() {
 }
 // The table on screen, for what a mode lays over it (canvas units).
 const tableView = () => ({
-  ...{ W, H, S },
+  ...{ W: view.W, H: view.H, S: view.S },
   pieces: eng.world.pieces.map((b) => [
-    ...project(b.translation()),
-    types[b.kind][0] * S,
+    ...view.project(b.translation()),
+    types[b.kind][0] * view.S,
   ]),
 });
 // The lowest edge of the HUD (header and nav) in canvas units.
@@ -1045,7 +1027,7 @@ function reset() {
   resolving = false;
   haptics.stop();
   shown = null;
-  yaw = 0;
+  view.yaw = 0;
   sinceImpact = Infinity;
   freeze = kick = 0;
   jolt("");
@@ -1069,7 +1051,7 @@ function reset() {
     pickTarget();
     $("p").textContent = "Reto: voltea " + names[(challenge.target + 2) % 3];
   }
-  fit();
+  view.fit(eng.world.pieces);
   status();
   coach();
   render();
@@ -1084,7 +1066,7 @@ function fire(o) {
   held = null;
   kind = o.kind;
   shotArt = art(shooter());
-  kickAngle = (o.angle ?? 0) - yaw;
+  kickAngle = (o.angle ?? 0) - view.yaw;
   shot = eng.fire(o);
   coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
@@ -1131,7 +1113,7 @@ function coach() {
     step === COACH.length - 1 ? "Listo" : "Siguiente";
   // UX-3: under the top HUD, never over the tower (or Calentar's target).
   const tops = eng.world.pieces.map(
-    (b) => project(b.translation())[1] - S * types[b.kind][0],
+    (b) => view.project(b.translation())[1] - view.S * types[b.kind][0],
   );
   ui.seat(el, Math.min(...tops));
 }
@@ -1155,18 +1137,19 @@ function land() {
   if (!match) eng.world.w.removeRigidBody(shot);
   shot = null;
   fuse = null;
-  fit();
+  view.fit(eng.world.pieces);
   status();
   if (match) return settle();
   const flipped = eng.world.pieces.filter((b) => normal(b) < 0),
     newly = flipped.filter((b) => !down.has(b));
-  celebrate(newly.map((b) => project(b.translation())));
+  celebrate(newly.map((b) => view.project(b.translation())));
   feel(captureCue(newly.length));
   $("p").textContent = warmup(flipped);
   coach();
 }
 // Calentar's target, drawn over the pieces so the tower never hides it.
-function target_() {
+function target_(c) {
+  const { S, project } = view;
   // The target is an index into Calentar's tower (one is drawn at boot).
   // Leaving a match for the menu clears `match` but keeps its world until
   // the next reset(), with fewer pieces: any render() there (a resize, the
@@ -1273,10 +1256,10 @@ function launch(x, z, p, a, tilt) {
     // It throws from across the circle (engine.fire), 15 out along its
     // angle: the lift leans a touch away from there.
     const from = held.translation(),
-      pt = turn({ x, z }, -yaw),
+      pt = turn({ x, z }, -view.yaw),
       to = {
-        x: pt.x - Math.sin(a + yaw) * 15,
-        z: pt.z + Math.cos(a + yaw) * 15,
+        x: pt.x - Math.sin(a + view.yaw) * 15,
+        z: pt.z + Math.cos(a + view.yaw) * 15,
       },
       t0 = performance.now(),
       m = match;
@@ -1319,12 +1302,14 @@ function launch(x, z, p, a, tilt) {
   // rival's error is already inside its numbers) and runs the rules (Tito
   // hears it, Rayos X steadies it, Dinamita and the charge go in). Yours
   // leaves from the tazo in your hand; the rival's, from across the circle.
-  const intent = { x, z, p, angle: a, tilt, yaw, kind };
+  const intent = { x, z, p, angle: a, tilt, yaw: view.yaw, kind };
   if (!rival && held)
     Object.assign(intent, { pos: held.translation(), rot: held.rotation() });
   // Canal 99: the side you threw from, for Tito to copy.
   if (hand)
-    intent.side = Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12)));
+    intent.side = Math.sign(
+      Math.round((hand.origin - view.W / 2) / (view.W * 0.12)),
+    );
   const params = eng.throw(intent, rival ? null : Math.random);
   if (match) {
     match.pending = params;
@@ -1357,13 +1342,14 @@ function launch(x, z, p, a, tilt) {
       acc -= dt;
       if ((done = eng.step()) || freeze > 0) break;
     }
-    if (!done && !lastHit && departed(eng, project, W, H, S, types[kind][0]))
+    if (
+      !done &&
+      !lastHit &&
+      departed(eng, view.project, view.W, view.H, view.S, types[kind][0])
+    )
       done = finishMiss(eng, () => lastHit);
-    const old = [X, Z, S];
-    fit();
     sinceImpact += delta;
-    const f = follow(delta, sinceImpact);
-    [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
+    view.follow(eng.world.pieces, follow(delta, sinceImpact));
     if (done) {
       kick = 0;
       shake(now);
@@ -1466,7 +1452,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     window.onresize = () => {
       cancel();
       resize();
-      fit();
+      view.fit(eng.world.pieces);
       render();
     };
     cv.onpointerdown = (e) => {
@@ -1491,8 +1477,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       )
         return;
       beforeGesture = $("p").textContent;
-      if (e.clientY < H * 0.54) {
-        orbit = { id: e.pointerId, x: e.clientX, yaw };
+      if (e.clientY < view.H * 0.54) {
+        orbit = { id: e.pointerId, x: e.clientX, yaw: view.yaw };
         coach();
         cv.setPointerCapture(e.pointerId);
         $("p").textContent = "Gira la vista";
@@ -1502,17 +1488,22 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       feel("grip");
       coach();
       samples = [];
-      flick(samples, e, H);
+      flick(samples, e, view.H);
       velocity = 0;
-      hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
+      hand = grip(
+        e.clientX - cv.getBoundingClientRect().left,
+        e.clientY,
+        view.W,
+        view.H,
+      );
       render();
       cv.setPointerCapture(e.pointerId);
       $("p").textContent = "Regresa al inicio para cancelar";
     };
     cv.onpointermove = (e) => {
       if (orbit?.id === e.pointerId) {
-        yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
-        fit();
+        view.yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / view.W;
+        view.fit(eng.world.pieces);
         render();
         return;
       }
@@ -1534,13 +1525,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         drag = target = null;
       } else cancel();
       if (t)
-        launch(
-          X + (t.x - W / 2) / S,
-          Z + (t.y - H * CY) / (0.8 * S),
-          t.power,
-          t.angle,
-          t.tilt,
-        );
+        launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
     };
     cv.onpointercancel = cv.onlostpointercapture = (e) => {
       if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
@@ -1564,7 +1549,7 @@ let hand,
   samples,
   velocity = 0;
 function origin() {
-  return (drag || shot) && hand ? hand.origin : W / 2;
+  return (drag || shot) && hand ? hand.origin : view.W / 2;
 }
 function update(e) {
   const dy = drag.clientY - e.clientY;
@@ -1573,19 +1558,19 @@ function update(e) {
     hand = grip(
       e.clientX - cv.getBoundingClientRect().left,
       drag.clientY,
-      W,
-      H,
+      view.W,
+      view.H,
     );
   }
   const t = aim(
     e.clientX - anchor.clientX,
     dy,
     e.timeStamp - drag.timeStamp,
-    W,
-    H,
+    view.W,
+    view.H,
   );
-  velocity = flick(samples, e, H);
-  target = t ? release(t, hand, velocity, W, H) : null;
+  velocity = flick(samples, e, view.H);
+  target = t ? release(t, hand, velocity, view.W, view.H) : null;
   $("p").textContent = target
     ? "Regresa para cancelar"
     : ui.verb + " hacia arriba";
@@ -1600,7 +1585,7 @@ function cancel() {
   render();
 }
 // A chalk cross where the last shot first touched the tower.
-function chalk([x, y]) {
+function chalk(c, [x, y]) {
   c.save();
   c.strokeStyle = "#fff8e4dd";
   c.lineWidth = 3;
@@ -1617,7 +1602,7 @@ function chalk([x, y]) {
 }
 // Where the thumb started sets the tilt: higher is flatter.
 // Inked vertical scale: bands for the good stretch, a marker for the hand.
-function meter(x, top, bottom, f, bands, labels) {
+function meter(c, x, top, bottom, f, bands, labels) {
   const y = (v) => top + (bottom - top) * v;
   c.save();
   c.lineCap = "round";
@@ -1654,7 +1639,8 @@ function meter(x, top, bottom, f, bands, labels) {
   c.restore();
 }
 // Where the thumb started sets the tilt; how fast it moves sets the force.
-function gauge() {
+function gauge(c) {
+  const { W, H, S } = view;
   const r = S * types[kind][0],
     top = H * 0.655,
     bottom = H * 0.8,
@@ -1667,9 +1653,10 @@ function gauge() {
       [x, top - 16, 28],
       [x, bottom + 16, 28],
     ]),
-    { W, H },
+    view,
   );
   meter(
+    c,
     right,
     top,
     bottom,
@@ -1680,6 +1667,7 @@ function gauge() {
   // Force reads bottom (soft) to top (hard): green bites, red gambles.
   const pf = (v) => 1 - (v - 0.24) / 0.76;
   meter(
+    c,
     left,
     top,
     bottom,
@@ -1693,7 +1681,8 @@ function gauge() {
 }
 // Rocco (fase 65): aiming at a wall, the guide shows the way back to the
 // pile and the ×2, so the bank shot can be planned instead of guessed.
-function bankHint(pt, angle, sx, sy) {
+function bankHint(c, pt, angle, sx, sy) {
+  const { W, S, project } = view;
   if (!aire.walled(match) || cpuTurn()) return;
   const dz = -Math.cos(angle),
     wall = Math.sign(dz) * WALL;
@@ -1727,7 +1716,8 @@ function bankHint(pt, angle, sx, sy) {
   c.fillText("REBOTE: DOBLE", lx, sy + S * 0.5);
   c.restore();
 }
-function guide() {
+function guide(c) {
+  const { W, H, S, yaw } = view;
   const { x, y, power } = target;
   c.save();
   c.strokeStyle = "#ffdf68";
@@ -1745,7 +1735,10 @@ function guide() {
     a = target.angle,
     l = r * Math.cos(target.tilt);
   const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
+    {
+      x: view.floorX(x),
+      z: view.floorZ(y),
+    },
     -yaw,
   );
   const top = Math.max(
@@ -1789,14 +1782,14 @@ function guide() {
     c.shadowColor = "#161a13";
     c.shadowBlur = 4;
   }
-  bankHint(pt, a + yaw, x, edge);
+  bankHint(c, pt, a + yaw, x, edge);
   // Fase 69: Fin de transmisión never covers the ring or your launcher.
   aire.clearOf(
     [
       [x, edge, r * 1.35 + 6],
       [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
     ],
-    { W, H },
+    view,
   );
   c.lineWidth = 4;
   c.beginPath();
@@ -1938,7 +1931,7 @@ const club = modos.club.shell({
   ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
   ...{ con, sound, fly },
   point: (i) =>
-    eng.world.pieces[i] && project(eng.world.pieces[i].translation()),
+    eng.world.pieces[i] && view.project(eng.world.pieces[i].translation()),
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
   back: () => front.modes(),
@@ -2211,7 +2204,7 @@ function board(wait) {
   reset();
   if (match) {
     if (match.pending) return replay();
-    fit();
+    view.fit(eng.world.pieces);
     turnReady(!!match.examen, wait);
     render();
     warmUp();
@@ -2254,7 +2247,7 @@ function turnReady(resume = false, wait = hurry ? 120 : 850) {
     rivalGo = () => {
       rivalGo = null;
       // The engine aims as seen from the camera, or charges (Gallo).
-      const plan = eng.cpu({ yaw, rand: Math.random });
+      const plan = eng.cpu({ yaw: view.yaw, rand: Math.random });
       if (!plan) return aire.stored(match);
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
@@ -2320,11 +2313,11 @@ function settle() {
 // shot's worth).
 function scored({ who, n, from, tazos }) {
   const m = match;
-  celebrate(from.map(project), n >= 3 && !m.table.length);
+  celebrate(from.map(view.project), n >= 3 && !m.table.length);
   tazos.forEach((d, j) =>
-    fly(d, project(from[j]), 2 * S * types[d.k][0], who, j * 180),
+    fly(d, view.project(from[j]), 2 * view.S * types[d.k][0], who, j * 180),
   );
-  fit();
+  view.fit(eng.world.pieces);
   // Profesor redraws the pin during say(). The physical pieces must
   // already match the remaining faces after take().
   if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
