@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { trato, firmar, moneda } from "../src/modes/club/gestos.js";
+import { trato, firmar, moneda, entregar } from "../src/modes/club/gestos.js";
 
 function elemento() {
   return {
@@ -164,4 +164,17 @@ test("La moneda apuesta una sola vez por deslizamiento y se desactiva fuera de F
   activa = false;
   arrastre(b, -60, 140);
   assert.equal(n, 2);
+});
+
+test("El Cambista ignora un arrastre fuera y no duplica el pago con el click sintético", () => {
+  const pieza = elemento();
+  let contador = 0;
+  pieza.getAttribute = () => String(contador > 0);
+  pieza.onclick = () => contador++;
+  entregar(pieza, elemento());
+  arrastre(pieza, 160, 100);
+  assert.equal(contador, 0);
+  arrastre(pieza, 60, 40);
+  arrastre(pieza, 60, 40);
+  assert.equal(contador, 1);
 });

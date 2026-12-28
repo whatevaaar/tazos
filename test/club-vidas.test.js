@@ -99,3 +99,43 @@ test("El Coleccionista devuelve el turno incluso tras robar la pieza marcada", (
   assert.equal(m.table.at(-1).owner, 1);
   assert.equal(m.table.at(-1).tid, m.examen.marca);
 });
+test("Fortuna liquida un holográfico por acierto encadenado, una vez", () => {
+  const { r, s } = inicio();
+  r.at = 1;
+  r.match = null;
+  const m = match(s);
+  tiro(m, [1]);
+  tiro(m, [2]);
+  assert.equal(m.examen.extra, 1);
+  tiro(
+    m,
+    m.table.map((_, i) => i),
+  );
+  assert.equal(commit(s), "next");
+  assert.equal(
+    r.pool.filter((d) => d.origen === "Racha de Fortuna" && d.holo).length,
+    2,
+  );
+  assert.equal(new Set(r.pool.map((d) => d.tid)).size, 10);
+  assert.equal(commit(s), null);
+});
+test("Última apuesta aplica a ambos lados y exige contacto con el rival", () => {
+  for (const who of [0, 1]) {
+    const { m } = inicio();
+    m.table = m.table.slice(0, 2);
+    m.turn = who;
+    examen.onContact(m, { event: "strike", i: who });
+    assert.equal(tiro(m, []), "go");
+    examen.onThrow(m);
+    m.turn = who;
+    examen.onContact(m, { event: "strike", i: 1 - who });
+    assert.equal(tiro(m, []), "end");
+    assert.equal(m.fmt.winner, who);
+  }
+});
+import { job } from "../tools/club.js";
+test("El simulador usa la misma apertura y el mismo veredicto que el navegador", () => {
+  const [intento] = job({ seed: 1, n: 1, who: "aprendiz" });
+  assert.equal(intento.rows[0].table, 7);
+  for (const row of intento.rows) assert.equal(row.passed, row.winner === 0);
+});

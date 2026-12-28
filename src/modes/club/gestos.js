@@ -165,3 +165,27 @@ export function firmar(panel) {
     },
   );
 }
+
+// El clic y el arrastre comparten selección y confirmación. Soltar fuera cancela.
+export function entregar(pieza, destino) {
+  pieza.style.touchAction = "none";
+  arrastrar(
+    pieza,
+    (_x, _y, e) => {
+      const r = destino.getBoundingClientRect();
+      return (
+        e.clientX >= r.left &&
+        e.clientX <= r.right &&
+        e.clientY >= r.top &&
+        e.clientY <= r.bottom
+      );
+    },
+    () => {
+      if (pieza.getAttribute("aria-pressed") !== "true") pieza.click();
+    },
+    (x, y) => {
+      pieza.style.translate = x + "px " + y + "px";
+      pieza.style.zIndex = x || y ? "2" : "";
+    },
+  );
+}

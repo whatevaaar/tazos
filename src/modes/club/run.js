@@ -173,6 +173,7 @@ export function match(s) {
     const m = run.match;
     if (run.lanzador) m.lanzador = run.lanzador;
     if (run.repetir) m.examen.repetir = true;
+    if (run.racha) m.examen.caliente = true;
     if (run.firme) m.examen.firme = true;
   }
   return run.match;
@@ -232,8 +233,23 @@ export function commit(s, { now = 0 } = {}) {
     for (const d of pool)
       if (!run.pool.some((t) => t.tid === d.tid))
         d.origen = encounters[enc].opponent.name;
+    const a = run.match.examen;
+    if (enc === "fortuna" && res.winner === 0) {
+      const total = (a.cobrados ?? 0) + (a.extra ?? 0);
+      for (let i = 0; i < total; i++) {
+        const tid = run.next++;
+        pool.push({
+          ...rollAs(0, true, seeded(mix(run.seed, tid))),
+          tid,
+          play: true,
+          origen: "Racha de Fortuna",
+        });
+      }
+    }
     delete run.banca;
     delete run.elegidos;
+    delete run.pacto;
+    delete run.racha;
     delete run.firme;
     delete run.repetir;
   }
@@ -348,6 +364,7 @@ function close(p, outcome, now, quitted = false) {
       ? { enc: ORDER[run.at], start: run.pool.length }
       : run.log.at(-1);
   p.last = {
+    ...(run.revision === VERSION_VIDAS ? { vidas: true } : {}),
     folio: run.folio,
     outcome,
     enc: row.enc,

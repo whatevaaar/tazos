@@ -1,10 +1,15 @@
 import { rollAs } from "../../collection.js";
 import { seeded } from "../../rng.js";
 import { VERSION_VIDAS } from "./vidas.js";
-const FINAL = 3;
+const FINAL = 3,
+  PRECIO_METAL = 3,
+  CUPOS = 3;
 const catalogo = [
+  { nombre: "Seguro", precio: 1, seguro: true },
+  { nombre: "Pacto de sangre", precio: 0, pacto: true },
+  { nombre: "Mano caliente", precio: 2, racha: true },
   { nombre: "Lanzador jumbo", precio: 2, k: 1 },
-  { nombre: "Lanzador metálico", precio: FINAL, k: 2 },
+  { nombre: "Lanzador metálico", precio: PRECIO_METAL, k: 2 },
   { nombre: "Sobre holográfico", precio: 1, sobre: true },
   { nombre: "Segundo tiro al fallar", precio: 2, repetir: true },
   { nombre: "Pulso firme", precio: 1, firme: true },
@@ -16,13 +21,16 @@ export function ofertas(r) {
   const azar = seeded(r.seed + r.at);
   const resto = catalogo
     .filter((o) => o.k == null || o.k !== r.lanzador?.k)
-    .filter((o) => !o.repetir || r.at !== FINAL);
+    .filter((o) => !o.racha || r.at === 2)
+    .filter(
+      (o) => !(o.repetir || o.pacto || o.racha || o.seguro) || r.at !== FINAL,
+    );
   const lista = [];
-  while (lista.length < FINAL)
+  while (lista.length < CUPOS && resto.length)
     lista.push(...resto.splice(Math.floor(azar() * resto.length), 1));
   return lista;
 }
-export function comprar(r, index, ids) {
+export function comprar(r, index, ids, protegido) {
   const o = ofertas(r)[index];
   if (
     !o ||
@@ -33,6 +41,21 @@ export function comprar(r, index, ids) {
     return false;
   const pago = r.pool.filter((d) => ids.includes(d.tid));
   if (pago.length !== ids.length) return false;
+  if (o.seguro) {
+    if (ids.includes(protegido) || !r.pool.some((d) => d.tid === protegido))
+      return false;
+    r.seguro = protegido;
+  }
+  if (o.racha) r.racha = true;
+  if (o.pacto) {
+    r.pacto = true;
+    r.pool.push({
+      ...rollAs(2, false, seeded(r.seed ^ r.next)),
+      tid: r.next++,
+      play: true,
+      origen: "Pacto de sangre",
+    });
+  }
   r.pool = r.pool.filter((d) => !ids.includes(d.tid));
   if (o.k) r.lanzador = { id: pago[0].id, k: o.k };
   if (o.sobre)
@@ -51,6 +74,7 @@ export function comprar(r, index, ids) {
 export function apostar(r, ids) {
   if (
     !disponible(r) ||
+    r.pacto ||
     !ids.length ||
     new Set(ids).size !== ids.length ||
     ids.some((id) => !r.pool.some((d) => d.tid === id))
@@ -68,7 +92,7 @@ export function apuesta(r) {
   return r.at === FINAL ? jugados.slice(0, FINAL) : jugados;
 }
 export function retirarables(r) {
-  if (!disponible(r)) return [];
+  if (!disponible(r) || r.pacto) return [];
   return r.pool.filter(
     (d) => d.origen && (r.at === FINAL || (!d.k && (r.at === 2 || !d.holo))),
   );

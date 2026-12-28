@@ -1,11 +1,12 @@
+import { cobrar, VERSION_VIDAS } from "../src/modes/club/vidas.js";
 // El Club del Último Tazo en la física real (C1, ADR 0005): intentos
 // completos, prueba por prueba, con la regla de cada examinador, sobre el
 // mismo motor que juega game.js (src/match/engine.js) y el run del Club
 // (src/modes/club/run.js): la apuesta total, cero termina y el premio.
 //
 // Lo modelado es la mano del aspirante: las de tools/campaign.js (novato,
-// aprendiz, experto), apuntando al borde del tazo más alto. El examinador
-// tira con su Opponent.style. Al aprobar, el aspirante elige el tazo más
+// aprendiz, experto), apuntando a la pila contraria. El aprendiz cobra
+// el bote de Fortuna, los demás arriesgan. Al aprobar se elige el tazo más
 // raro de su saldo.
 //
 // `npm run club` corre el gate: la aprobación del Club completo por perfil
@@ -65,9 +66,10 @@ export function trial(m, who, r) {
     if (m.turn === 1) intent = e.cpu({ rand: r });
     else if (who === "sinAciertos") intent = { x: 3, z: 3, p: 0.1, tilt: 0 };
     else {
-      const t = m.examen?.vacio
-          ? top(e.pieces().filter((_, i) => m.table[i].owner))
-          : top(e.pieces()),
+      const t =
+          m.examen?.vacio || m.examen?.vidas
+            ? top(e.pieces().filter((_, i) => m.table[i].owner))
+            : top(e.pieces()),
         [x, z] = hand.aim(t, r);
       intent = { x, z, p: mix(hand.power, r), tilt: mix(hand.tilt, r) };
     }
@@ -76,6 +78,7 @@ export function trial(m, who, r) {
     // render lee m.table[i] por cada pieza; ADR 0005, enmienda C4).
     if (e.world.pieces.length !== m.table.length)
       throw new Error("la mesa y su mundo no cuadran: " + m.enc);
+    if (res.next === "go" && m.examen?.bote && who === "aprendiz") cobrar(m);
     stats.shots[res.who]++;
     stats.flips[res.who] += res.n;
     if (res.next === "end") break;
@@ -119,7 +122,7 @@ export function job(j) {
   for (let k = 0; k < j.n; k++) {
     const seed = (j.seed * 7919 + k) | 0,
       s = { bag: [], next: 1 };
-    run.begin(s, { seed, revision: 2 });
+    run.begin(s, { seed, revision: VERSION_VIDAS });
     const a = attempt(j.who, seed, s);
     out.push(a);
   }

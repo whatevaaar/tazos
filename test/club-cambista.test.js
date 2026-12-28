@@ -18,25 +18,30 @@ function preparar(at = 1, seed = 2) {
 }
 test("Cada compra consume piezas únicas, persiste y aplica al motor", () => {
   const vistos = new Set();
-  for (let seed = 1; seed <= 15; seed++) {
-    const { r, s } = preparar(1, seed);
+  for (let seed = 1; seed <= 60; seed++) {
+    const { r, s } = preparar(2, seed);
     const [o] = ofertas(r);
     vistos.add(o.nombre);
     const ids = r.pool.slice(0, o.precio).map((d) => d.tid);
     assert.equal(comprar(r, 0, [...ids, ids[0]]), false);
-    assert.ok(comprar(r, 0, ids));
+    assert.ok(comprar(r, 0, ids, 4));
+    if (o.pacto) {
+      assert.equal(apostar(r, [1]), false);
+      assert.deepEqual(retirarables(r), []);
+    }
+    if (o.seguro) assert.equal(r.seguro, 4);
     assert.equal(comprar(r, 0, ids), false);
     const m = match(JSON.parse(JSON.stringify(s)));
     assert.equal(
       m.table.filter((d) => !d.owner).length,
-      4 - o.precio + Number(!!o.sobre),
+      4 - o.precio + Number(!!o.sobre || !!o.pacto),
     );
     if (o.k) assert.equal(rules.launcher(m, 0), o.k);
     if (o.firme) assert.ok(rules.steady(m, 0));
     if (o.repetir) assert.ok(m.examen.repetir);
     if (o.sobre) assert.ok(r.pool.at(-1).holo);
   }
-  assert.equal(vistos.size, 5);
+  assert.equal(vistos.size, 8);
 });
 test("La banca se conserva sin duplicar tras una victoria", () => {
   const { s, r } = preparar();
@@ -66,4 +71,25 @@ test("El orden elegido para Cero determina quién queda de reserva", () => {
   const { s, r } = preparar(3);
   assert.ok(apostar(r, [4, 3, 2]));
   assert.equal(match(s).examen.reserva[0].tid, 1);
+});
+test("Una segunda oportunidad se gasta sólo en el primer fallo del jugador", () => {
+  const { s, r } = preparar();
+  r.repetir = true;
+  const m = match(s);
+  m.turn = 1;
+  assert.equal(rules.onResolve(m, { who: 0, n: 0 }), "go");
+  assert.equal(m.turn, 0);
+  assert.equal(m.examen.repetir, false);
+  m.turn = 1;
+  rules.onResolve(m, { who: 0, n: 0 });
+  assert.equal(m.turn, 1);
+});
+test("Mano caliente concede una sola extensión de racha", () => {
+  const { s, r } = preparar(2);
+  r.racha = true;
+  const m = match(s);
+  for (let i = 0; i < 3; i++)
+    rules.onResolve(m, { who: 0, n: 1, at: () => [] });
+  assert.equal(m.turn, 1);
+  assert.equal(m.examen.caliente, false);
 });

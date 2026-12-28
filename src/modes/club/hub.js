@@ -578,7 +578,7 @@ export function shell(host) {
         boton.hidden = false;
         boton.classList.add("apuesta");
         moneda(boton);
-        boton.textContent = "Cobrar " + m.examen.bote;
+        boton.textContent = "Cobrar " + (m.examen.bote + (m.examen.extra ?? 0));
         return true;
       }
       if (cambiar) {
