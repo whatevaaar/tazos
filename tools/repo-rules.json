@@ -78,22 +78,22 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 1614
+        "lines": 1608
       },
       "index.html": {
         "lines": 4767
       },
       "src/modes/canal99/canal.js": {
-        "lines": 1022
+        "lines": 1017
       },
       "test/e2e/mobile.js": {
         "lines": 1509
       },
       "test/physics.test.js": {
-        "lines": 2773
+        "lines": 2763
       },
       "tools/balance.js": {
-        "lines": 693
+        "lines": 692
       },
       "tools/campaign.js": {
         "lines": 743

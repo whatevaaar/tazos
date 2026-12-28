@@ -91,7 +91,7 @@
   },
   "src/match/rules.js": {
     "tazos/no-magic-numbers": {
-      "count": 7
+      "count": 4
     }
   },
   "src/modes/canal99/canal.js": {
@@ -126,7 +126,7 @@
   },
   "src/modes/club/examen.js": {
     "tazos/no-magic-numbers": {
-      "count": 20
+      "count": 18
     }
   },
   "src/modes/club/hub.js": {
@@ -241,12 +241,12 @@
   },
   "tools/balance-quick.js": {
     "tazos/no-magic-numbers": {
-      "count": 16
+      "count": 15
     }
   },
   "tools/balance.js": {
     "tazos/no-magic-numbers": {
-      "count": 160
+      "count": 138
     }
   },
   "tools/build.js": {

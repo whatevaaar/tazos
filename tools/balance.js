@@ -7,19 +7,23 @@ import { rivals } from "../src/modes/calle/rivals.js";
 import { grip, REST_Y } from "../src/match/gesture.js";
 import { shows, SIDE, RUN } from "../src/modes/canal99/canal.js";
 import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
+import { weight, against, PULSE } from "./pulse.js";
 
 await ready;
+const [WIDE, LONG] = [200, 600]; // games, for gates near their limit
 let seed = 20261223;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const mix = ([a, b]) => a + (b - a) * rand();
 // The tilt of a thumb resting on its own tazo, from the game's own gesture.
 const REST = grip(195, REST_Y * 844, 390, 844).tilt;
 
-function settle(g, b) {
+// each: looks at the table after every step.
+function settle(g, b, each, limit = 14) {
   let el = 0,
     fl = 0;
   for (;;) {
     g.advance();
+    each?.();
     el += 1 / 240;
     fl += 1 / 240;
     if (el > 0.42 && b.isEnabled() && still(b)) {
@@ -27,7 +31,7 @@ function settle(g, b) {
       el = 0;
       continue;
     }
-    if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
+    if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > limit)
       return fl;
   }
 }
@@ -174,6 +178,7 @@ export function onAir(a, b, games = 40) {
       turns = [0, 0],
       first = i % 2;
     let turn = first,
+      opening = true,
       settled = false;
     while (g.pieces.length && turns[turn] < SIDE) {
       turns[turn]++;
@@ -182,8 +187,10 @@ export function onAir(a, b, games = 40) {
         const k = fire(g, kinds[who], players[who](g)).flips;
         g.corral();
         won[turn] += k;
-        if (!k) break;
+        // The first shot of the match never repeats (format.js opened).
+        if (!k || opening) break;
       }
+      opening = false;
       turn = 1 - turn;
       if (turns[turn] >= SIDE) turn = 1 - turn;
       // Unreachable: the trailing side could not even tie with every tazo
@@ -209,12 +216,13 @@ export function onAir(a, b, games = 40) {
 // regroup: after that many dry shots in a row the leftovers go back into a
 // tower, as the game does (0 = never).
 export function duel(a, b, games = 40, regroup = DRY) {
-  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0, slog: 0 };
+  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0 };
   for (let i = 0; i < games; i++) {
     let g = lab(6, Array(6).fill(0));
     const won = [0, 0],
       best = [0, 0];
     let turn = i % 2,
+      opening = true,
       guard = 0,
       dry = 0,
       longest = 0;
@@ -241,6 +249,9 @@ export function duel(a, b, games = 40, regroup = DRY) {
           g = lab(left.length, left);
           dry = 0;
         }
+        // The first shot of the match never repeats (format.js opened).
+        if (opening) k = 0;
+        opening = false;
       } while (k && g.pieces.length);
       won[turn] += run;
       best[turn] = Math.max(best[turn], run);
@@ -249,7 +260,6 @@ export function duel(a, b, games = 40, regroup = DRY) {
     g.w.free();
     res.wins[won[0] > won[1] ? 0 : won[0] < won[1] ? 1 : 2]++;
     res.dead += longest;
-    if (longest >= 6) res.slog++;
     for (const t of [0, 1]) if (best[t] >= 3) res.chain3[t]++;
   }
   return res;
@@ -299,14 +309,9 @@ export function tidiness(games = 30) {
     for (let n = 0; g.pieces.length && n < 14; n++) {
       const who = ["experto", "aprendiz", "lola"][n % 3];
       const b = g.shoot(kinds[who], ...players[who](g));
-      let el = 0,
-        fl = 0,
-        flew = false,
+      let flew = false,
         clip = false;
-      for (;;) {
-        g.advance();
-        el += 1 / 240;
-        fl += 1 / 240;
+      settle(g, b, () => {
         const P = g.pieces,
           air = P.map((d) => d.collider(0).collisionGroups() === AIR);
         if (air.some(Boolean)) flew = true;
@@ -322,14 +327,7 @@ export function tidiness(games = 30) {
             )
               clip = true;
           }
-        if (el > 0.42 && b.isEnabled() && still(b)) {
-          b.setEnabled(false);
-          el = 0;
-          continue;
-        }
-        if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
-          break;
-      }
+      });
       g.w.removeRigidBody(b);
       if (flew) kicked++;
       if (clip) clipped++;
@@ -359,27 +357,15 @@ export function launcherClip(games = 30) {
     for (let n = 0; g.pieces.length && n < 8; n++) {
       const who = ["experto", "aprendiz", "novato"][n % 3];
       const b = g.shoot(0, ...players[who](g));
-      let el = 0,
-        fl = 0,
-        worst = 0;
-      for (;;) {
-        g.advance();
-        el += 1 / 240;
-        fl += 1 / 240;
+      let worst = 0;
+      settle(g, b, () => {
         const q = b.translation();
         for (const d of g.pieces) {
           const p = d.translation();
           if (Math.abs(p.y - q.y) < 0.1)
             worst = Math.max(worst, 1.75 - Math.hypot(p.x - q.x, p.z - q.z));
         }
-        if (el > 0.42 && b.isEnabled() && still(b)) {
-          b.setEnabled(false);
-          el = 0;
-          continue;
-        }
-        if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 14)
-          break;
-      }
+      });
       g.w.removeRigidBody(b);
       shots++;
       if (worst > 0.3) bad++;
@@ -423,29 +409,22 @@ export function bank(who, shots = 80, direct = false) {
           ],
       b = g.shoot(0, ...aim);
     let banked = false,
-      touched = false,
-      el = 0,
-      fl = 0;
-    for (;;) {
-      g.advance();
-      for (const s of g.sides)
-        g.w.contactPair(s, b.collider(0), (f) => {
-          if (f.numSolverContacts() && !touched) banked = true;
-        });
-      for (const d of g.pieces)
-        g.w.contactPair(d.collider(0), b.collider(0), (f) => {
-          if (f.numSolverContacts()) touched = true;
-        });
-      el += 1 / 240;
-      fl += 1 / 240;
-      if (el > 0.42 && b.isEnabled() && still(b)) {
-        b.setEnabled(false);
-        el = 0;
-        continue;
-      }
-      if ((!b.isEnabled() && el > 0.16 && g.pieces.every(still)) || fl > 10)
-        break;
-    }
+      touched = false;
+    settle(
+      g,
+      b,
+      () => {
+        for (const s of g.sides)
+          g.w.contactPair(s, b.collider(0), (f) => {
+            if (f.numSolverContacts() && !touched) banked = true;
+          });
+        for (const d of g.pieces)
+          g.w.contactPair(d.collider(0), b.collider(0), (f) => {
+            if (f.numSolverContacts()) touched = true;
+          });
+      },
+      10,
+    );
     const flips = g.pieces.filter((d) => normal(d) < 0).length;
     g.w.free();
     if (banked) banks++;
@@ -498,7 +477,7 @@ if (
     if (!ok) failed++;
   };
   for (const [name, fn] of gates) check(name, fn());
-  const tidy = tidiness();
+  const tidy = tidiness(WIDE);
   check(
     "los tazos en el aire casi nunca se atraviesan",
     tidy.clip < 0.05,
@@ -518,20 +497,20 @@ if (
   const s = {};
   // Canal 99 hosts have their own gate at the end, off this seed.
   for (const who of Object.keys(players))
-    if (!who.startsWith("tv:")) s[who] = skill(who);
+    if (!who.startsWith("tv:"))
+      s[who] = skill(who, who === "novato" ? LONG : 40);
   const pct = (v) => (100 * v).toFixed(0) + "%";
   check("el novato acierta poco", s.novato.rate <= 0.2, pct(s.novato.rate));
   check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
   // Rivals: each beatable by the player it is meant for, none a wall.
   const share = (d) => d.wins[0] / (d.wins[0] + d.wins[1] + d.wins[2]);
-  // 80 games: with 40 the share swings ±8% between samples.
-  const memo = duel("novato", "memo", 80),
+  const memo = duel("novato", "memo", WIDE),
     lola = duel("aprendiz", "lola"),
     tono = duel("aprendiz", "tono"),
-    rookie = duel("novato", "lola"),
+    rookie = duel("novato", "lola", LONG),
     pro = duel("experto", "lola"),
     champ = duel("experto", "chuy", 200),
-    blind = duel("recto", "lola", 80);
+    blind = duel("recto", "lola", LONG);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -546,8 +525,8 @@ if (
   check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
   check(
     "Lola no arrasa al novato con rachas",
-    rookie.chain3[1] <= 0.3 * 40,
-    rookie.chain3[1] + "/40 partidas con racha ≥3",
+    rookie.chain3[1] <= 0.3 * LONG,
+    rookie.chain3[1] + "/" + LONG + " partidas con racha ≥3",
   );
   check(
     "deslizar recto sin mirar pierde con Lola",
@@ -558,16 +537,36 @@ if (
   // The bottom pairing is where matches used to stall for half a minute.
   check(
     "las partidas no se atoran",
-    memo.dead / 80 <= 5 && memo.shots / 80 <= 26,
-    (memo.dead / 80).toFixed(1) +
+    memo.dead / WIDE <= 5 && memo.shots / WIDE <= 26,
+    (memo.dead / WIDE).toFixed(1) +
       " secos seguidos como máximo · " +
-      (memo.shots / 80).toFixed(1) +
+      (memo.shots / WIDE).toFixed(1) +
       " tiros por partida",
   );
   check(
     "Chuy le pelea parejo al experto",
     share(champ) >= 0.45 && share(champ) <= 0.6,
     pct(share(champ)),
+  );
+  // ADR 0009, through the real gesture (pulse.js, its own seeds): one shake
+  // that leaves medium force to the hand, and the first shot never repeats.
+  const luck = ["casual", "bueno", "experto"].map((w) => [w, weight(w)]),
+    good = against("bueno", PULSE.games),
+    best = against("experto", PULSE.games);
+  check(
+    "a fuerza media manda la mano: el temblor explica menos del 40%",
+    luck.every(([, v]) => v < PULSE.luck),
+    luck.map(([w, v]) => w + " " + pct(v)).join(" · "),
+  );
+  check(
+    "el experto queda por encima del bueno, por tiro y contra Chuy",
+    best.hit > good.hit && best.wins > good.wins,
+    `por tiro ${pct(good.hit)} < ${pct(best.hit)} · ganan ${pct(good.wins)} < ${pct(best.wins)}`,
+  );
+  check(
+    "quien va segundo siempre tira",
+    good.unthrown + best.unthrown === 0,
+    good.unthrown + best.unthrown + " partidas sin tirar",
   );
   // Last, so its shots do not shift the seed the gates above were tuned on.
   const sink = launcherClip();
