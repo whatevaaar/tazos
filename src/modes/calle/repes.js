@@ -115,8 +115,10 @@ section:has(.filtro) #grid {
   position: relative;
   display: grid;
 }
+/* Lo elegido se pinta en el botón: su caja, cuadrada, no pinta nada. */
 #grid .repe.selected {
   background: none;
+  border: 0;
   box-shadow: none;
 }
 #grid .repe.selected::before {

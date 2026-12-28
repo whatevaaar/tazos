@@ -3,10 +3,11 @@
 // e2e/bienvenida.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fresh, pack, sodas } from "../src/collection.js";
+import { fresh, owned, pack, sodas, STARTER } from "../src/collection.js";
 import { claimGift } from "../src/aqua-gift.js";
 import { progress } from "../src/mastery.js";
 import { modes } from "../src/modes/index.js";
+import { grant } from "../src/progress/bus.js";
 import { status } from "../src/progress/conditions.js";
 import { KEY, loadSave, migrate } from "../src/save.js";
 import { seeded } from "../src/rng.js";
@@ -119,16 +120,71 @@ test("bienvenida: abrirlos no dispara logros ni quita la guía de Calentar", () 
   assert.equal(novato(reload(s)), true);
 });
 
-test("bienvenida: los diseños nuevos cuentan para la invitación del Club", () => {
-  // Nueve no alcanzan los diez; con el regalo Aqua o el diario, sí pueden.
+// Una cuenta que ya abrió los tres, y los diseños que vio ahí.
+function welcomedAccount(seed = 5) {
   const s = account(),
-    rand = seeded(5);
+    rand = seeded(seed);
   while (welcomeLeft(s)) openWelcome(s, NOW, rand);
-  assert.ok(s.stats["designs.new"] <= 9);
+  return { s, seen: s.welcome.designs };
+}
+const count = (s) => s.stats["designs.new"];
+const sobre = (id) => ({ id, k: 0, got: { how: "sobre", at: NOW } });
+
+test("bienvenida: sus diseños son tuyos, pero no cuentan para la invitación", () => {
+  const { s, seen } = welcomedAccount();
+  assert.ok(seen.length > 5);
+  assert.equal(count(s), 0);
+  for (const id of seen)
+    assert.ok(s.designs.includes(id) && owned(s.bag).has(id));
+  // Uno de los iniciales que se repite no es de la bienvenida.
+  assert.ok(!seen.some((id) => STARTER.includes(id)));
+  // Lo demás cuenta como siempre: hacen falta diez diseños de otro lado.
+  const other = [...Array(48).keys()].filter((id) => !s.designs.includes(id));
+  grant(s, other.slice(0, 9).map(sobre));
+  assert.equal(count(s), 9);
   assert.equal(status(s, modes.club.unlock.id), null);
-  s.stats["designs.new"] = 9;
-  claimGift(s, NOW, rand);
+  grant(s, [sobre(other[9])]);
   assert.equal(status(s, modes.club.unlock.id), "pending");
+});
+
+test("bienvenida: un diseño suyo no cuenta al repetirse ni al perderlo y recuperarlo", () => {
+  let { s, seen } = welcomedAccount();
+  grant(s, seen.map(sobre));
+  assert.equal(count(s), 0, "repetido en otro sobre");
+  // Se pierde de a devis (todas sus copias) y, tras recargar, se recupera.
+  s.bag = s.bag.filter((d) => d.id !== seen[0]);
+  s = reload(s);
+  assert.equal(count(s), 0);
+  const back = { how: "reta", who: "lola", at: NOW, back: true };
+  grant(s, [{ id: seen[0], k: 0, got: back }]);
+  assert.equal(count(s), 0);
+});
+
+test("bienvenida: rehacer un contador dañado tampoco los suma", () => {
+  const { s } = welcomedAccount(),
+    id = [...Array(48).keys()].find((x) => !s.designs.includes(x));
+  grant(s, [sobre(id)]);
+  s.stats["designs.new"] = "x";
+  assert.equal(count(reload(s)), 1, "solo el del otro sobre");
+  delete s.stats;
+  assert.equal(count(reload(s)), 1);
+  // Lo que ya habías visto por otro lado antes de abrirlos sí cuenta.
+  const t = account();
+  grant(t, [...Array(48).keys()].map(sobre));
+  const before = count(t);
+  openWelcome(t, NOW, seeded(2));
+  assert.ok(t.welcome.designs.every((x) => x >= 48));
+  assert.equal(count(t), before);
+});
+
+test("bienvenida: el primer día, sobre diario y regalo no traen la carta", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const { s } = welcomedAccount(seed);
+    claimGift(s, NOW, seeded(seed));
+    pack(s, NOW);
+    assert.ok(count(s) <= 6);
+    assert.equal(status(s, modes.club.unlock.id), null);
+  }
 });
 
 test("bienvenida: otra pestaña que ya abrió uno se nota", () => {

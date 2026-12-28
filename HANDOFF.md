@@ -1106,10 +1106,11 @@ El dueño jugó el Club completo y lo sintió como un añadido: Canal 99 tenía 
 
 Pedido del dueño: que quien empieza tenga algo interesante más allá de sus protegidos.
 
-- **Quién.** Solo una cuenta nueva (`save.js` `loadSave`, también al empezar de nuevo sobre un guardado ilegible). `s.welcome = { left, special }` es opcional: un guardado existente no lo tiene y no recibe nada, sin subir de versión.
+- **Quién.** Solo una cuenta nueva (`save.js` `loadSave`, también al empezar de nuevo sobre un guardado ilegible). `s.welcome = { left, special, designs }` es opcional: un guardado existente no lo tiene y no recibe nada, sin subir de versión.
 - **Qué.** Tres sobres de tres, con el azar de siempre (`src/welcome.js`). Si en los dos primeros no salió un holográfico, un metálico o un Aqua, el tercero lo asegura. No miran ni mueven `last`: el diario sigue con su reloj.
 - **Dónde.** El botón Sobre los ofrece antes que el diario («3 de bienvenida») y el resultado, «Abrir otro · quedan 2». Se comprometen al abrirlos, como cualquier sobre; si otra pestaña ya abrió uno, la página se recarga.
-- **Efectos.** Ningún logro ni sobre de logro se dispara por abrirlos, y `novato()` no cambia: Calentar sigue al frente. **Ojo:** sus diseños cuentan en `designs.new` y la invitación del Club pide diez. Solos no alcanzan (nueve a lo más), pero con el regalo Aqua o el sobre diario la carta suele llegar en la primera sesión. Los umbrales de `INVITE` no se tocaron: decisión pendiente del PO.
+- **Efectos.** Ningún logro ni sobre de logro se dispara por abrirlos, y `novato()` no cambia: Calentar sigue al frente.
+- **La invitación del Club no se adelanta** (decisión del PO). Sus diseños entran al álbum y a `s.designs`, pero no suman a `designs.new` (`grant` con `counts: false`), ni después al repetirse o al perderlos y recuperarlos. `s.welcome.designs` los recuerda para que `save.js` tampoco los sume si rehace un contador dañado. `designs.new` solo lo lee `INVITE`. En 20 000 cuentas, la carta del primer día (con diario y regalo Aqua) sale en 0 %, igual que sin bienvenida; quien solo abre sobres la recibe en 4.1 días de media en vez de 3.3, porque lo que ya salió en la bienvenida no cuenta.
 - **Pruebas:** `test/welcome.test.js`, `test/pack-screen.test.js`, `test/home-screen.test.js` y `test/e2e/bienvenida.js`.
 
 ### Repetidos en De a devis (feat/bienvenida-y-repetidos)

@@ -78,6 +78,11 @@ try {
     await cards.first().locator(".quita").tap();
     assert.match(await cards.first().innerText(), /Pones 1 de 3/);
     await fits("con uno puesto");
+    const frame = await cards.first().evaluate((el) => {
+      const c = getComputedStyle(el);
+      return [c.borderTopWidth, c.backgroundColor, c.boxShadow, c.outlineStyle];
+    });
+    assert.deepEqual(frame, ["0px", "rgba(0, 0, 0, 0)", "none", "none"]);
     await scroll(120);
     const was = await top();
     assert.ok(was > 0);

@@ -76,6 +76,7 @@ try {
     assert.equal(s.bag.length, 17);
     assert.ok(s.bag.some((d) => d.holo || d.aqua || d.k === 2));
     assert.equal(s.last, undefined);
+    assert.equal(s.stats["designs.new"], 0, "no acercan la carta del Club");
     await tap("Menú principal");
     assert.match(await pack.innerText(), /¡Gratis!/, "queda el diario");
     assert.match(await lead.innerText(), /^Calentar/);
