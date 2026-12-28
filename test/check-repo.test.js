@@ -635,15 +635,13 @@ test("check-repo modes: main lee el código versionado", (t) => {
 
 test("check-repo: solo admite fichas directas en docs/Lore/", () => {
   const config = rules();
-  config.markdown = JSON.parse(
-    fs.readFileSync(new URL("../tools/repo-rules.json", import.meta.url), "utf8"),
-  ).markdown;
+  const url = new URL("../tools/repo-rules.json", import.meta.url);
+  config.markdown = JSON.parse(fs.readFileSync(url, "utf8")).markdown;
   const entries = [
     ...repo(),
     { path: "docs/Lore/mazmorra-infinita.md", lines: 3, bytes: 30 },
     { path: "docs/Lore/sub/otra.md", lines: 3, bytes: 30 },
   ];
-  assert.deepEqual(only(check(config, entries)), [
-    "markdown docs/Lore/sub/otra.md",
-  ]);
+  const issues = only(check(config, entries));
+  assert.deepEqual(issues, ["markdown docs/Lore/sub/otra.md"]);
 });
