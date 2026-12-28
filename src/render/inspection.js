@@ -18,7 +18,7 @@ function inspectorLight(d, disc, style, image, reduce, reveal = false) {
   let angle = 0,
     bank = 0;
   // Idle thumbnail work can reuse the printer without changing this copy.
-  const bath = d.aqua ? liquid() : null;
+  const bath = d.aqua ? liquid(drink(id)) : null;
   let pitch = 0,
     preview;
   function relight(a, tilt) {

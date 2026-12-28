@@ -13,10 +13,6 @@ export function printFace(original, id, style) {
   const canvas = document.createElement("canvas");
   const w = (canvas.width = canvas.height = original.width);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (style === AQUA) {
-    stillAqua(ctx, original, drink(id), w);
-    return canvas;
-  }
   ctx.drawImage(
     atlas,
     (id % columns) * size,
@@ -33,6 +29,13 @@ export function printFace(original, id, style) {
   ctx.drawImage(original, 0, 0);
   const img = ctx.getImageData(0, 0, w, w),
     a = img.data;
+  if (style === AQUA) {
+    stillAqua(ctx, original, drink(id), w);
+    const wet = ctx.getImageData(0, 0, w, w);
+    restoreInk(wet.data, a, mask);
+    ctx.putImageData(wet, 0, 0);
+    return canvas;
+  }
   for (let i = 0; i < a.length; i += 4) {
     const light = (a[i] * 0.3 + a[i + 1] * 0.6 + a[i + 2] * 0.1) / 255;
     const fg = mask[i] / 255;
@@ -78,4 +81,18 @@ export function printFace(original, id, style) {
   }
   ctx.putImageData(img, 0, 0);
   return canvas;
+}
+
+// Match the shader's smoothstep for the static, cached Canvas2D face.
+export function restoreInk(wet, dry, mask) {
+  const pixel = 4,
+    white = 255,
+    low = 0.25,
+    width = 0.5,
+    cubic = 3;
+  for (let i = 0; i < wet.length; i += pixel) {
+    const t = Math.max(0, Math.min(1, (mask[i] / white - low) / width));
+    const cover = t * t * (cubic - 2 * t);
+    for (let j = i; j < i + pixel; j++) wet[j] += cover * (dry[j] - wet[j]);
+  }
 }
