@@ -1,4 +1,4 @@
-import { inspectorLight } from "./src/render/inspection.js";
+import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
 import { thumbnailCache } from "./src/render/thumbnails.js";
@@ -2192,6 +2192,7 @@ function save() {
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
+const lightDisc = lighting(printStyle, artwork, reduce);
 const { get: thumbnail, printAhead } = thumbnailCache(
   (d) => artKey({ id: d.id, edition: d.edition }) + "#" + printStyle(d),
   (d) => {
@@ -2380,14 +2381,7 @@ function inspect(d, flipped = false, browse = null) {
   );
   // Turn with the finger; let go and it settles on whichever side faces you.
   const disc = panel.querySelector(".disc");
-  const style = printStyle(d);
-  const relight = inspectorLight(
-    d,
-    disc,
-    style,
-    artwork(artKey({ id })),
-    reduce,
-  );
+  const relight = lightDisc(d, disc);
   let turned = flipped,
     angle = flipped ? 180 : 0,
     from = null,
@@ -2875,8 +2869,9 @@ function openPack(bonus = false) {
       sound(cue("hit", 0), 0.4, 1.3);
       feel("flip");
     }
-    const disc = o.querySelector(".disc"),
-      to = disc.getBoundingClientRect(),
+    const disc = o.querySelector(".disc");
+    if (d.aqua && !reduce.matches) lightDisc(d, disc, true)(0, 0);
+    const to = disc.getBoundingClientRect(),
       start =
         "translate(" +
         (from.left + from.width / 2 - to.left - to.width / 2) +
@@ -3047,10 +3042,11 @@ function collection(scroll = 0) {
     ),
     select = (key, label, values, offset = 0) =>
       `<select aria-label="${label}" data-key="${key}">${values
-        .map(
-          (name, i) =>
-            `<option value="${key === "group" && i ? families.indexOf(name) : i - offset}" ${album[key] === (key === "group" && i ? families.indexOf(name) : i - offset) ? "selected" : ""}>${name}</option>`,
-        )
+        .map((name, i) => {
+          const value =
+            key === "group" && i ? families.indexOf(name) : i - offset;
+          return `<option value="${value}" ${album[key] === value ? "selected" : ""}>${name}</option>`;
+        })
         .join("")}</select>`;
   screen(
     "Álbum",

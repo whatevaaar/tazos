@@ -1,5 +1,5 @@
 import { checkVitrina } from "./vitrina.js";
-import { checkRims } from "./rims.js";
+import { checkRims, waitForPending } from "./rims.js";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -466,7 +466,7 @@ try {
   assert.ok((await read()).active.pending);
   await page.reload();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  await page.waitForTimeout(600);
+  await waitForPending(page);
   assert.deepEqual(
     await page.evaluate(() => window.hapticCalls.filter(Array.isArray)),
     [],
