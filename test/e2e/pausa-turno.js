@@ -6,6 +6,8 @@
 //    devis, Abandonar desde ahí liquida una sola vez.
 // 2. ☰ con la partida ya liquidada (caen los últimos tazos): sale el
 //    resultado, no una pausa, y no vuelve a salir sobre otra pantalla.
+// 3. La tarjeta de preguntas dice siempre lo que pregunta quien la abre,
+//    aunque la anterior se haya cerrado sin responder.
 //
 // node test/e2e/pausa-turno.js (después de npm run build).
 import { chromium } from "playwright";
@@ -277,6 +279,45 @@ try {
       assert.deepEqual(uids(await t.read()), uids(after), "ni paga dos veces");
     });
   }
+
+  // ── 3. La tarjeta de preguntas ──────────────────────────────────────────
+  // El patrocinador pregunta y se queda sin respuesta (☰); en la reta los
+  // dos fallan hasta que toca juntar la torre.
+  await test("cada pregunta con su texto", saturday(0, "rayos"), async (t) => {
+    const card = () =>
+      t.page.evaluate(() =>
+        ["span", ".yes", ".no"].map(
+          (q) => document.querySelector("#ask " + q).textContent,
+        ),
+      );
+    await myTurn(t.page);
+    await t.page.evaluate(() => document.querySelector("#ad").click());
+    assert.deepEqual((await card()).slice(1), ["Usar ahora", "Guardar"]);
+    await t.page.evaluate(() => document.querySelector("#home").click());
+    await t.press("Salir y seguir después");
+    await t.press("Jugar");
+    await t.press("Reta con un amigo");
+    await t.press("¡A jugar!");
+    for (let i = 0; i < DRY; i++) {
+      await t.page.waitForTimeout(300);
+      const n = (await t.writes()).filter((s) => s.active?.pending).length;
+      await t.miss();
+      await t.page.waitForFunction(
+        (n) => {
+          const w = window.__writes.map((s) => JSON.parse(s).active);
+          return w.filter((m) => m?.pending).length > n && !w.at(-1).pending;
+        },
+        n,
+        { timeout: 30000 },
+      );
+    }
+    await t.page.locator("#ask").waitFor({ timeout: 5000 });
+    assert.deepEqual(await card(), [
+      "Nadie voltea. ¿Juntamos la torre?",
+      "Juntarla",
+      "Así se queda",
+    ]);
+  });
 } finally {
   await browser.close();
   server.close();

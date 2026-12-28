@@ -3480,17 +3480,32 @@ function scored({ who, n, from, tazos }) {
 }
 let asking = false,
   answer = null;
-function ask(n) {
-  asking = true;
-  match.asked = true;
-  save();
+// One card for every question: whoever asks sets all of its texts, since a
+// screen can close it unanswered. done(yes) runs once, with the card gone.
+function question(texts, done) {
   const el = $("#ask");
+  ["span", ".yes", ".no"].forEach(
+    (q, i) => (el.querySelector(q).textContent = texts[i]),
+  );
+  asking = true;
   el.hidden = false;
-  $("p").textContent = "";
   answer = (yes) => {
     answer = null;
     el.hidden = true;
-    asking = false;
+    asking = offering = false;
+    done(yes);
+  };
+}
+function ask(n) {
+  match.asked = true;
+  save();
+  $("p").textContent = "";
+  const texts = [
+    "Nadie voltea. ¿Juntamos la torre?",
+    "Juntarla",
+    "Así se queda",
+  ];
+  question(texts, (yes) => {
     match.dry = 0;
     if (!yes) return carryOn(n);
     match.positions = null;
@@ -3498,7 +3513,7 @@ function ask(n) {
     $("p").textContent =
       "Torre nueva · " +
       (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
-  };
+  });
 }
 function carryOn(n) {
   turnReady();
@@ -3720,21 +3735,9 @@ function offerAd() {
       : block;
     return;
   }
-  asking = true;
-  coach();
   const ad = tv.ads[t.ad],
-    el = $("#ask"),
-    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
-    before = [text, yes, no].map((e) => e.textContent);
-  text.textContent = ad.name + ": " + ad.note;
-  yes.textContent = "Usar ahora";
-  no.textContent = "Guardar";
-  el.hidden = false;
-  answer = (use) => {
-    answer = null;
-    el.hidden = true;
-    asking = false;
-    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
+    texts = [ad.name + ": " + ad.note, "Usar ahora", "Guardar"];
+  question(texts, (use) => {
     if (!use) return coach();
     eng.act("ad", t);
     save();
@@ -3744,7 +3747,8 @@ function offerAd() {
     turnReady();
     feel("ad-ready");
     $("p").textContent = ad.short + " al aire: " + ad.on;
-  };
+  });
+  coach();
 }
 // After a win before Tito: two sponsors, or keep what you have. You pick by
 // tapping the product itself; one button below confirms it by name.
@@ -3816,24 +3820,18 @@ function vicky(m, who) {
   $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
 }
 function offerVicky(m) {
-  asking = offering = true;
+  offering = true;
   status();
-  const el = $("#ask"),
-    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
-    before = [text, yes, no].map((e) => e.textContent);
-  text.textContent = "Vicky: ¿repites tu tiro? Se borra lo que pasó";
-  yes.textContent = "Repetir";
-  no.textContent = "Así se queda";
-  el.hidden = false;
-  answer = (again) => {
-    answer = null;
-    el.hidden = true;
-    asking = offering = false;
-    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
+  const texts = [
+    "Vicky: ¿repites tu tiro? Se borra lo que pasó",
+    "Repetir",
+    "Así se queda",
+  ];
+  question(texts, (again) => {
     if (again) return vicky(m, 0);
     // Declining does not spend her: she may offer again this window.
     turnReady();
-  };
+  });
 }
 // One big card over the table for a moment: a manga that closes.
 let flashTimer;
