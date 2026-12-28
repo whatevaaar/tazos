@@ -12,8 +12,8 @@ Hasta tres piezas por lado en círculo. Las adicionales del aspirante quedan en 
 
 ## 3. Los tres examinadores
 
-- El Coleccionista tiene tres turnos por lado. El sello es el punto débil. Puede abrir fundas cercanas.
-- Fortuna tiene cuatro. Doble se decide antes de lanzar. La moneda viaja con una pieza rival y protege de la penalización por fallar si recibe el impacto. La apuesta solo se ofrece si hay piezas de los dos lados.
+- El Coleccionista tiene seis turnos por lado. El sello es el punto débil. Puede abrir fundas cercanas.
+- Fortuna tiene seis. Doble se decide antes de lanzar. La moneda viaja con una pieza rival y protege de la penalización por fallar si recibe el impacto. La apuesta solo se ofrece si hay piezas de los dos lados.
 - Quebranto tiene seis. La tercera marca en la misma zona abre un hueco. Cada pieza que se asienta dentro pasa al contrario de su dueño.
 
 ## 4. Tratos

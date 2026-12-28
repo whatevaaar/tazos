@@ -40,8 +40,6 @@ export const rules = {
 export function of(m) {
   if (m?.mode !== ID) return null;
   const e = encounters[m.enc];
-  if (m.examen && ["coleccionista", "fortuna"].includes(m.enc))
-    return { ...e, format: { ...e.format, side: m.enc === "fortuna" ? 4 : 3 } };
   if (!m.fullStake || m.enc !== "cero") return e ?? null;
   const opponent = {
     ...e.opponent,
