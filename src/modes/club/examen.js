@@ -1,3 +1,4 @@
+import { objetivo, capturas, resolver } from "./vidas.js";
 import { abrirVacio, resolverVacio } from "./supervivencia.js";
 
 export const pistas = {
@@ -112,10 +113,15 @@ function cierre(m, ctx) {
 }
 export const examen = {
   onThrow(m) {
+    if (m.examen?.vidas) {
+      delete m.examen.directo;
+      delete m.examen.rearmar;
+    }
     if (m.examen) delete m.examen.aviso;
     if (m.examen) delete m.examen.abiertas;
   },
   cpu(m, pts) {
+    if (m.examen?.vidas) return objetivo(m, pts);
     if (!m.examen?.vacio) return null;
     const p = pts
       .filter((_, i) => !m.table[i].owner)
@@ -132,6 +138,7 @@ export const examen = {
   onContact(m, ev) {
     const a = m.examen;
     if (!a) return;
+    if (a.vidas && ev.event === "strike") a.directo ??= ev.i;
     if (
       ev.event === "strike" &&
       m.table[ev.i]?.tid === a.moneda &&
@@ -149,12 +156,14 @@ export const examen = {
     a.sello = i;
     return { r: 3.4, s: 0.72 };
   },
-  onSettle(m, ids) {
+  onSettle(m, ids, who) {
+    if (m.examen?.vidas) return capturas(m, ids, who);
     if (m.examen?.vacio) return { ids: [], back: ids };
   },
   onResolve(m, ctx, emit) {
     const a = m.examen;
     if (!a) return;
+    if (a.vidas) return resolver(m, ctx);
     if (a.vacio) return cierre(m, ctx);
     // El formato cuenta el tiro y conserva su límite de racha.
     if (a.abiertas?.length && !ctx.who && !m.fmt?.duel) {
