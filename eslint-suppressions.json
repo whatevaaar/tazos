@@ -246,7 +246,7 @@
   },
   "tools/balance.js": {
     "tazos/no-magic-numbers": {
-      "count": 138
+      "count": 136
     }
   },
   "tools/build.js": {

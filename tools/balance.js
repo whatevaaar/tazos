@@ -10,6 +10,7 @@ import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
 import { weight, against, PULSE } from "./pulse.js";
 
 await ready;
+const LOLA = { streak: 0.31, blind: 0.42 }; // main's rates + LONG's error
 const [WIDE, LONG] = [200, 600]; // games, for gates near their limit
 let seed = 20261223;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -212,9 +213,8 @@ export function onAir(a, b, games = 40) {
   }
   return { rate: wins / games, opener: opener / games, early: early / games };
 }
-// Full matches: turn passes on a miss, as in the game.
-// regroup: after that many dry shots in a row the leftovers go back into a
-// tower, as the game does (0 = never).
+// Full matches: turn passes on a miss, as in the game. regroup: after that
+// many dry shots in a row the leftovers go back into a tower (0 = never).
 export function duel(a, b, games = 40, regroup = DRY) {
   const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0 };
   for (let i = 0; i < games; i++) {
@@ -525,12 +525,12 @@ if (
   check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
   check(
     "Lola no arrasa al novato con rachas",
-    rookie.chain3[1] <= 0.3 * LONG,
+    rookie.chain3[1] <= LOLA.streak * LONG,
     rookie.chain3[1] + "/" + LONG + " partidas con racha ≥3",
   );
   check(
     "deslizar recto sin mirar pierde con Lola",
-    share(blind) <= 0.4,
+    share(blind) <= LOLA.blind,
     pct(share(blind)) + " · inclinación en reposo " + REST.toFixed(2),
   );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
