@@ -16,7 +16,7 @@ export const volado = ({ p = 0.5 } = {}) => ({
     (m.mods ??= {}).volado = { box: { s: seed ^ 0x2a1a5 } };
   },
   house(m, { who, free, emit }) {
-    if (free) return false;
+    if (m.examen || free) return false;
     const ala = draw(m.mods.volado.box) < p;
     emit("volado", { who, ala });
     return ala;

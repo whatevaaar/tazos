@@ -380,7 +380,8 @@ export function open(
         }
       }
       // A rewritten table plays on with no offers.
-      if (rebuilt) rebuild();
+      if (rebuilt || (next === "end" && m.table.length !== g.pieces.length))
+        rebuild();
       const offers =
         next === "go" && !rebuilt
           ? mods.flatMap((x) => x.offers?.(m, who, n) ?? [])

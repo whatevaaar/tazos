@@ -8,6 +8,8 @@ export function sealed(page, log, first = false, folio = null) {
   if (folio !== null) {
     const offset = (Number(folio) % 7) * 33;
     while (signs.length < 4) signs.push("<i></i>");
+    if (log.length === 3 && log.every((e) => e.winner === 0))
+      signs.push(svg(cerradura, "quinta"));
     return {
       ...page,
       body:

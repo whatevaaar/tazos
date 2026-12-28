@@ -1068,6 +1068,7 @@ function render() {
     joints();
   }
   circle();
+  if (match?.examen) club.fondo(c, match, project, S);
   let list = eng.world.pieces.map((b, i) => ({
     b,
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
@@ -1148,6 +1149,7 @@ function render() {
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
+  if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
   if (lastHit) chalk(project(lastHit));
   marked();
   target_();
@@ -1340,6 +1342,7 @@ function coach() {
     step = state.coach ?? 0,
     lesson = COACH[step];
   el.hidden =
+    club.owns(match) ||
     !lesson ||
     schooled() ||
     !panel.hidden ||
@@ -1654,7 +1657,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     };
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
-    $("#stack").onclick = () => (tv.isOn(match) ? powerUp() : propose());
+    $("#stack").onclick = () =>
+      tv.isOn(match)
+        ? powerUp()
+        : club.apuesta(match, $("#stack"), true) || propose();
     $("#ad").onclick = offerAd;
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
@@ -3376,13 +3382,8 @@ function turnReady() {
   if (hud.take($("#home"))) return menu();
   status();
   sponsorButton();
-  // Canal 99 never restacks: its piles come and go with the show's rules.
-  // On Ultra Gallo Z the same button charges instead of restacking.
-  // Fase 65: on Gallo's show the button stays put on your turns and greys
-  // out when charging cannot pay off (a tap says why), instead of vanishing.
   const power = tv.show(match) === "gallo" && !match.turn && !match.fmt.duel,
     block = power && tv.chargeBlock(match);
-  // Fase 68: what you have stored shows by your score, not here too.
   $("#stack").innerHTML = power ? "Cargar " + hud.bolt : "Proponer torre";
   $("#stack").classList.toggle("off", !!block);
   $("#stack").setAttribute("aria-disabled", String(!!block));
@@ -3394,8 +3395,7 @@ function turnReady() {
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
-  // Fase 68 (UX-2, also on the street): the sign already says whose turn
-  // it is; the line is only for what just happened, or what to do.
+  club.apuesta(match, $("#stack"));
   $("p").textContent =
     tv.isOn(match) || !(match.turn || match.duo)
       ? ""

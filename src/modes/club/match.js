@@ -21,7 +21,9 @@ export const ID = "club";
 // Las reglas de la casa (mode.rules): corren primero (§3.4). Marcan la
 // partida y dan los lanzadores: el que presta el Club al aspirante y el
 // del examinador.
+import { examen } from "./examen.js";
 export const rules = {
+  ...examen,
   id: ID,
   init(m, { encounter }) {
     m.mode = ID;
@@ -38,6 +40,8 @@ export const rules = {
 export function of(m) {
   if (m?.mode !== ID) return null;
   const e = encounters[m.enc];
+  if (m.examen && ["coleccionista", "fortuna"].includes(m.enc))
+    return { ...e, format: { ...e.format, side: m.enc === "fortuna" ? 4 : 3 } };
   if (!m.fullStake || m.enc !== "cero") return e ?? null;
   const opponent = {
     ...e.opponent,
