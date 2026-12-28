@@ -987,6 +987,10 @@ function tile(img) {
 function stage(t) {
   const img = ground(t?.floor);
   if (!img?.complete || !img.naturalWidth) return false;
+  if (match?.examen) {
+    c.drawImage(img, 0, 0, W, H);
+    return true;
+  }
   const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
     cos = Math.cos(yaw) * S,
     sin = Math.sin(yaw) * S;
@@ -1020,12 +1024,8 @@ function stage(t) {
   if (tv.boss(match)) studio();
   return true;
 }
-// Fase 69: El Show de Tito is a studio set, not a floor: a warm key light on
-// the pile and two colour washes from the rigs at the top corners, painted
-// with the floor (the moving beams are CSS, over the set, in #tv).
-// Fase 72: it painted three full-screen gradients in "screen" mode on every
-// frame (that mode reads the whole canvas back each time): on a throw it
-// doubled the frame time of Tito's show (78 -> 39 ms with the CPU at 4x
+// Full-screen screen blending forced a canvas readback and doubled
+// frame time on throws in Tito’s show (CPU throttled 4x vs. the scene
 // without it). The two washes never move on screen, so they are CSS now,
 // painted once (`#tv.tito` in index.html); only the key light follows the
 // pile, added ("lighter" blends without a read back) over its own square.
@@ -1067,8 +1067,8 @@ function render() {
     c.drawImage(texture, 0, 0);
     joints();
   }
-  circle();
   if (match?.examen) club.fondo(c, match, project, S);
+  else circle();
   let list = eng.world.pieces.map((b, i) => ({
     b,
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
