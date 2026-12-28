@@ -1,3 +1,4 @@
+import { iniciar, VERSION_VIDAS, INICIO, APUESTAS } from "./vidas.js";
 // El intento del Club (ADR 0005 §3.6, C1): la colección temporal, la
 // apuesta total, cero termina y las recompensas. Puro: sin DOM ni física;
 // el motor juega la prueba (src/match/engine.js) y esto la liquida.
@@ -98,11 +99,12 @@ export function begin(s, { seed, now = 0, revision = 1 }) {
   if (p.run) return p.run;
   p.attempts++;
   const r = seeded(mix(seed, 99)),
-    pool = Array.from({ length: START.n }, (_, i) =>
-      piece({ ...rollAs(START.k, START.holo, r), tid: i + 1 }),
+    pool = Array.from(
+      { length: revision === VERSION_VIDAS ? INICIO : START.n },
+      (_, i) => piece({ ...rollAs(START.k, START.holo, r), tid: i + 1 }),
     );
   p.run = {
-    ...(revision === 2 ? { revision } : {}),
+    ...(revision >= 2 ? { revision } : {}),
     folio: String(p.attempts).padStart(4, "0"),
     seed,
     started: now,
@@ -123,10 +125,13 @@ export function begin(s, { seed, now = 0, revision = 1 }) {
 export function rivalStake(run) {
   const id = ORDER[run.at],
     r = seeded(mix(run.seed, run.at)),
-    n = Math.min(
-      run.revision === 2 && id === "cero" ? 3 : STAKE.rivalMax,
-      Math.max(STAKE.min, STAKE.ratio * run.pool.length),
-    );
+    n =
+      run.revision === VERSION_VIDAS
+        ? APUESTAS[run.at]
+        : Math.min(
+            run.revision === 2 && id === "cero" ? 3 : STAKE.rivalMax,
+            Math.max(STAKE.min, STAKE.ratio * run.pool.length),
+          );
   return Array.from({ length: n }, (_, i) => {
     const [k, holo] = FINISH[finishOf(RARITY[id], r)];
     return piece({ ...rollAs(k, holo, r), tid: run.next + i });
@@ -151,7 +156,9 @@ export function match(s) {
   const { stake } = encounter(run);
   run.next += stake.rival.length;
   run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
-  if (run.revision === 2) preparar(run.match);
+  if (run.revision === VERSION_VIDAS && ORDER[run.at] !== "cero")
+    iniciar(run.match);
+  else if (run.revision >= 2) preparar(run.match);
   return run.match;
 }
 
@@ -216,7 +223,11 @@ export function commit(s, { now = 0 } = {}) {
   const flips = res.score[0] + (res.tb?.[0] ?? 0);
   if (
     !pool.length ||
-    (run.revision === 2 ? enc !== "cero" && !volteo : !flips) ||
+    (run.revision === VERSION_VIDAS
+      ? res.winner !== 0
+      : run.revision === 2
+        ? enc !== "cero" && !volteo
+        : !flips) ||
     (enc === "cero" && res.winner !== 0)
   )
     return close(p, "fail", now);
