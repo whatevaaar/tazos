@@ -90,3 +90,12 @@ test("Cero separa hemisferios y conserva el excedente", () => {
   assert.equal(m.examen.reserva.length, 1);
   m.table.forEach((d, i) => assert.equal(m.positions[i].p.z < 0, !!d.owner));
 });
+test("El Coleccionista devuelve el turno incluso tras robar la pieza marcada", () => {
+  const { m } = inicio();
+  m.turn = 1;
+  const i = m.table.findIndex((d) => d.tid === m.examen.marca);
+  assert.equal(tiro(m, [i]), "rebuild");
+  assert.equal(m.turn, 0);
+  assert.equal(m.table.at(-1).owner, 1);
+  assert.equal(m.table.at(-1).tid, m.examen.marca);
+});

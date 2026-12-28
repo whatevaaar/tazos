@@ -3,9 +3,9 @@ const Z = 0.85;
 const CENTRO = 0.091;
 const GROSOR = 0.182;
 const FASE = 13;
-const ERROR = 0.38;
+const ERROR = 0.93;
 const BORDE = 0.83;
-const FUERZA = 0.64;
+const FUERZA = 0.48;
 const GIRO = 0.79;
 export const SEQUIA = 4;
 export const VERSION_VIDAS = 3;
@@ -77,7 +77,7 @@ export function resolver(m, { n, who }) {
     return "end";
   }
   a.racha = n ? a.racha + 1 : 0;
-  if (a.racha >= 2 && !a.bote) {
+  if (who || (a.racha >= 2 && !a.bote)) {
     m.turn = 1 - who;
     a.racha = 0;
   }
