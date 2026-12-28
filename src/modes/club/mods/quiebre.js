@@ -25,7 +25,7 @@ export const quiebre = ({ every = 1 } = {}) => ({
   },
   onResolve(m, { who, n, at, snap }, emit) {
     const st = m.mods.quiebre;
-    if (who !== 0 || n > 0) return null;
+    if (m.examen || who !== 0 || n > 0) return null;
     if (++st.misses < every) return null;
     const pos = at(),
       mine = m.table.flatMap((d, i) => (d.owner === 0 ? [i] : []));

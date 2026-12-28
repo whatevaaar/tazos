@@ -30,6 +30,25 @@ export const fundas = ({ from = 1 } = {}) => ({
       b = st.broke;
     st.hit = false;
     st.broke = null;
+    if (m.examen) {
+      const i = m.examen.sello;
+      m.examen.sello = null;
+      const back = [];
+      for (const [j, d] of m.table.entries()) {
+        if (!d.funda) continue;
+        if (
+          i != null &&
+          Math.hypot(
+            m.positions[i].p.x - m.positions[j].p.x,
+            m.positions[i].p.z - m.positions[j].p.z,
+          ) < 3.15
+        ) {
+          delete d.funda;
+          emit("funda", { i: j });
+        } else if (ids.includes(j)) back.push(j);
+      }
+      return { ids: ids.filter((k) => !back.includes(k)), back };
+    }
     if (b == null) return null;
     delete m.table[b].funda;
     emit("funda", { i: b });

@@ -8,6 +8,8 @@ export function sealed(page, log, first = false, folio = null) {
   if (folio !== null) {
     const offset = (Number(folio) % 7) * 33;
     while (signs.length < 4) signs.push("<i></i>");
+    if (log.length === 3 && log.every((e) => e.winner === 0))
+      signs.push(svg(cerradura, "quinta"));
     return {
       ...page,
       body:
@@ -189,12 +191,12 @@ export const ritual = `
   }
 }
 /* Luz de escritorio, carpeta y hoja suelta. */
-section.expediente:has(.carpeta, .hoja .sello[aria-label="REPROBADO"]) {
+section.expediente:has(.carpeta, .trato, .hoja .sello[aria-label="REPROBADO"]) {
   background: radial-gradient(ellipse at 36% 26%, #aa744630,#190f1bbd 66%,#100e18 100%),
     var(--club-carpeta) center/340px, #513731;
   padding: max(16px,4vh) 6% max(12px,env(safe-area-inset-bottom));
 }
-section.expediente:has(.carpeta, .hoja .sello[aria-label="REPROBADO"]) > h1 {
+section.expediente:has(.carpeta, .trato, .hoja .sello[aria-label="REPROBADO"]) > h1 {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
 }
 .expediente .carpeta {position:relative; isolation:isolate; margin:0 auto 2vh}

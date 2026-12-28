@@ -12,6 +12,7 @@
 import { createMatch } from "../../match/encounter.js";
 import { makeFormat } from "../../match/format.js";
 import { stack } from "../../match/modifiers.js";
+import { examen } from "./examen.js";
 import { HOUSE } from "./config.js";
 import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
@@ -22,6 +23,7 @@ export const ID = "club";
 // partida y dan los lanzadores: el que presta el Club al aspirante y el
 // del examinador.
 export const rules = {
+  ...examen,
   id: ID,
   init(m, { encounter }) {
     m.mode = ID;

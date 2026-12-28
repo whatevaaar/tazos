@@ -733,6 +733,63 @@ try {
     await context.close();
     done("Quebranto: el último tiro en blanco cierra sin romper la mesa");
   }
+  {
+    const s = veteran();
+    const r = run.begin(s, { seed: 24, revision: 2 });
+    r.at = 3;
+    r.log = ORDER.slice(0, 3).map((enc) => ({
+      enc,
+      start: 1,
+      end: 1,
+      winner: 0,
+    }));
+    const m = run.match(s);
+    r.live = true;
+    const { context, page, read, errors } = await open(s);
+    await myTurn(page);
+    assert.match(await page.locator("output").innerText(), /EN PIE/);
+    await shoot(page);
+    await page.waitForFunction(
+      () => {
+        const next = JSON.parse(localStorage.getItem("tazos.v1")).progress.club
+          .run?.match;
+        return !next || next.examen.vacio.tiros > 0;
+      },
+      null,
+      { timeout: 60000 },
+    );
+    const current = match_(await read());
+    if (current) assert.ok(current.examen.vacio.tiros > m.examen.vacio.tiros);
+    assert.deepEqual(errors, []);
+    await context.close();
+    done("Cero cuenta supervivientes tras el lanzamiento");
+  }
+  {
+    const s = veteran();
+    const r = run.begin(s, { seed: 14, revision: 2 });
+    r.at = 1;
+    r.log.push({ enc: ORDER[0], winner: 0, start: 1, end: 1 });
+    run.seen(s, "rules");
+    const { context, page, tap, read, errors } = await open(s);
+    await tap("Jugar");
+    await tap("El Club del Último Tazo");
+    await tap("Seguir el examen");
+    await tap("Abrir el sobre");
+    const elegida = club_(await read()).run;
+    assert.ok(elegida.pool[0].holo);
+    await tap("Aceptar la prueba");
+    await myTurn(page);
+    await tap("Doble");
+    await page.reload();
+    await myTurn(page);
+    await tap("Cancelar doble");
+    const vuelta = club_(await read()).run;
+    assert.deepEqual(vuelta.pool, elegida.pool);
+    assert.equal(vuelta.match.examen.apuesta, false);
+    assert.deepEqual(errors, []);
+    await context.close();
+    done("El sobre y Doble se conservan al reanudar");
+  }
 } finally {
   await browser.close();
   server.close();

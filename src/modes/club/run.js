@@ -28,6 +28,7 @@ import { seeded } from "../../rng.js";
 import { ORDER, START, STAKE, RARITY, REWARD } from "./config.js";
 import { encounters, rules as told } from "./encounters.js";
 import { ID, trial, outcome } from "./match.js";
+import { preparar } from "./examen.js";
 import { init, fill } from "./save.js";
 
 // El slot del Club en el estado; lo crea la primera vez (save.js). Al
@@ -92,7 +93,7 @@ const mix = (seed, n) => (seed ^ Math.imul(n + 1, 0x9e3779b1)) | 0;
 
 // Empieza un intento, o devuelve el que está en curso (salir y continuar
 // después). seed: la del intento nuevo.
-export function begin(s, { seed, now = 0 }) {
+export function begin(s, { seed, now = 0, revision = 1 }) {
   const p = slot(s);
   if (p.run) return p.run;
   p.attempts++;
@@ -101,6 +102,7 @@ export function begin(s, { seed, now = 0 }) {
       piece({ ...rollAs(START.k, START.holo, r), tid: i + 1 }),
     );
   p.run = {
+    ...(revision === 2 ? { revision } : {}),
     folio: String(p.attempts).padStart(4, "0"),
     seed,
     started: now,
@@ -122,7 +124,7 @@ export function rivalStake(run) {
   const id = ORDER[run.at],
     r = seeded(mix(run.seed, run.at)),
     n = Math.min(
-      STAKE.rivalMax,
+      run.revision === 2 && id === "cero" ? 3 : STAKE.rivalMax,
       Math.max(STAKE.min, STAKE.ratio * run.pool.length),
     );
   return Array.from({ length: n }, (_, i) => {
@@ -149,6 +151,7 @@ export function match(s) {
   const { stake } = encounter(run);
   run.next += stake.rival.length;
   run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
+  if (run.revision === 2) preparar(run.match);
   return run.match;
 }
 
@@ -197,14 +200,25 @@ export function commit(s, { now = 0 } = {}) {
     res = run?.match && outcome(run.match);
   if (!res) return null;
   const enc = run.match.enc,
+    volteo = run.match.examen?.volteo,
     start = run.pool.length,
     pool = [...res.hands.kept, ...res.hands.gained].map(piece);
+  if (run.seguro != null) {
+    const pieza = run.pool.find((d) => d.tid === run.seguro);
+    if (pieza && !pool.some((d) => d.tid === pieza.tid))
+      pool.push(piece(pieza));
+    delete run.seguro;
+  }
   run.log.push({ enc, start, end: pool.length, winner: res.winner });
   run.pool = pool;
   run.match = null;
   // El formato separa los volteos del desempate de los del marcador.
   const flips = res.score[0] + (res.tb?.[0] ?? 0);
-  if (!pool.length || !flips || (enc === "cero" && res.winner !== 0))
+  if (
+    !pool.length ||
+    (run.revision === 2 ? enc !== "cero" && !volteo : !flips) ||
+    (enc === "cero" && res.winner !== 0)
+  )
     return close(p, "fail", now);
   run.at++;
   if (run.at < ORDER.length) return "next";

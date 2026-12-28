@@ -1,4 +1,32 @@
 export const ambiente = `
+.expediente .trato {margin:4dvh auto 3dvh}
+.expediente .trato .hoja{
+ display:grid;justify-items:center;gap:2dvh;padding:5dvh 6% 3dvh;
+ background:var(--club-marfil) center/230px,#ead6af;
+ box-shadow:3px 6px 10px #180a0b99;transform:rotate(-1deg)
+}
+.expediente .trato .proximo{display:flex;flex-direction:column;text-align:center;gap:10px}
+.expediente .trato .proximo small{max-width:25ch;font:600 18px/1.2 "Barlow Condensed",sans-serif}
+.trato .hoja::before{
+ content:"";width:min(48vw,26dvh);aspect-ratio:1.65;
+ border:3px double #93795b;transform:rotate(5deg);box-shadow:2px 6px 6px #35150066;
+ background:radial-gradient(circle at 50% 56%,#7f2020 7%,#ad4b36 8% 10%,transparent 11%),
+ linear-gradient(30deg,#24232b 49%,#87694d 50%,transparent 51%) left top/50% 100% no-repeat,
+ linear-gradient(-30deg,#24232b 49%,#87694d 50%,transparent 51%) right top/50% 100% no-repeat,#17151b
+}
+.custodia .hoja::before{
+ background:repeating-radial-gradient(circle,#aa803f 0 3%,#212629 4% 9%,#8c8272 10% 11%,#383e40 12% 18%,#27282b 19% 100%);
+ border:8px ridge #646165
+}
+.archivo .hoja::before{background:repeating-linear-gradient(#19161c 0 8px,#dbc497 8px 16px);border:8px solid #362926}
+.expediente .conocida .retrato{filter:sepia(.9) contrast(1.3);transform:rotate(-6deg)}
+.expediente .visados .quinta{opacity:.38;transform:rotate(30deg)}
+.expediente .hoja .foto-baja{
+ width:min(14dvh,31vw);aspect-ratio:1;margin:0 auto 1.5dvh;
+ background:center/cover;border:5px solid #f5ebcf;box-shadow:1px 3px 4px #35231e66;
+ transform:rotate(6deg);filter:grayscale(1) sepia(.4)
+}
+
 /* Al entrar desde Jugar, sin interceptar el expediente. */
 section.expediente.ingreso::before,
 section.expediente.ingreso::after {
@@ -166,9 +194,12 @@ main:has(.motivo-mesa:is(.c-coleccionista, .c-fortuna, .c-quebranto, .c-cero))
 }
 
 .motivo-mesa.c-cero {
-  box-shadow: inset 0 0 82px #160a2980;
+  /* La sombra interior caía dentro del borde de 36vmin del atlas. */
   background: radial-gradient(ellipse at center, transparent 42%, #18082c55);
   background-origin: border-box;
+}
+.motivo-mesa.c-quebranto:not([data-outro]) {
+  mask-image: linear-gradient(to bottom, #0003 calc(60px + env(safe-area-inset-top)), #000 calc(120px + env(safe-area-inset-top)));
 }
 @media (prefers-reduced-motion: no-preference) {
   #corte.c-coleccionista {

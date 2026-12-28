@@ -51,7 +51,8 @@
 //   retoma la prueba (y un tiro a medias se resuelve igual, replay). Salir y
 //   seguir después la deja guardada con `live` en false.
 import { sealed } from "./ritual.js";
-import { sleeves, effect } from "./mesa.js";
+import { oferta, decidir, propuesta } from "./pacto.js";
+import { fondo, marcasMesa, sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
 import { look } from "../../present/stage.js";
@@ -141,7 +142,7 @@ export function shell(host) {
     host.panel.classList?.add("ingreso");
   }
   function begin() {
-    run.begin(s(), { seed: seed(), now: now() });
+    run.begin(s(), { seed: seed(), now: now(), revision: 2 });
     host.save();
     sheet();
   }
@@ -151,6 +152,35 @@ export function shell(host) {
     paper();
     const b = run.between(s());
     if (!b) return hub();
+    const r = slot().run;
+    if (oferta(r)) {
+      const opt = propuesta(r);
+      const acuerdo = (acepta) => {
+        if (!decidir(r, acepta)) return;
+        host.save();
+        sheet();
+      };
+      const page = view.between(b, slot());
+      page.next = {
+        name: opt.name,
+        note: opt.bloqueada ? "La caja exige dos piezas." : opt.note,
+      };
+      page.title = "Trato privado";
+      page.rows = [];
+      page.actions = [
+        ...(opt.bloqueada ? [] : [[opt.label, "aceptar", "gold"]]),
+        ["Pasar", "pasar", "small"],
+      ];
+      page.pick = null;
+      const dialog = screens.runSheet(page, host.kit);
+      dialog.body =
+        '<div class="trato ' + oferta(r) + '">' + dialog.body + "</div>";
+      paint(dialog, {
+        aceptar: () => acuerdo(true),
+        pasar: () => acuerdo(false),
+      });
+      return;
+    }
     if (b.rules) {
       run.seen(s(), b.rules);
       host.save();
@@ -226,6 +256,14 @@ export function shell(host) {
       retry: begin,
       home: host.home,
     });
+    const papel = host.panel.querySelector?.(".hoja.sellada");
+    if (papel && ORDER.includes(last.enc))
+      papel.insertAdjacentHTML(
+        "afterbegin",
+        '<i class="foto-baja" aria-hidden="true" style="background-image:url(' +
+          host.kit.art(view.ficha(last.enc)) +
+          ')"></i>',
+      );
     const impact = () => {
       host.sound?.(2, 0.55, 0.62);
       host.feel("defeat", { ui: true });
@@ -381,9 +419,12 @@ export function shell(host) {
           type,
           d,
           d.i == null ? null : host.point(d.i),
-          type === "quiebre" ? host.kit.url(m.won[1].at(-1)) : null,
+          type === "quiebre"
+            ? host.kit.url(m.examen ? m.table[d.i] : m.won[1].at(-1))
+            : null,
         );
     }
+    if (m.examen && type === "quiebre") return;
     const t = view.note(type, d, m?.enc);
     if (t) notes.push(t);
   }
@@ -391,6 +432,10 @@ export function shell(host) {
   // Nada se guarda antes de ready() (turnReady) salvo la liquidación.
   function settled({ who, n, ids, next }, silent = false) {
     const said = notes;
+    const activa = slot().run.match;
+    if (activa.examen?.aviso) said.push(activa.examen.aviso);
+    if (!silent && activa.examen?.vacio && activa.examen.aviso)
+      host.sound?.(2, 0.45, 0.53);
     notes = [];
     if (next === "go") {
       host.turnReady();
@@ -399,7 +444,7 @@ export function shell(host) {
           n && m.turn === who
             ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
             : "";
-      host.notice([line, ...said].filter(Boolean).join(" · "));
+      host.notice([line, ...new Set(said)].filter(Boolean).join(" · "));
       return;
     }
     // "refill" no llega: el desempate del Club (sudden) es sobre la mesa
@@ -471,11 +516,39 @@ export function shell(host) {
     // El lanzador lo presta la casa (config.js HOUSE).
     launcher: (m) => (of(m) ? { id: HOUSE.id, k: HOUSE.k } : null),
     line: (m, event, rand = Math.random) =>
-      of(m) ? speak(of(m).opponent.lines, event, rand) : null,
+      m?.examen?.vacio
+        ? null
+        : of(m)
+          ? speak(of(m).opponent.lines, event, rand)
+          : null,
     hud: (m, named) => (of(m) ? view.hud(m, named) : null),
     pause,
     heard,
     sleeves,
+    fondo,
+    marcasMesa,
+    apuesta(m, boton, cambiar = false) {
+      if (
+        !m?.examen ||
+        m.enc !== "fortuna" ||
+        m.turn ||
+        m.pending ||
+        m.table.length < 2 ||
+        !m.table.some((d) => !d.owner) ||
+        !m.table.some((d) => d.owner)
+      )
+        return false;
+      if (cambiar) {
+        m.examen.apuesta = !m.examen.apuesta;
+        host.save();
+        host.notice(
+          m.examen.apuesta ? "Voltea o pierdes una pieza" : "Apuesta retirada",
+        );
+      }
+      boton.hidden = false;
+      boton.textContent = m.examen.apuesta ? "Cancelar doble" : "Doble";
+      return true;
+    },
     settled,
   };
 }

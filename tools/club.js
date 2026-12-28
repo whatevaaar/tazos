@@ -65,7 +65,9 @@ export function trial(m, who, r) {
     if (m.turn === 1) intent = e.cpu({ rand: r });
     else if (who === "sinAciertos") intent = { x: 3, z: 3, p: 0.1, tilt: 0 };
     else {
-      const t = top(e.pieces()),
+      const t = m.examen?.vacio
+          ? top(e.pieces().filter((_, i) => m.table[i].owner))
+          : top(e.pieces()),
         [x, z] = hand.aim(t, r);
       intent = { x, z, p: mix(hand.power, r), tilt: mix(hand.tilt, r) };
     }
@@ -116,7 +118,9 @@ export function job(j) {
   const out = [];
   for (let k = 0; k < j.n; k++) {
     const seed = (j.seed * 7919 + k) | 0,
-      a = attempt(j.who, seed);
+      s = { bag: [], next: 1 };
+    run.begin(s, { seed, revision: 2 });
+    const a = attempt(j.who, seed, s);
     out.push(a);
   }
   return out;

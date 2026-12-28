@@ -48,3 +48,94 @@ export function effect(root, type, data, point, image) {
   };
   root.append(el);
 }
+
+// Las marcas comparten proyección, zoom y giro con los cuerpos de Rapier.
+function aro(c, x, y, r, color, w) {
+  c.beginPath();
+  c.ellipse(x, y, r, 0.8 * r, 0, 0, Math.PI * 2);
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.stroke();
+}
+export function fondo(c, m, project, s) {
+  const a = m.examen;
+  c.save();
+  if (a.vacio) {
+    const [x, y] = project({ x: 0, y: 0, z: 0 });
+    const r = a.vacio.radio * s;
+    const halo = c.createRadialGradient(x, y, r * 0.6, x, y, 5 * s);
+    halo.addColorStop(0, "#ed372318");
+    halo.addColorStop(1, m.table.length <= 2 ? "#03020bf2" : "#04031170");
+    c.fillStyle = halo;
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    c.shadowColor = "#ff3025";
+    c.shadowBlur = s * 0.23;
+    aro(c, x, y, r, "#ff4227", 2);
+    c.fillStyle = "#040207";
+    c.fill();
+    c.shadowBlur = 0;
+    aro(c, x, y, r * 0.79, "#451019", 1);
+    aro(c, x, y, r * 0.6, "#2d0e18", 1);
+  }
+  for (const g of a.golpes) {
+    const [x, y] = project({ ...g, y: 0 });
+    if (g.n === 3) {
+      aro(c, x, y, s * 1.38, "#dec296", 3);
+      c.fillStyle = "#151019";
+      c.fill();
+      continue;
+    }
+    for (let j = 0; j < g.n * 4; j++) {
+      const t = j * 2.4;
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let k = 1; k <= 5; k++) {
+        const angle = t + Math.sin(k * 3 + j) * 0.23;
+        const [u, v] = project({
+          x: g.x + k * 0.29 * Math.cos(angle),
+          y: 0,
+          z: g.z + k * 0.29 * Math.sin(angle),
+        });
+        c.lineTo(u, v);
+      }
+      c.strokeStyle = "#201822";
+      c.lineWidth = 3;
+      c.stroke();
+      c.strokeStyle = g.n === 2 ? "#ffb644" : "#ffead0";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+export function marcasMesa(c, m, pieces, project, s) {
+  c.save();
+  for (const [i, d] of m.table.entries()) {
+    if (!pieces[i]) continue;
+    const [x, y] = project(pieces[i].translation());
+    if (m.examen.vacio) {
+      aro(
+        c,
+        x,
+        y,
+        s * (d.k === 1 ? 1.31 : 1),
+        d.owner ? "#ff4028" : "#fff4be",
+        s * 0.065,
+      );
+      continue;
+    }
+    if (!d.funda && d.tid !== m.examen.moneda) continue;
+    const coin = !d.funda;
+    aro(c, x, y, s * (coin ? 0.38 : 0.22), coin ? "#713711" : "#eaffff", 2);
+    c.fillStyle = coin ? "#ffc942" : "#9f1e29";
+    c.fill();
+    aro(c, x, y, s * (coin ? 0.29 : 0.12), coin ? "#ac6211" : "#ffdb8a", 1.5);
+    if (coin) {
+      c.font = "bold " + Math.round(s * 0.32) + "px serif";
+      c.textAlign = "center";
+      c.fillStyle = "#733810";
+      c.fillText("Ⅱ", x, y + s * 0.1);
+    }
+  }
+  c.restore();
+}
