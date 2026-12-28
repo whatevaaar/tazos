@@ -40,11 +40,6 @@ export function action([text, fn, cls], doc = globalThis.document) {
   return b;
 }
 
-// Rendirse en Canal 99: con la revancha pendiente, perder te lleva a ella
-// (canal.js, lose); sin revancha, el sábado se acaba.
-export const surrender = (retry) =>
-  retry ? "Rendirse · vas a tu revancha" : "Rendirse · se corta la señal";
-
 // La fila de una copia en la vista del tazo: numerada si hay más de una,
 // para que dos copias iguales no se vean idénticas.
 // El acabado de un tazo, en palabras. Los de dos tomas (Canal 99 y, desde

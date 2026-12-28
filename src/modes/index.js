@@ -72,5 +72,4 @@ export function play(m) {
 }
 
 export * as canal99 from "./canal99/canal.js";
-export { commercial, spots } from "./canal99/themes.js";
 export { rivals, line, restack } from "./calle/rivals.js";

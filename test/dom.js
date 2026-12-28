@@ -180,9 +180,14 @@ export const element = (tag = "section") => new Node_(tag);
 export function stage() {
   const panel = element();
   panel.root = true;
+  // Lo que hay fuera del panel: cada selector, su elemento, que se crea al
+  // pedirlo por primera vez (#corte, #ad, #flash…).
+  const around = {};
   globalThis.document = {
     createElement: element,
     elementsFromPoint: () => [],
+    querySelector: (q) => (around[q] ??= element("div")),
+    body: element("body"),
   };
   const screen = (title, body, actions) => {
     panel.className = "";
@@ -209,6 +214,9 @@ export function stage() {
     background: () => "",
     light: () => () => {},
     flip: (id) => "flip-" + id,
+    lenti: (id, cls = "") => `<div class="lenti ${cls}" data-id="${id}"></div>`,
+    icon: (i) => `<b class="icon">${i.sponsor ?? "logro"}</b>`,
+    brands: {},
     backs: Array.from({ length: 9 }, (_, i) => ({ src: "back-" + i })),
     face,
     token: (d, note = "") =>

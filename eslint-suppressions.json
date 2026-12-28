@@ -1,7 +1,7 @@
 {
   "game.js": {
     "tazos/no-magic-numbers": {
-      "count": 554
+      "count": 544
     }
   },
   "src/activos.js": {

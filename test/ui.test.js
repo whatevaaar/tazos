@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { fresh } from "../src/collection.js";
 import { KEY, loadSave } from "../src/save.js";
 import { seeded } from "../src/rng.js";
+import { surrender } from "../src/modes/canal99/view.js";
 import { house } from "../src/modes/calle/view.js";
 import * as ui from "../src/ui.js";
 import { addStyles, css } from "../src/ui-css.js";
@@ -89,8 +90,8 @@ test("novato: ningún guardado viejo con juego ve el inicio atenuado", () => {
 });
 
 test("textos: rendirse, deslizar y copias numeradas", () => {
-  assert.equal(ui.surrender(true), "Rendirse · vas a tu revancha");
-  assert.equal(ui.surrender(false), "Rendirse · se corta la señal");
+  assert.equal(surrender(true), "Rendirse · vas a tu revancha");
+  assert.equal(surrender(false), "Rendirse · se corta la señal");
   assert.equal(ui.swipe(true), "Arrastra");
   assert.equal(ui.swipe(false), "Desliza");
   assert.equal(ui.verb, "Desliza");

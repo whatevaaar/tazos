@@ -53,7 +53,7 @@ import {
   sting,
 } from "./src/fx/effects.js";
 import * as registro from "./src/modes/index.js";
-import { createStage, look, styles } from "./src/present/stage.js";
+import { createStage, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
 import { contactCue, captureCue, girlCue } from "./src/fx/haptic-patterns.js";
@@ -90,7 +90,7 @@ import * as hud from "./src/hud.js";
 import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv, commercial, spots } = registro;
+const { canal99: tv } = registro;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
 const specialArt = imagen(editionSheet);
@@ -296,8 +296,6 @@ function ground(key) {
         floors[key] ?? Object.assign(imagen(key), { onload: render }))
     : undefined;
 }
-// A Canal 99 show's theme, by its id.
-const looks = (ep) => look(modos.canal99.themes, ep);
 // The theme of the match on the table, worked out once per match.
 let scene = null,
   sceneOf;
@@ -2138,6 +2136,7 @@ const kit = {
   background: (d) => faceBackground(d),
   light: (...args) => lightDisc(...args),
   backs,
+  brands,
   flip: (id) => flip(id),
 };
 const club = modos.club.shell({
@@ -2220,6 +2219,21 @@ const token = (d, note = "") =>
   title(d) +
   (note ? "<em>" + note + "</em>" : "") +
   "</span>";
+const channel = modos.canal99.shell({
+  ...{ state, save, panel, paint, kit, feel, escena, home },
+  back: () => front.modes(),
+  inspect: (d) => album.inspect(d),
+  ended: (m, outcome) => settleProgress(state, m, modos.canal99, outcome),
+  live: {
+    start: onAirStart,
+    resume: (m) => {
+      match = m;
+      board();
+      $("p").textContent = "De vuelta en " + tv.shows[tv.show(m)].name;
+    },
+    leave: () => (match = null),
+  },
+});
 const street = modos.calle.shell({
   ...{ state, save, panel, paint, kit, feel, say, home, con },
   table: (m) => (match = m) && board(),
@@ -2244,9 +2258,17 @@ const settings = createSettings({
 });
 const front = createHome({
   ...{ state, panel, screen, kit, packs, album, home, warm },
-  campaign: () => ({ ...tvView.card(state), open: con.canal99(canal) }),
+  campaign: () => ({
+    ...tvView.card(state),
+    open: con.canal99(() => channel.open()),
+  }),
   ways: () => [
-    ["Canal 99", con.canal99(canal), "tv", tvView.card(state).way],
+    [
+      "Canal 99",
+      con.canal99(() => channel.open()),
+      "tv",
+      tvView.card(state).way,
+    ],
     ...street.menu(),
     ["Calentar", warm, "", "Tú solo contra la torre, para agarrar el pulso"],
     ...club.menu(),
@@ -2353,7 +2375,7 @@ function home() {
   // C3: a Club trial left on the table (a reload) picks up behind its door.
   if (club.live()) return con.club(club.resume)();
   // A Canal 99 prize decided but never opened waits for you here.
-  if (tv.slotOf(state)?.prize?.opened === false) return prize();
+  if (channel.waiting()) return channel.prize();
   if (club.mail()) return; // C2: the Club's letter, after results and prizes
   front.menu(warning);
   atHome = true;
@@ -2646,19 +2668,13 @@ function onAir({ who, n, ids, next, offers }) {
   if (next === "end") {
     state.active = null;
     m.noRetry = tv.canalOf(state).tour.again == null;
-    const outcome = signOff(m, () =>
-      m.fmt.winner !== 0
-        ? tv.lose(state)
-        : tv.advance(state)
-          ? "next"
-          : (tv.award(state, Date.now()), "prize"),
-    );
+    const outcome = channel.settle(m, m.fmt.winner === 0);
     save();
     // Settled before its last shot: say so while the pieces come to rest.
     if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
     setTimeout(() => {
       airing = false;
-      aired(m, outcome, false, silent);
+      channel.aired(m, outcome, false, silent);
     }, wait);
     return;
   }
@@ -2699,19 +2715,6 @@ function onAir({ who, n, ids, next, offers }) {
     // Fase 69: each manga of the review is announced as it starts.
     if (t && t.manga !== was.manga) announce(m);
   }, wait);
-}
-// The show is over (`end` settles it in the save; the bus hears the outcome).
-// A sponsor on the air that never went off goes back to the slot (fase 64:
-// m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
-// so when the schedule ends too (prize or cut signal) what is still in it is
-// lost, and the results say so (m.lost) instead of dropping it unnamed.
-function signOff(m, end) {
-  m.back = tv.unspent(state, m);
-  const held = tv.canalOf(state).tour?.ad ?? null,
-    outcome = end();
-  m.lost = tv.canalOf(state).tour ? null : held;
-  settleProgress(state, m, modos.canal99, outcome);
-  return outcome;
 }
 // Profesor Desastre: the copy appeared in free room inside the circle, or
 // the attempt was cancelled (the engine placed it). Either way the table is
@@ -2794,66 +2797,25 @@ function offerAd() {
   });
   coach();
 }
-// After a win before Tito: two sponsors, or keep what you have. You pick by
-// tapping the product itself; one button below confirms it by name.
-function adBreak() {
-  const t = tv.canalOf(state).tour,
-    picks = tv.offer(t),
-    held = t.ad && tv.ads[t.ad],
-    card = (ad) => `
-      <button class="ad" data-ad="${ad}" aria-pressed="false">
-        <span class="spot-art"><img alt="" src="${brands[ad]}"></span>
-        <b>${tv.ads[ad].name}</b>
-        <small>${tv.ads[ad].note}</small>
-        <i aria-hidden="true">¡Elegido!</i>
-      </button>`;
-  let chosen = null;
-  const keep = () => {
-    tv.tuneIn(t, chosen);
-    save();
-    bumper();
-    // Share the channel's non-interactive layer. An immediate tap on Play
-    // cancels this cut and starts the episode's own transition.
-    if (reduce.matches) return;
-    escena.cover($("#corte"), "regreso", 500);
-  };
-  screen(
-    "Corte comercial",
-    `<div class="spot-set" aria-hidden="true"></div>
-     <div class="spot-strip"><img alt="Canal 99" src="${backs[6].src}"></div>
-     <div class="ads">${picks.map(card).join("")}</div>
-     <small class="spot-next">Al volver · ${tv.showing(t).name}</small>`,
-    [
-      ["Toca un producto", () => chosen && keep(), "gold"],
-      [
-        held ? "Conservar " + held.short : "Saltar comerciales",
-        () => ((chosen = null), keep()),
-        "small",
-      ],
-    ],
-  );
-  panel.className = "comerciales";
-  sting(commercial);
-  const go = panel.querySelector("button.gold"),
-    set = panel.querySelector(".spot-set"),
-    cards = [...panel.querySelectorAll(".ads button")];
-  go.disabled = true;
-  cards.forEach((b) => {
-    b.onclick = () => {
-      if (chosen === b.dataset.ad) return;
-      chosen = b.dataset.ad;
-      set.dataset.ad = chosen;
-      cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-      go.disabled = false;
-      go.textContent =
-        "Llevarme " +
-        tv.ads[chosen].short +
-        (held ? " · dejo " + held.short : "");
-      sting(spots[chosen]);
-    };
-  });
+// A show starts on the table; its cut and its cortinilla are the hub's.
+function onAirStart(m, { rematch }) {
+  match = m;
+  board();
+  if (tv.boss(match)) announce(match);
+  $("p").textContent = tv.boss(match)
+    ? onAirNote(match)
+    : rematch
+      ? "Revancha · abres tú"
+      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
+  // Fase 67: when the host opens, the volado is read before his throw wipes
+  // the line (it lasted 850 ms and nobody saw it).
+  if (match.turn && rivalGo) {
+    clearTimeout(timer);
+    timer = setTimeout(rivalGo, 2000);
+  }
+  say("start");
+  feel(girlCue(-1, tv.girl(match)));
 }
-const nextUp = () => (tv.due(tv.canalOf(state).tour) ? adBreak() : bumper());
 // Vicky: the shot is undone, table and all, and thrown again.
 function vicky(m, who) {
   eng.act("vicky", who);
@@ -3062,302 +3024,6 @@ function lenti(id, cls = "") {
     ')"></i></div>'
   );
 }
-// Without motion the takes change by tapping.
-const lentis = () =>
-  panel
-    .querySelectorAll(".lenti")
-    .forEach((l) => (l.onclick = () => l.classList.toggle("flip")));
-const schedule = (t) => screens.guide(tvView.guide(t));
-function canal() {
-  const c = tv.canalOf(state);
-  // A prize decided but never opened is still waiting in its bag.
-  if (c.prize && !c.prize.opened) return prize();
-  // A show left for later picks up where it stood.
-  if (c.parked && c.tour) {
-    state.active = match = c.parked;
-    c.parked = null;
-    save();
-    board();
-    $("p").textContent = "De vuelta en " + tv.shows[tv.show(match)].name;
-    return;
-  }
-  c.parked = null;
-  tvGuide();
-}
-function tvGuide() {
-  // A save that already had all eight still gets its farewell.
-  if (tv.memento(state, Date.now())) {
-    save();
-    return farewell();
-  }
-  const c = tv.canalOf(state),
-    t = c.tour,
-    // Before tuning in, the guide already shows the five shows you will get:
-    // the draw happens here and Sintonizar keeps it.
-    had = c.next,
-    soon = t ? null : { eps: tv.preview(c), at: -1 };
-  if (had !== c.next) save();
-  const listing = t ?? soon,
-    ep = listing.eps[Math.max(0, listing.at)],
-    show = tv.shows[ep];
-  screen(
-    "Canal 99",
-    `<div class="ident">
-       <div class="channel-title"><span>Hoy en</span></div>
-       ${lenti(null)}
-       <img class="promo" src="${flip(show.id)}" alt="" data-show="${ep}">
-       <div class="airdate">TeleTazos · Sábado 1999</div>
-     </div>` +
-      schedule(listing) +
-      // Fase 68: the revancha is offered when it happens, on the result.
-      (!t
-        ? "<small>Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres.</small>"
-        : ""),
-    [
-      [
-        t ? "Seguir viendo" : "Sintonizar",
-        () => {
-          if (!tv.canalOf(state).tour) {
-            tv.tune(state);
-            save();
-          }
-          nextUp();
-        },
-        "gold",
-      ],
-      ["Volver", front.modes, "small"],
-    ],
-  );
-  panel.className = "programacion";
-  panel.querySelector(".channel-title").append(panel.querySelector("h1"));
-  lentis();
-  // The ident starts on entry. Nothing waits for the sound or the sweep.
-  sting([
-    { noise: true, f: 2450, d: 0.08, v: 0.035 },
-    { wave: "triangle", f: 392, to: 523, d: 0.13, v: 0.11 },
-    { wave: "triangle", f: 659, at: 0.09, d: 0.14, v: 0.09 },
-    { f: 988, at: 0.18, d: 0.23, v: 0.075 },
-  ]);
-}
-// The cortinilla: who, their line and the one rule. One tap and you throw.
-// Fase 68: how the campaign is played (six shots, streaks, most flips) is
-// told on the account's first cortinilla and then lives in the pause; Tito's
-// own rule already says his format.
-function bumper() {
-  const show = tv.showing(tv.canalOf(state).tour),
-    c = tv.canalOf(state),
-    ep = c.tour.eps[c.tour.at],
-    teach = ep !== "tito" && !c.flags.told && !c.aired && !c.wins;
-  if (ep === "tito") return live();
-  if (teach) {
-    c.flags.told = true;
-    save();
-  }
-  screen(
-    show.name,
-    '<small class="sabado">' +
-      show.hour +
-      " · Canal 99</small>" +
-      lenti(show.id, "spin") +
-      '<small class="quote">' +
-      show.host +
-      ": “" +
-      show.quote +
-      "”</small>" +
-      '<div class="regla"><b>La regla</b><small>' +
-      show.rule +
-      (teach
-        ? '</small><b class="como">Cómo se gana</b><small>' + tv.format(ep)
-        : "") +
-      "</small></div>",
-    [["¡A jugar!", onAirStart, "gold"]],
-  );
-  lentis();
-  dress(ep);
-}
-// Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
-// `section.c-<ep>` looks in index.html): its floor behind the set, the
-// title word by word for its lettering, its motif, the channel's frame, a
-// sting and one haptic. The text is the same. Since M9 the dress is
-// src/present/stage.js (`intro`). A show without a cortinilla in its theme
-// (Tito, for now) keeps the plain one.
-function dress(ep) {
-  escena.intro(panel, looks(ep));
-}
-// The show's own cut from its cortinilla to the table: over everything for
-// under half a second, and it never takes a touch. The cortinilla
-// underneath is gone; so is its dress.
-function corte(ep) {
-  escena.cut($("#corte"), looks(ep), panel);
-}
-// Fase 69: Tito's cortinilla is a live show. The host of the channel
-// presents the best of your Saturday: the studio lights up, the audience
-// claps, and the card lists the three mangas, each with the show it comes
-// from. More presence than any other show, the same single tap to play.
-function live() {
-  const show = tv.shows.tito,
-    review = tv.plan(tv.canalOf(state).tour);
-  screen(
-    show.name,
-    '<small class="sabado">' +
-      show.hour +
-      " · En vivo desde el Estudio 99</small>" +
-      '<div class="foco">' +
-      lenti(show.id, "spin") +
-      "</div>" +
-      '<small class="quote">Tito: “¡Bienvenidos a lo mejor del sábado!”</small>' +
-      '<div class="regla"><b>La regla</b><small>' +
-      show.rule +
-      "</small>" +
-      repasoList(review) +
-      "</div>",
-    [["¡Que empiece el show!", onAirStart, "gold"]],
-  );
-  panel.classList.add("envivo");
-  lentis();
-  feel("reveal");
-  applause(0.8, 2200);
-}
-// The three mangas of the review, the one on now marked (in the pause).
-function repasoList(review, now = -1) {
-  return (
-    '<ol class="repaso">' +
-    review
-      .map((rule, i) => {
-        const r = tv.repaso[rule];
-        return (
-          '<li class="' +
-          (i === now ? "now" : i < now ? "done" : "") +
-          '"><b>' +
-          (i + 1) +
-          "</b><span>" +
-          r.name +
-          "<em>" +
-          r.note +
-          "</em></span></li>"
-        );
-      })
-      .join("") +
-    "</ol>"
-  );
-}
-function onAirStart() {
-  state.active = match = modos.canal99.episode(tv.canalOf(state).tour);
-  save();
-  board();
-  corte(tv.show(match));
-  if (tv.boss(match)) announce(match);
-  $("p").textContent = tv.boss(match)
-    ? onAirNote(match)
-    : tv.canalOf(state).tour.again === tv.canalOf(state).tour.at
-      ? "Revancha · abres tú"
-      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
-  // Fase 67: when the host opens, the volado is read before his throw wipes
-  // the line (it lasted 850 ms and nobody saw it).
-  if (match.turn && rivalGo) {
-    clearTimeout(timer);
-    timer = setTimeout(rivalGo, 2000);
-  }
-  say("start");
-  feel(girlCue(-1, tv.girl(match)));
-}
-// The end of a show, already settled in the save (M10: the view is
-// Canal 99's, src/modes/canal99/view.js; the screen is shared).
-function aired(m, outcome, quit = false, silent = false) {
-  const v = tvView.matchEnd(m, outcome, { slot: tv.canalOf(state), quit });
-  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
-    next: nextUp,
-    prize,
-    rematch: bumper,
-    guide: tvGuide,
-    home,
-  });
-  if (silent) return;
-  feel(v.cue);
-  if (v.cheer) applause(1, 2600);
-}
-// The prize bag: the tazo was decided when Tito lost; opening only shows it.
-function prize() {
-  const c = tv.canalOf(state),
-    d = state.bag.find((o) => o.uid === c.prize?.uid);
-  if (!d) {
-    c.prize = null;
-    save();
-    return home();
-  }
-  const open = () => unwrap(d);
-  paint(screens.rewardReveal(tvView.prizeBag(), kit), { open });
-  screens.tear($(".bolsa"), open, () => {
-    sound(2, 0.5, 1.3);
-    feel("tear");
-  });
-}
-function unwrap(d) {
-  const c = tv.canalOf(state),
-    fresh = !c.prize.opened;
-  c.prize.opened = true;
-  save();
-  unveil(
-    tvView.prizeOpen(d, {
-      first: state.bag.filter((o) => o.id === d.id).length === 1,
-      fresh,
-      farewell: c.memento?.shown === false,
-    }),
-    d,
-  );
-}
-// A prize, open (src/ui/screens.js, rewardReveal).
-function unveil(v, d) {
-  paint(screens.rewardReveal(v, kit), {
-    farewell,
-    album: () => album.inspect(d),
-    guide: tvGuide,
-    home,
-  });
-  lentis();
-  if (v.cue) feel(v.cue);
-}
-// The farewell, once you have discovered all eight: the whole cast says
-// goodbye, the tube shuts down to a white dot, and the Elenco is yours.
-function farewell() {
-  const byes = tv.SERIES.map((id) => {
-    const show = Object.values(tv.shows).find((s) => s.id === id),
-      // Teams say goodbye as a team.
-      who = { 49: "Mugre y Pelusa", 50: "Las Chicas" }[id] ?? show.host;
-    return (
-      '<li><span class="who">' + who + "</span> “" + show.lines.bye + "”</li>"
-    );
-  }).join("");
-  screen(
-    "Fin de transmisión",
-    '<small class="sabado">Canal 99 · Sábado 1999 · último corte</small>' +
-      '<ul class="byes">' +
-      byes +
-      "</ul><small>Tito: “Gracias por ver toda la programación. Ahora sí… ¡a dormir!”</small>",
-    [["Apagar la tele", tubeOff, "gold"]],
-  );
-}
-function tubeOff() {
-  const done = () => {
-    tube.remove();
-    keepsake();
-  };
-  const tube = document.createElement("div");
-  tube.className = "tube";
-  document.body.append(tube);
-  sound(4, 0.3, 0.6);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
-  setTimeout(done, 1700);
-}
-function keepsake() {
-  const c = tv.canalOf(state),
-    d = state.bag.find((o) => o.uid === c.memento?.uid);
-  const fresh = c.memento && !c.memento.shown;
-  if (c.memento) c.memento.shown = true;
-  save();
-  if (!d) return home();
-  unveil(tvView.keepsake(d, { fresh }), d);
-}
 function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
   if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
@@ -3370,8 +3036,12 @@ function menu() {
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
   const how = (
-    tv.isOn(match) ? onAirPause : club.owns(match) ? club.pause : street.pause
-  )();
+    tv.isOn(match)
+      ? channel.pause
+      : club.owns(match)
+        ? club.pause
+        : street.pause
+  )(match);
   if (!how) return;
   screen("Pausa", ui.pausa(how), [
     [
@@ -3387,40 +3057,6 @@ function pause() {
   ]);
   panel.classList.add("pausa");
 }
-// Canal 99: giving up a show is losing it. Leaving it for later is not
-// (fase 63): the show waits, exactly as it stood, in the slot's parked,
-// apart from state.active so another mode can be played meanwhile without
-// throwing it away. Canal 99 picks it up again. Fase 68: the pause is the
-// one place for help on the air: the show's rule, then how it is won.
-const onAirPause = () => ({
-  rule: tv.showing(tv.canalOf(state).tour).rule,
-  // Fase 69: Tito's three mangas, the one on now marked.
-  extra: tv.boss(match)
-    ? repasoList(match.mods.tito.plan, match.fmt.series.manga)
-    : "",
-  how: tv.format(tv.show(match)),
-  exits: [
-    [
-      "Salir y seguir después",
-      () => {
-        tv.canalOf(state).parked = match;
-        state.active = match = null;
-        save();
-        home();
-      },
-    ],
-    [
-      ui.surrender(tv.retry(tv.canalOf(state).tour)),
-      () => {
-        const m = match;
-        state.active = match = null;
-        const outcome = signOff(m, () => tv.lose(state));
-        save();
-        aired(m, outcome, true);
-      },
-    ],
-  ],
-});
 function propose() {
   if (!match || match.turn || shot) return;
   const won = match.won.map((w) => w.length);
