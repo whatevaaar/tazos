@@ -181,7 +181,7 @@ export let floating;
 export function registerAtlas(image) {
   floating = image;
 }
-const glass = { level: 0.29, diameter: 0.15, columns: 4 };
+const glass = { rim: 0.046, level: 0.29, diameter: 0.15, columns: 4 };
 export function stillAqua(ctx, original, spec, w) {
   ctx.drawImage(original, 0, 0, w, w);
   ctx.beginPath();
@@ -191,6 +191,9 @@ export function stillAqua(ctx, original, spec, w) {
   ctx.fillRect(0, w * glass.level, w, w);
   ctx.fillStyle = "#ffffffbb";
   ctx.fillRect(0, w * glass.level, w, 2);
+  ctx.strokeStyle = "#c5ffff";
+  ctx.lineWidth = w * glass.rim;
+  ctx.stroke();
   const cell = floating.width / glass.columns,
     side = w * glass.diameter,
     points = resting();

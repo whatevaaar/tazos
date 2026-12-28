@@ -52,7 +52,8 @@ export async function checkRims(browser, save) {
             await page.locator(".shelf small").innerText(),
             /Gen III/i,
           );
-        assert.equal(small.css, fallback);
+        // Aqua paints its acrylic rim in Canvas2D too.
+        assert.equal(small.css, fallback && kind !== "6");
         assert.deepEqual(large, small);
         assert.equal(await detail.locator("canvas").count(), fallback ? 0 : 1);
         await page.getByText("Volver al álbum", { exact: true }).click();
