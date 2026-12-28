@@ -15,16 +15,17 @@ Censo del 27-dic-2026 sobre `origin/main` (`e2ff53f`), con la regla `no-magic-nu
 | … fuera de `test/` | 3463 | 89 |
 | Fuera de `test/`, eximiendo además `-1, 0, 1, 2, 100` | 1879 | 59 |
 | … y además tablas con nombre y ángulos con π (ver «Decisión») | 1552 | 56 |
-| Tras extraer los dos ejemplos de este PR (línea base inicial) | 1536 | 56 |
+| Tras extraer los dos ejemplos de este PR | 1536 | 56 |
+| Línea base inicial, sobre `main` con el Club por supervivencia (#165) y la prueba de audio (#167), `0157c59`: el código del Club que entró se congela tal cual | 1593 | 59 |
 
-Los 1536 por dominio:
+Los 1593 de la línea base, por dominio:
 
 | Dominio | Literales | Archivos | Qué son, sobre todo |
 |---|---|---|---|
 | `game.js` | 612 | 1 | Dibujo en canvas 2D (texturas, flechas, HUD del tiro), tiempos de animación y CSS armado en JS. |
 | Física (`src/match/physics.js`, `gesture.js`, `impact.js`, `camera.js`, `flight.js`) | 196 | 5 | Fricción, restitución, amortiguamiento, tamaños de colisionador, curvas del gesto. El tuning más sensible del juego. |
 | Render (`src/render/`, `src/present/`) | 131 | 7 | Materiales, geometría de discos y sobres, comparaciones de color. |
-| Modos (`src/modes/`) | 107 | 17 | Canal 99 (28 en `canal.js`) y el Club (mesas, hub, temas). |
+| Modos (`src/modes/`) | 164 | 20 | Canal 99 (28 en `canal.js`) y el Club (46 en `mesa.js`, 20 en `examen.js`; hub, temas, tratos). |
 | Audio y hápticos (`src/fx/`) | 74 | 3 | Frecuencias, envolventes y duraciones de los sonidos sintetizados (66 en `effects.js`). |
 | Reglas y economía (`src/match/` sin física, `collection.js`, `mastery.js`, `rng.js`) | 58 | 7 | Probabilidades, umbrales de maestría, constantes del generador. |
 | Carga y UI (`src/ui/`, `hud.js`, `cargador.js`…) | 9 | 5 | Umbrales de texto y de avance. |
@@ -32,7 +33,7 @@ Los 1536 por dominio:
 
 Legítimos que el censo ya descuenta: 0, 1, -1 y 2 en aritmética obvia (`/ 2`, `i + 1`, `x * x`), 100 en porcentajes, índices de arreglo (`types[k][1]`), valores por defecto de parámetros, números dentro de tablas con nombre (`export const BANK = { square: [0.1, 0.35], … }`, `src/fx/haptic-patterns.js`, `src/modes/club/config.js`) y enteros en ángulos con π (`Math.PI / 4`, `(a * Math.PI) / 180`). El CSS que vive en cadenas (`"12px"`, `src/*-css.js`) no es un literal numérico y queda fuera; también el JS en línea de `index.html`, que ESLint no lee.
 
-No todos los 1536 son igual de dañinos: una coordenada de un dibujo en canvas molesta menos que una fricción. Pero el contador no los distingue, y la regla no tiene que hacerlo: el ratchet solo pide que no aparezcan nuevos y que los que se van no vuelvan.
+No todos los 1593 son igual de dañinos: una coordenada de un dibujo en canvas molesta menos que una fricción. Pero el contador no los distingue, y la regla no tiene que hacerlo: el ratchet solo pide que no aparezcan nuevos y que los que se van no vuelvan.
 
 ## Decisión
 
@@ -64,7 +65,7 @@ No cuentan:
 - `lint:prune` nunca sube una cuenta ni agrega un archivo. Subir es `eslint --suppress-rule` o una edición a mano, visible en el diff.
 - `tools/check-repo.js` (regla `numeros`, en `tools/check-numeros.js`) cuida el archivo de supresiones: que esté versionado y sea JSON válido, que solo congele `tazos/no-magic-numbers` (ningún otro error de lint se esconde ahí) y que cada clave sea un archivo que existe (un archivo movido no hereda su cuenta sin que se vea).
 
-Línea base inicial: 1536 literales en 56 archivos (tabla de «Contexto»).
+Línea base inicial: 1593 literales en 59 archivos (tabla de «Contexto»).
 
 ### Por qué así
 
@@ -95,7 +96,7 @@ Se buscó la opción más simple que use un parser real:
 
 ## Alternativas descartadas
 
-- **Refactor masivo** a cero de una vez: 1536 cambios sobre el tuning del juego, imposibles de revisar y con riesgo de cambiar el comportamiento sin que el golden lo vea (audio, render).
+- **Refactor masivo** a cero de una vez: 1593 cambios sobre el tuning del juego, imposibles de revisar y con riesgo de cambiar el comportamiento sin que el golden lo vea (audio, render).
 - **`no-magic-numbers` de serie sin cambios:** marca los números de una tabla con nombre (`const LIP = [0.5, …]`), 327 casos legítimos del censo (con los ángulos con π), y obligaría a reescribir el patrón correcto.
 - **Regla como advertencia (`warn`):** no falla en CI, así que no detiene números nuevos.
 - **Cuenta por archivo en `tools/repo-rules.json` con un contador propio en `check-repo.js`:** reimplementa lo que ESLint ya hace, sin AST o con ESLint como dependencia del checker.

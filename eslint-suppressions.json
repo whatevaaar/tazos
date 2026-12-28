@@ -124,9 +124,14 @@
       "count": 2
     }
   },
+  "src/modes/club/examen.js": {
+    "tazos/no-magic-numbers": {
+      "count": 20
+    }
+  },
   "src/modes/club/hub.js": {
     "tazos/no-magic-numbers": {
-      "count": 12
+      "count": 14
     }
   },
   "src/modes/club/match.js": {
@@ -136,12 +141,12 @@
   },
   "src/modes/club/mesa.js": {
     "tazos/no-magic-numbers": {
-      "count": 21
+      "count": 46
     }
   },
   "src/modes/club/mods/fundas.js": {
     "tazos/no-magic-numbers": {
-      "count": 1
+      "count": 2
     }
   },
   "src/modes/club/mods/volado.js": {
@@ -149,19 +154,29 @@
       "count": 1
     }
   },
+  "src/modes/club/pacto.js": {
+    "tazos/no-magic-numbers": {
+      "count": 2
+    }
+  },
   "src/modes/club/ritual.js": {
     "tazos/no-magic-numbers": {
-      "count": 3
+      "count": 4
     }
   },
   "src/modes/club/run.js": {
     "tazos/no-magic-numbers": {
-      "count": 4
+      "count": 5
     }
   },
   "src/modes/club/socio.js": {
     "tazos/no-magic-numbers": {
       "count": 4
+    }
+  },
+  "src/modes/club/supervivencia.js": {
+    "tazos/no-magic-numbers": {
+      "count": 3
     }
   },
   "src/modes/club/temas/cero.js": {
@@ -176,7 +191,7 @@
   },
   "src/modes/club/view.js": {
     "tazos/no-magic-numbers": {
-      "count": 1
+      "count": 3
     }
   },
   "src/present/stage.js": {
