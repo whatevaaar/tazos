@@ -1479,7 +1479,7 @@ function settle() {
   // A dry spell only offers a new tower; the player decides.
   // Asked once per match; after that "Proponer torre" is always there.
   if (regroup(match) && !match.asked) return ask(n);
-  carryOn(n);
+  carryOn(n, res.opening);
   if (back)
     $("p").textContent +=
       " · " +
@@ -1541,15 +1541,9 @@ function ask(n) {
       (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
   });
 }
-function carryOn(n) {
+function carryOn(n, opening) {
   turnReady();
-  if (n)
-    $("p").textContent =
-      (match.duo || match.turn
-        ? named(match.turn) + " repite"
-        : "Vuelves a tirar") +
-      " · +" +
-      n;
+  if (n) $("p").textContent = hud.told(match, n, opening, named);
 }
 // Two takes of one tazo; tilting (or the animation) slides one into the other.
 const flip = (id) => flips[id - PACKED].src;

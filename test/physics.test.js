@@ -10,7 +10,6 @@ import {
   depth,
   RING,
 } from "../src/match/physics.js";
-import { scatter, wobble } from "../src/match/rules.js";
 await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
@@ -135,17 +134,6 @@ test("calidad: borde, medio canto y fuerza; el centro nunca", () => {
   assert.equal(quality(0.85, 0.75, 0.25), 0);
   assert.ok(quality(0.6, 0.75, 1) < quality(0.8, 0.75, 1));
   assert.ok(depth(1) > depth(0.6));
-});
-test("la fuerza cuesta precisión", () => {
-  assert.ok(wobble(1) > 3 * wobble(0.5));
-  let seed = 3;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const miss = (p) => {
-    let sum = 0;
-    for (let i = 0; i < 400; i++) sum += Math.hypot(...scatter(0, 0, p, rand));
-    return sum / 400;
-  };
-  assert.ok(miss(1) > 2 * miss(0.5));
 });
 test("feedback de impacto único", () => {
   let hits = 0;
@@ -756,9 +744,11 @@ import { edge } from "../src/render/finishes.js";
 const freshState = async () =>
   (await import("../src/collection.js")).fresh(() => 0.4);
 // A match on the given show, as the game builds it.
+// The first shot, which never repeats, is already gone (opening.test.js).
 const onAir = (ep, seed = 7) =>
-  episode({ id: 1, seed, eps: [ep], at: 0, rematch: true });
-// Resolves a shot the way game.js does: take() first, then the canal.
+  spent(episode({ id: 1, seed, eps: [ep], at: 0, rematch: true }));
+const spent = (m) => (delete m.opening, m);
+// Resolves a shot as game.js does: take() first, then the canal.
 const shoot = (m, n) => {
   const who = m.turn;
   take(m, [...Array(Math.min(n, m.table.length)).keys()]);

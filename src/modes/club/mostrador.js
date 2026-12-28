@@ -30,7 +30,7 @@ function indicacion(tipo, o, limite, final) {
       ? "Recibes un holográfico."
       : o.firme
         ? "El tiro va donde apuntas durante una mesa."
-        : "Repite tu primer fallo en la siguiente mesa.";
+        : "Repite un fallo tuyo en la siguiente mesa, salvo el primer tiro.";
   return "Arrastra o elige " + limite + " para " + o.nombre + ". " + efecto;
 }
 

@@ -6,7 +6,7 @@ import { cpu } from "../../match/rules.js";
 import { turn } from "../../match/camera.js";
 import { draw, stream } from "../../rng.js";
 import { grant } from "../../progress/bus.js";
-import { makeFormat } from "../../match/format.js";
+import { makeFormat, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { snapshot, restore } from "./tape.js";
 import { canalOf } from "./save.js";
@@ -396,12 +396,7 @@ export function format(ep) {
       PER_MANGA +
       " tiros por lado, uno y uno, sin repetir."
     );
-  return (
-    SIDE +
-    " tiros por lado. Si volteas, repites, hasta " +
-    RUN +
-    " seguidos. Gana quien voltee más."
-  );
+  return `${SIDE} tiros por lado, hasta ${RUN} seguidos. ${REPEAT} Gana quien voltee más.`;
 }
 // Tito's HUD: which shot of the manga the side to throw is on.
 export const titoTurn = (m) => titoFmt.shotOf(m);

@@ -26,6 +26,7 @@ import {
   risk,
   stock,
 } from "../../collection.js";
+import { REPEAT } from "../../match/format.js";
 import { round, toss } from "../../match/rules.js";
 import { matchEndScreen } from "../../ui/screens.js";
 import { rivals } from "./rivals.js";
@@ -53,7 +54,9 @@ export function shell(host) {
   function friends() {
     const [one, two] = state.duo ?? ["Tú", "Tu cuate"];
     const body =
-      "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva tazos.</small>" +
+      "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno. " +
+      REPEAT +
+      " Nadie se lleva tazos.</small>" +
       '<label class="duo">Primero<input id="one" maxlength="12" value="' +
       one +
       '"></label><label class="duo">Segundo<input id="two" maxlength="12" value="' +

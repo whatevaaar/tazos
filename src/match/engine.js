@@ -78,6 +78,7 @@ export const EVENTS = [
   "bank",
   "capture",
   "miss",
+  "opening",
   "settle",
   "round-end",
   "early",
@@ -320,7 +321,8 @@ export function open(
     // What the shot did: flips read face down, the mods keep some (onSettle:
     // a broken shield, Pegatodo), take() moves the rest, the table closes
     // up, and the mods say what comes next (onResolve).
-    // → { who, ids, n, back, next: "go" | "refill" | "end", offers }
+    // → { who, ids, n, back, next: "go" | "refill" | "end", offers,
+    //   opening: it was the first shot, it flipped and the turn passed }
     settle() {
       g.w.removeRigidBody(shot);
       shot = null;
@@ -343,6 +345,7 @@ export function open(
         g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
       const back = g.corral();
       emit(n ? "capture" : "miss", { who, ids, n, from, tazos });
+      let opening = false;
       const ctx = {
         who,
         n,
@@ -351,7 +354,10 @@ export function open(
         snap,
         radius: (k) => types[k][0],
         ring: RING,
-        emit,
+        emit(type, data) {
+          if (type === "opening") opening = true;
+          emit(type, data);
+        },
       };
       // The mods first (a rewind takes the shot back), then the format
       // counts it and says what comes next, then the mods act on that.
@@ -388,7 +394,7 @@ export function open(
         next === "go" && !rebuilt
           ? mods.flatMap((x) => x.offers?.(m, who, n) ?? [])
           : [];
-      const res = { who, ids, n, back, next, offers };
+      const res = { who, ids, n, back, next, offers, opening };
       emit("settle", res);
       if (next === "end") emit("end", e.result());
       return res;

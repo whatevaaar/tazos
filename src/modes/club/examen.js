@@ -1,3 +1,4 @@
+import { opened } from "../../match/format.js";
 import { objetivo, capturas, resolver, especial } from "./vidas.js";
 import { abrirVacio, resolverVacio } from "./supervivencia.js";
 
@@ -196,7 +197,10 @@ export const examen = {
   onResolve(m, ctx, emit) {
     const a = m.examen;
     if (!a) return;
-    if (a.repetir && !ctx.who && !ctx.n && a.vidas) {
+    // El Club cuenta sus turnos: la regla del primer tiro se aplica aquí, y
+    // el segundo tiro comprado espera al siguiente fallo.
+    const primero = opened(m, ctx);
+    if (a.repetir && !primero && !ctx.who && !ctx.n && a.vidas) {
       a.repetir = false;
       m.turn = 0;
       a.aviso = "Segundo tiro";
@@ -209,7 +213,7 @@ export const examen = {
     }
     if (a.vacio) return cierre(m, ctx);
     // El formato cuenta el tiro y conserva su límite de racha.
-    if (a.abiertas?.length && !ctx.who && !m.fmt?.duel) {
+    if (a.abiertas?.length && !primero && !ctx.who && !m.fmt?.duel) {
       m.turn = ctx.who;
       a.aviso = "Vitrina abierta · Elige tu objetivo";
     }

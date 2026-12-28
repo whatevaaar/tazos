@@ -5,6 +5,8 @@ export function round(mine, theirs, real = false, first = 0) {
     won: [[], []],
     turn: first,
     first,
+    // The first shot of the match is still to come (format.js opened).
+    opening: true,
   };
 }
 export const toss = (rand = Math.random) => (rand() < 0.5 ? 0 : 1);

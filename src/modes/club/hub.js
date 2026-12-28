@@ -458,7 +458,7 @@ export function shell(host) {
   }
   // Después de engine.settle(): el turno siguiente o el fin de la prueba.
   // Nada se guarda antes de ready() (turnReady) salvo la liquidación.
-  function settled({ who, n, ids, next }, silent = false) {
+  function settled({ who, n, ids, next, opening }, silent = false) {
     const said = notes;
     const activa = slot().run.match;
     if (activa.examen?.aviso) said.push(activa.examen.aviso);
@@ -468,10 +468,7 @@ export function shell(host) {
     if (next === "go") {
       host.turnReady();
       const m = slot().run.match,
-        line =
-          n && m.turn === who
-            ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
-            : "";
+        line = view.turno({ who, n, opening, again: m.turn === who });
       host.notice([line, ...new Set(said)].filter(Boolean).join(" · "));
       return;
     }

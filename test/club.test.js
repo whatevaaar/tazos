@@ -394,7 +394,9 @@ function shots(s, seed, n = null) {
     e = open(m, play(m));
   let res = null;
   for (let k = 0; n == null || k < n; k++) {
-    e.ready();
+    // Al reabrir, la mesa guardada tal cual (game.js turnReady): Rapier
+    // renormaliza los giros y copiarlos de nuevo los mueve una cifra.
+    e.ready(!k);
     const c = fmt(m),
       r = seeded(
         seed * 1000 +

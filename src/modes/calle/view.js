@@ -2,12 +2,13 @@
 // src/ui/screens.js. Sin DOM ni state: se prueban en Node.
 import { names } from "../../collection.js";
 import { resultCue } from "../../fx/haptic-patterns.js";
+import { REPEAT } from "../../match/format.js";
 import { line } from "./rivals.js";
 
 // La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
 // y, de a devis, lo que está en juego.
 export const house = (real) => ({
-  rule: "Tres tazos por lado. Si volteas, repites.",
+  rule: "Tres tazos por lado. " + REPEAT,
   how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
 });
 
