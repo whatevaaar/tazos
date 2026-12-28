@@ -1,3 +1,4 @@
+import { derrumbe, espiral } from "./profundidad.js";
 // La física conserva los índices de la torre hasta liquidar cada tiro.
 // Las fundas solo se pintan en reposo para no tapar las piezas en vuelo.
 export function sleeves(ctx, pieces, table, project, scale) {
@@ -9,11 +10,14 @@ export function sleeves(ctx, pieces, table, project, scale) {
     ctx.scale(scale, scale * 0.8);
     ctx.rotate(-0.08);
     ctx.beginPath();
+    ctx.shadowColor = "#100b18";
+    ctx.shadowBlur = scale * 0.18;
     ctx.roundRect(-1.08, -1.1, 2.16, 2.2, 0.19);
     ctx.fillStyle = "#c1fdff20";
     ctx.fill();
     ctx.lineWidth = 0.032;
-    ctx.strokeStyle = "#c6ffffda";
+    ctx.strokeStyle = "#efca86";
+    ctx.shadowBlur = 0;
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-0.95, -0.73);
@@ -70,6 +74,7 @@ export function fondo(c, m, project, s) {
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.shadowColor = "#ff3025";
     c.shadowBlur = s * 0.23;
+    espiral(c, x, y, r, s, m.table.length <= 2);
     aro(c, x, y, r, "#ff4227", 2);
     c.fillStyle = "#040207";
     c.fill();
@@ -80,9 +85,7 @@ export function fondo(c, m, project, s) {
   for (const g of a.golpes) {
     const [x, y] = project({ ...g, y: 0 });
     if (g.n === 3) {
-      aro(c, x, y, s * 1.38, "#dec296", 3);
-      c.fillStyle = "#151019";
-      c.fill();
+      derrumbe(c, x, y, s);
       continue;
     }
     for (let j = 0; j < g.n * 4; j++) {

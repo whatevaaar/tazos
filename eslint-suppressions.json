@@ -141,7 +141,7 @@
   },
   "src/modes/club/mesa.js": {
     "tazos/no-magic-numbers": {
-      "count": 46
+      "count": 45
     }
   },
   "src/modes/club/mods/fundas.js": {
