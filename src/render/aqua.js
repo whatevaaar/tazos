@@ -132,3 +132,45 @@ float shine=band(radius-.92,.016)*(.5+.5*sin(5.*p.x+phase));
 diffuseColor.rgb+=shine*.5+.09*band(p.x+.6*p.y+phase-.4,.11);
 edge=vec3(.35,.63,.75)+.53*band(radius-.98,.012);
 `;
+// Ordered back to front. Freeze only the moving layer on covered discs;
+// retain the opaque backing and rim for the exposed arc of a stack.
+const lod = {
+  covered: 0.18,
+  partial: 0.75,
+  projection: 0.8,
+  height: 0.6,
+  idle: 50,
+};
+export function detail(list, n) {
+  const a = list[n];
+  for (let j = n + 1; j < list.length; j++) {
+    const b = list[j];
+    if (b.r < a.r) continue;
+    const dx = a.screenX - b.screenX,
+      dy = a.screenY - b.screenY;
+    const gap = Math.hypot(dx, dy) / a.r;
+    if (gap < lod.covered) return 0;
+    if (gap < lod.partial) return 1;
+  }
+  return 2;
+}
+export function projectLiquid(item, p) {
+  item.screenX = p.x;
+  item.screenY = lod.projection * p.z - lod.height * p.y;
+}
+export function animateLiquid(u, state, spec, b, axis, quality, now) {
+  if (quality === 0) {
+    u.styleId.value = 0;
+    return;
+  }
+  if (quality === 1) u.fizz.value = 0;
+  if (
+    state.last === null ||
+    !b.isSleeping?.() ||
+    now - state.last >= lod.idle
+  ) {
+    const v = b.linvel?.();
+    advance(state, spec, now, v?.x ?? 0, -(v?.z ?? 0), axis);
+  }
+  applyLiquid(u, state);
+}

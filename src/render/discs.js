@@ -1,5 +1,13 @@
 import { floating } from "../../art.js";
-import { AQUA, drink, advance, liquid, applyLiquid } from "./aqua.js";
+import {
+  AQUA,
+  drink,
+  detail,
+  projectLiquid,
+  animateLiquid,
+  liquid,
+  applyLiquid,
+} from "./aqua.js";
 import * as T from "three";
 import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
@@ -186,6 +194,10 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   globalThis.__discs?.push(
     list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
   );
+  if (list.some((item) => finish(item.i, item.b.kind) === AQUA)) {
+    for (const item of list)
+      projectLiquid(item, turn(item.b.translation(), yaw));
+  }
   list.forEach(({ b, i, r, slide, outline }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
@@ -205,20 +217,19 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     );
     if (style === AQUA) {
       if (!baths.has(b)) baths.set(b, liquid());
-      const v = b.linvel?.(),
-        axis = Math.atan2(
-          2 * (q.w * q.y + q.x * q.z),
-          1 - 2 * (q.y * q.y + q.z * q.z),
-        );
-      const state = advance(
+      const axis = Math.atan2(
+        2 * (q.w * q.y + q.x * q.z),
+        1 - 2 * (q.y * q.y + q.z * q.z),
+      );
+      animateLiquid(
+        disc.material[1].userData.optics,
         baths.get(b),
         drink(maskId(i)),
-        performance.now(),
-        v?.x ?? 0,
-        -(v?.z ?? 0),
+        b,
         axis,
+        detail(list, n),
+        performance.now(),
       );
-      applyLiquid(disc.material[1].userData.optics, state);
     }
     face(
       disc.material[2],
