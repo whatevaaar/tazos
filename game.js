@@ -78,19 +78,9 @@ import {
 } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
-import { round, toss, regroup, stranded } from "./src/match/rules.js";
+import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
-import {
-  names,
-  twoTake,
-  family,
-  label,
-  finish,
-  offer,
-  stock,
-  risk,
-  PACKED,
-} from "./src/collection.js";
+import { names, twoTake, family, finish, PACKED } from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as screens from "./src/ui/screens.js";
@@ -2143,6 +2133,7 @@ const kit = {
   art: artUrl,
   face: (d) => face(d),
   title: (d) => title(d),
+  finishName: ui.finishName,
   // What goes in the class and style of a face, and the light of a big one.
   background: (d) => faceBackground(d),
   light: (...args) => lightDisc(...args),
@@ -2229,6 +2220,12 @@ const token = (d, note = "") =>
   title(d) +
   (note ? "<em>" + note + "</em>" : "") +
   "</span>";
+const street = modos.calle.shell({
+  ...{ state, save, panel, paint, kit, feel, say, home, con },
+  table: (m) => (match = m) && board(),
+  notice: (t) => ($("p").textContent = t),
+  ended: (m, outcome) => settleProgress(state, m, modos.calle, outcome),
+});
 const packs = createPack({
   ...{ state, store, save, panel, screen, kit, feel, reduce, home },
   concrete: () => texture,
@@ -2250,24 +2247,7 @@ const front = createHome({
   campaign: () => ({ ...tvView.card(state), open: con.canal99(canal) }),
   ways: () => [
     ["Canal 99", con.canal99(canal), "tv", tvView.card(state).way],
-    [
-      "De a mentís",
-      con.calle(() => prepare(false)),
-      "gold",
-      "Práctica: nadie se queda con nada",
-    ],
-    [
-      "De a devis",
-      con.calle(() => prepare(true)),
-      "",
-      "Lo que volteas es tuyo. Lo que te voltean, no",
-    ],
-    [
-      "Reta con un amigo",
-      con.calle(() => friends()),
-      "",
-      "Dos en un mismo teléfono",
-    ],
+    ...street.menu(),
     ["Calentar", warm, "", "Tú solo contra la torre, para agarrar el pulso"],
     ...club.menu(),
     ["Volver", home, "small"],
@@ -2340,48 +2320,6 @@ const launcher = () =>
   club.launcher(match) ?? state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   cpuTurn() ? foe().launcher : match ? launcher() : { id: kind, k: kind };
-// Two names, then six tazos from your collection on the table. Nothing in a
-// reta changes owner: it is for playing, not for winning tazos.
-function friends() {
-  const [one, two] = state.duo ?? ["Tú", "Tu cuate"];
-  screen(
-    "Reta con un amigo",
-    "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva tazos.</small>" +
-      '<label class="duo">Primero<input id="one" maxlength="12" value="' +
-      one +
-      '"></label><label class="duo">Segundo<input id="two" maxlength="12" value="' +
-      two +
-      '"></label>',
-    [
-      [
-        "¡A jugar!",
-        () => {
-          const clean = (v, d) =>
-            v
-              .replace(/<[^>]*>/g, "")
-              .replace(/[<>&"]/g, "")
-              .trim() || d;
-          reta([clean($("#one").value, "Uno"), clean($("#two").value, "Dos")]);
-        },
-        "gold",
-      ],
-      ["Menú principal", home],
-    ],
-  );
-}
-function reta(duo) {
-  state.duo = duo;
-  const pool = [...state.bag].sort(() => Math.random() - 0.5),
-    six = Array.from({ length: 6 }, (_, i) => pool[i % pool.length]).map(
-      ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) }),
-    );
-  state.active = match = round(six.slice(0, 3), six.slice(3), false, toss());
-  match.duo = duo;
-  save();
-  board();
-  $("p").textContent =
-    "Volado · empieza " + named(match.turn) + " · pásale el teléfono";
-}
 function warm() {
   state.warmed = true;
   save();
@@ -2426,204 +2364,6 @@ onInstall(() => atHome && !match && home());
 async function install() {
   await installPrompt();
   if (atHome) home();
-}
-// quick: practice rematch straight to the table with the same stake.
-function prepare(real, again = false, quick = false) {
-  const rank = (d) =>
-    d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
-  const pool = state.bag
-    .filter((d) => d.uid !== state.launcher)
-    .sort((a, b) => rank(a) - rank(b));
-  // Practice remembers your last three; a real stake always starts empty.
-  const kept = real
-    ? []
-    : (state.practice ?? [])
-        .map((uid) => pool.find((d) => d.uid === uid))
-        .filter(Boolean);
-  let mine = real
-    ? []
-    : [...kept, ...pool.filter((d) => !kept.includes(d))].slice(0, 3);
-  match = null;
-  // A first stake goes to the one still learning.
-  state.foe ??= "memo";
-  for (const who in rivals) stock(state, who);
-  save();
-  const owned = new Set(state.bag.map((d) => d.id));
-  function slot(d, i) {
-    if (!mine[i])
-      return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
-    const note =
-      !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
-    return token(d, note || "&nbsp;");
-  }
-  // Easiest first: the order reads as a ladder.
-  const foes = () =>
-    '<div class="foes">' +
-    ["memo", "lola", "tono", "chuy"]
-      .map((who) => [who, rivals[who]])
-      .map(
-        ([who, r]) =>
-          '<button data-who="' +
-          who +
-          '" class="' +
-          (who === state.foe ? "on" : "") +
-          '">' +
-          face(r.launcher) +
-          "<span>" +
-          r.name +
-          "</span><small>" +
-          r.tag +
-          "</small></button>",
-      )
-      .join("") +
-    "</div>";
-  function choose() {
-    const theirs = offer(state, mine, state.foe);
-    screen(
-      again ? "Revancha" : real ? "De a devis" : "De a mentís",
-      (again ? "" : foes()) +
-        "<small>" +
-        (real
-          ? "Lo que te volteen se lo queda " +
-            foe().name +
-            ". <details><summary>¿Cómo pone?</summary>Iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís.</details>"
-          : "Nada cambia en tu colección.<br>") +
-        "Lanzas con " +
-        title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
-        foe().name +
-        " pone</small><div>" +
-        [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
-        "</div></div>",
-      [
-        [
-          "Jugar con " + foe().name,
-          () => {
-            if (mine.length !== 3) return;
-            if (real) return ritual();
-            start();
-          },
-          "gold",
-        ],
-        ["Menú principal", home],
-      ],
-    );
-    after();
-  }
-  // De a devis: both stakes land on the table face to face, and the deal is
-  // sealed by holding, not by a tap that could be a slip.
-  function ritual() {
-    const theirs = offer(state, mine, state.foe),
-      risk = (d) => (d.safe ? "Protegido" : "En riesgo"),
-      side = (list, cls, note) =>
-        '<div class="side ' +
-        cls +
-        '">' +
-        list
-          .map(
-            (d, i) =>
-              '<span style="--i:' + i + '">' + token(d, note(d)) + "</span>",
-          )
-          .join("") +
-        "</div>";
-    screen(
-      "¿Va?",
-      '<div class="ritual"><small>' +
-        foe().name +
-        " pone</small>" +
-        side(theirs, "theirs", (d) =>
-          d.play ? "Sin valor" : owned.has(d.id) ? "&nbsp;" : "¡Te falta!",
-        ) +
-        '<b class="vs">VS</b><small>Tú pones</small>' +
-        side(mine, "mine", risk) +
-        "</div>",
-      [
-        ["Mantén para jugar", () => {}, "gold hold"],
-        ["Cambiar", choose],
-      ],
-    );
-    const hold = panel.querySelector(".hold");
-    let t = null;
-    const go = () => {
-      clearTimeout(t);
-      start();
-      feel("wager", { ui: true });
-    };
-    const stop = () => {
-      clearTimeout(t);
-      hold.classList.remove("holding");
-    };
-    hold.onpointerdown = (e) => {
-      e.preventDefault();
-      hold.classList.add("holding");
-      t = setTimeout(go, 900);
-    };
-    hold.onpointerup = hold.onpointerleave = hold.onpointercancel = stop;
-    // Keyboard: Enter or Space fire a click with no pointer behind it.
-    hold.onclick = (e) => e.detail === 0 && go();
-  }
-  function start() {
-    if (!real) state.practice = mine.map((d) => d.uid);
-    state.active = match = round(
-      mine,
-      offer(state, mine, state.foe),
-      real,
-      toss(),
-    );
-    match.rival = state.foe;
-    save();
-    board();
-    $("p").textContent =
-      "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
-    say("start");
-  }
-  // Wiring for the choose screen, once it is drawn.
-  function after() {
-    // De a devis means something is at stake; otherwise it is de a mentís.
-    const stakes = !real || mine.some((d) => risk(state, d));
-    panel.querySelector(".gold").disabled = mine.length !== 3 || !stakes;
-    if (mine.length === 3 && !stakes)
-      panel.querySelector(".offer small").textContent =
-        "Arriesga al menos uno: con puros protegidos es de a mentís";
-    if (quick && mine.length === 3) {
-      quick = false;
-      return panel.querySelector(".gold").click();
-    }
-    panel.querySelectorAll(".foes button").forEach(
-      (b) =>
-        (b.onclick = () => {
-          state.foe = b.dataset.who;
-          save();
-          choose();
-        }),
-    );
-    for (const d of pool) {
-      const b = document.createElement("button");
-      b.className = mine.includes(d) ? "selected" : "";
-      b.innerHTML =
-        token(d) +
-        (d.safe
-          ? "Protegido"
-          : !real
-            ? "Sin riesgo"
-            : {
-                repe: "Repe · en riesgo",
-                "": "En riesgo",
-                unico: "¡Único! · en riesgo",
-              }[label(state.bag, d)]);
-      b.onclick = () => {
-        const y = $("#grid").scrollTop,
-          previous = mine.length;
-        if (mine.includes(d)) mine = mine.filter((v) => v !== d);
-        else if (mine.length < 3) mine.push(d);
-        choose();
-        $("#grid").scrollTop = y;
-        if (previous !== mine.length) feel("select", { ui: true });
-      };
-      $("#grid").append(b);
-    }
-  }
-  choose();
 }
 function board() {
   panel.hidden = true;
@@ -2734,7 +2474,7 @@ function settle() {
       silent = quiet;
     settleProgress(state, m, modos.calle, r.gained.length - r.lost.length);
     save();
-    ending = () => results(m, r, owned, silent);
+    ending = () => street.results(m, r, owned, silent);
     timer = setTimeout(ending, 300 + 180 * ids.length + 900);
     return;
   }
@@ -3618,21 +3358,6 @@ function keepsake() {
   if (!d) return home();
   unveil(tvView.keepsake(d, { fresh }), d);
 }
-// The end of a street match (M10: the street's view,
-// src/modes/calle/view.js; the screen is shared).
-function results(m, r, owned, silent = false) {
-  const v = modos.calle.view.matchEnd(m, r, owned, {
-    who: [named(0), named(1)],
-    foe: foe().name,
-    finishName,
-  });
-  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
-    again: () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
-    home,
-  });
-  piles();
-  if (!silent) feel(v.cue);
-}
 function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
   if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
@@ -3645,7 +3370,7 @@ function menu() {
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
   const how = (
-    tv.isOn(match) ? onAirPause : club.owns(match) ? club.pause : streetPause
+    tv.isOn(match) ? onAirPause : club.owns(match) ? club.pause : street.pause
   )();
   if (!how) return;
   screen("Pausa", ui.pausa(how), [
@@ -3662,25 +3387,6 @@ function pause() {
   ]);
   panel.classList.add("pausa");
 }
-const streetPause = () => ({
-  ...ui.calle(match.real),
-  exits: [
-    [
-      match.real ? "Abandonar y ceder los restantes" : "Abandonar",
-      () => {
-        // De a devis: say what was handed over instead of vanishing to the menu.
-        const m = match,
-          owned = new Set(state.bag.map((d) => d.id)),
-          r = finish(state, true);
-        settleProgress(state, m, modos.calle, "quit");
-        save();
-        if (!m.real) return home();
-        m.quit = true;
-        results(m, r, owned);
-      },
-    ],
-  ],
-});
 // Canal 99: giving up a show is losing it. Leaving it for later is not
 // (fase 63): the show waits, exactly as it stood, in the slot's parked,
 // apart from state.active so another mode can be played meanwhile without

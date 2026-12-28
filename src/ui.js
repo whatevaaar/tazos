@@ -162,13 +162,6 @@ export const pausa = ({ rule, extra = "", how }) =>
   (how ? '<b class="como">Cómo se gana</b><small>' + how + "</small>" : "") +
   "</div>";
 
-// La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
-// y, de a devis, lo que está en juego.
-export const calle = (real) => ({
-  rule: "Tres tazos por lado. Si volteas, repites.",
-  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
-});
-
 export function vitrina(
   d,
   copies,

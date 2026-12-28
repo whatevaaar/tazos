@@ -16,12 +16,15 @@
 //
 // view           (M10) las vistas puras de sus pantallas (view.js, para
 //                src/ui/screens.js): matchEnd, el fin de una partida.
+// shell(host)     (hub.js) sus pantallas: la apuesta, la reta, el resultado y
+//                lo que dice su pausa. game.js lo crea una vez.
 // progress       (M6) los eventos que la partida avisa al terminar
 //                (`ended`) y cómo los anotan sus logros (`logros`); los
 //                leen src/mastery.js y src/progress/bus.js.
 import * as progress from "./progress.js";
 import { encounters, of } from "./encounters.js";
 import * as view from "./view.js";
+import { shell } from "./hub.js";
 
 export default {
   id: "calle",
@@ -40,4 +43,5 @@ export default {
   },
   progress,
   view,
+  shell,
 };

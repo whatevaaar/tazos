@@ -78,7 +78,7 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 3733
+        "lines": 3439
       },
       "index.html": {
         "lines": 4767
@@ -163,13 +163,10 @@
     },
     "baseline": {
       "game.js": {
-        "chuy": 1,
         "gallo": 1,
-        "lola": 3,
-        "memo": 2,
+        "lola": 2,
         "profesor": 2,
-        "tito": 4,
-        "tono": 1
+        "tito": 4
       },
       "index.html": {
         "chicas": 13,
