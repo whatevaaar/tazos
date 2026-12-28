@@ -164,8 +164,10 @@ export function open(
     pieces: () => where(g.pieces),
     uncovered: () => uncovered(g.pieces),
     // turnReady: the table as it stands is the turn's snapshot.
-    ready() {
-      m.positions = snap();
+    ready(resume = false) {
+      // Rapier renormalizes rotations on rebuild. Keep the exact saved pose
+      // on resume, so repeated opens never drift before the next throw.
+      if (!resume || !m.positions) m.positions = snap();
       e.pending = null;
       each("onTurn", m.turn);
       emit("turn", { who: m.turn });

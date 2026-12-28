@@ -3366,16 +3366,16 @@ function board() {
   if (match) {
     if (match.pending) return replay();
     fit();
-    turnReady();
+    turnReady(!!match.examen);
     render();
     warmUp();
   }
 }
-function turnReady() {
+function turnReady(resume = false) {
   resolving = false;
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
-  eng.ready();
+  eng.ready(resume);
   match.pending = null;
   signal();
   save();
