@@ -1,4 +1,7 @@
-import { claimGift, giftButton, packArt, lastPack } from "./src/aqua-gift.js";
+import { createAlbum } from "./src/ui/album.js";
+import { createHome } from "./src/ui/home.js";
+import { createPack } from "./src/ui/pack.js";
+import { createSettings } from "./src/ui/settings.js";
 import { lighting } from "./src/render/inspection.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -22,48 +25,29 @@ import {
   floors,
   brands,
 } from "./art.js";
-import {
-  finish as visualFinish,
-  finishes,
-  updateLens,
-  edge,
-} from "./src/render/finishes.js";
+import { updateLens } from "./src/render/finishes.js";
 import { compare } from "./src/render/compare.js";
+import { createFaces } from "./src/render/faces.js";
+import { createAim, cross } from "./src/render/aim.js";
+import { createFlat } from "./src/render/flat.js";
+import { createSparks } from "./src/render/sparks.js";
+import { createTable } from "./src/render/table.js";
+import { createView } from "./src/render/view.js";
 import {
-  editions,
-  quests,
   progress,
   settleProgress,
   recordShot,
-  bonusPack,
   logrosView,
 } from "./src/mastery.js";
 import { logrosPage, wireLogros } from "./src/ui/logros.js";
 import editionSheet from "./editions.webp";
 import { imagen, arranque, con, url as artUrl } from "./src/activos.js";
-import {
-  impact,
-  cue,
-  sound,
-  listen,
-  setSound,
-  applause,
-  rehearse,
-  hiss,
-  sting,
-} from "./src/fx/effects.js";
+import { impact, cue, sound, listen, sting } from "./src/fx/effects.js";
 import * as registro from "./src/modes/index.js";
-import { createStage, look, styles } from "./src/present/stage.js";
+import { createStage, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
-import {
-  levels,
-  preferences,
-  contactCue,
-  captureCue,
-  lensState,
-  girlCue,
-} from "./src/fx/haptic-patterns.js";
+import { contactCue, captureCue } from "./src/fx/haptic-patterns.js";
 import {
   departed,
   finishMiss,
@@ -73,48 +57,12 @@ import {
   rotateFace,
   CY,
 } from "./src/match/camera.js";
-import { pour, spot } from "./src/render/pack.js";
-import {
-  ready,
-  dt,
-  types,
-  normal,
-  TILT,
-  FORCE,
-  RING,
-  WALL,
-} from "./src/match/physics.js";
-import {
-  offer as installable,
-  prompt as installPrompt,
-  onChange as onInstall,
-} from "./install.js";
+import { ready, dt, types, normal } from "./src/match/physics.js";
+import { prompt as installPrompt, onChange as onInstall } from "./install.js";
 import { flick, aim, grip, release } from "./src/match/gesture.js";
-import { round, toss, regroup, stranded } from "./src/match/rules.js";
+import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
-import {
-  pack,
-  packClock,
-  packWait,
-  waitLabel,
-  names,
-  shownFamilies,
-  catalog,
-  twoTake,
-  families,
-  family,
-  albumSlots,
-  finish4,
-  label,
-  finish,
-  offer,
-  stock,
-  risk,
-  roster,
-  provenance,
-  PACKED,
-  exclusive,
-} from "./src/collection.js";
+import { names, finish, PACKED } from "./src/collection.js";
 import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as screens from "./src/ui/screens.js";
@@ -123,191 +71,15 @@ import * as hud from "./src/hud.js";
 // character.
 import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
-const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv, commercial, spots } = registro;
+const { artKey, maskId, tazoArt: art } = keys;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
-const specialArt = imagen(editionSheet);
-const images = new Map();
-function artwork(key) {
-  if (images.has(key)) return images.get(key);
-  const v = document.createElement("canvas");
-  v.width = v.height = 384;
-  // Fase 72: kept in memory, not on the GPU. These faces are painted once
-  // and then read back (WebGL upload, the metal and foil prints, the WebP
-  // of each face): from a GPU canvas each read waited on the GPU (seconds
-  // per face with a software GPU).
-  const c = v.getContext("2d", { willReadFrequently: true }),
-    { id: i, edition, mark: badge, take } = parseArtKey(key);
-  c.beginPath();
-  c.arc(192, 192, 192, 0, 7);
-  c.clip();
-  if (edition != null) {
-    // The mastery fronts already include their own circular rim (2×2 sheet).
-    if (edition > 3) throw new RangeError("editions.webp: " + key);
-    const side = specialArt.naturalWidth / 2,
-      x = (edition % 2) * side,
-      y = edition >= 2 ? side : 0;
-    c.drawImage(specialArt, x, y, side, side, -3, -3, 390, 390);
-  } else if (i >= 12) drawFront(c, fronts[i - 12], v.width);
-  else if (i >= 3)
-    c.drawImage(
-      $("#atlas"),
-      (i % 3) * 320 + 4,
-      Math.floor((i - 3) / 3) * 320 + 4,
-      312,
-      312,
-      0,
-      0,
-      384,
-      384,
-    );
-  else c.drawImage(img, i * 400 + 5, 5, 390, 390, 0, 0, 384, 384);
-  if (take === "b") c.drawImage(flips[i - PACKED], 0, 0, 384, 384);
-  if (badge) stamp(c, badge);
-  images.set(key, v);
-  return v;
-}
-// Canal 99 marks, readable from above at a glance.
-function stamp(c, badge) {
-  c.save();
-  if (badge === 1 || badge === 5) armor(c, badge === 5);
-  else {
-    const color = ["#e2552b", "#6bd34d", "#ff7ad9"][badge - 2];
-    c.lineWidth = 26;
-    c.strokeStyle = color;
-    c.beginPath();
-    c.arc(192, 192, 178, 0, 7);
-    c.stroke();
-    c.fillStyle = color;
-    c.strokeStyle = "#16130f";
-    c.lineWidth = 8;
-    c.beginPath();
-    if (badge === 2) {
-      // The professor's target: a crosshair.
-      c.arc(192, 192, 46, 0, 7);
-      c.moveTo(192, 110);
-      c.lineTo(192, 274);
-      c.moveTo(110, 192);
-      c.lineTo(274, 192);
-      c.lineWidth = 14;
-      c.strokeStyle = color;
-      c.stroke();
-    } else if (badge === 3) {
-      // Mugre: a triangle on top.
-      c.moveTo(192, 8);
-      c.lineTo(232, 70);
-      c.lineTo(152, 70);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    } else {
-      // Pelusa: a dot on top.
-      c.arc(192, 44, 34, 0, 7);
-      c.fill();
-      c.stroke();
-    }
-  }
-  c.restore();
-}
-// Capitán Mandíbula's armour (fase 65). Intact: a bright steel band with
-// rivets and a shield on top, over art left crisp (it used to be washed out
-// under a white glaze). Broken: the band in pieces, dark, cracked through.
-function armor(c, broken) {
-  const steel = c.createLinearGradient(0, 0, 384, 384);
-  (broken
-    ? ["#6e7781", "#3b4148", "#5d646c", "#2b3036"]
-    : ["#ffffff", "#9fb2c4", "#eef4f9", "#7b8ea1"]
-  ).forEach((v, i) => steel.addColorStop(i / 3, v));
-  c.lineWidth = 40;
-  c.strokeStyle = "#16130f";
-  c.beginPath();
-  c.arc(192, 192, 170, 0, 7);
-  c.stroke();
-  c.lineWidth = 30;
-  c.strokeStyle = steel;
-  if (broken) {
-    // Four shards with gaps, and the gaps charred.
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.arc(192, 192, 170, k * 1.571 + 0.32, k * 1.571 + 1.36);
-      c.stroke();
-    }
-  } else {
-    c.beginPath();
-    c.arc(192, 192, 170, 0, 7);
-    c.stroke();
-  }
-  // Rivets around the band.
-  c.fillStyle = broken ? "#2b3036" : "#f6f9fc";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2 + 0.26;
-    if (broken && k % 3 === 2) continue;
-    c.beginPath();
-    c.arc(192 + Math.cos(a) * 170, 192 + Math.sin(a) * 170, 7, 0, 7);
-    c.fill();
-    c.stroke();
-  }
-  // The shield on top: whole, or split by a jagged crack.
-  c.save();
-  c.translate(192, 46);
-  c.beginPath();
-  c.moveTo(-34, -30);
-  c.lineTo(34, -30);
-  c.lineTo(30, 10);
-  c.quadraticCurveTo(18, 32, 0, 42);
-  c.quadraticCurveTo(-18, 32, -30, 10);
-  c.closePath();
-  c.fillStyle = broken ? "#4b5259" : "#cfe0ee";
-  c.fill();
-  c.lineWidth = 7;
-  c.stroke();
-  if (broken) {
-    c.strokeStyle = "#ff6a2b";
-    c.lineWidth = 6;
-    c.beginPath();
-    c.moveTo(-6, -30);
-    c.lineTo(6, -10);
-    c.lineTo(-8, 6);
-    c.lineTo(5, 24);
-    c.lineTo(-2, 42);
-    c.stroke();
-  } else {
-    c.fillStyle = "#16130f";
-    c.fillRect(-4, -20, 8, 44);
-    c.fillRect(-22, -4, 44, 8);
-  }
-  c.restore();
-  if (broken) {
-    // Cracks running in from the band.
-    c.strokeStyle = "#16130fcc";
-    c.lineWidth = 5;
-    c.beginPath();
-    for (const [a, l] of [
-      [0.32, 70],
-      [1.9, 56],
-      [3.46, 64],
-      [5.03, 50],
-    ]) {
-      const x = 192 + Math.cos(a) * 155,
-        y = 192 + Math.sin(a) * 155;
-      c.moveTo(x, y);
-      c.lineTo(
-        x - Math.cos(a - 0.3) * l * 0.5,
-        y - Math.sin(a - 0.3) * l * 0.5,
-      );
-      c.lineTo(x - Math.cos(a + 0.2) * l, y - Math.sin(a + 0.2) * l);
-    }
-    c.stroke();
-  }
-}
-function reverse(key) {
-  const { id, edition, take } = parseArtKey(key);
-  const back = backs[family(editions[edition]?.id ?? id)];
-  return take === "b" && twoTake(id) !== "eclipse" ? statik : back;
-}
+const { artwork, reverse } = createFaces({
+  ...{ drawFront, fronts, flips, backs, statik },
+  img: document.querySelector("img"),
+  atlas: document.querySelector("#atlas"),
+  editions: imagen(editionSheet),
+});
 const haptics = createHaptics(webDriver(navigator));
 function feel(event, options) {
   return !quiet && !document.hidden && haptics.play(event, options);
@@ -330,8 +102,6 @@ function ground(key) {
         floors[key] ?? Object.assign(imagen(key), { onload: render }))
     : undefined;
 }
-// A Canal 99 show's theme, by its id.
-const looks = (ep) => look(modos.canal99.themes, ep);
 // The theme of the match on the table, worked out once per match.
 let scene = null,
   sceneOf;
@@ -358,16 +128,13 @@ let quiet = false,
   slow = 0,
   landedHaptic = false;
 // Gallo's charge goes off on this hit: the engine says so just before it.
-// thrown: the throw event of the shot in flight; rewound, spawned and pre:
-// what settle() did before game.js gets to show it.
+// thrown: the throw event of the shot in flight.
 let charged = false,
-  thrown = null,
-  rewound = false,
-  spawned = null,
-  pre = null;
+  thrown = null;
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
+  aire.heard(type, d, match);
   if (!quiet) club.heard(type, d);
   if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
   else if (type === "charge-blast") charged = true;
@@ -378,31 +145,33 @@ function heard(type, d) {
     // Spent on this throw; Rayos X shows where it lands, exactly.
     if (d.spent === "rayos") exact(d.params);
   } else if (type === "capture" || type === "miss") scored(d);
-  else if (type === "rewind" && d.by === "rebobin") rewound = true;
-  else if (type === "spawn") spawned = d;
   else if (type === "blast") {
     // Gallo's charge lets go where everyone can see it (fase 65).
-    sponsorMark("zap", d.at);
+    spark("zap", d.at);
     if (!quiet) sound(cue("hit", 2), 0.8, 0.7);
   } else if (type === "bank") {
     // Rocco: the bank that counts shows where it happened.
-    sponsorMark("bank", d.at);
+    spark("bank", d.at);
     if (!quiet) sound(cue("hit", 1), 0.5, 1.4);
     feel("bank");
   } else if (type === "glue") {
     // Chicles Pegatodo: the rival's first flip stays stuck, face up.
-    glued = true;
-    sponsorMark("gum", eng.world.pieces[d.i].translation());
+    spark("gum", eng.world.pieces[d.i].translation());
     sound(5, 0.55, 0.5);
   }
+}
+// Something of a show goes off over the table, where everyone can see it.
+const spark = (kind, at) => !quiet && sparks.mark(kind, at);
+function exact({ x, z }) {
+  spark("gold", { x, y: 0, z });
+  sound(4, 0.45, 2.4);
 }
 function feedback(event, impulse, k, at) {
   let power = null;
   if (event === "hit") {
     // Cereales Dinamita goes off on the first piece it meets.
-    if (fuse) {
-      fuse = null;
-      sponsorMark("boom", at);
+    if (sparks.snuff()) {
+      spark("boom", at);
       sound(cue("hit", 2), 0.9, 0.5);
       power = "dynamite";
     }
@@ -427,7 +196,7 @@ function feedback(event, impulse, k, at) {
     lastHit = at;
     const deciding =
       match &&
-      !tv.isOn(match) &&
+      !here()?.tv &&
       match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
     if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
@@ -451,528 +220,59 @@ function feedback(event, impulse, k, at) {
     freeze = strength >= 0.45 ? 0.025 + 0.02 * strength : 0;
     kickTime = performance.now();
     kick = (3 + 8 * strength) * (k === 1 ? 1.2 : k === 2 ? 0.8 : 1);
-    dust(at, strength, k, foil);
+    sparks.dust(at, strength, k, foil);
   }
 }
-// Chalk dust where the shot lands: screen-space particles, gone in half a second.
-let puffs = [];
-function dust(at, strength, kind, foil) {
-  const now = performance.now(),
-    n = Math.round(8 + (kind === 1 ? 20 : 12) * strength);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
-    puffs.push({
-      color: foil
-        ? ["#95fff1", "#ffc0fc", "#fff799"][i % 3]
-        : kind === 2
-          ? "#c6e5ff"
-          : "#fff8e4",
-      at,
-      t: now,
-      a,
-      v: 0.6 + Math.random() * (0.8 + 1.6 * strength),
-      r: 2.5 + Math.random() * 3.5,
-    });
-  }
-}
-// "+1" and a ring over every tazo you flip, a rising clink for each.
-let pops = [];
-function celebrate(points, sweep = false) {
-  if (!points.length || quiet) return;
-  if (points.length >= 3) sound(sweep ? 1 : 0, 0.52, sweep ? 0.74 : 1.15);
-  const now = performance.now();
-  points.forEach(([x, y], j) => {
-    pops.push({ x, y, sweep, multi: points.length >= 3, t: now + j * 180 });
-    setTimeout(() => sound(4, 0.35, 1.5 + 0.18 * Math.min(j, 5)), j * 180);
-  });
-  animate(now + 180 * points.length + 900);
-}
-// Canal 99 sponsors going off (fase 64), short and over the table: a fuse
-// trailing Dinamita's throw and its blast, Rayos X's gold ring where the
-// shot lands exactly, Pegatodo's gum on the tazo it holds.
-let fuse = null,
-  marks = [];
-// Fase 65 adds Gallo's charge letting go (zap) and Rocco's bank (bank).
-const LIFE = { boom: 750, gold: 1100, gum: 1300, zap: 900, bank: 900 };
-function sponsorMark(kind, at) {
-  if (quiet) return;
-  const now = performance.now();
-  marks.push({ kind, at, t: now });
-  animate(now + LIFE[kind]);
-}
-function exact(o) {
-  sponsorMark("gold", { x: o.x, y: 0, z: o.z });
-  sound(4, 0.45, 2.4);
-}
-function sponsorFx() {
-  const now = performance.now();
-  if (fuse && shot?.isEnabled()) {
-    fuse.push(project(shot.translation()));
-    if (fuse.length > 16) fuse.shift();
-  }
-  if (fuse && !reduce.matches)
-    fuse.forEach(([x, y], i) => {
-      const k = (i + 1) / fuse.length;
-      c.globalAlpha = 0.8 * k;
-      c.fillStyle = k > 0.7 ? "#ffe066" : "#ff7a1a";
-      c.beginPath();
-      c.arc(x, y, S * (0.12 + 0.3 * k), 0, 7);
-      c.fill();
-    });
-  marks = marks.filter((m) => now - m.t < LIFE[m.kind]);
-  for (const m of marks) {
-    const k = (now - m.t) / LIFE[m.kind],
-      [x, y] = project(m.at),
-      label = {
-        boom: "¡BOOM!",
-        gold: "EXACTO",
-        gum: "¡PEGADO!",
-        zap: "¡DESCARGA!",
-        bank: "¡REBOTE!",
-      }[m.kind];
-    c.save();
-    if (m.kind === "boom") {
-      for (const [col, f] of [
-        ["#ff3b1f", 1],
-        ["#ffb000", 0.65],
-      ]) {
-        c.globalAlpha = 1 - k;
-        c.strokeStyle = col;
-        c.lineWidth = 7 * (1 - k);
-        c.beginPath();
-        c.ellipse(
-          x,
-          y,
-          S * (0.6 + 2.6 * k * f),
-          S * (0.5 + 2 * k * f),
-          0,
-          0,
-          7,
-        );
-        c.stroke();
-      }
-    } else if (m.kind === "gold") {
-      c.globalAlpha = Math.min(1, 2.5 * (1 - k));
-      c.strokeStyle = "#ffc400";
-      c.shadowColor = "#ffe680";
-      c.shadowBlur = 12;
-      for (const f of [1, 1.35]) {
-        c.lineWidth = 3.5;
-        c.beginPath();
-        c.ellipse(x, y, S * 0.55 * f, S * 0.44 * f, 0, 0, 7);
-        c.stroke();
-      }
-    } else if (m.kind === "zap") {
-      // Gallo's charge: a jagged gold ring bursting out from the hit.
-      c.globalAlpha = 1 - k;
-      c.strokeStyle = "#ffe14d";
-      c.shadowColor = "#fff3a0";
-      c.shadowBlur = 10;
-      c.lineWidth = 4;
-      const r = S * (0.6 + 2.4 * k);
-      c.beginPath();
-      for (let i = 0; i <= 18; i++) {
-        const a = (i / 18) * Math.PI * 2,
-          f = i % 2 ? 0.82 : 1;
-        c[i ? "lineTo" : "moveTo"](
-          x + Math.cos(a) * r * f,
-          y + Math.sin(a) * r * f * 0.8,
-        );
-      }
-      c.stroke();
-    } else if (m.kind === "bank") {
-      // Rocco: a spark where the launcher met the wall.
-      c.globalAlpha = 1 - k;
-      c.strokeStyle = "#ff8a2b";
-      c.lineWidth = 4;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2,
-          l = S * (0.3 + 0.8 * k);
-        c.beginPath();
-        c.moveTo(x + Math.cos(a) * l * 0.4, y + Math.sin(a) * l * 0.4);
-        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-        c.stroke();
-      }
-    } else {
-      // Gum: a pink blob with strands stretching off it.
-      c.globalAlpha = Math.min(1, 3 * (1 - k));
-      c.fillStyle = "#ff6fb5";
-      c.strokeStyle = "#ff6fb5";
-      c.lineWidth = 3;
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * 7 + 0.4,
-          l = S * (0.5 + 0.5 * Math.sin(k * 3 + i));
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.7);
-        c.stroke();
-      }
-      c.beginPath();
-      c.ellipse(x, y, S * 0.42, S * 0.32, 0, 0, 7);
-      c.fill();
-    }
-    c.globalAlpha = Math.min(1, 3 * (1 - k));
-    c.font = Math.round(S * 0.5) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 5;
-    c.shadowBlur = 0;
-    c.strokeStyle = "#17211e";
-    let ty = y - S * (0.9 + 0.8 * Math.min(1, k * 2));
-    // Fase 67: Rocco's wall is at the top of the picture, and «¡REBOTE!»
-    // rose over the scoreboard: past the header it reads under the spark.
-    if (ty - S * 0.5 < roof()) ty = y + S * (1.1 + 0.4 * Math.min(1, k * 2));
-    c.strokeText(label, x, ty);
-    c.fillStyle = {
-      boom: "#ff7a1a",
-      gold: "#ffc400",
-      gum: "#ff8fc6",
-      zap: "#ffe14d",
-      bank: "#ff8a2b",
-    }[m.kind];
-    c.fillText(label, x, ty);
-    c.restore();
-  }
-  c.globalAlpha = 1;
-}
-let until = 0;
-function animate(t) {
-  const running = until > performance.now();
-  until = Math.max(until, t);
-  if (running) return;
-  const tick = () => {
-    render();
-    if (performance.now() < until && !shot) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-function effects() {
-  const now = performance.now();
-  puffs = puffs.filter((p) => now - p.t < 520);
-  for (const p of puffs) {
-    const k = (now - p.t) / 520,
-      [x, y] = project(p.at),
-      d = S * p.v * (1 - (1 - k) ** 3);
-    c.globalAlpha = 0.75 * (1 - k);
-    c.fillStyle = p.color;
-    c.beginPath();
-    c.arc(
-      x + Math.cos(p.a) * d,
-      y + Math.sin(p.a) * d * 0.7,
-      p.r * (1 + k),
-      0,
-      7,
-    );
-    c.fill();
-  }
-  pops = pops.filter((p) => now - p.t < 900);
-  for (const p of pops) {
-    const k = (now - p.t) / 900;
-    if (k < 0) continue;
-    c.globalAlpha = 1 - k;
-    c.strokeStyle = p.sweep ? "#fff9bf" : "#ffd34d";
-    c.lineWidth = (p.sweep ? 9 : p.multi ? 6 : 4) * (1 - k);
-    c.beginPath();
-    c.ellipse(p.x, p.y, S * (0.9 + 1.4 * k), S * (0.7 + 1.1 * k), 0, 0, 7);
-    c.stroke();
-    c.globalAlpha = Math.min(1, (1 - k) * 2.5);
-    c.font = Math.round(S * 0.62) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 5;
-    c.strokeStyle = "#17211e";
-    const y = p.y - S * (0.8 + 2.6 * Math.min(1, k * 1.6));
-    c.strokeText("+1", p.x, y);
-    c.fillStyle = "#ffd34d";
-    c.fillText("+1", p.x, y);
-  }
-  c.globalAlpha = 1;
-}
-let yaw = 0,
-  orbit = null;
+// The camera over the table (src/render/view.js).
+const view = createView();
+const guides = createAim(view, (points, view) => aire.clearOf(points, view));
+const sparks = createSparks(view, {
+  ...{ render, reduce },
+  flying: () => !!shot,
+  roof: () => roof(),
+});
+const tabletop = createTable(view, () => roof());
+// The tazos without WebGL.
+const flat = createFlat(
+  view,
+  {
+    ...{ artwork, reverse },
+    print: (key, style) => printFace(artwork(key), maskId(key), style),
+  },
+  CLUB_OUTLINE,
+);
+let orbit = null;
 let held;
 const $ = (s) => document.querySelector(s),
   cv = $("canvas"),
   table = cv.getContext("2d"),
   // Fase 72: what goes over the tazos (chalk, aim, effects) has its own
-  // canvas above the WebGL layer (discs.js). `c` is the canvas being drawn:
-  // the table until the tazos are down, then this one.
+  // canvas above the WebGL layer (discs.js).
   over = document.createElement("canvas"),
   overlay = over.getContext("2d"),
-  img = $("img"),
   buttons = [...document.querySelectorAll("footer button")];
 over.className = "over";
 over.setAttribute("aria-hidden", "true");
 cv.after(over);
-let c = table,
-  W,
-  H,
-  S,
-  X,
-  Z,
-  eng,
+let eng,
   shot,
   resolving = false,
   shotArt = artKey({ id: 0 }),
   kind = 0,
   count = 0,
-  texture,
   drag = null,
   target = null;
 function resize() {
-  W = cv.clientWidth;
-  H = cv.clientHeight;
+  view.W = cv.clientWidth;
+  view.H = cv.clientHeight;
   const d = Math.min(2, devicePixelRatio);
   for (const layer of [cv, over]) {
-    layer.width = W * d;
-    layer.height = H * d;
+    layer.width = view.W * d;
+    layer.height = view.H * d;
   }
-  texture = concrete(W, H);
+  tabletop.resize();
   // Tito's studio washes (CSS) reach 90% of the table's width.
-  $("#tv").style.setProperty("--lavado", Math.round(W * 0.9) + "px");
-}
-// Banqueta: worn concrete, gum stains and hairline cracks, drawn once per size.
-// Illustrated sidewalk: flat tone, halftone shading, inked cracks.
-function concrete(W, H) {
-  const t = document.createElement("canvas");
-  t.width = W;
-  t.height = H;
-  const g = t.getContext("2d"),
-    cx = W * 0.45,
-    cy = H * 0.4;
-  g.fillStyle = "#6f695e";
-  g.fillRect(0, 0, W, H);
-  // Halftone: dots grow toward the edges instead of a soft gradient.
-  const step = 8;
-  g.fillStyle = "#2b2721";
-  for (let y = 0; y < H + step; y += step)
-    for (let x = (y / step) % 2 ? step / 2 : 0; x < W + step; x += step) {
-      const d = Math.hypot((x - cx) / W, (y - cy) / H),
-        r = Math.max(0, (d - 0.28) * 7.5);
-      if (r < 0.35) continue;
-      g.beginPath();
-      g.arc(x, y, Math.min(step * 0.62, r), 0, 7);
-      g.fill();
-    }
-  // A few light speckles keep it from reading as plastic.
-  g.fillStyle = "#8a8376";
-  for (let i = 0; i < (W * H) / 900; i++) {
-    g.beginPath();
-    g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 1.4, 0, 7);
-    g.fill();
-  }
-  // Long inked hairline cracks.
-  g.strokeStyle = "#1d1a1699";
-  g.lineCap = g.lineJoin = "round";
-  for (let i = 0; i < 3; i++) {
-    let x = Math.random() * W,
-      y = Math.random() * H,
-      dir = Math.random() * Math.PI * 2;
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let j = 0; j < 22; j++) {
-      dir += (Math.random() - 0.5) * 0.9;
-      g.lineTo((x += Math.cos(dir) * 14), (y += Math.sin(dir) * 9));
-    }
-    g.stroke();
-  }
-  return t;
-}
-// Slab joints live in the world, so they turn and slide with the view.
-function joints() {
-  c.save();
-  for (const [color, dy] of [
-    ["#1d1a16b0", 0],
-    ["#8a8376", 2.5],
-  ]) {
-    c.strokeStyle = color;
-    c.lineWidth = dy ? 1.5 : 3;
-    c.beginPath();
-    for (let k = -4; k <= 4; k++) {
-      const v = k * 13 + 6.5;
-      for (const [p, q] of [
-        [
-          { x: v, y: 0, z: -60 },
-          { x: v, y: 0, z: 60 },
-        ],
-        [
-          { x: -60, y: 0, z: v },
-          { x: 60, y: 0, z: v },
-        ],
-      ]) {
-        const [x1, y1] = project(p),
-          [x2, y2] = project(q);
-        c.moveTo(x1, y1 + dy);
-        c.lineTo(x2, y2 + dy);
-      }
-    }
-    c.stroke();
-  }
-  c.restore();
-}
-// Hand-drawn chalk: two slightly different passes that never quite close.
-const wobble = Array.from({ length: 2 }, () =>
-  [0, 1, 2, 3].map(() => Math.random() * 7),
-);
-// Rocco's two walls (fase 65): real slabs, not a chalk line, and the one at
-// the far side of the screen says it is the one to bank off. Whichever wall
-// the camera puts at the back is that one.
-function walls() {
-  const sides = [-WALL, WALL]
-    .map((z) => ({
-      z,
-      foot: [-3.4, 3.4].map((x) => project({ x, y: 0, z })),
-      top: [-3.4, 3.4].map((x) => project({ x, y: 1.2, z })),
-    }))
-    .sort((a, b) => a.foot[0][1] + a.foot[1][1] - b.foot[0][1] - b.foot[1][1]);
-  sides.forEach(({ foot, top }, n) => {
-    const far = n === 0;
-    c.save();
-    c.globalAlpha = far ? 1 : 0.55;
-    c.beginPath();
-    c.moveTo(...foot[0]);
-    c.lineTo(...foot[1]);
-    c.lineTo(...top[1]);
-    c.lineTo(...top[0]);
-    c.closePath();
-    c.fillStyle = "#7a6f60";
-    c.fill();
-    c.lineWidth = 3;
-    c.strokeStyle = "#16130f";
-    c.stroke();
-    // Yellow-and-black hazard tape along the top.
-    c.lineWidth = 7;
-    c.strokeStyle = "#ffd34d";
-    c.beginPath();
-    c.moveTo(...top[0]);
-    c.lineTo(...top[1]);
-    c.stroke();
-    c.setLineDash([10, 10]);
-    c.strokeStyle = "#16130f";
-    c.stroke();
-    c.restore();
-    if (!far) return;
-    // The label sits on the face of the wall, clear of the nav above it.
-    // Fase 68: on short phones the wall sits behind the nav row (the lower
-    // third, the sponsor): the label then reads just under that row.
-    const x = (foot[0][0] + foot[1][0]) / 2,
-      y = Math.max(
-        (top[0][1] + top[1][1] + foot[0][1] + foot[1][1]) / 4 + 6,
-        roof() + 20,
-      );
-    c.save();
-    c.font = "15px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 4;
-    c.strokeStyle = "#16130f";
-    c.strokeText("REBOTA AQUÍ: VALE DOBLE", x, y);
-    c.fillStyle = "#ffd34d";
-    c.fillText("REBOTA AQUÍ: VALE DOBLE", x, y);
-    c.restore();
-  });
-}
-function circle() {
-  c.save();
-  if (tv.isOn(match) && tv.walled(match)) walls();
-  c.lineCap = "round";
-  wobble.forEach(([p, q, gap, start], pass) => {
-    c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
-    c.lineWidth = pass ? 1.6 : 3;
-    c.beginPath();
-    for (let i = 0; i <= 118; i++) {
-      const a = start + (i / 120) * Math.PI * 2,
-        r =
-          RING +
-          0.07 * Math.sin(a * 3 + p) +
-          0.035 * Math.sin(a * 8 + q) +
-          pass * 0.07,
-        [x, y] = project({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r });
-      const skip = Math.sin(a * 5 + gap) > 0.93;
-      c[i && !skip ? "lineTo" : "moveTo"](x, y);
-    }
-    c.stroke();
-  });
-  c.restore();
-}
-function fit() {
-  X = Z = 0;
-  S = Math.min(W * 0.16, H * 0.075);
-  if (!eng.world.pieces.length) return;
-  const pts = eng.world.pieces.map((b) => turn(b.translation(), yaw));
-  const xs = pts.map((q) => q.x),
-    zs = pts.map((q) => q.z);
-  X = (Math.min(...xs) + Math.max(...xs)) / 2;
-  Z = (Math.min(...zs) + Math.max(...zs)) / 2;
-  S = Math.min(
-    S,
-    (W * 0.94) / (Math.max(...xs) - Math.min(...xs) + 2.9),
-    (H * 0.44) / (Math.max(...zs) - Math.min(...zs) + 2.9),
-  );
-}
-function project(point) {
-  const q = turn(point, yaw);
-  return [W / 2 + (q.x - X) * S, H * CY + ((q.z - Z) * 0.8 - q.y * 0.6) * S];
-}
-const fallbackPrints = new Map();
-function printed(key, style) {
-  if (style < 2) return artwork(key);
-  const cacheKey = key + "#" + style;
-  if (!fallbackPrints.has(cacheKey))
-    fallbackPrints.set(cacheKey, printFace(artwork(key), maskId(key), style));
-  return fallbackPrints.get(cacheKey);
-}
-// Canvas2D draws the outline under the print in the same local transform.
-// Every entry, including the held launcher, supplies its rigid body.
-function draw(x, y, r, i, b, slide = 0, outline = null) {
-  const q = rotateFace(b.rotation(), yaw);
-  const { x: a, y: h, z: j, w: k } = q;
-  const style = visualFinish(i, b.kind),
-    material = finishes[style];
-  const A = 1 - 2 * (h * h + j * j),
-    B = 1.6 * (a * j - h * k) - 1.2 * (a * h + j * k),
-    C = 2 * (a * j + h * k),
-    D = 0.8 * (1 - 2 * (a * a + h * h)) - 1.2 * (h * j - a * k);
-  c.save();
-  c.translate(x, y);
-  for (let n = 5; n >= 0; n--) {
-    c.save();
-    c.translate(0, n * r * 0.023);
-    c.transform(A, B, C, D, 0, 0);
-    c.beginPath();
-    c.arc(0, 0, r, 0, 7);
-    if (outline) {
-      c.strokeStyle = outline;
-      c.lineWidth = S * 2 * CLUB_OUTLINE;
-      c.stroke();
-    }
-    c.fillStyle = n > 0 ? edge(i, material.side) : "#fff2cd";
-    c.fill();
-    if (!n) {
-      c.clip();
-      const front = A * D - B * C > 0,
-        image = front ? artwork : reverse;
-      if (!front) c.scale(1, -1);
-      c.drawImage(front ? printed(i, style) : image(i), -r, -r, 2 * r, 2 * r);
-      if (slide) {
-        c.save();
-        if (r < 48) c.globalAlpha = slide;
-        else {
-          c.beginPath();
-          for (let n = 0; n < 24; n++)
-            c.rect(-r + (n * r) / 12, -r, (slide * r) / 12, 2 * r);
-          c.clip();
-        }
-        c.drawImage(image(variant(i, { take: "b" })), -r, -r, 2 * r, 2 * r);
-        c.restore();
-      }
-      c.beginPath();
-      c.arc(0, 0, r, 0, 7);
-      c.strokeStyle = front ? material.rim : finishes[0].rim;
-      c.lineWidth = r * 2 * (front ? material.width : finishes[0].width);
-      c.stroke();
-    }
-    c.restore();
-  }
-  c.restore();
+  $("#tv").style.setProperty("--lavado", Math.round(view.W * 0.9) + "px");
 }
 function shake(now) {
   jolt(recoilTransform(now, kickTime, kickAngle, kick));
@@ -982,102 +282,19 @@ function jolt(transform) {
   for (const el of document.querySelectorAll("main > canvas"))
     el.style.transform = transform;
 }
-// All campaign floors: one tile is TILE world units, its centre on the pile, and
-// it turns and slides with the view like the slab joints do.
-const TILE = 10,
-  patterns = {};
-// Fase 72: the pattern is made from a canvas copy of the floor, painted once.
-// Made from the <img>, the browser went back to the image on every frame
-// (decode and upload of a 1024 px tile): with the CPU at 4x a throw ran at
-// ~40 ms a frame on every show; from the copy, at 60 fps.
-function tile(img) {
-  const t = document.createElement("canvas");
-  t.width = img.naturalWidth;
-  t.height = img.naturalHeight;
-  t.getContext("2d").drawImage(img, 0, 0);
-  return t;
-}
-function stage(t) {
-  const img = ground(t?.floor);
-  if (!img?.complete || !img.naturalWidth) return false;
-  const p = (patterns[t.floor] ??= c.createPattern(tile(img), "repeat")),
-    cos = Math.cos(yaw) * S,
-    sin = Math.sin(yaw) * S;
-  p.setTransform(
-    new DOMMatrix([
-      cos,
-      -0.8 * sin,
-      sin,
-      0.8 * cos,
-      W / 2 - S * X,
-      H * CY - 0.8 * S * Z,
-    ])
-      .translate(-TILE / 2, -TILE / 2)
-      .scale(TILE / img.naturalWidth),
-  );
-  c.fillStyle = p;
-  c.fillRect(0, 0, W, H);
-  // Toned down and darker at the edges, so the tazos stay the loudest thing.
-  const v = c.createRadialGradient(
-    W / 2,
-    H * CY,
-    0,
-    W / 2,
-    H * CY,
-    Math.hypot(W, H) * 0.6,
-  );
-  v.addColorStop(0, "#0d181833");
-  v.addColorStop(1, "#0d1818b0");
-  c.fillStyle = v;
-  c.fillRect(0, 0, W, H);
-  if (tv.boss(match)) studio();
-  return true;
-}
-// Full-screen screen blending forced a canvas readback and doubled
-// frame time on throws in Tito’s show (CPU throttled 4x vs. the scene
-// without it). The two washes never move on screen, so they are CSS now,
-// painted once (`#tv.tito` in index.html); only the key light follows the
-// pile, added ("lighter" blends without a read back) over its own square.
-function studio() {
-  const [x, y] = project({ x: 0, y: 0, z: 0 }),
-    r = RING * S * 1.15,
-    g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, "#fff1c43a");
-  g.addColorStop(1, "#fff1c400");
-  c.save();
-  c.globalCompositeOperation = "lighter";
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
-  c.restore();
-}
-function shade(x, y, rx, blur) {
-  // shadowBlur counted device pixels and spread about twice its sigma.
-  const soft = blur / (cv.width / W),
-    inner = Math.max(0, rx - soft / 2),
-    outer = rx + soft;
-  c.save();
-  c.translate(x, y);
-  c.scale(1, 0.8);
-  const g = c.createRadialGradient(0, 0, inner, 0, 0, outer);
-  g.addColorStop(0, "#00000055");
-  g.addColorStop(1, "#00000000");
-  c.fillStyle = g;
-  c.fillRect(-outer, -outer, 2 * outer, 2 * outer);
-  c.restore();
-}
 let settleFrame;
 function render() {
+  const { W, H, S, X, Z, yaw, project } = view;
   cancelAnimationFrame(settleFrame);
-  c = table;
+  // The table until the tazos are down; then, what goes over them.
+  let c = table;
   if (!W || !H) return;
   clearLayer(table, W, H);
   clearLayer(overlay, W, H);
-  if (!stage(themeOf(match))) {
-    c.drawImage(texture, 0, 0);
-    joints();
-  }
+  if (tabletop.floor(c, ground(themeOf(match)?.floor)) && aire.studio(match))
+    tabletop.light(c);
   if (match?.examen) club.fondo(c, match, project, S);
-  else circle();
+  else tabletop.circle(c, aire.walled(match));
   let list = eng.world.pieces.map((b, i) => ({
     b,
     outline: club.contorno(match, (shown ?? match?.table)?.[i]),
@@ -1093,7 +310,8 @@ function render() {
   for (let { b, r } of list) {
     let q = b.translation();
     let [x, y] = project({ ...q, y: 0 });
-    shade(
+    tabletop.shade(
+      c,
       x + S * (0.06 + q.y * 0.09),
       y + S * (0.07 + q.y * 0.04),
       S * r,
@@ -1118,7 +336,7 @@ function render() {
             z: Z + (3.6 - ((CY - 0.15) * H) / S) / 0.8,
           }
         : {
-            x: X + (origin() - W / 2) / S,
+            x: view.floorX(origin()),
             y: 12,
             z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
           },
@@ -1155,99 +373,62 @@ function render() {
   else {
     hideDiscs();
     for (let { b, r, i, slide, outline } of list)
-      draw(...project(b.translation()), r * S, i, b, slide, outline);
+      flat(c, ...project(b.translation()), r * S, i, b, slide, outline);
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
-  if (lastHit) chalk(project(lastHit));
-  marked();
-  target_();
-  effects();
-  sponsorFx();
-  if (drag && hand) gauge();
-  if (target) guide();
-  c = table;
+  if (lastHit) cross(c, project(lastHit));
+  marked(c);
+  practice(c);
+  sparks.paint(c, shot);
+  if (drag && hand) guides.gauge(c, origin(), kind, hand.tilt, target?.power);
+  if (target)
+    guides.guide(
+      c,
+      target,
+      origin(),
+      kind,
+      eng.world.pieces,
+      !cpuTurn() && aire.exact(match),
+      !cpuTurn() && aire.walled(match),
+    );
 }
-// Profesor Desastre (fase 65): the marked tazo carries a green pin over the
-// pile, so it reads even half covered, with the turns left before it copies.
-function marked() {
-  if (!tv.isOn(match) || tv.show(match) !== "profesor" || shot) return;
-  // Fase 67: after the third copy there is nothing left to wait for.
-  if (!tv.copying(match)) return;
+// Profesor Desastre: the pin on the tazo he is about to copy.
+function marked(c) {
+  const pin = aire.pin(match);
+  if (!pin?.copying || shot) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
     b = eng.world.pieces[i];
-  if (!b) return;
-  const p = b.translation(),
-    [x, y] = project(p),
-    top = y - S * 1.55,
-    left = tv.roundIn(match);
-  c.save();
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(x, y - S * 0.2);
-  c.lineTo(x, top + 13);
-  c.stroke();
-  c.fillStyle = "#e2552b";
-  c.lineWidth = 3.5;
-  c.beginPath();
-  c.arc(x, top, 13, 0, 7);
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.arc(x, top, 5, 0, 7);
-  c.moveTo(x, top - 13);
-  c.lineTo(x, top + 13);
-  c.moveTo(x - 13, top);
-  c.lineTo(x + 13, top);
-  c.stroke();
-  const label = "COPIA EN " + left + (left > 1 ? " TURNOS" : " TURNO");
-  c.font = "14px Anton, sans-serif";
-  c.textAlign = "center";
-  c.lineWidth = 4;
-  c.strokeText(label, x, top - 19);
-  c.fillStyle = "#ff7a45";
-  c.fillText(label, x, top - 19);
-  const w = c.measureText(label).width;
-  c.restore();
-  unblock(x - w / 2 - 4, x + w / 2 + 4, top - 37, top + 15);
+  if (b) unblock(...guides.pin(c, b.translation(), pin.left));
 }
+// The table on screen, for what a mode lays over it (canvas units).
+const tableView = () => ({
+  ...{ W: view.W, H: view.H, S: view.S },
+  pieces: eng.world.pieces.map((b) => [
+    ...view.project(b.translation()),
+    types[b.kind][0] * view.S,
+  ]),
+});
 // The lowest edge of the HUD (header and nav) in canvas units.
 const roof = () =>
   $("nav").getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
-// Fase 67: the host's bubble never covers the pin and its countdown. If they
-// meet, the bubble goes above the label; with the nav in the way, it narrows
-// to the left of it, and only as a last resort under the pin. Canvas units
-// are CSS pixels.
+// Fase 67: the host's line never covers the pin and its countdown. Canvas
+// units are CSS pixels.
 function unblock(l, r, t, b) {
   const el = $("#say");
   if (el.hidden) return;
   // Fase 68: on the air the line is a lower third with a fixed place; if
   // the pin ever reaches it, it narrows to the left of the label, or steps
   // off the air early, but never moves.
-  if (tv.isOn(match)) {
-    fitSay();
-    const s = el.getBoundingClientRect(),
-      o = cv.getBoundingClientRect();
-    [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
-    if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
-    const room = l - s.left - 8;
-    if (room >= 120) el.style.maxWidth = room + "px";
-    else el.hidden = true;
-    return;
-  }
-  el.style.top = el.style.maxWidth = "";
+  fitSay();
   const s = el.getBoundingClientRect(),
     o = cv.getBoundingClientRect();
   [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
   if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
-  const up = t - s.height - 6,
-    room = l - s.left - 8,
-    base = $("main").getBoundingClientRect().top;
-  if (up >= roof() + o.top + 4) el.style.top = up - base + "px";
-  else if (room >= 110) el.style.maxWidth = room + "px";
-  else el.style.top = b + 6 - base + "px";
+  const room = l - s.left - 8;
+  if (room >= 120) el.style.maxWidth = room + "px";
+  else el.hidden = true;
 }
 // UX-2: one header for every match (src/hud.js): the street and Canal 99
 // build their view of it; Calentar keeps its own count.
@@ -1258,10 +439,11 @@ const medal = `<svg class="ink-icon" viewBox="0 0 24 24" role="img" aria-label="
 const sponsorArt = (id) =>
   `<img class="sponsor-art" alt="" src="${brands[id]}">`;
 function status() {
+  const show = aire.hud(match);
   hud.paint(
     match &&
-      (tv.isOn(match)
-        ? hud.onAir(match, { airing, offering, named })
+      (show
+        ? hud.onAir(match, { ...show, named })
         : (club.hud(match, named) ?? hud.street(match, named))),
     $("#turno"),
     $("output"),
@@ -1281,7 +463,7 @@ function reset() {
   resolving = false;
   haptics.stop();
   shown = null;
-  yaw = 0;
+  view.yaw = 0;
   sinceImpact = Infinity;
   freeze = kick = 0;
   jolt("");
@@ -1305,7 +487,7 @@ function reset() {
     pickTarget();
     $("p").textContent = "Reto: voltea " + names[(challenge.target + 2) % 3];
   }
-  fit();
+  view.fit(eng.world.pieces);
   status();
   coach();
   render();
@@ -1320,11 +502,12 @@ function fire(o) {
   held = null;
   kind = o.kind;
   shotArt = art(shooter());
-  kickAngle = (o.angle ?? 0) - yaw;
+  kickAngle = (o.angle ?? 0) - view.yaw;
   shot = eng.fire(o);
   coach();
   // Cereales Dinamita: the lit fuse trails the throw until it goes off.
-  fuse = o.blast && !quiet ? [] : null;
+  sparks.snuff();
+  if (o.blast && !quiet) sparks.light();
 }
 // Only an explicit tap advances the guide. A real throw retires the
 // whole guide, even on a miss. Keep the saved step used by older games.
@@ -1339,14 +522,6 @@ function setLesson(step) {
   delete state.seen;
   save();
 }
-// Canal 99 is the campaign, not the classroom: once Calentar was played or
-// a show was won, it teaches nothing over the table.
-const schooled = () =>
-  tv.isOn(match) &&
-  (!!state.warmed ||
-    !!tv.slotOf(state)?.aired ||
-    !!tv.slotOf(state)?.wins ||
-    !!tv.slotOf(state)?.tour?.at);
 function coach() {
   const el = $("#coach"),
     step = state.coach ?? 0,
@@ -1354,7 +529,7 @@ function coach() {
   el.hidden =
     club.owns(match) ||
     !lesson ||
-    schooled() ||
+    aire.schooled(match) ||
     !panel.hidden ||
     !!match?.duo ||
     cpuTurn() ||
@@ -1364,7 +539,7 @@ function coach() {
     !!orbit ||
     !!match?.pending ||
     asking ||
-    airing ||
+    aire.busy() ||
     !!reveal ||
     inflight.some(Boolean) ||
     (!match && challenge?.target === -1);
@@ -1375,7 +550,7 @@ function coach() {
     step === COACH.length - 1 ? "Listo" : "Siguiente";
   // UX-3: under the top HUD, never over the tower (or Calentar's target).
   const tops = eng.world.pieces.map(
-    (b) => project(b.translation())[1] - S * types[b.kind][0],
+    (b) => view.project(b.translation())[1] - view.S * types[b.kind][0],
   );
   ui.seat(el, Math.min(...tops));
 }
@@ -1388,7 +563,7 @@ function fade(el, ms = EPHEMERAL) {
   fading.set(
     el,
     setTimeout(() => {
-      if (tv.isOn(match) && el.textContent === text) el.textContent = "";
+      if (here()?.tv && el.textContent === text) el.textContent = "";
     }, ms),
   );
 }
@@ -1398,62 +573,27 @@ function land() {
   resolving = !!match;
   if (!match) eng.world.w.removeRigidBody(shot);
   shot = null;
-  fuse = null;
-  fit();
+  sparks.snuff();
+  view.fit(eng.world.pieces);
   status();
   if (match) return settle();
   const flipped = eng.world.pieces.filter((b) => normal(b) < 0),
     newly = flipped.filter((b) => !down.has(b));
-  celebrate(newly.map((b) => project(b.translation())));
+  if (!quiet) sparks.celebrate(newly.map((b) => view.project(b.translation())));
   feel(captureCue(newly.length));
   $("p").textContent = warmup(flipped);
   coach();
 }
-// Calentar's target, drawn over the pieces so the tower never hides it.
-function target_() {
+// Calentar's target, and its face for a moment once flipped.
+function practice(c) {
   // The target is an index into Calentar's tower (one is drawn at boot).
   // Leaving a match for the menu clears `match` but keeps its world until
   // the next reset(), with fewer pieces: any render() there (a resize, the
   // lens loop) threw "reading 'translation'" (the mobile.js flake).
   const b = !match && !shot && eng.world.pieces[challenge?.target];
-  if (b) {
-    const [x, y] = project(b.translation()),
-      r = S * types[b.kind][0];
-    c.save();
-    c.strokeStyle = "#ffd34d";
-    c.lineWidth = 3;
-    c.shadowColor = "#000c";
-    c.shadowBlur = 4;
-    c.setLineDash([6, 6]);
-    c.lineDashOffset = -performance.now() / 60;
-    c.beginPath();
-    c.ellipse(x, y, r * 1.25, r, 0, 0, 7);
-    c.stroke();
-    c.restore();
-  }
-  // A flipped target shows its face for a moment: the back says only the family.
-  const v = reveal && (performance.now() - reveal.at) / 1400;
-  if (v >= 1) reveal = null;
-  if (!reveal) return;
-  const [x, y] = project(reveal.p),
-    up = Math.min(1, v * 5),
-    fade = Math.min(1, (1 - v) * 4),
-    r = S * 1.15,
-    cy = y - S * 1.9 * up;
-  c.save();
-  c.globalAlpha = fade;
-  c.beginPath();
-  c.arc(x, cy, r + 4, 0, 7);
-  c.fillStyle = "#ffd34d";
-  c.shadowColor = "#000a";
-  c.shadowBlur = 10;
-  c.fill();
-  c.shadowBlur = 0;
-  c.beginPath();
-  c.arc(x, cy, r, 0, 7);
-  c.clip();
-  c.drawImage(artwork(reveal.i), x - r, cy - r, 2 * r, 2 * r);
-  c.restore();
+  if (b) guides.ring(c, b);
+  if (reveal && !guides.face(c, reveal.p, artwork(reveal.i), reveal.at))
+    reveal = null;
 }
 // Keeps where the piece lay, never the body: Reiniciar torre frees the world
 // (and every body in it) while the face may still be rising, and reading a
@@ -1517,10 +657,10 @@ function launch(x, z, p, a, tilt) {
     // It throws from across the circle (engine.fire), 15 out along its
     // angle: the lift leans a touch away from there.
     const from = held.translation(),
-      pt = turn({ x, z }, -yaw),
+      pt = turn({ x, z }, -view.yaw),
       to = {
-        x: pt.x - Math.sin(a + yaw) * 15,
-        z: pt.z + Math.cos(a + yaw) * 15,
+        x: pt.x - Math.sin(a + view.yaw) * 15,
+        z: pt.z + Math.cos(a + view.yaw) * 15,
       },
       t0 = performance.now(),
       m = match;
@@ -1535,9 +675,10 @@ function launch(x, z, p, a, tilt) {
       };
     });
     const tick = (now) => {
+      if (windup !== lift) return; // a screen opened: screen() dropped it
       render();
       if (now - t0 < WIND) return requestAnimationFrame(tick);
-      if (windup === lift) windup = null;
+      windup = null;
       // Fase 67: a restart inside the windup leaves `held` null: check
       // before touching it (it read held.rotation() first: TypeError).
       if (match !== m || shot || !held) return;
@@ -1553,7 +694,7 @@ function launch(x, z, p, a, tilt) {
     requestAnimationFrame(tick);
     return;
   }
-  if (!rival && !match?.duo && !schooled() && tutorialOn())
+  if (!rival && !match?.duo && !aire.schooled(match) && tutorialOn())
     setLesson(COACH.length);
   lastHit = null;
   landedHaptic = false;
@@ -1562,12 +703,14 @@ function launch(x, z, p, a, tilt) {
   // rival's error is already inside its numbers) and runs the rules (Tito
   // hears it, Rayos X steadies it, Dinamita and the charge go in). Yours
   // leaves from the tazo in your hand; the rival's, from across the circle.
-  const intent = { x, z, p, angle: a, tilt, yaw, kind };
+  const intent = { x, z, p, angle: a, tilt, yaw: view.yaw, kind };
   if (!rival && held)
     Object.assign(intent, { pos: held.translation(), rot: held.rotation() });
   // Canal 99: the side you threw from, for Tito to copy.
   if (hand)
-    intent.side = Math.sign(Math.round((hand.origin - W / 2) / (W * 0.12)));
+    intent.side = Math.sign(
+      Math.round((hand.origin - view.W / 2) / (view.W * 0.12)),
+    );
   const params = eng.throw(intent, rival ? null : Math.random);
   if (match) {
     match.pending = params;
@@ -1600,13 +743,14 @@ function launch(x, z, p, a, tilt) {
       acc -= dt;
       if ((done = eng.step()) || freeze > 0) break;
     }
-    if (!done && !lastHit && departed(eng, project, W, H, S, types[kind][0]))
+    if (
+      !done &&
+      !lastHit &&
+      departed(eng, view.project, view.W, view.H, view.S, types[kind][0])
+    )
       done = finishMiss(eng, () => lastHit);
-    const old = [X, Z, S];
-    fit();
     sinceImpact += delta;
-    const f = follow(delta, sinceImpact);
-    [X, Z, S] = [X, Z, S].map((v, i) => old[i] + (v - old[i]) * f);
+    view.follow(eng.world.pieces, follow(delta, sinceImpact));
     if (done) {
       kick = 0;
       shake(now);
@@ -1656,7 +800,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         }),
     );
     buttons[0].click();
-    if (state.quiet) sfx(false);
+    if (state.quiet) settings.sfx(false);
     $("#tip-next").onclick = () => {
       setLesson((state.coach ?? 0) + 1);
       coach();
@@ -1668,10 +812,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () =>
-      tv.isOn(match)
-        ? powerUp()
-        : club.apuesta(match, $("#stack"), true) || propose();
-    $("#ad").onclick = offerAd;
+      (!shot && aire.charge(match)) ||
+      club.apuesta(match, $("#stack"), true) ||
+      propose();
+    $("#ad").onclick = () => !shot && !asking && aire.offerAd(match);
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -1701,7 +845,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     const notice = $("p");
     // Fase 68: on the air every notice on the line below is ephemeral.
     new MutationObserver(() => {
-      if (tv.isOn(match) && notice.textContent) fade(notice);
+      if (here()?.tv && notice.textContent) fade(notice);
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     for (const layer of [cv, over])
@@ -1709,11 +853,11 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     window.onresize = () => {
       cancel();
       resize();
-      fit();
+      view.fit(eng.world.pieces);
       render();
     };
     cv.onpointerdown = (e) => {
-      if (asking || airing || resolving) return;
+      if (asking || aire.busy() || resolving) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -1734,8 +878,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       )
         return;
       beforeGesture = $("p").textContent;
-      if (e.clientY < H * 0.54) {
-        orbit = { id: e.pointerId, x: e.clientX, yaw };
+      if (e.clientY < view.H * 0.54) {
+        orbit = { id: e.pointerId, x: e.clientX, yaw: view.yaw };
         coach();
         cv.setPointerCapture(e.pointerId);
         $("p").textContent = "Gira la vista";
@@ -1745,17 +889,22 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       feel("grip");
       coach();
       samples = [];
-      flick(samples, e, H);
+      flick(samples, e, view.H);
       velocity = 0;
-      hand = grip(e.clientX - cv.getBoundingClientRect().left, e.clientY, W, H);
+      hand = grip(
+        e.clientX - cv.getBoundingClientRect().left,
+        e.clientY,
+        view.W,
+        view.H,
+      );
       render();
       cv.setPointerCapture(e.pointerId);
       $("p").textContent = "Regresa al inicio para cancelar";
     };
     cv.onpointermove = (e) => {
       if (orbit?.id === e.pointerId) {
-        yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / W;
-        fit();
+        view.yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / view.W;
+        view.fit(eng.world.pieces);
         render();
         return;
       }
@@ -1777,13 +926,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         drag = target = null;
       } else cancel();
       if (t)
-        launch(
-          X + (t.x - W / 2) / S,
-          Z + (t.y - H * CY) / (0.8 * S),
-          t.power,
-          t.angle,
-          t.tilt,
-        );
+        launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
     };
     cv.onpointercancel = cv.onlostpointercapture = (e) => {
       if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
@@ -1802,40 +945,33 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     $("p").textContent = "No se pudo cargar el juego";
     console.error(e);
   });
-// Deuda F0: lastX/lastY se escriben y nunca se leen (ver PR de F0).
-// eslint-disable-next-line no-unused-vars
-let lastX,
-  // eslint-disable-next-line no-unused-vars
-  lastY,
-  hand,
+let hand,
   anchor,
   samples,
   velocity = 0;
 function origin() {
-  return (drag || shot) && hand ? hand.origin : W / 2;
+  return (drag || shot) && hand ? hand.origin : view.W / 2;
 }
 function update(e) {
-  lastX = e.clientX;
-  lastY = e.clientY;
   const dy = drag.clientY - e.clientY;
   if (!target && Math.abs(dy) < 16) {
     anchor = e;
     hand = grip(
       e.clientX - cv.getBoundingClientRect().left,
       drag.clientY,
-      W,
-      H,
+      view.W,
+      view.H,
     );
   }
   const t = aim(
     e.clientX - anchor.clientX,
     dy,
     e.timeStamp - drag.timeStamp,
-    W,
-    H,
+    view.W,
+    view.H,
   );
-  velocity = flick(samples, e, H);
-  target = t ? release(t, hand, velocity, W, H) : null;
+  velocity = flick(samples, e, view.H);
+  target = t ? release(t, hand, velocity, view.W, view.H) : null;
   $("p").textContent = target
     ? "Regresa para cancelar"
     : ui.verb + " hacia arriba";
@@ -1849,220 +985,9 @@ function cancel() {
   coach();
   render();
 }
-// A chalk cross where the last shot first touched the tower.
-function chalk([x, y]) {
-  c.save();
-  c.strokeStyle = "#fff8e4dd";
-  c.lineWidth = 3;
-  c.lineCap = "round";
-  c.shadowColor = "#000a";
-  c.shadowBlur = 3;
-  c.beginPath();
-  c.moveTo(x - 8, y - 6);
-  c.lineTo(x + 8, y + 6);
-  c.moveTo(x + 7, y - 7);
-  c.lineTo(x - 7, y + 6);
-  c.stroke();
-  c.restore();
-}
-// Where the thumb started sets the tilt: higher is flatter.
-// Inked vertical scale: bands for the good stretch, a marker for the hand.
-function meter(x, top, bottom, f, bands, labels) {
-  const y = (v) => top + (bottom - top) * v;
-  c.save();
-  c.lineCap = "round";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 9;
-  c.beginPath();
-  c.moveTo(x, top);
-  c.lineTo(x, bottom);
-  c.stroke();
-  c.strokeStyle = "#f6ead0";
-  c.lineWidth = 4;
-  c.stroke();
-  for (const [from, to, color] of bands) {
-    c.strokeStyle = color;
-    c.beginPath();
-    c.moveTo(x, y(from));
-    c.lineTo(x, y(to));
-    c.stroke();
-  }
-  c.fillStyle = "#ffd34d";
-  c.strokeStyle = "#16130f";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.arc(x, y(Math.min(1, Math.max(0, f))), 7, 0, 7);
-  c.fill();
-  c.stroke();
-  c.font = "800 11px 'Barlow Condensed', sans-serif";
-  c.textAlign = "center";
-  c.fillStyle = "#f6ead0";
-  c.shadowColor = "#16130f";
-  c.shadowOffsetX = c.shadowOffsetY = 1.5;
-  c.fillText(labels[0], x, top - 9);
-  c.fillText(labels[1], x, bottom + 17);
-  c.restore();
-}
-// Where the thumb started sets the tilt; how fast it moves sets the force.
-function gauge() {
-  const r = S * types[kind][0],
-    top = H * 0.655,
-    bottom = H * 0.8,
-    tf = (v) => (v - 0.14) / 1.1,
-    right = Math.min(W - 24, origin() + r + 30),
-    left = Math.max(24, origin() - r - 30);
-  // Fase 69: Fin de transmisión's static gives way to both meters too.
-  clearOf(
-    [right, left].flatMap((x) => [
-      [x, top - 16, 28],
-      [x, bottom + 16, 28],
-    ]),
-  );
-  meter(
-    right,
-    top,
-    bottom,
-    tf(hand.tilt),
-    [[tf(TILT[1]), tf(TILT[2]), "#2f9e6e"]],
-    ["PLANO", "CANTO"],
-  );
-  // Force reads bottom (soft) to top (hard): green bites, red gambles.
-  const pf = (v) => 1 - (v - 0.24) / 0.76;
-  meter(
-    left,
-    top,
-    bottom,
-    pf(target?.power ?? 0.24),
-    [
-      [pf(0.75), pf(FORCE[1]), "#2f9e6e"],
-      [pf(1), pf(0.75), "#e2552b"],
-    ],
-    ["FUERTE", "SUAVE"],
-  );
-}
-// Rocco (fase 65): aiming at a wall, the guide shows the way back to the
-// pile and the ×2, so the bank shot can be planned instead of guessed.
-function bankHint(pt, angle, sx, sy) {
-  if (!tv.isOn(match) || !tv.walled(match) || cpuTurn()) return;
-  const dz = -Math.cos(angle),
-    wall = Math.sign(dz) * WALL;
-  if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
-    return;
-  // Off the face of the wall, travelling the other way along z.
-  const dx = Math.sin(angle),
-    face = wall - Math.sign(dz) * 0.15,
-    hit = { x: pt.x + (dx * (face - pt.z)) / dz, z: face },
-    to = { x: hit.x + dx * 4.2, y: 0, z: hit.z - dz * 4.2 },
-    [hx, hy] = project({ ...hit, y: 0.3 }),
-    [tx, ty] = project(to);
-  c.save();
-  c.strokeStyle = "#ff8a2b";
-  c.lineWidth = 3;
-  c.setLineDash([6, 7]);
-  c.beginPath();
-  c.moveTo(hx, hy);
-  c.lineTo(tx, ty);
-  c.stroke();
-  c.setLineDash([]);
-  // Beside the ring: above it is the wall and the nav.
-  const right = sx < W / 2,
-    lx = sx + (right ? 1 : -1) * S * 1.25;
-  c.font = "17px Anton, sans-serif";
-  c.textAlign = right ? "left" : "right";
-  c.lineWidth = 5;
-  c.strokeStyle = "#16130f";
-  c.strokeText("REBOTE: DOBLE", lx, sy + S * 0.5);
-  c.fillStyle = "#ff8a2b";
-  c.fillText("REBOTE: DOBLE", lx, sy + S * 0.5);
-  c.restore();
-}
-function guide() {
-  const { x, y, power } = target;
-  c.save();
-  c.strokeStyle = "#ffdf68";
-  c.lineWidth = 2.5;
-  c.shadowColor = "#161a13";
-  c.shadowBlur = 4;
-  c.setLineDash([3, 8]);
-  c.beginPath();
-  c.moveTo(origin(), H * 0.74);
-  c.lineTo(x, y);
-  c.stroke();
-  c.setLineDash([]);
-  c.beginPath();
-  const r = S * types[kind][0],
-    a = target.angle,
-    l = r * Math.cos(target.tilt);
-  const pt = turn(
-    { x: X + (x - W / 2) / S, z: Z + (y - H * CY) / (0.8 * S) },
-    -yaw,
-  );
-  const top = Math.max(
-    0,
-    ...eng.world.pieces.map((d) => {
-      let q = d.translation();
-      return Math.hypot(pt.x - q.x, pt.z - q.z) < types[d.kind][0]
-        ? q.y + 0.09
-        : 0;
-    }),
-  );
-  const edge = y - 0.6 * S * top;
-  c.ellipse(
-    x - Math.sin(a) * l,
-    edge + 0.8 * Math.cos(a) * l - 0.6 * r * Math.sin(target.tilt),
-    r,
-    Math.max(3, Math.abs(0.8 * l - 0.6 * r * Math.sin(target.tilt))),
-    a,
-    0,
-    7,
-  );
-  c.stroke();
-  // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
-  if (tv.isOn(match) && !cpuTurn() && tv.boost(match) === "rayos") {
-    c.strokeStyle = "#ffc400";
-    c.shadowColor = "#ffe680";
-    c.shadowBlur = 10;
-    c.lineWidth = 3;
-    c.beginPath();
-    c.ellipse(x, edge, r * 1.3, r * 1.05, 0, 0, 7);
-    c.stroke();
-    c.shadowBlur = 0;
-    c.font = Math.round(S * 0.42) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = 4;
-    c.strokeStyle = "#17211e";
-    c.strokeText("EXACTO", x, edge - r * 1.3);
-    c.fillStyle = "#ffc400";
-    c.fillText("EXACTO", x, edge - r * 1.3);
-    c.strokeStyle = "#ffdf68";
-    c.shadowColor = "#161a13";
-    c.shadowBlur = 4;
-  }
-  bankHint(pt, a + yaw, x, edge);
-  // Fase 69: Fin de transmisión never covers the ring or your launcher.
-  clearOf([
-    [x, edge, r * 1.35 + 6],
-    [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
-  ]);
-  c.lineWidth = 4;
-  c.beginPath();
-  c.arc(x, edge, 4, 0, 7);
-  c.stroke();
-  c.beginPath();
-  c.arc(
-    origin(),
-    H * 0.742,
-    W * 0.124 * types[kind][0] + 9,
-    Math.PI,
-    Math.PI * (1 + power),
-  );
-  c.stroke();
-  c.restore();
-}
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
-const foe = () =>
-  club.foe(match) ?? (tv.isOn(match) ? tv.host(match) : rivals[pal()]);
+const foe = () => club.foe(match) ?? aire.foe(match) ?? rivals[pal()];
 // The street rival of the current match, or the one chosen for the next.
 const pal = () => match?.rival ?? state.foe ?? "lola";
 // Reta: two people, one phone. Turn 1 is a friend, not the machine.
@@ -2071,26 +996,23 @@ const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
 let hush;
 function say(event) {
   if (match?.duo) return;
-  const el = $("#say");
-  if (tv.isOn(match)) {
+  const el = $("#say"),
+    street = () => line(pal(), event, Math.random, !!match?.real);
+  if (isCampaign()) {
     // Fase 68: on the air the host speaks in a lower third, always in the
     // same place (left of the nav row, under the menu), with the show's
     // tazo as its portrait. The score already names the rival.
-    const cara = document.createElement("i"),
-      words = document.createElement("span");
-    cara.className = "cara";
-    cara.style.backgroundImage =
-      "url(" + url({ id: tv.shows[tv.show(match)].id, k: 0 }) + ")";
-    words.textContent = tv.say(match, event);
-    el.replaceChildren(cara, words);
-  } else if (club.owns(match)) {
-    const words = document.createElement("span");
+    const words = document.createElement("span"),
+      tazo = aire.portrait(match);
+    if (tazo) {
+      const cara = document.createElement("i");
+      cara.className = "cara";
+      cara.style.backgroundImage = "url(" + url(tazo) + ")";
+      el.replaceChildren(cara, words);
+    } else el.replaceChildren(words);
     words.textContent =
-      club.line(match, event) ?? line(pal(), event, Math.random, !!match?.real);
-    el.replaceChildren(words);
-  } else
-    el.textContent =
-      foe().name + ": " + line(pal(), event, Math.random, !!match?.real);
+      aire.line(match, event) ?? club.line(match, event) ?? street();
+  } else el.textContent = foe().name + ": " + street();
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
@@ -2099,14 +1021,16 @@ function say(event) {
   void el.offsetWidth;
   el.classList.add("in");
   fitSay();
-  if (tv.show(match) === "profesor") render();
+  if (aire.pin(match)) render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
 }
+// The shell that owns the match on the table; undefined in Calentar.
+const here = () => shells.find((s) => s.owns(match));
 // Fase 68: the lower third never runs under the action buttons on its
 // right (Cargar, the sponsor), whichever of them are showing.
 function isCampaign() {
-  return tv.isOn(match) || (!!match && club.owns(match));
+  return !!here()?.campaign;
 }
 function fitSay() {
   const el = $("#say");
@@ -2122,20 +1046,28 @@ function fitSay() {
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
-let match, timer;
+let match,
+  timer,
+  // Shows the result of a match already settled, while its last tazos land.
+  ending = null;
 const panel = $("section");
 function screen(title, body, actions) {
   hud.take($("#home"));
   haptics.stop();
   clearTimeout(timer);
   atHome = false;
-  rivalGo = null;
+  rivalGo = ending = null;
+  // The rival puts its tazo back down: turnReady() starts its turn again.
+  if (windup) {
+    windup = null;
+    render();
+  }
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
   $("#ask").hidden = true;
   $("#flash").hidden = true;
-  asking = offering = false;
+  asking = false;
   panel.scrollTop = 0;
   // A cortinilla's dress (fase 70, and Tito's envivo) never carries over
   // to the next screen.
@@ -2164,21 +1096,28 @@ const kit = {
   icon: (i) => (i.medal ? medal : sponsorArt(i.sponsor)),
   art: artUrl,
   face: (d) => face(d),
+  title: (d) => title(d),
+  finishName: ui.finishName,
+  // What goes in the class and style of a face, and the light of a big one.
+  background: (d) => faceBackground(d),
+  light: (...args) => lightDisc(...args),
+  backs,
+  brands,
+  flip: (id) => flip(id),
 };
 const club = modos.club.shell({
   state: () => state,
   ...{ save, paint, panel, kit, turnReady, say, feel, home, escena },
   ...{ con, sound, fly },
   point: (i) =>
-    eng.world.pieces[i] && project(eng.world.pieces[i].translation()),
+    eng.world.pieces[i] && view.project(eng.world.pieces[i].translation()),
   table: (m) => (match = m) && board(),
   notice: (t) => ($("p").textContent = t),
-  back: modes,
+  back: () => front.modes(),
 });
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
 let { state, store, warning } = loadSave(() => localStorage);
-const album = { view: 0, group: -1, kind: -1, order: 0 };
 haptics.configure(state.haptics);
 function save() {
   const kept = new Set(state.bag.map((d) => d.uid));
@@ -2190,6 +1129,7 @@ function save() {
     $("p").textContent = warning;
   }
 }
+const { finishName } = ui;
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
@@ -2220,7 +1160,7 @@ function warmUp() {
       launcher(),
       foe()?.launcher,
       // The host's portrait in the lower third.
-      tv.isOn(m) && { id: tv.shows[tv.show(m)].id, k: 0 },
+      aire.portrait(m),
     ].filter(Boolean);
   // The WebGL faces: uploaded and compiled now, not on the frame that
   // first shows each one.
@@ -2229,8 +1169,7 @@ function warmUp() {
     artwork,
     reverse,
   );
-  // Tito's audience: its three reactions recorded before the first shot.
-  if (tv.boss(m)) rehearse([1, 2, 3].map(clapping));
+  aire.warmUp(m);
   const next = () => {
     if (match !== m || !faces.length) return;
     printAhead(faces.shift());
@@ -2245,6 +1184,76 @@ const token = (d, note = "") =>
   title(d) +
   (note ? "<em>" + note + "</em>" : "") +
   "</span>";
+const aire = modos.canal99.live({
+  ...{ state, save, kit, feel, say, status, question },
+  table: (m, wait) => (match = m) && board(wait),
+  turnReady: (draw) => {
+    turnReady();
+    if (draw) render();
+  },
+  notice: (t) => ($("p").textContent = t),
+  act: (name, arg) => eng.act(name, arg),
+  over(m) {
+    const outcome = channel.settle(m, m.fmt.winner === 0);
+    return (silent) => channel.aired(m, outcome, false, silent);
+  },
+});
+const channel = modos.canal99.shell({
+  ...{ state, save, panel, paint, kit, feel, escena, home },
+  back: () => front.modes(),
+  inspect: (d) => album.inspect(d),
+  ended: (m, outcome) => settleProgress(state, m, modos.canal99, outcome),
+  live: aire,
+});
+const street = modos.calle.shell({
+  ...{ state, save, panel, paint, kit, feel, say, home, con },
+  table: (m) => (match = m) && board(),
+  notice: (t) => ($("p").textContent = t),
+  ended: (m, outcome) => settleProgress(state, m, modos.calle, outcome),
+});
+// A show's pause is its screens'. The street takes what nobody else owns.
+const shells = [
+  { ...aire, pause: channel.pause },
+  { ...club, campaign: true },
+  street,
+];
+const packs = createPack({
+  ...{ state, store, save, panel, screen, kit, feel, reduce, home },
+  concrete: tabletop.slab,
+  load: con.calle,
+  album: () => album.open(),
+});
+const album = createAlbum({
+  ...{ state, save, panel, screen, kit, feel, home, packs },
+});
+const settings = createSettings({
+  ...{ state, save, panel, screen, feel, haptics, install, home },
+  tutorial: {
+    on: tutorialOn,
+    set: (on) => setLesson(on ? 0 : COACH.length),
+  },
+});
+const front = createHome({
+  ...{ state, panel, screen, kit, packs, album, home, warm },
+  campaign: () => ({
+    ...tvView.card(state),
+    open: con.canal99(() => channel.open()),
+  }),
+  ways: () => [
+    [
+      "Canal 99",
+      con.canal99(() => channel.open()),
+      "tv",
+      tvView.card(state).way,
+    ],
+    ...street.menu(),
+    ["Calentar", warm, "", "Tú solo contra la torre, para agarrar el pulso"],
+    ...club.menu(),
+    ["Volver", home, "small"],
+  ],
+  logros: con.canal99(masteryPage),
+  settings: settings.open,
+});
 // Captured tazos stack beside their new owner during the match.
 const inflight = [0, 0];
 function piles() {
@@ -2305,175 +1314,11 @@ function fly(d, [x, y], size, who, delay) {
     { duration: 1100, delay, easing: "ease-in-out", fill: "both" },
   ).onfinish = end;
 }
-// Vitrina: one tazo as big as the phone allows. Drag to turn it over and see
-// its family's back; every copy says where it came from.
-const { finishName } = ui;
-function inspect(d, flipped = false, browse = null) {
-  if (!state.albumSeen.includes(d.uid)) {
-    state.albumSeen.push(d.uid);
-    save();
-  }
-  const id = d.id,
-    copies = state.bag
-      .filter((o) => o.id === id)
-      .sort(
-        (a, b) =>
-          [1, 3, 2, 0, 0, 0, -1][finish4(a)] -
-          [1, 3, 2, 0, 0, 0, -1][finish4(b)],
-      ),
-    shelf = browse?.items
-      ? browse.items.map((o) => o.id)
-      : roster.flat().filter((n) => owned().has(n)),
-    at = shelf.indexOf(id),
-    go = (step) => {
-      const next = shelf[(at + step + shelf.length) % shelf.length];
-      inspect(
-        browse?.items?.find((o) => o.id === next) ??
-          state.bag.find((o) => o.id === next),
-        false,
-        browse,
-      );
-      feel("select", { ui: true });
-    };
-  screen(
-    names[id],
-    ui.vitrina(d, copies, {
-      background: faceBackground(d),
-      alternate: exclusive(id) && d.edition == null ? flip(id) : null,
-      back: backs[family(id)].src,
-      group: families[family(id)],
-      generation: exclusive(id)
-        ? ""
-        : " · Gen " + (id < 24 ? "I" : id < PACKED ? "II" : "III"),
-      launcher: state.launcher,
-      origin: (o) => provenance(o, rivals),
-    }),
-    [
-      d.uid === state.launcher
-        ? [ui.launchWith(d, copies, state.launcher), null, "label"]
-        : [
-            ui.launchWith(d, copies, state.launcher),
-            () => {
-              state.launcher = d.uid;
-              save();
-              inspect(d, turned, browse);
-              feel("select", { ui: true });
-            },
-            "gold",
-          ],
-      browse?.back ?? [
-        "Volver al álbum",
-        () => collection(browse?.scroll ?? 0),
-      ],
-    ],
-  );
-  panel.querySelector(".prev").onclick = () => go(-1);
-  panel.querySelector(".next").onclick = () => go(1);
-  panel.querySelector(".prev").hidden = panel.querySelector(".next").hidden =
-    shelf.length < 2;
-  panel.querySelectorAll(".copies button").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const next = copies.find((o) => o.uid === +b.dataset.uid);
-        if (next === d) return;
-        inspect(next, turned, browse);
-        feel("select", { ui: true });
-      }),
-  );
-  // Turn with the finger; let go and it settles on whichever side faces you.
-  const disc = panel.querySelector(".disc");
-  const relight = lightDisc(d, disc);
-  let turned = flipped,
-    angle = flipped ? 180 : 0,
-    from = null,
-    moved = 0,
-    alternate = false;
-  const show = (a, tilt = 0) => {
-    relight(a, tilt);
-    disc.style.transform = "rotateY(" + a + "deg) rotateX(" + tilt + "deg)";
-    disc.style.setProperty("--shine", (((a % 360) + 360) % 360) / 3.6 + "%");
-    const t = Math.hypot(Math.sin((a * Math.PI) / 180) * 3, tilt / 30);
-    disc.style.setProperty("--t", Math.min(1, t));
-    if (exclusive(id) && d.edition == null) {
-      const next = lensState(alternate, a, t);
-      if (from && next && !alternate) feel("lens", { ui: true });
-      alternate = next;
-    }
-  };
-  show(angle);
-  disc.onpointerdown = (e) => {
-    disc.setPointerCapture(e.pointerId);
-    from = { x: e.clientX, y: e.clientY, a: angle };
-    moved = 0;
-    disc.classList.add("held");
-  };
-  disc.onpointermove = (e) => {
-    if (!from) return;
-    const dx = e.clientX - from.x,
-      dy = e.clientY - from.y;
-    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
-    angle = from.a + dx * 0.8;
-    show(angle, Math.max(-25, Math.min(25, -dy * 0.25)));
-  };
-  disc.onlostpointercapture = () => {
-    if (!from) return;
-    // A tap turns it over; a drag keeps the nearest side.
-    angle = moved < 6 ? from.a + 180 : Math.round(angle / 180) * 180;
-    const previous = turned;
-    turned = Math.round(angle / 180) % 2 !== 0;
-    if (previous !== turned) feel("flip", { ui: true });
-    from = null;
-    disc.classList.remove("held");
-    show(angle);
-  };
-}
 // The Club lends its own (C3).
 const launcher = () =>
   club.launcher(match) ?? state.bag.find((d) => d.uid === state.launcher);
 const shooter = () =>
   cpuTurn() ? foe().launcher : match ? launcher() : { id: kind, k: kind };
-// Two names, then six tazos from your collection on the table. Nothing in a
-// reta changes owner: it is for playing, not for winning tazos.
-function friends() {
-  const [one, two] = state.duo ?? ["Tú", "Tu cuate"];
-  screen(
-    "Reta con un amigo",
-    "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva tazos.</small>" +
-      '<label class="duo">Primero<input id="one" maxlength="12" value="' +
-      one +
-      '"></label><label class="duo">Segundo<input id="two" maxlength="12" value="' +
-      two +
-      '"></label>',
-    [
-      [
-        "¡A jugar!",
-        () => {
-          const clean = (v, d) =>
-            v
-              .replace(/<[^>]*>/g, "")
-              .replace(/[<>&"]/g, "")
-              .trim() || d;
-          reta([clean($("#one").value, "Uno"), clean($("#two").value, "Dos")]);
-        },
-        "gold",
-      ],
-      ["Menú principal", home],
-    ],
-  );
-}
-function reta(duo) {
-  state.duo = duo;
-  const pool = [...state.bag].sort(() => Math.random() - 0.5),
-    six = Array.from({ length: 6 }, (_, i) => pool[i % pool.length]).map(
-      ({ id, k, holo }) => ({ id, k, ...(holo ? { holo } : {}) }),
-    );
-  state.active = match = round(six.slice(0, 3), six.slice(3), false, toss());
-  match.duo = duo;
-  save();
-  board();
-  $("p").textContent =
-    "Volado · empieza " + named(match.turn) + " · pásale el teléfono";
-}
 function warm() {
   state.warmed = true;
   save();
@@ -2482,9 +1327,9 @@ function warm() {
 function masteryPage() {
   const v = logrosView(state, progress(state).news.splice(0));
   save();
-  paint(logrosPage(v, kit), { pack: () => openPack("mastery"), home });
+  paint(logrosPage(v, kit), { pack: () => packs.open("mastery"), home });
   wireLogros(panel, v, (i) =>
-    inspect(
+    album.inspect(
       state.bag.find((d) => d.edition === i),
       false,
       { back: ["Volver a Logros", masteryPage] },
@@ -2494,7 +1339,6 @@ function masteryPage() {
 
 function home() {
   if (location.hash === "#practica") location.hash = "";
-  const how = installable();
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
   $("#tv").classList.remove("tito", "fin");
   $("#turno").hidden = true;
@@ -2508,207 +1352,10 @@ function home() {
   // C3: a Club trial left on the table (a reload) picks up behind its door.
   if (club.live()) return con.club(club.resume)();
   // A Canal 99 prize decided but never opened waits for you here.
-  if (tv.slotOf(state)?.prize?.opened === false) return prize();
+  if (channel.waiting()) return channel.prize();
   if (club.mail()) return; // C2: the Club's letter, after results and prizes
-  // Your own launcher in the middle: the menu is about your tazos. Tapping it
-  // opens its page in the album, where another can take its place.
-  const mine = launcher(),
-    tour = tv.slotOf(state)?.tour,
-    show = tour && tv.showing(tour),
-    sides = [7, 9].map((id) => (id === mine?.id ? (id + 1) % 12 : id)),
-    novice = ui.novato(state);
-  screen(
-    "TAZOS",
-    (warning ? "<small>" + warning + "</small>" : "") +
-      '<div class="grow"></div>' +
-      '<div class="hero" role="button" tabindex="0" aria-label="Cambiar lanzador">' +
-      face({ id: sides[0], k: 0 }) +
-      face(mine ?? { id: 0, k: 0 }) +
-      face({ id: sides[1], k: 0 }) +
-      (mine
-        ? `<small class="caption"><strong>${mine.edition != null ? editions[mine.edition].name : names[mine.id]}</strong>
-            ${mine.edition != null ? editions[mine.edition].material : finishName(mine)} · <u>Cambiar lanzador</u></small>`
-        : "") +
-      "</div>" +
-      '<div class="grow"></div>',
-    [
-      // First time here, the warm-up leads: it is where the throw is taught.
-      // After that it waits with the other ways to play. UX-2: a veteran
-      // from before `warmed` is not new (ui.novato): Jugar leads.
-      ...(state.warmed
-        ? []
-        : [["Calentar · aprende a tirar", warm, novice && "gold"]]),
-      ["Jugar", modes, novice ? "play" : "gold play"],
-    ],
-  );
-  const hero = $(".hero");
-  hero.onclick = () =>
-    mine
-      ? inspect(mine, false, { back: ["Menú principal", home] })
-      : collection();
-  hero.onkeydown = (e) =>
-    (e.key === "Enter" || e.key === " ") && (e.preventDefault(), hero.click());
-  const channel = document.createElement("div");
-  channel.className = "channel";
-  channel.innerHTML = `<button>
-    ${show ? face({ id: show.id, k: 0 }) : '<b aria-hidden="true">99</b>'}
-    <span>CANAL 99 · ${tour ? `PROGRAMA ${tour.at + 1}/${tour.eps.length}` : "CAMPAÑA"}
-      <small class="pendiente">${
-        show
-          ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigue: ") +
-            show.hour +
-            " " +
-            show.name
-          : "Ver programación"
-      }</small>
-    </span><i aria-hidden="true">›</i></button>`;
-  channel.firstElementChild.onclick = con.canal99(canal);
-  // UX-2: someone new reads Calentar first, then the campaign.
-  panel.insertBefore(channel, panel.querySelector(novice ? ".play" : "button"));
-  // Places to visit sit in a dock under the thumb. New ones join the dock
-  // instead of pushing the column down.
-  const dock = document.createElement("div"),
-    later = wait(),
-    spots = [
-      ["Álbum", owned().size + "/" + catalog(state.bag), () => collection()],
-      later
-        ? ["Sobre", "en " + later, () => {}, "later"]
-        : ["Sobre", "¡Gratis!", con.calle(() => openPack()), "ready"],
-    ];
-  dock.className = "dock";
-  for (const [name, note, fn, cls] of spots) {
-    const b = document.createElement("button");
-    b.className = cls || "";
-    const icon = cls
-      ? '<path fill="#ed6743" d="M8 2h28v36H8z"/><path d="M8 7h28M8 33h28"/><circle cx="22" cy="20" r="9" fill="#ffd34d"/><path fill="#173735" d="M23 12l-6 9h5l-2 7 7-10h-5z"/>'
-      : '<path fill="#49b6a1" d="M5 5h30v32H5z"/><path fill="#ffd34d" d="M6 2h31v31H6z"/><path d="M12 2v31"/><circle cx="24" cy="17" r="8" fill="#ed6743"/>';
-    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40" stroke="#101c1c" stroke-width="2">${icon}</svg>
-      <b>${name}</b><span>${note}</span>
-      ${cls ? "" : `<progress aria-label="Colección" value="${owned().size}" max="${catalog(state.bag)}"></progress>`}`;
-    b.onclick = fn;
-    dock.append(b);
-  }
-  const free = dock.lastElementChild;
-  countdown(free, (left) => {
-    free.querySelector("span").textContent = left ? "en " + left : "¡Gratis!";
-    free.className = left ? "later" : "ready";
-    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
-  });
-  panel.classList.toggle("novato", novice);
-  const achievements = document.createElement("button"),
-    p = progress(state);
-  achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
-  achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
-    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
-  achievements.onclick = con.canal99(masteryPage);
-  dock.append(achievements);
-  giftButton(dock, state, store, con.calle, openPack);
-  panel.append(dock);
-  // Settings in a corner, with a dot while the phone can still install it.
-  const gear = document.createElement("button");
-  gear.className = "gear" + (how === "prompt" || how === "ios" ? " dot" : "");
-  gear.setAttribute("aria-label", "Ajustes");
-  gear.innerHTML = cog;
-  gear.onclick = settings;
-  panel.prepend(gear);
+  front.menu(warning);
   atHome = true;
-}
-const cog =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
-// Sound, installing and anything else that is not playing.
-function settings() {
-  const how = installable(),
-    on = !state.quiet,
-    pref = preferences(state.haptics),
-    names = ["no", "suave", "normal", "intensa"],
-    rows = [
-      [
-        "Sonido: " + (on ? "sí" : "no"),
-        () => (sfx(!on), settings()),
-        "",
-        "Golpes, caídas y el sobre al romperse",
-      ],
-    ];
-  if (haptics.available)
-    rows.push(
-      [
-        "Vibración: " + names[levels.indexOf(pref.level)],
-        () => {
-          setHaptics({
-            ...pref,
-            level: levels[(levels.indexOf(pref.level) + 1) % levels.length],
-          });
-          settings();
-          feel("impact");
-        },
-        "",
-        "Toca para cambiar la intensidad",
-      ],
-      [
-        "Vibración en menús: " + (pref.ui ? "sí" : "no"),
-        () => {
-          setHaptics({ ...pref, ui: !pref.ui });
-          settings();
-        },
-        "",
-        "Independiente de los golpes y el sonido",
-      ],
-    );
-  else
-    rows.push([
-      "Vibración no disponible",
-      () => {},
-      "later",
-      "Este navegador no ofrece vibración",
-    ]);
-  rows.push([
-    "Tutorial: " + (tutorialOn() ? "sí" : "no"),
-    () => {
-      setLesson(tutorialOn() ? COACH.length : 0);
-      settings();
-    },
-    "",
-    "Consejos antes del primer tiro en Calentar",
-  ]);
-  if (how === "prompt" || how === "ios")
-    rows.push([
-      "Instalar en el teléfono",
-      how === "ios" ? steps : () => install().then(settings),
-      "",
-      "Pantalla completa y se juega sin internet",
-    ]);
-  screen("Ajustes", "", [...rows, ["Volver", home, "small"]]);
-  panel
-    .querySelectorAll(":scope > button")
-    .forEach((b, i) => rows[i] && (b.dataset.note = rows[i][3]));
-}
-// One big "Jugar"; the ways to play, each with what it means.
-function modes() {
-  const t = tv.slotOf(state)?.tour;
-  screen("A jugar", "", [
-    ["Canal 99", con.canal99(canal), "tv"],
-    ["De a mentís", con.calle(() => prepare(false)), "gold"],
-    ["De a devis", con.calle(() => prepare(true))],
-    ["Reta con un amigo", con.calle(() => friends())],
-    ["Calentar", warm],
-    ...club.menu(),
-    ["Volver", home, "small"],
-  ]);
-  const notes = [
-    t
-      ? (tv.canalOf(state).parked ? "A medio programa: " : "Sigues en: ") +
-        tv.showing(t).hour +
-        " " +
-        tv.showing(t).name
-      : "Un canal que ayer no existía · su premio no sale en sobres",
-    "Práctica: nadie se queda con nada",
-    "Lo que volteas es tuyo. Lo que te voltean, no",
-    "Dos en un mismo teléfono",
-    "Tú solo contra la torre, para agarrar el pulso",
-  ];
-  panel
-    .querySelectorAll(":scope > button")
-    .forEach((b, i) => notes[i] && (b.dataset.note = notes[i]));
 }
 // The browser can offer (or withdraw) its install dialog after the menu is up.
 let atHome = false;
@@ -2717,619 +1364,14 @@ async function install() {
   await installPrompt();
   if (atHome) home();
 }
-function setHaptics(value) {
-  state.haptics = preferences(value);
-  haptics.configure(state.haptics);
-  save();
-}
-// Sound on or off, remembered between visits. Fase 68: it lives in the
-// menus (Ajustes and the pause), not as a chip over the table.
-function sfx(on) {
-  setSound(on);
-  state.quiet = !on;
-  save();
-}
-const soundRow = (back) => [
-  "Sonido: " + (state.quiet ? "no" : "sí"),
-  () => (sfx(!!state.quiet), back()),
-  "small sound" + (state.quiet ? " off" : ""),
-];
-// Safari has no install dialog: show the taps it takes.
-const share =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function steps() {
-  screen(
-    "Instálalo",
-    '<ol class="steps"><li>Toca <b>Compartir</b> ' +
-      share +
-      "<small>En la barra de Safari. Si no lo ves, está en el menú ⋯</small></li>" +
-      "<li>Elige <b>Agregar a inicio</b></li><li>Toca <b>Agregar</b></li></ol>" +
-      "<small>Ábrelo desde el ícono: pantalla completa y sin internet.</small>",
-    [["Listo", home, "gold"]],
-  );
-}
-// One free pack every 24 h. ?prueba skips the wait (tests and playtests).
-const testing = new URLSearchParams(location.search).has("prueba");
-// "5 h 12 min" until the next free pack, or "" when one is waiting.
-function wait() {
-  if (testing) return "";
-  if (packClock(state, Date.now())) save();
-  return waitLabel(packWait(state, Date.now()));
-}
-// Tapping the pack before its day shakes it and says how long is left.
-const soon = (b, left) => ui.nudge(b, "Vuelve en " + left, feel);
-// The free pack's button, wherever it is, sets itself from the wait now and
-// keeps counting down: when the day is up it becomes the pack, no reload.
-let packTick;
-function countdown(b, show) {
-  const set = () => {
-    const left = wait();
-    show(left);
-    b.setAttribute(
-      "aria-label",
-      left ? "Siguiente sobre en " + left : "Sobre gratis",
-    );
-    return left;
-  };
-  clearInterval(packTick);
-  if (set())
-    packTick = setInterval(() => {
-      if (!b.isConnected || !set()) clearInterval(packTick);
-    }, 15000);
-}
-let floor;
-// A pack is committed when opened; tearing and flipping only reveal it.
-function openPack(source = "daily") {
-  const gift = source === "gift";
-  if (source === "daily") lastPack(state, store);
-  const have = owned(),
-    pieces = gift
-      ? claimGift(state, Date.now())
-      : source === "mastery"
-        ? bonusPack(state, Date.now())
-        : pack(state, Date.now(), testing);
-  if (!pieces.length) return home();
-  save();
-  screen(
-    gift ? "Tu regalo" : "Tu sobre",
-    packArt(gift, pieces, backs, family),
-    [
-      ["Ver álbum", () => collection(), "gold"],
-      ["Menú principal", home],
-    ],
-  );
-  const actions = [...panel.querySelectorAll(":scope > button")];
-  actions.forEach((el) => (el.hidden = true));
-  const packet = $(".packet"),
-    hint = $(".hint");
-  // The same concrete as the table.
-  floor ??= "url(" + texture.toDataURL("image/jpeg", 0.8) + ")";
-  $(".plane").style.setProperty("--floor", floor);
-  let opened = 0,
-    scene,
-    x0 = null;
-  const shown = new Set(),
-    queue = [],
-    fresh = pieces.map((d) => !have.has(d.id) && !!have.add(d.id));
-  let lifted = false;
-  // Each tazo that turns face up rises to full size before it rests.
-  function reveal(i) {
-    if (shown.has(i)) return;
-    shown.add(i);
-    queue.push(i);
-    next();
-  }
-  function next() {
-    if (lifted || !queue.length) return;
-    lifted = true;
-    const i = queue.shift();
-    lift(i, () => {
-      lifted = false;
-      label(i);
-      next();
-    });
-  }
-  function lift(i, done) {
-    const d = pieces[i],
-      special = d.aqua || d.holo || d.k === 2,
-      el = scene.els[i],
-      from = el.getBoundingClientRect(),
-      o = document.createElement("div");
-    o.className = "lift" + (special ? " special" : "");
-    o.innerHTML =
-      '<div class="disc' +
-      (d.k === 2 ? " metal" : "") +
-      '"><i class="front' +
-      faceBackground(d) +
-      '"></i></div><h2>' +
-      names[d.id] +
-      '</h2><span class="sub">' +
-      finishName(d) +
-      " · " +
-      families[family(d.id)] +
-      "</span>" +
-      (fresh[i] ? "<strong>¡Nuevo!</strong>" : "<small>Repe</small>") +
-      "<em>Toca para seguir</em>";
-    panel.append(o);
-    el.style.visibility = "hidden";
-    if (special) {
-      sound(cue("hit", 2), 0.7, 0.85);
-      feel("reveal");
-    } else {
-      sound(cue("hit", 0), 0.4, 1.3);
-      feel("flip");
-    }
-    const disc = o.querySelector(".disc");
-    if (d.aqua && !reduce.matches) lightDisc(d, disc, true)(0, 0);
-    const to = disc.getBoundingClientRect(),
-      start =
-        "translate(" +
-        (from.left + from.width / 2 - to.left - to.width / 2) +
-        "px," +
-        (from.top + from.height / 2 - to.top - to.height / 2) +
-        "px) scale(" +
-        from.width / to.width +
-        ")",
-      time = reduce.matches ? 0 : 650;
-    disc.animate(
-      [
-        { transform: start + " rotateY(0)" },
-        {
-          transform: "translate(0,0) scale(1.06) rotateY(330deg)",
-          offset: 0.75,
-        },
-        { transform: "translate(0,0) scale(1) rotateY(360deg)" },
-      ],
-      { duration: time, easing: "cubic-bezier(.3,.7,.4,1)" },
-    );
-    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time * 0.4 });
-    let leaving = false;
-    o.onclick = () => {
-      if (leaving) return;
-      leaving = true;
-      const back = disc.animate([{ transform: "none" }, { transform: start }], {
-        duration: time * 0.6,
-        easing: "ease-in",
-        fill: "forwards",
-      });
-      o.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: time * 0.6,
-        fill: "forwards",
-      });
-      const end = () => {
-        o.remove();
-        el.style.visibility = "";
-        done();
-      };
-      if (time) back.onfinish = end;
-      else end();
-    };
-  }
-  // Under its tazo, but never over another label nor past the screen edge.
-  function place(tag, box, root) {
-    const others = [...$(".tags").children]
-        .filter((t) => t !== tag)
-        .map((o) => ({
-          x: parseFloat(o.style.left),
-          y: parseFloat(o.style.top),
-          w: o.offsetWidth,
-          h: o.offsetHeight,
-        })),
-      { x, y } = spot(
-        {
-          x: box.left + box.width / 2 - root.left,
-          y: box.bottom - root.top + 4,
-        },
-        { w: tag.offsetWidth, h: tag.offsetHeight },
-        others,
-        { w: root.width, h: root.height },
-      );
-    tag.style.left = x + "px";
-    tag.style.top = y + "px";
-  }
-  function label(i) {
-    const d = pieces[i],
-      special = d.aqua || d.holo || d.k === 2,
-      el = scene.els[i],
-      box = el.getBoundingClientRect(),
-      root = $(".spill").getBoundingClientRect(),
-      tag = document.createElement("em");
-    tag.innerHTML = title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
-    $(".tags").append(tag);
-    place(tag, box, root);
-    el.classList.add("shown");
-    if (special) el.classList.add("special");
-    if (++opened === pieces.length) {
-      hint.textContent = gift
-        ? "Tu sobre diario sigue intacto"
-        : testing
-          ? ""
-          : "El próximo sobre llega en 24 h";
-      actions.forEach((b) => (b.hidden = false));
-    }
-  }
-  function pourOut() {
-    scene = pour(
-      $(".plane"),
-      pieces.map((d) => ({
-        kind: d.k,
-        r: types[d.k][0],
-        front: url(d),
-        back: backs[family(d.id)].src,
-        metal: d.k === 2,
-        holo: d.holo,
-      })),
-      {
-        instant: reduce.matches,
-        onImpact: (i, v) => sound(cue("hit", 0), Math.min(0.5, v / 40), 1.4),
-        // Whatever lands face up is revealed by the fall itself.
-        onFace: reveal,
-      },
-    );
-    hint.textContent = "Toca cada tazo para voltearlo";
-    scene.els.forEach((el, i) => {
-      el.onclick = (e) => {
-        // A face-down tazo under the finger wins over a revealed one on top:
-        // tapping where they overlap flips the hidden one.
-        const under = document
-          .elementsFromPoint(e.clientX, e.clientY)
-          .map((n) => n.closest?.(".tz"));
-        const hidden = scene.els.findIndex(
-          (x, k) => !shown.has(k) && under.includes(x),
-        );
-        if (hidden >= 0) scene.hop(hidden);
-        else if (!shown.has(i)) scene.hop(i);
-        else if (!lifted) {
-          lifted = true;
-          lift(i, () => {
-            lifted = false;
-            next();
-          });
-        }
-      };
-    });
-  }
-  function tear() {
-    if (packet.classList.contains("torn")) return;
-    packet.classList.add("torn");
-    sound(cue("slide"), 0.5, 1.2);
-    feel("tear");
-    hint.textContent = "";
-    const wait = reduce.matches ? 0 : 380;
-    setTimeout(() => packet.classList.add("pour"), wait);
-    setTimeout(pourOut, wait * 1.6);
-    setTimeout(() => (packet.hidden = true), wait * 2.6);
-  }
-  // Drag along the strip to rip it; a plain tap tears it too.
-  packet.onpointerdown = (e) => {
-    x0 = e.clientX;
-    packet.setPointerCapture(e.pointerId);
-  };
-  packet.onpointermove = (e) => {
-    if (x0 == null) return;
-    const rip = Math.min(1, Math.abs(e.clientX - x0) / packet.offsetWidth);
-    packet.style.setProperty("--rip", rip);
-    if (rip > 0.55) {
-      x0 = null;
-      tear();
-    }
-  };
-  packet.onpointerup = packet.onpointercancel = (e) => {
-    if (x0 != null && Math.abs(e.clientX - x0) < 8) tear();
-    else packet.style.setProperty("--rip", 0);
-    x0 = null;
-  };
-}
-const owned = () => new Set(state.bag.map((d) => d.id));
-function collection(scroll = 0) {
-  const slots = albumSlots(state.bag, album),
-    have = slots.filter((slot) => slot.copies.length),
-    visible =
-      album.view === 0
-        ? have
-        : album.view === 1
-          ? slots
-          : slots.slice(have.length),
-    seen = new Set(state.albumSeen),
-    items = have.map(
-      ({ copies }) => copies.find((d) => !seen.has(d.uid)) ?? copies[0],
-    ),
-    select = (key, label, values, offset = 0) =>
-      `<select aria-label="${label}" data-key="${key}">${values
-        .map((name, i) => {
-          const value =
-            key === "group" && i ? families.indexOf(name) : i - offset;
-          return `<option value="${value}" ${album[key] === value ? "selected" : ""}>${name}</option>`;
-        })
-        .join("")}</select>`;
-  screen(
-    "Álbum",
-    `
-    <div class="album-tools">
-      <div class="totals">${owned().size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
-      <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
-        .map(
-          (label, i) =>
-            `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`,
-        )
-        .join("")}</div>
-      <div class="filters">
-        ${select("kind", "Acabado", ["Acabados", "Plástico", "Holográfico", "Jumbo", "Metálico", "Lenticular", "Especial", "Aqua"], 1)}
-        ${select("group", "Familia", ["Familias", ...shownFamilies(state.bag)], 1)}
-        ${select("order", "Orden", ["Recientes", "Nombre", "Copias", "Acabado"])}
-      </div>
-      <div class="meter"><progress aria-label="Progreso filtrado" max="${slots.length || 1}" value="${have.length}"></progress>
-      ${have.length}/${slots.length}</div>
-    </div><div id="grid" class="album"></div>`,
-    [
-      ["Sobre", () => {}],
-      ["Menú principal", home],
-    ],
-  );
-  const free = $(".actions button");
-  countdown(free, (left) => {
-    free.textContent = left ? "Sobre en " + left : "Abrir sobre";
-    free.className = left ? "later" : "gold";
-    free.onclick = left ? () => soon(free, left) : con.calle(() => openPack());
-  });
-  function change(key, value) {
-    album[key] = Number(value);
-    collection();
-    feel("select", { ui: true });
-  }
-  for (const tab of panel.querySelectorAll("[data-view]"))
-    tab.onclick = () => change("view", tab.dataset.view);
-  for (const filter of panel.querySelectorAll(".filters select"))
-    filter.onchange = () => change(filter.dataset.key, filter.value);
-
-  const grid = $("#grid");
-  if (!visible.length) {
-    const message = !slots.length
-      ? "Esta familia no tiene ese acabado."
-      : album.view === 2
-        ? "¡Completaste esta selección!"
-        : "Aún no tienes tazos de esta selección.";
-    grid.innerHTML = `<small>${message}</small>`;
-  }
-  for (const { id, copies } of visible) {
-    const b = document.createElement("button");
-    b.dataset.id = id;
-    if (!copies.length) {
-      b.className = "missing";
-      b.disabled = true;
-      const clue =
-        id === tv.MEMENTO
-          ? "Descubre los ocho"
-          : album.kind === 5
-            ? "Gana su maestría"
-            : exclusive(id)
-              ? "Solo en Canal 99"
-              : "Por conseguir";
-      b.innerHTML = `<i class="socket">#${String(id + 1).padStart(2, "0")}</i>${clue}`;
-    } else {
-      const best = items.find((d) => d.id === id);
-      b.innerHTML = `<span class="token">${face(best)}${names[id]}</span>
-        <span class="finish">${finishName(best)}${best.uid === state.launcher ? " · Lanzador" : ""}</span>
-        ${copies.length > 1 ? `<span class="count">×${copies.length}</span>` : ""}
-        ${seen.has(best.uid) ? "" : '<span class="new-copy">Nuevo</span>'}`;
-      b.onclick = () => {
-        inspect(best, false, { items, scroll: grid.scrollTop });
-        feel("select", { ui: true });
-      };
-    }
-    grid.append(b);
-  }
-  grid.scrollTop = scroll;
-}
-// quick: practice rematch straight to the table with the same stake.
-function prepare(real, again = false, quick = false) {
-  const rank = (d) =>
-    d.safe ? 3 : { repe: 0, "": 1, unico: 2 }[label(state.bag, d)];
-  const pool = state.bag
-    .filter((d) => d.uid !== state.launcher)
-    .sort((a, b) => rank(a) - rank(b));
-  // Practice remembers your last three; a real stake always starts empty.
-  const kept = real
-    ? []
-    : (state.practice ?? [])
-        .map((uid) => pool.find((d) => d.uid === uid))
-        .filter(Boolean);
-  let mine = real
-    ? []
-    : [...kept, ...pool.filter((d) => !kept.includes(d))].slice(0, 3);
-  match = null;
-  // A first stake goes to the one still learning.
-  state.foe ??= "memo";
-  for (const who in rivals) stock(state, who);
-  save();
-  const owned = new Set(state.bag.map((d) => d.id));
-  function slot(d, i) {
-    if (!mine[i])
-      return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
-    const note =
-      !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
-    return token(d, note || "&nbsp;");
-  }
-  // Easiest first: the order reads as a ladder.
-  const foes = () =>
-    '<div class="foes">' +
-    ["memo", "lola", "tono", "chuy"]
-      .map((who) => [who, rivals[who]])
-      .map(
-        ([who, r]) =>
-          '<button data-who="' +
-          who +
-          '" class="' +
-          (who === state.foe ? "on" : "") +
-          '">' +
-          face(r.launcher) +
-          "<span>" +
-          r.name +
-          "</span><small>" +
-          r.tag +
-          "</small></button>",
-      )
-      .join("") +
-    "</div>";
-  function choose() {
-    const theirs = offer(state, mine, state.foe);
-    screen(
-      again ? "Revancha" : real ? "De a devis" : "De a mentís",
-      (again ? "" : foes()) +
-        "<small>" +
-        (real
-          ? "Lo que te volteen se lo queda " +
-            foe().name +
-            ". <details><summary>¿Cómo pone?</summary>Iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís.</details>"
-          : "Nada cambia en tu colección.<br>") +
-        "Lanzas con " +
-        title(launcher()) +
-        ' · Elige tres</small><div id="grid"></div><div class="offer"><small>' +
-        foe().name +
-        " pone</small><div>" +
-        [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
-        "</div></div>",
-      [
-        [
-          "Jugar con " + foe().name,
-          () => {
-            if (mine.length !== 3) return;
-            if (real) return ritual();
-            start();
-          },
-          "gold",
-        ],
-        ["Menú principal", home],
-      ],
-    );
-    after();
-  }
-  // De a devis: both stakes land on the table face to face, and the deal is
-  // sealed by holding, not by a tap that could be a slip.
-  function ritual() {
-    const theirs = offer(state, mine, state.foe),
-      risk = (d) => (d.safe ? "Protegido" : "En riesgo"),
-      side = (list, cls, note) =>
-        '<div class="side ' +
-        cls +
-        '">' +
-        list
-          .map(
-            (d, i) =>
-              '<span style="--i:' + i + '">' + token(d, note(d)) + "</span>",
-          )
-          .join("") +
-        "</div>";
-    screen(
-      "¿Va?",
-      '<div class="ritual"><small>' +
-        foe().name +
-        " pone</small>" +
-        side(theirs, "theirs", (d) =>
-          d.play ? "Sin valor" : owned.has(d.id) ? "&nbsp;" : "¡Te falta!",
-        ) +
-        '<b class="vs">VS</b><small>Tú pones</small>' +
-        side(mine, "mine", risk) +
-        "</div>",
-      [
-        ["Mantén para jugar", () => {}, "gold hold"],
-        ["Cambiar", choose],
-      ],
-    );
-    const hold = panel.querySelector(".hold");
-    let t = null;
-    const go = () => {
-      clearTimeout(t);
-      start();
-      feel("wager", { ui: true });
-    };
-    const stop = () => {
-      clearTimeout(t);
-      hold.classList.remove("holding");
-    };
-    hold.onpointerdown = (e) => {
-      e.preventDefault();
-      hold.classList.add("holding");
-      t = setTimeout(go, 900);
-    };
-    hold.onpointerup = hold.onpointerleave = hold.onpointercancel = stop;
-    // Keyboard: Enter or Space fire a click with no pointer behind it.
-    hold.onclick = (e) => e.detail === 0 && go();
-  }
-  function start() {
-    if (!real) state.practice = mine.map((d) => d.uid);
-    state.active = match = round(
-      mine,
-      offer(state, mine, state.foe),
-      real,
-      toss(),
-    );
-    match.rival = state.foe;
-    save();
-    board();
-    $("p").textContent =
-      "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
-    say("start");
-  }
-  // Wiring for the choose screen, once it is drawn.
-  function after() {
-    // De a devis means something is at stake; otherwise it is de a mentís.
-    const stakes = !real || mine.some((d) => risk(state, d));
-    panel.querySelector(".gold").disabled = mine.length !== 3 || !stakes;
-    if (mine.length === 3 && !stakes)
-      panel.querySelector(".offer small").textContent =
-        "Arriesga al menos uno: con puros protegidos es de a mentís";
-    if (quick && mine.length === 3) {
-      quick = false;
-      return panel.querySelector(".gold").click();
-    }
-    panel.querySelectorAll(".foes button").forEach(
-      (b) =>
-        (b.onclick = () => {
-          state.foe = b.dataset.who;
-          save();
-          choose();
-        }),
-    );
-    for (const d of pool) {
-      const b = document.createElement("button");
-      b.className = mine.includes(d) ? "selected" : "";
-      b.innerHTML =
-        token(d) +
-        (d.safe
-          ? "Protegido"
-          : !real
-            ? "Sin riesgo"
-            : {
-                repe: "Repe · en riesgo",
-                "": "En riesgo",
-                unico: "¡Único! · en riesgo",
-              }[label(state.bag, d)]);
-      b.onclick = () => {
-        const y = $("#grid").scrollTop,
-          previous = mine.length;
-        if (mine.includes(d)) mine = mine.filter((v) => v !== d);
-        else if (mine.length < 3) mine.push(d);
-        choose();
-        $("#grid").scrollTop = y;
-        if (previous !== mine.length) feel("select", { ui: true });
-      };
-      $("#grid").append(b);
-    }
-  }
-  choose();
-}
-function board() {
+// wait: how long the rival waits to throw, if it opens.
+function board(wait) {
   panel.hidden = true;
   inflight.fill(0);
   $("footer").hidden = !!match;
   // Canal 99 is seen through an old TV set; everything else is the street.
-  $("#tv").hidden = !tv.isOn(match);
-  // Fase 69: Tito's show is a studio set, with its lights over the table.
-  $("#tv").classList.toggle("tito", tv.boss(match));
-  if (tv.boss(match)) $("#tv").style.setProperty("--estatica", snow());
-  $("#rating").hidden = true;
-  $("main").classList.toggle("onair", tv.isOn(match));
+  aire.dress(match);
+  $("main").classList.toggle("onair", !!here()?.tv);
   $("main").classList.toggle("campaign", isCampaign());
   // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
   // as the turn sign; off the table (Calentar) it stays in the nav.
@@ -3341,39 +1383,38 @@ function board() {
   reset();
   if (match) {
     if (match.pending) return replay();
-    fit();
-    turnReady(!!match.examen);
+    view.fit(eng.world.pieces);
+    turnReady(!!match.examen, wait);
     render();
     warmUp();
   }
 }
-function turnReady(resume = false) {
+function turnReady(resume = false, wait = hurry ? 120 : 850) {
   resolving = false;
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready(resume);
   match.pending = null;
-  signal();
+  aire.turn(match, tableView());
   save();
   if (hud.take($("#home"))) return menu();
   status();
-  sponsorButton();
-  const power = tv.show(match) === "gallo" && !match.turn && !match.fmt.duel,
-    block = power && tv.chargeBlock(match);
+  aire.sponsor(match);
+  const at = here(),
+    power = aire.power(match);
   $("#stack").innerHTML = power ? "Cargar " + hud.bolt : "Proponer torre";
-  $("#stack").classList.toggle("off", !!block);
-  $("#stack").setAttribute("aria-disabled", String(!!block));
+  $("#stack").classList.toggle("off", !!power?.block);
+  $("#stack").setAttribute("aria-disabled", String(!!power?.block));
   $("#stack").hidden =
     !power &&
     (!!match.duo ||
-      tv.isOn(match) ||
-      club.owns(match) ||
+      !!at.campaign ||
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
   club.apuesta(match, $("#stack"));
   $("p").textContent =
-    tv.isOn(match) || !(match.turn || match.duo)
+    at.tv || !(match.turn || match.duo)
       ? ""
       : match.duo
         ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
@@ -3385,14 +1426,14 @@ function turnReady(resume = false) {
     rivalGo = () => {
       rivalGo = null;
       // The engine aims as seen from the camera, or charges (Gallo).
-      const plan = eng.cpu({ yaw, rand: Math.random });
-      if (!plan) return stored(1);
+      const plan = eng.cpu({ yaw: view.yaw, rand: Math.random });
+      if (!plan) return aire.stored(match);
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
-      if (tv.isOn(match)) say("throw");
+      if (at.tv) say("throw");
       launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt);
     };
-    timer = setTimeout(rivalGo, hurry ? 120 : 850);
+    timer = setTimeout(rivalGo, wait);
   }
 }
 // What the shot did, as the engine settles it: flips read face down, the
@@ -3400,18 +1441,21 @@ function turnReady(resume = false) {
 // On Canal 99 the show's rules then run too (Rebobín, resolve, Tito's
 // mangas, the Profesor's copy): see onAir().
 function settle() {
-  rewound = false;
-  spawned = pre = null;
-  const res = eng.settle(),
+  const at = here(),
+    res = eng.settle(),
     { who, n } = res;
   match.declined = false;
-  if (!who && !tv.isOn(match) && !match.duo) recordShot(match, n);
-  if (glued) feel("glue");
-  else feel(captureCue(n));
+  if (!who && !at.tv && !match.duo) recordShot(match, n);
+  feel(aire.stuck() ? "glue" : captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  if (tv.isOn(match)) return onAir(res);
-  if (club.owns(match)) return club.settled(res, quiet);
+  if (res.next === "refill") {
+    // The pieces still on screen keep their faces until the new pile is
+    // built: it can be smaller (Profesor's copies) or simply different.
+    shown = match.table;
+    eng.refill(false);
+  }
+  if (at.settled) return at.settled(res, quiet, match);
   const ids = res.ids,
     back = res.back;
   status();
@@ -3428,10 +1472,8 @@ function settle() {
       silent = quiet;
     settleProgress(state, m, modos.calle, r.gained.length - r.lost.length);
     save();
-    setTimeout(
-      () => results(m, r, owned, silent),
-      300 + 180 * ids.length + 900,
-    );
+    ending = () => street.results(m, r, owned, silent);
+    timer = setTimeout(ending, 300 + 180 * ids.length + 900);
     return;
   }
   // A dry spell only offers a new tower; the player decides.
@@ -3450,47 +1492,46 @@ function settle() {
 // shot's worth).
 function scored({ who, n, from, tazos }) {
   const m = match;
-  celebrate(from.map(project), n >= 3 && !m.table.length);
+  if (!quiet)
+    sparks.celebrate(from.map(view.project), n >= 3 && !m.table.length);
   tazos.forEach((d, j) =>
-    fly(d, project(from[j]), 2 * S * types[d.k][0], who, j * 180),
+    fly(d, view.project(from[j]), 2 * view.S * types[d.k][0], who, j * 180),
   );
-  fit();
-  if (tv.isOn(m)) {
-    const t = m.fmt.series;
-    pre = {
-      girl: tv.girl(m),
-      // Fase 67: the manga's own score, for its card. resolve() clears it as
-      // soon as the manga closes, so it is taken now, with this shot added.
-      was: t && {
-        manga: t.manga,
-        mine: t.mangas[0],
-        duel: !!m.fmt.duel,
-        pts: (m.fmt.duel?.got ?? t.pts).map((v, i) =>
-          i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
-        ),
-      },
-      banked: m.mods.bank?.bonus?.[who] ?? 0,
-      // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
-      worth: t ? tv.worth(m, n) : n,
-    };
-  }
+  view.fit(eng.world.pieces);
   // Profesor redraws the pin during say(). The physical pieces must
   // already match the remaining faces after take().
   if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
 }
 let asking = false,
   answer = null;
-function ask(n) {
-  asking = true;
-  match.asked = true;
-  save();
+// One card for every question: whoever asks sets all of its texts, since a
+// screen can close it unanswered. done(yes) runs once, with the card gone.
+function question(texts, done) {
   const el = $("#ask");
+  ["span", ".yes", ".no"].forEach(
+    (q, i) => (el.querySelector(q).textContent = texts[i]),
+  );
+  asking = true;
   el.hidden = false;
-  $("p").textContent = "";
   answer = (yes) => {
     answer = null;
     el.hidden = true;
     asking = false;
+    coach();
+    done(yes);
+  };
+  coach();
+}
+function ask(n) {
+  match.asked = true;
+  save();
+  $("p").textContent = "";
+  const texts = [
+    "Nadie voltea. ¿Juntamos la torre?",
+    "Juntarla",
+    "Así se queda",
+  ];
+  question(texts, (yes) => {
     match.dry = 0;
     if (!yes) return carryOn(n);
     match.positions = null;
@@ -3498,7 +1539,7 @@ function ask(n) {
     $("p").textContent =
       "Torre nueva · " +
       (match.duo || match.turn ? "tira " + named(match.turn) : "Tu turno");
-  };
+  });
 }
 function carryOn(n) {
   turnReady();
@@ -3509,502 +1550,6 @@ function carryOn(n) {
         : "Vuelves a tirar") +
       " · +" +
       n;
-}
-// ——— Canal 99 ———
-// Its own timer: opening the pause screen must not cancel a pile change.
-let glued = false,
-  // Deuda F0: el handle se guarda pero nadie lo cancela (ver PR de F0).
-  // eslint-disable-next-line no-unused-vars
-  airTimer,
-  airing = false,
-  // Vicky is asking whether you repeat (fase 67: the sign and the chip are
-  // hers meanwhile, not the next girl's).
-  offering = false;
-// After each shot: the same table, a fresh identical pile, or the end. The
-// outcome is saved before anything is shown, so a reload never loses a win.
-function onAir({ who, n, ids, next, offers }) {
-  const m = match,
-    silent = quiet,
-    { girl, was, banked, worth } = pre,
-    stuck = glued;
-  glued = false;
-  // Videoclub Rebobín: a miss of yours is taken back, table and all.
-  if (rewound) {
-    save();
-    board();
-    feel("rewind");
-    adFx("vhs", "REBOBINANDO");
-    $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
-    return;
-  }
-  // Rocco: a bank doubles what it flipped, and the line says so.
-  const plus =
-      m.mods.bank?.bonus && m.mods.bank?.bonus[who] > banked
-        ? "+" + (n + m.mods.bank?.bonus[who] - banked) + " ¡de rebote!"
-        : "+" + n,
-    gift = !!m.mods.refresco?.gift,
-    wait = 300 + 180 * ids.length + 900;
-  // Fase 67: a new pile or manga is on its way: nobody can throw yet, and
-  // the sign must not say so (status() reads `airing`).
-  if (next !== "go") airing = true;
-  status();
-  // Fase 69: Tito's studio audience reacts to every shot.
-  if (tv.boss(m) && !silent) cheer(worth);
-  // Refresco Relámpago: this turn was on the house.
-  if (gift) adFx("rayo", "TURNO DE REGALO");
-  if (gift) feel("lightning");
-  else feel(girlCue(girl, tv.girl(m)));
-  if (spawned) return copy(m, n, who, spawned.placed);
-  if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
-  if (next === "go" && gift) {
-    turnReady();
-    $("p").textContent =
-      "Relámpago: turno de regalo" +
-      (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
-    return;
-  }
-  if (next === "go" && stuck) {
-    turnReady();
-    $("p").textContent =
-      "Chicles Pegatodo: un tazo se quedó pegado" +
-      // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
-      (n && m.turn === who ? " · " + named(1) + " repite · +" + n : "");
-    return;
-  }
-  if (next === "go") {
-    turnReady();
-    // Fase 69: Rocco's double on his manga of Tito's show.
-    if (tv.boss(m) && worth > n)
-      $("p").textContent =
-        (who ? named(who) + " " : "") + "+" + worth + " ¡de rebote!";
-    if (n && m.turn === who)
-      $("p").textContent =
-        (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
-    else if (n && m.fmt.capped)
-      // Fase 67: whose +2 it was.
-      $("p").textContent =
-        named(who) + " " + plus + " · ¡Racha de " + tv.RUN + "!";
-    // Fase 68: Pancho's «Dejó 3 sueltos · Tu turno» pointed at what to
-    // throw at next; the table shows it and the choice is yours.
-    return;
-  }
-  if (next === "end") {
-    state.active = null;
-    m.noRetry = tv.canalOf(state).tour.again == null;
-    const outcome = signOff(m, () =>
-      m.fmt.winner !== 0
-        ? tv.lose(state)
-        : tv.advance(state)
-          ? "next"
-          : (tv.award(state, Date.now()), "prize"),
-    );
-    save();
-    // Settled before its last shot: say so while the pieces come to rest.
-    if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
-    airTimer = setTimeout(() => {
-      airing = false;
-      aired(m, outcome, false, silent);
-    }, wait);
-    return;
-  }
-  // The pieces still on screen keep their faces until the new pile is built:
-  // the fresh pile can be smaller (Profesor's copies) or simply different.
-  shown = m.table;
-  eng.refill(false);
-  save();
-  // Tito: a manga nobody could turn around closes before its last shot.
-  if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
-  // Tito: every manga that closes says so, big, before the next one.
-  const t = m.fmt.series;
-  if (t && t.manga !== was.manga) {
-    // Fase 67: the card says how the manga went («3–1»), not only the
-    // mangas: the HUD shows the next one's 0–0 at once.
-    flash(
-      t.mangas[0] > was.mine ? "¡Manga para ti!" : "Manga para Tito",
-      (was.duel ? "Desempate " : "") +
-        was.pts.join("–") +
-        " · Mangas " +
-        t.mangas[0] +
-        "–" +
-        t.mangas[1],
-      wait + 500,
-    );
-    // The same cue as a result: a manga is Tito's match in miniature.
-    feel(t.mangas[0] > was.mine ? "victory" : "defeat");
-  } else if (t && m.fmt.duel && !was.duel) {
-    flash("Manga empatada", "Desempate · un tiro cada quien", wait + 500);
-    feel("draw");
-  }
-  airTimer = setTimeout(() => {
-    airing = false;
-    if (match !== m) return;
-    board();
-    $("p").textContent = onAirNote(m);
-    // Fase 69: each manga of the review is announced as it starts.
-    if (t && t.manga !== was.manga) announce(m);
-  }, wait);
-}
-// The show is over (`end` settles it in the save; the bus hears the outcome).
-// A sponsor on the air that never went off goes back to the slot (fase 64:
-// m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
-// so when the schedule ends too (prize or cut signal) what is still in it is
-// lost, and the results say so (m.lost) instead of dropping it unnamed.
-function signOff(m, end) {
-  m.back = tv.unspent(state, m);
-  const held = tv.canalOf(state).tour?.ad ?? null,
-    outcome = end();
-  m.lost = tv.canalOf(state).tour ? null : held;
-  settleProgress(state, m, modos.canal99, outcome);
-  return outcome;
-}
-// Profesor Desastre: the copy appeared in free room inside the circle, or
-// the attempt was cancelled (the engine placed it). Either way the table is
-// saved and rebuilt.
-function copy(m, n, who, placed) {
-  save();
-  board();
-  if (placed) feel("duplicate");
-  $("p").textContent =
-    (placed
-      ? "¡El duplicador hizo una copia!"
-      : "El duplicador falló: no hay espacio") +
-    (n && m.turn === who ? " · +" + n : "");
-}
-// Ultra Gallo Z: give up this shot to store power.
-function powerUp() {
-  if (!tv.isOn(match) || shot || airing) return;
-  const block = tv.chargeBlock(match);
-  if (block) {
-    if (!match.turn) $("p").textContent = block;
-    return;
-  }
-  const who = match.turn;
-  eng.act("charge");
-  stored(who);
-}
-function stored(who) {
-  feel(match.mods.charge.charge[who] === 2 ? "charge-two" : "charge-one");
-  save();
-  if (who) say("charge");
-  turnReady();
-  // The rival's tazo leaves its hand on the screen too (it stayed drawn
-  // over your turn until the next frame was asked for).
-  render();
-}
-// Commercials (fase 64). The sponsor you hold sits in the nav, always in
-// the same place: it pulses when you can use it, greys out when you cannot
-// (a tap says why), and reads "al aire" once on, until it goes off.
-function sponsorButton() {
-  const el = $("#ad"),
-    t = tv.slotOf(state)?.tour,
-    on = match?.mods?.canal99?.ad;
-  el.hidden = !tv.isOn(match) || cpuTurn() || !(on || t?.ad);
-  if (el.hidden) return;
-  const block = on ? null : tv.adBlock(match, t);
-  const id = on || t.ad;
-  if (el.dataset.sponsor !== id) {
-    el.innerHTML = sponsorArt(id) + tv.ads[id].short + "<span> al aire</span>";
-    el.dataset.sponsor = id;
-  }
-  el.querySelector("span").hidden = !on;
-  el.classList.toggle("on", !!on);
-  el.classList.toggle("ready", !on && !block);
-  el.classList.toggle("off", !on && !!block);
-  el.setAttribute("aria-disabled", String(!!on || !!block));
-}
-function offerAd() {
-  const t = tv.slotOf(state)?.tour;
-  if (!tv.isOn(match) || shot || airing || asking) return;
-  const on = match?.mods?.canal99?.ad,
-    block = on ? null : tv.adBlock(match, t);
-  if (on || block) {
-    $("p").textContent = on
-      ? tv.ads[on].name + " al aire: " + tv.ads[on].on
-      : block;
-    return;
-  }
-  asking = true;
-  coach();
-  const ad = tv.ads[t.ad],
-    el = $("#ask"),
-    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
-    before = [text, yes, no].map((e) => e.textContent);
-  text.textContent = ad.name + ": " + ad.note;
-  yes.textContent = "Usar ahora";
-  no.textContent = "Guardar";
-  el.hidden = false;
-  answer = (use) => {
-    answer = null;
-    el.hidden = true;
-    asking = false;
-    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
-    if (!use) return coach();
-    eng.act("ad", t);
-    save();
-    [0, 90].forEach((ms, i) =>
-      setTimeout(() => sound(4, 0.4, 1.2 + 0.4 * i), ms),
-    );
-    turnReady();
-    feel("ad-ready");
-    $("p").textContent = ad.short + " al aire: " + ad.on;
-  };
-}
-// After a win before Tito: two sponsors, or keep what you have. You pick by
-// tapping the product itself; one button below confirms it by name.
-function adBreak() {
-  const t = tv.canalOf(state).tour,
-    picks = tv.offer(t),
-    held = t.ad && tv.ads[t.ad],
-    card = (ad) => `
-      <button class="ad" data-ad="${ad}" aria-pressed="false">
-        <span class="spot-art"><img alt="" src="${brands[ad]}"></span>
-        <b>${tv.ads[ad].name}</b>
-        <small>${tv.ads[ad].note}</small>
-        <i aria-hidden="true">¡Elegido!</i>
-      </button>`;
-  let chosen = null;
-  const keep = () => {
-    tv.tuneIn(t, chosen);
-    save();
-    bumper();
-    // Share the channel's non-interactive layer. An immediate tap on Play
-    // cancels this cut and starts the episode's own transition.
-    if (reduce.matches) return;
-    escena.cover($("#corte"), "regreso", 500);
-  };
-  screen(
-    "Corte comercial",
-    `<div class="spot-set" aria-hidden="true"></div>
-     <div class="spot-strip"><img alt="Canal 99" src="${backs[6].src}"></div>
-     <div class="ads">${picks.map(card).join("")}</div>
-     <small class="spot-next">Al volver · ${tv.showing(t).name}</small>`,
-    [
-      ["Toca un producto", () => chosen && keep(), "gold"],
-      [
-        held ? "Conservar " + held.short : "Saltar comerciales",
-        () => ((chosen = null), keep()),
-        "small",
-      ],
-    ],
-  );
-  panel.className = "comerciales";
-  sting(commercial);
-  const go = panel.querySelector("button.gold"),
-    set = panel.querySelector(".spot-set"),
-    cards = [...panel.querySelectorAll(".ads button")];
-  go.disabled = true;
-  cards.forEach((b) => {
-    b.onclick = () => {
-      if (chosen === b.dataset.ad) return;
-      chosen = b.dataset.ad;
-      set.dataset.ad = chosen;
-      cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-      go.disabled = false;
-      go.textContent =
-        "Llevarme " +
-        tv.ads[chosen].short +
-        (held ? " · dejo " + held.short : "");
-      sting(spots[chosen]);
-    };
-  });
-}
-const nextUp = () => (tv.due(tv.canalOf(state).tour) ? adBreak() : bumper());
-// Vicky: the shot is undone, table and all, and thrown again.
-function vicky(m, who) {
-  eng.act("vicky", who);
-  save();
-  board();
-  feel("rewind");
-  if (who) say("vicky");
-  $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
-}
-function offerVicky(m) {
-  asking = offering = true;
-  status();
-  const el = $("#ask"),
-    [text, yes, no] = ["span", ".yes", ".no"].map((q) => el.querySelector(q)),
-    before = [text, yes, no].map((e) => e.textContent);
-  text.textContent = "Vicky: ¿repites tu tiro? Se borra lo que pasó";
-  yes.textContent = "Repetir";
-  no.textContent = "Así se queda";
-  el.hidden = false;
-  answer = (again) => {
-    answer = null;
-    el.hidden = true;
-    asking = offering = false;
-    [text, yes, no].forEach((e, i) => (e.textContent = before[i]));
-    if (again) return vicky(m, 0);
-    // Declining does not spend her: she may offer again this window.
-    turnReady();
-  };
-}
-// One big card over the table for a moment: a manga that closes.
-let flashTimer;
-function flash(title, note, ms) {
-  const el = $("#flash");
-  el.innerHTML = title + "<small>" + note + "</small>";
-  el.classList.remove("manga");
-  el.hidden = false;
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => (el.hidden = true), ms);
-}
-// A sponsor going off over the whole picture, under a second and never
-// blocking: Rebobín's tape rewinding, Relámpago's lightning.
-let fxTimer;
-function adFx(kind, text) {
-  const el = $("#fx");
-  el.className = kind;
-  el.replaceChildren();
-  if (kind === "rayo") el.innerHTML = sponsorArt("refresco");
-  el.append(text);
-  el.hidden = false;
-  if (kind === "vhs")
-    [0, 90, 180, 270].forEach((ms, i) =>
-      setTimeout(() => sound(6, 0.4, 2.6 - 0.3 * i), ms),
-    );
-  else
-    [0, 110].forEach((ms, i) =>
-      setTimeout(() => sound(4, 0.5, 2 + 0.4 * i), ms),
-    );
-  clearTimeout(fxTimer);
-  fxTimer = setTimeout(() => (el.hidden = true), 900);
-}
-function onAirNote(m) {
-  const c = m.fmt,
-    t = c.series;
-  if (c.duel) return "Desempate · un tiro cada quien · tú primero";
-  if (!t) return "Pila nueva";
-  // Fase 69: the manga and its rule are announced on a card (announce());
-  // the line only says what the card does not: a volado opened the last.
-  if (!t.shots[0] && !t.shots[1])
-    return t.manga === tv.MANGAS - 1
-      ? "Volado · " + (m.turn ? "abre Tito" : "abres tú")
-      : "";
-  return "Pila nueva";
-}
-// Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
-// with a card: its number, the show it comes from and its rule, short.
-function announce(m) {
-  const t = m.fmt.series,
-    rule = tv.rule(m),
-    r = tv.repaso[rule];
-  flash(
-    "Manga " + (t.manga + 1),
-    (rule === tv.FIN ? r.name : "Lo mejor de " + r.name) + "<br>" + r.note,
-    2400,
-  );
-  $("#flash").classList.add("manga");
-  feel("ad-ready");
-  applause(0.35, 900);
-}
-// The studio audience on Tito's show: after every shot, a short meter by the
-// EN VIVO badge, louder for more flips (Rocco's doubles included), a groan
-// for nothing. No number: the score already counts (fase 68, one fact, one
-// place). It goes away by itself.
-let cheerTimer;
-const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"],
-  // The applause of each reaction: how loud, how long (ms).
-  clapping = (level) => [0.25 + 0.25 * level, 700 + 350 * level];
-function cheer(n) {
-  const el = $("#rating"),
-    level = Math.min(3, n);
-  el.dataset.level = String(level);
-  el.querySelector("b").textContent = CHEERS[level];
-  el.hidden = false;
-  clearTimeout(cheerTimer);
-  cheerTimer = setTimeout(() => (el.hidden = true), 1800);
-  if (level) applause(...clapping(level));
-}
-// Fin de transmisión, Tito's last manga: between shots the set loses the
-// signal a little more. The picture closes in from the edges behind static,
-// like a tube shutting down, but it is only pressure: the frame always
-// stops short of every tazo (and so of the aim and its ring, which sit on
-// them), of the strip your launcher is thrown from and of the rival's hand,
-// and it lies under every control. Called between shots, with the table at
-// rest.
-function signal() {
-  const el = $("#tv"),
-    c = match?.fmt,
-    fin = tv.boss(match) && tv.rule(match) === tv.FIN && c.winner == null;
-  el.classList.toggle("fin", fin);
-  if (!fin) {
-    for (const k of ["--l", "--r", "--t", "--b", "--k"])
-      el.style.removeProperty(k);
-    return;
-  }
-  const t = c.series,
-    k = c.duel ? 1 : Math.min(1, (t.shots[0] + t.shots[1] + 1) / 6);
-  let l = W,
-    r = W,
-    top = H;
-  for (const b of eng.world.pieces) {
-    const [x, y] = project(b.translation()),
-      rad = types[b.kind][0] * S + 12;
-    l = Math.min(l, x - rad);
-    r = Math.min(r, W - x - rad);
-    top = Math.min(top, y - rad);
-  }
-  const hand = H - (0.742 * H + S + 14),
-    rival = 0.15 * H - S - 6,
-    side = (most, room) => Math.round(Math.max(0, Math.min(most * k, room)));
-  el.classList.remove("apuntando");
-  frame = {
-    l: side(W * 0.17, l),
-    r: side(W * 0.17, r),
-    t: side(H * 0.2, Math.min(top, rival)),
-    b: side(H * 0.12, hand),
-  };
-  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
-  el.style.setProperty("--k", k.toFixed(2));
-  // The signal drops with a hiss and a tap only as it happens, between two
-  // shots of this match: not when a reload or a new manga paints it.
-  if (lost.m === match && k > lost.k) {
-    hiss(0.05 + 0.08 * k, 380);
-    feel("flip");
-  }
-  lost = { m: match, k };
-}
-let lost = { m: null, k: 0 },
-  frame = null;
-// While you aim on Fin de transmisión, the frame gives way at once to the
-// ring where your shot lands and to the launcher in your hand: they are
-// never under the static. points: [x, y, radius] on screen.
-function clearOf(points) {
-  const el = $("#tv");
-  if (!frame || !el.classList.contains("fin")) return;
-  let moved = false;
-  for (const [x, y, r] of points) {
-    const fit = {
-      l: Math.min(frame.l, x - r),
-      r: Math.min(frame.r, W - x - r),
-      t: Math.min(frame.t, y - r),
-      b: Math.min(frame.b, H - y - r),
-    };
-    for (const s in fit)
-      if (Math.max(0, fit[s]) < frame[s]) {
-        frame[s] = Math.max(0, Math.floor(fit[s]));
-        moved = true;
-      }
-  }
-  if (!moved) return;
-  el.classList.add("apuntando");
-  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
-}
-// TV snow for the static, drawn once: grey noise, tiled and jittered by CSS.
-let snowUrl;
-function snow() {
-  if (snowUrl) return snowUrl;
-  const t = document.createElement("canvas");
-  t.width = t.height = 96;
-  const g = t.getContext("2d"),
-    img = g.createImageData(96, 96);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 40 + Math.random() * 215;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  return (snowUrl = "url(" + t.toDataURL() + ")");
 }
 // Two takes of one tazo; tilting (or the animation) slides one into the other.
 const flip = (id) => flips[id - PACKED].src;
@@ -4023,329 +1568,19 @@ function lenti(id, cls = "") {
     ')"></i></div>'
   );
 }
-// Without motion the takes change by tapping.
-const lentis = () =>
-  panel
-    .querySelectorAll(".lenti")
-    .forEach((l) => (l.onclick = () => l.classList.toggle("flip")));
-const schedule = (t) => screens.guide(tvView.guide(t));
-function canal() {
-  const c = tv.canalOf(state);
-  // A prize decided but never opened is still waiting in its bag.
-  if (c.prize && !c.prize.opened) return prize();
-  // A show left for later picks up where it stood.
-  if (c.parked && c.tour) {
-    state.active = match = c.parked;
-    c.parked = null;
-    save();
-    board();
-    $("p").textContent = "De vuelta en " + tv.shows[tv.show(match)].name;
-    return;
-  }
-  c.parked = null;
-  tvGuide();
-}
-function tvGuide() {
-  // A save that already had all eight still gets its farewell.
-  if (tv.memento(state, Date.now())) {
-    save();
-    return farewell();
-  }
-  const c = tv.canalOf(state),
-    t = c.tour,
-    // Before tuning in, the guide already shows the five shows you will get:
-    // the draw happens here and Sintonizar keeps it.
-    had = c.next,
-    soon = t ? null : { eps: tv.preview(c), at: -1 };
-  if (had !== c.next) save();
-  const listing = t ?? soon,
-    ep = listing.eps[Math.max(0, listing.at)],
-    show = tv.shows[ep];
-  screen(
-    "Canal 99",
-    `<div class="ident">
-       <div class="channel-title"><span>Hoy en</span></div>
-       ${lenti(null)}
-       <img class="promo" src="${flip(show.id)}" alt="" data-show="${ep}">
-       <div class="airdate">TeleTazos · Sábado 1999</div>
-     </div>` +
-      schedule(listing) +
-      // Fase 68: the revancha is offered when it happens, on the result.
-      (!t
-        ? "<small>Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres.</small>"
-        : ""),
-    [
-      [
-        t ? "Seguir viendo" : "Sintonizar",
-        () => {
-          if (!tv.canalOf(state).tour) {
-            tv.tune(state);
-            save();
-          }
-          nextUp();
-        },
-        "gold",
-      ],
-      ["Volver", modes, "small"],
-    ],
-  );
-  panel.className = "programacion";
-  panel.querySelector(".channel-title").append(panel.querySelector("h1"));
-  lentis();
-  // The ident starts on entry. Nothing waits for the sound or the sweep.
-  sting([
-    { noise: true, f: 2450, d: 0.08, v: 0.035 },
-    { wave: "triangle", f: 392, to: 523, d: 0.13, v: 0.11 },
-    { wave: "triangle", f: 659, at: 0.09, d: 0.14, v: 0.09 },
-    { f: 988, at: 0.18, d: 0.23, v: 0.075 },
-  ]);
-}
-// The cortinilla: who, their line and the one rule. One tap and you throw.
-// Fase 68: how the campaign is played (six shots, streaks, most flips) is
-// told on the account's first cortinilla and then lives in the pause; Tito's
-// own rule already says his format.
-function bumper() {
-  const show = tv.showing(tv.canalOf(state).tour),
-    c = tv.canalOf(state),
-    ep = c.tour.eps[c.tour.at],
-    teach = ep !== "tito" && !c.flags.told && !c.aired && !c.wins;
-  if (ep === "tito") return live();
-  if (teach) {
-    c.flags.told = true;
-    save();
-  }
-  screen(
-    show.name,
-    '<small class="sabado">' +
-      show.hour +
-      " · Canal 99</small>" +
-      lenti(show.id, "spin") +
-      '<small class="quote">' +
-      show.host +
-      ": “" +
-      show.quote +
-      "”</small>" +
-      '<div class="regla"><b>La regla</b><small>' +
-      show.rule +
-      (teach
-        ? '</small><b class="como">Cómo se gana</b><small>' + tv.format(ep)
-        : "") +
-      "</small></div>",
-    [["¡A jugar!", onAirStart, "gold"]],
-  );
-  lentis();
-  dress(ep);
-}
-// Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
-// `section.c-<ep>` looks in index.html): its floor behind the set, the
-// title word by word for its lettering, its motif, the channel's frame, a
-// sting and one haptic. The text is the same. Since M9 the dress is
-// src/present/stage.js (`intro`). A show without a cortinilla in its theme
-// (Tito, for now) keeps the plain one.
-function dress(ep) {
-  escena.intro(panel, looks(ep));
-}
-// The show's own cut from its cortinilla to the table: over everything for
-// under half a second, and it never takes a touch. The cortinilla
-// underneath is gone; so is its dress.
-function corte(ep) {
-  escena.cut($("#corte"), looks(ep), panel);
-}
-// Fase 69: Tito's cortinilla is a live show. The host of the channel
-// presents the best of your Saturday: the studio lights up, the audience
-// claps, and the card lists the three mangas, each with the show it comes
-// from. More presence than any other show, the same single tap to play.
-function live() {
-  const show = tv.shows.tito,
-    review = tv.plan(tv.canalOf(state).tour);
-  screen(
-    show.name,
-    '<small class="sabado">' +
-      show.hour +
-      " · En vivo desde el Estudio 99</small>" +
-      '<div class="foco">' +
-      lenti(show.id, "spin") +
-      "</div>" +
-      '<small class="quote">Tito: “¡Bienvenidos a lo mejor del sábado!”</small>' +
-      '<div class="regla"><b>La regla</b><small>' +
-      show.rule +
-      "</small>" +
-      repasoList(review) +
-      "</div>",
-    [["¡Que empiece el show!", onAirStart, "gold"]],
-  );
-  panel.classList.add("envivo");
-  lentis();
-  feel("reveal");
-  applause(0.8, 2200);
-}
-// The three mangas of the review, the one on now marked (in the pause).
-function repasoList(review, now = -1) {
-  return (
-    '<ol class="repaso">' +
-    review
-      .map((rule, i) => {
-        const r = tv.repaso[rule];
-        return (
-          '<li class="' +
-          (i === now ? "now" : i < now ? "done" : "") +
-          '"><b>' +
-          (i + 1) +
-          "</b><span>" +
-          r.name +
-          "<em>" +
-          r.note +
-          "</em></span></li>"
-        );
-      })
-      .join("") +
-    "</ol>"
-  );
-}
-function onAirStart() {
-  state.active = match = modos.canal99.episode(tv.canalOf(state).tour);
-  save();
-  board();
-  corte(tv.show(match));
-  if (tv.boss(match)) announce(match);
-  $("p").textContent = tv.boss(match)
-    ? onAirNote(match)
-    : tv.canalOf(state).tour.again === tv.canalOf(state).tour.at
-      ? "Revancha · abres tú"
-      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
-  // Fase 67: when the host opens, the volado is read before his throw wipes
-  // the line (it lasted 850 ms and nobody saw it).
-  if (match.turn && rivalGo) {
-    clearTimeout(timer);
-    timer = setTimeout(rivalGo, 2000);
-  }
-  say("start");
-  feel(girlCue(-1, tv.girl(match)));
-}
-// The end of a show, already settled in the save (M10: the view is
-// Canal 99's, src/modes/canal99/view.js; the screen is shared).
-function aired(m, outcome, quit = false, silent = false) {
-  const v = tvView.matchEnd(m, outcome, { slot: tv.canalOf(state), quit });
-  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
-    next: nextUp,
-    prize,
-    rematch: bumper,
-    guide: tvGuide,
-    home,
-  });
-  if (silent) return;
-  feel(v.cue);
-  if (v.cheer) applause(1, 2600);
-}
-// The prize bag: the tazo was decided when Tito lost; opening only shows it.
-function prize() {
-  const c = tv.canalOf(state),
-    d = state.bag.find((o) => o.uid === c.prize?.uid);
-  if (!d) {
-    c.prize = null;
-    save();
-    return home();
-  }
-  const open = () => unwrap(d);
-  paint(screens.rewardReveal(tvView.prizeBag(), kit), { open });
-  screens.tear($(".bolsa"), open, () => {
-    sound(2, 0.5, 1.3);
-    feel("tear");
-  });
-}
-function unwrap(d) {
-  const c = tv.canalOf(state),
-    fresh = !c.prize.opened;
-  c.prize.opened = true;
-  save();
-  unveil(
-    tvView.prizeOpen(d, {
-      first: state.bag.filter((o) => o.id === d.id).length === 1,
-      fresh,
-      farewell: c.memento?.shown === false,
-    }),
-    d,
-  );
-}
-// A prize, open (src/ui/screens.js, rewardReveal).
-function unveil(v, d) {
-  paint(screens.rewardReveal(v, kit), {
-    farewell,
-    album: () => inspect(d),
-    guide: tvGuide,
-    home,
-  });
-  lentis();
-  if (v.cue) feel(v.cue);
-}
-// The farewell, once you have discovered all eight: the whole cast says
-// goodbye, the tube shuts down to a white dot, and the Elenco is yours.
-function farewell() {
-  const byes = tv.SERIES.map((id) => {
-    const show = Object.values(tv.shows).find((s) => s.id === id),
-      // Teams say goodbye as a team.
-      who = { 49: "Mugre y Pelusa", 50: "Las Chicas" }[id] ?? show.host;
-    return (
-      '<li><span class="who">' + who + "</span> “" + show.lines.bye + "”</li>"
-    );
-  }).join("");
-  screen(
-    "Fin de transmisión",
-    '<small class="sabado">Canal 99 · Sábado 1999 · último corte</small>' +
-      '<ul class="byes">' +
-      byes +
-      "</ul><small>Tito: “Gracias por ver toda la programación. Ahora sí… ¡a dormir!”</small>",
-    [["Apagar la tele", tubeOff, "gold"]],
-  );
-}
-function tubeOff() {
-  const done = () => {
-    tube.remove();
-    keepsake();
-  };
-  const tube = document.createElement("div");
-  tube.className = "tube";
-  document.body.append(tube);
-  sound(4, 0.3, 0.6);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
-  setTimeout(done, 1700);
-}
-function keepsake() {
-  const c = tv.canalOf(state),
-    d = state.bag.find((o) => o.uid === c.memento?.uid);
-  const fresh = c.memento && !c.memento.shown;
-  if (c.memento) c.memento.shown = true;
-  save();
-  if (!d) return home();
-  unveil(tvView.keepsake(d, { fresh }), d);
-}
-// The end of a street match (M10: the street's view,
-// src/modes/calle/view.js; the screen is shared).
-function results(m, r, owned, silent = false) {
-  const v = modos.calle.view.matchEnd(m, r, owned, {
-    who: [named(0), named(1)],
-    foe: foe().name,
-    finishName,
-  });
-  paint(screens.matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
-    again: () => (m.duo ? reta(m.duo) : prepare(m.real, m.real, !m.real)),
-    home,
-  });
-  piles();
-  if (!silent) feel(v.cue);
-}
 function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
-  if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
+  if (shot || drag || aire.busy())
+    return match && !drag && hud.pause($("#home"));
   if (!match) return home();
+  // Already settled (as in the Club): nothing to pause or give up.
+  if (ending) return ending();
   pause();
 }
 // UX-4: one pause for every match (src/ui.js, pausa): Continuar leads,
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
-  const how = (
-    tv.isOn(match) ? onAirPause : club.owns(match) ? club.pause : streetPause
-  )();
+  const how = here().pause(match);
   if (!how) return;
   screen("Pausa", ui.pausa(how), [
     [
@@ -4356,64 +1591,11 @@ function pause() {
       },
       "gold",
     ],
-    soundRow(pause),
+    settings.soundRow(pause),
     ...how.exits,
   ]);
   panel.classList.add("pausa");
 }
-const streetPause = () => ({
-  ...ui.calle(match.real),
-  exits: [
-    [
-      match.real ? "Abandonar y ceder los restantes" : "Abandonar",
-      () => {
-        // De a devis: say what was handed over instead of vanishing to the menu.
-        const m = match,
-          owned = new Set(state.bag.map((d) => d.id)),
-          r = finish(state, true);
-        settleProgress(state, m, modos.calle, "quit");
-        save();
-        if (!m.real) return home();
-        m.quit = true;
-        results(m, r, owned);
-      },
-    ],
-  ],
-});
-// Canal 99: giving up a show is losing it. Leaving it for later is not
-// (fase 63): the show waits, exactly as it stood, in the slot's parked,
-// apart from state.active so another mode can be played meanwhile without
-// throwing it away. Canal 99 picks it up again. Fase 68: the pause is the
-// one place for help on the air: the show's rule, then how it is won.
-const onAirPause = () => ({
-  rule: tv.showing(tv.canalOf(state).tour).rule,
-  // Fase 69: Tito's three mangas, the one on now marked.
-  extra: tv.boss(match)
-    ? repasoList(match.mods.tito.plan, match.fmt.series.manga)
-    : "",
-  how: tv.format(tv.show(match)),
-  exits: [
-    [
-      "Salir y seguir después",
-      () => {
-        tv.canalOf(state).parked = match;
-        state.active = match = null;
-        save();
-        home();
-      },
-    ],
-    [
-      ui.surrender(tv.retry(tv.canalOf(state).tour)),
-      () => {
-        const m = match;
-        state.active = match = null;
-        const outcome = signOff(m, () => tv.lose(state));
-        save();
-        aired(m, outcome, true);
-      },
-    ],
-  ],
-});
 function propose() {
   if (!match || match.turn || shot) return;
   const won = match.won.map((w) => w.length);

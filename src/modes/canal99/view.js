@@ -14,6 +14,35 @@ export const guide = (t) =>
     };
   });
 
+// Su tarjeta en el inicio (title, note y el tazo del programa, o su marca) y
+// su renglón en «A jugar» (way). s: el guardado.
+export function card(s) {
+  const tour = tv.slotOf(s)?.tour;
+  if (!tour)
+    return {
+      title: "CANAL 99 · CAMPAÑA",
+      note: "Ver programación",
+      way: "Un canal que ayer no existía · su premio no sale en sobres",
+      tazo: null,
+      mark: "99",
+    };
+  const show = tv.showing(tour),
+    parked = tv.canalOf(s).parked && "A medio programa: ",
+    next = show.hour + " " + show.name;
+  return {
+    title: `CANAL 99 · PROGRAMA ${tour.at + 1}/${tour.eps.length}`,
+    note: (parked || "Sigue: ") + next,
+    way: (parked || "Sigues en: ") + next,
+    tazo: { id: show.id, k: 0 },
+    mark: "99",
+  };
+}
+
+// Rendirse en Canal 99: con la revancha pendiente, perder te lleva a ella
+// (canal.js, lose); sin revancha, el sábado se acaba.
+export const surrender = (retry) =>
+  retry ? "Rendirse · vas a tu revancha" : "Rendirse · se corta la señal";
+
 // Un programa que se decidió antes de su último tiro: a quién se fue, en
 // palabras.
 export function closing(m) {

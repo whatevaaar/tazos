@@ -34,6 +34,8 @@ import * as view from "./view.js";
 import { reshape } from "./reshape.js";
 import { save } from "./save.js";
 import { run } from "./run.js";
+import { shell } from "./hub.js";
+import { live } from "./live.js";
 
 export default {
   id: "canal99",
@@ -57,4 +59,6 @@ export default {
   reshape,
   save,
   run,
+  shell,
+  live,
 };

@@ -1,0 +1,378 @@
+// Canal 99 al aire (src/modes/canal99/live.js y fin.js) con el motor de
+// verdad y las mesas preparadas de los e2e: qué dice, qué guarda y qué pide
+// después de cada tiro. Lo que se ve y los tiempos reales, en
+// e2e/canal99.js.
+import { test, mock } from "node:test";
+import assert from "node:assert/strict";
+import { stage, element } from "./dom.js";
+import { mesa, mesas } from "./e2e/canal-mesas.js";
+import { open } from "../src/match/engine.js";
+import { ready } from "../src/match/physics.js";
+import { modes, play } from "../src/modes/index.js";
+await ready;
+
+// Un tiro que no toca la torre; y uno de ellas.
+const MISS = { x: 9, z: -3, p: 0.4, angle: 0.6, tilt: 0.5, yaw: 0, kind: 0 };
+
+function rig(state) {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const { kit } = stage(),
+    log = [],
+    m = state.active;
+  document.querySelector("#rating").append(element("b"));
+  let eng = null,
+    asked = null;
+  const line = () => log.findLast((x) => x.startsWith("· "))?.slice(2);
+  const aire = modes.canal99.live({
+    ...{ state, kit },
+    save: () => log.push("save"),
+    feel: (cue) => cue && log.push(cue),
+    say: (event) => log.push("dice " + event),
+    table: (m, wait) => {
+      log.push(m ? "mesa" + (wait ? " " + wait : "") : "sin mesa");
+      eng?.close();
+      eng = m && open(m, { ...play(m), on: (t, d) => aire.heard(t, d, m) });
+      eng?.ready();
+    },
+    turnReady: (draw) => {
+      eng.ready();
+      aire.turn(m, { W: 390, H: 700, S: 40, pieces: [] });
+      log.push(draw ? "turno y pinta" : "turno");
+    },
+    status: () => log.push("letrero"),
+    notice: (t) => log.push("· " + t),
+    question: (texts, done) => {
+      log.push("? " + texts[0]);
+      asked = done;
+    },
+    act: (name, arg) => eng.act(name, arg),
+    over: (m) => {
+      log.push("se acabó");
+      return (silent) => log.push("resultado" + (silent ? " callado" : ""));
+    },
+  });
+  const shoot = (silent = false) => {
+    const res = eng.run(eng.throw(MISS, null));
+    if (res.next === "refill") eng.refill(false);
+    log.length = 0;
+    aire.settled(res, silent, m);
+    return res;
+  };
+  aire.resume(m);
+  return {
+    ...{ aire, m, state, log, line, shoot },
+    answer: (yes) => asked(yes),
+    $: (q) => document.querySelector(q),
+    end: () => (eng?.close(), mock.timers.reset()),
+  };
+}
+// Cada prueba con su mesa, y los relojes de vuelta al terminar.
+const on = (name, state, body) =>
+  test("Canal 99 · " + name, () => {
+    const t = rig(state());
+    try {
+      body(t);
+    } finally {
+      t.end();
+    }
+  });
+
+on("Vicky: rechazar pasa el turno y no la gasta", mesas.vicky, (t) => {
+  t.shoot();
+  assert.match(t.log.at(-2), /^\? Vicky: ¿repites tu tiro\?/);
+  assert.deepEqual(t.aire.hud(t.m), { airing: false, offering: true });
+  t.answer(false);
+  assert.deepEqual(t.aire.hud(t.m), { airing: false, offering: false });
+  assert.equal(t.log.at(-1), "turno");
+  assert.equal(t.m.turn, 1);
+});
+
+on("Vicky: repetir borra el tiro y lo guarda", mesas.vicky, (t) => {
+  const table = structuredClone(t.m.table);
+  t.shoot();
+  t.log.length = 0;
+  t.answer(true);
+  assert.deepEqual(t.log, [
+    "save",
+    "mesa",
+    "rewind",
+    "· Vicky borró el tiro · Tú repite",
+  ]);
+  assert.equal(t.m.turn, 0);
+  assert.deepEqual(t.m.table, table);
+});
+
+on(
+  "Vicky: una pregunta que se cerró sin responder no deja su letrero",
+  mesas.vicky,
+  (t) => {
+    t.shoot();
+    t.aire.turn(t.m, { W: 390, H: 700, S: 40, pieces: [] });
+    assert.equal(t.aire.hud(t.m).offering, false);
+  },
+);
+
+on("Vicky repite sola el tiro de ellas", mesas.ellas, (t) => {
+  t.shoot();
+  assert.ok(t.log.includes("dice vicky"));
+  assert.equal(t.line(), "Vicky borró el tiro · Vicky repite");
+});
+
+on("Rebobín regresa la mesa", mesas.rebobin, (t) => {
+  t.shoot();
+  assert.deepEqual(t.log.slice(0, 3), ["save", "mesa", "rewind"]);
+  assert.equal(t.$("#fx").className, "vhs");
+  assert.equal(t.$("#fx").textContent, "REBOBINANDO");
+  mock.timers.tick(900);
+  assert.equal(t.$("#fx").hidden, true);
+  assert.equal(t.m.fmt.shots[0], 0);
+});
+
+on("la copia del Profesor se guarda antes de mostrarse", mesas.copia, (t) => {
+  assert.deepEqual(t.aire.pin(t.m), { copying: true, left: 1 });
+  t.shoot();
+  assert.ok(t.log.indexOf("save") < t.log.indexOf("mesa"));
+  assert.ok(t.log.includes("duplicate"));
+  assert.equal(t.line(), "¡El duplicador hizo una copia!");
+});
+
+on("un volteo doble deja seguir", mesas.voltea, (t) => {
+  t.shoot();
+  assert.match(t.line(), /^Vuelves a tirar · \+\d/);
+  assert.equal(t.aire.busy(), false);
+});
+
+on(
+  "Relámpago: el turno va por la casa",
+  () => mesa("rocco", { set: (m) => (m.mods.canal99.ad = "refresco") }),
+  (t) => {
+    t.shoot();
+    assert.equal(t.line(), "Relámpago: turno de regalo");
+    assert.ok(t.log.includes("lightning"));
+    assert.match(t.$("#fx").textContent, /TURNO DE REGALO$/);
+  },
+);
+
+on(
+  "Pegatodo: el primero que voltea el rival se queda",
+  () =>
+    mesa("rocco", {
+      turn: 1,
+      down: [0, 1],
+      set: (m) => {
+        m.first = 1;
+        m.mods.canal99.ad = "pegatodo";
+      },
+    }),
+  (t) => {
+    t.shoot();
+    assert.match(
+      t.line(),
+      /^Chicles Pegatodo: un tazo se quedó pegado · Rocco repite/,
+    );
+    assert.equal(t.aire.stuck(), false, "se dice una vez");
+  },
+);
+
+on(
+  "Tito: la manga cierra, y el cambio de pila tiene su propio reloj",
+  mesas.manga,
+  (t) => {
+    t.shoot();
+    assert.equal(t.aire.busy(), true);
+    assert.match(t.$("#flash").textContent, /^¡Manga para ti!1–0 · Mangas 1–0/);
+    assert.ok(t.log.includes("save"));
+    assert.ok(t.log.includes("victory"));
+    assert.equal(t.$("#rating").dataset.level, "0");
+    t.log.length = 0;
+    mock.timers.tick(1199);
+    assert.deepEqual(t.log, []);
+    mock.timers.tick(1);
+    assert.deepEqual(t.log, ["mesa", "· ", "ad-ready"]);
+    assert.equal(t.aire.busy(), false);
+    assert.match(t.$("#flash").textContent, /^Manga 2/);
+    mock.timers.tick(2400);
+    assert.equal(t.$("#flash").hidden, true);
+  },
+);
+
+on("Tito: empatada, un desempate", mesas.empate, (t) => {
+  t.shoot();
+  assert.match(t.$("#flash").textContent, /^Manga empatada/);
+  mock.timers.tick(1200);
+  assert.equal(t.line(), "Desempate · un tiro cada quien · tú primero");
+});
+
+on(
+  "un cambio de pila que ya no es de esta partida no pone la mesa",
+  mesas.empate,
+  (t) => {
+    t.shoot();
+    t.state.active = null;
+    t.log.length = 0;
+    mock.timers.tick(1200);
+    assert.deepEqual(t.log, []);
+  },
+);
+
+on("el final se liquida y se guarda antes de mostrarse", mesas.gana, (t) => {
+  t.shoot(true);
+  assert.equal(t.state.active, null);
+  assert.ok(t.log.indexOf("se acabó") < t.log.indexOf("save"));
+  assert.equal(t.aire.busy(), true);
+  mock.timers.tick(1200);
+  assert.equal(t.log.at(-1), "resultado callado");
+  assert.equal(t.aire.busy(), false);
+});
+
+on(
+  "un programa decidido antes de su último tiro lo dice",
+  () =>
+    mesa("rocco", {
+      set: (m) => {
+        m.fmt.shots = [4, 6];
+        m.won[1].push(...m.table.splice(0, 6));
+        m.fmt.shots[0] = 4;
+      },
+    }),
+  (t) => {
+    t.shoot();
+    assert.ok(t.line(), "la línea dice a quién se fue");
+    assert.equal(t.m.fmt.winner, 1);
+  },
+);
+
+on(
+  "el patrocinador: botón, guardar, usar y por qué no",
+  mesas.patrocinador,
+  (t) => {
+    const ad = t.$("#ad");
+    t.aire.sponsor(t.m);
+    assert.equal(ad.hidden, false);
+    assert.ok(ad.classList.contains("ready"));
+    t.aire.offerAd(t.m);
+    t.log.length = 0;
+    t.answer(false);
+    assert.deepEqual(t.log, []);
+    t.aire.offerAd(t.m);
+    t.answer(true);
+    assert.equal(t.m.mods.canal99.ad, "rayos");
+    assert.equal(t.aire.exact(t.m), true);
+    assert.match(t.line(), /^Rayos X al aire: /);
+    t.aire.sponsor(t.m);
+    assert.equal(ad.getAttribute("aria-disabled"), "true");
+    t.aire.offerAd(t.m);
+    assert.match(t.line(), /^Lentes Rayos X al aire: /);
+    t.m.turn = 1;
+    t.aire.sponsor(t.m);
+    assert.equal(ad.hidden, true);
+    mock.timers.tick(90);
+  },
+);
+
+on(
+  "Gallo: cargar entrega el turno, y al tope dice por qué no",
+  () => mesa("gallo"),
+  (t) => {
+    assert.deepEqual(t.aire.power(t.m), { block: null });
+    assert.equal(t.aire.charge(t.m), true);
+    assert.equal(t.m.turn, 1);
+    assert.ok(t.log.includes("charge-one"));
+    assert.equal(t.log.at(-1), "turno y pinta");
+    assert.equal(t.aire.power(t.m), null, "en el turno del rival no es tuyo");
+    t.m.turn = 0;
+    t.m.mods.charge.charge[0] = 2;
+    assert.match(t.aire.power(t.m).block, /^Carga al máximo/);
+    t.aire.charge(t.m);
+    assert.match(t.line(), /^Carga al máximo/);
+    t.aire.stored(t.m, 0);
+    assert.ok(t.log.includes("charge-two"));
+  },
+);
+
+on(
+  "empezar: el volado se lee antes de que tire el anfitrión",
+  () => mesa("rocco", { turn: 1 }),
+  (t) => {
+    t.log.length = 0;
+    t.aire.start(t.m, { rematch: false });
+    assert.equal(t.log[0], "mesa 2000");
+    assert.equal(t.line(), "Volado · empieza Rocco");
+    assert.ok(t.log.includes("dice start"));
+    t.m.turn = 0;
+    t.aire.start(t.m, { rematch: true });
+    assert.equal(t.line(), "Revancha · abres tú");
+  },
+);
+
+on(
+  "Fin de transmisión: la estática avanza y deja ver a dónde tiras",
+  mesas.final,
+  (t) => {
+    const tube = t.$("#tv"),
+      view = { W: 390, H: 700, S: 40, pieces: [[195, 300, 40]] },
+      left = () => parseInt(tube.style.getPropertyValue("--l"));
+    t.m.fmt.series.shots = [0, 1];
+    t.aire.turn(t.m, view);
+    assert.ok(tube.classList.contains("fin"));
+    assert.ok(left() > 0);
+    t.log.length = 0;
+    t.m.fmt.series.shots = [3, 3];
+    t.aire.turn(t.m, view);
+    assert.deepEqual(t.log, ["flip"], "se nota al avanzar");
+    const was = left();
+    t.aire.clearOf([[was + 5, 300, 20]], view);
+    assert.ok(left() < was);
+    assert.ok(tube.classList.contains("apuntando"));
+    t.aire.clearOf([[195, 350, 5]], view);
+    t.aire.turn(null, view);
+    assert.ok(!tube.classList.contains("fin"));
+    assert.equal(tube.style.getPropertyValue("--l"), "");
+    t.aire.clearOf([[0, 0, 50]], view);
+  },
+);
+
+on(
+  "el estudio de Tito: su set, y la nieve se pinta una vez",
+  mesas.manga,
+  (t) => {
+    let painted = 0;
+    const make = document.createElement;
+    document.createElement = (tag) =>
+      Object.assign(make(tag), {
+        getContext: () => ({
+          createImageData: (w, h) => ({ data: new Uint8Array(w * h * 4) }),
+          putImageData: () => painted++,
+        }),
+        toDataURL: () => "nieve",
+      });
+    t.aire.dress(t.m);
+    t.aire.dress(t.m);
+    assert.equal(painted, 1);
+    const tube = t.$("#tv");
+    assert.ok(tube.classList.contains("tito"));
+    assert.equal(tube.style.getPropertyValue("--estatica"), "url(nieve)");
+    assert.equal(t.aire.studio(t.m), true);
+  },
+);
+
+on("fuera del aire no contesta por nadie", mesas.gana, (t) => {
+  const calle = { table: [], won: [[], []], turn: 0 };
+  for (const q of ["foe", "line", "portrait", "hud", "pin", "power"])
+    assert.equal(t.aire[q](calle), null, q);
+  for (const q of ["owns", "walled", "studio", "exact", "schooled", "charge"])
+    assert.equal(t.aire[q](calle), false, q);
+  t.aire.heard("glue", {}, calle);
+  assert.equal(t.aire.stuck(), false);
+  t.aire.dress(calle);
+  assert.equal(t.$("#tv").hidden, true);
+  t.aire.sponsor(calle);
+  assert.equal(t.$("#ad").hidden, true);
+  assert.equal(t.aire.owns(t.m), true);
+  assert.equal(t.aire.walled(t.m), true);
+  assert.equal(t.aire.foe(t.m).name, "Rocco");
+  assert.ok(t.aire.line(t.m, "start"));
+  assert.equal(t.aire.schooled(t.m), true);
+  t.aire.leave();
+  assert.equal(t.log.at(-1), "sin mesa");
+});

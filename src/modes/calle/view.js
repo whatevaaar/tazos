@@ -4,6 +4,13 @@ import { names } from "../../collection.js";
 import { resultCue } from "../../fx/haptic-patterns.js";
 import { line } from "./rivals.js";
 
+// La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
+// y, de a devis, lo que está en juego.
+export const house = (real) => ({
+  rule: "Tres tazos por lado. Si volteas, repites.",
+  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
+});
+
 // El fin de una partida de calle (antes results() en game.js). Un titular con
 // un solo sentido: la colección de a devis, la cuenta de a mentís.
 //

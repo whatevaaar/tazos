@@ -6,6 +6,8 @@ import fs from "node:fs";
 import { fresh } from "../src/collection.js";
 import { KEY, loadSave } from "../src/save.js";
 import { seeded } from "../src/rng.js";
+import { surrender } from "../src/modes/canal99/view.js";
+import { house } from "../src/modes/calle/view.js";
 import * as ui from "../src/ui.js";
 import { addStyles, css } from "../src/ui-css.js";
 
@@ -88,8 +90,8 @@ test("novato: ningún guardado viejo con juego ve el inicio atenuado", () => {
 });
 
 test("textos: rendirse, deslizar y copias numeradas", () => {
-  assert.equal(ui.surrender(true), "Rendirse · vas a tu revancha");
-  assert.equal(ui.surrender(false), "Rendirse · se corta la señal");
+  assert.equal(surrender(true), "Rendirse · vas a tu revancha");
+  assert.equal(surrender(false), "Rendirse · se corta la señal");
   assert.equal(ui.swipe(true), "Arrastra");
   assert.equal(ui.swipe(false), "Desliza");
   assert.equal(ui.verb, "Desliza");
@@ -328,8 +330,8 @@ test("pausa: una para todos los modos; cada uno trae su regla", () => {
 });
 
 test("pausa de la calle: cómo se gana y, de a devis, lo que está en juego", () => {
-  const mentis = ui.pausa(ui.calle(false)),
-    devis = ui.pausa(ui.calle(true));
+  const mentis = ui.pausa(house(false)),
+    devis = ui.pausa(house(true));
   assert.match(mentis, /Tres tazos por lado/);
   assert.match(mentis, /Cómo se gana<\/b><small>Gana quien se lleve más\./);
   assert.doesNotMatch(mentis, /En juego/);
