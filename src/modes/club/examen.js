@@ -1,4 +1,4 @@
-import { objetivo, capturas, resolver } from "./vidas.js";
+import { objetivo, capturas, resolver, especial } from "./vidas.js";
 import { abrirVacio, resolverVacio } from "./supervivencia.js";
 
 export const pistas = {
@@ -15,7 +15,7 @@ const sitio = (x, z, level = 0) => ({
   p: { x, y: 0.091 + level * 0.182, z },
   q: { x: 0, y: 0, z: 0, w: 1 },
 });
-export function preparar(m) {
+export function preparar(m, nuevo = false) {
   const a = (m.examen = {
     golpes: [],
     sello: null,
@@ -26,9 +26,13 @@ export function preparar(m) {
     // del aspirante queda en depósito hasta conocer el resultado.
     const sobra = m.table.splice(6);
     a.reserva = sobra.filter((d) => !d.owner);
+    if (nuevo) {
+      a.final = true;
+      m.table.sort((d, e) => d.owner - e.owner);
+    }
     const n = m.table.length;
     m.positions = m.table.map((d, i) => {
-      const t = Math.PI / 2 + (2 * Math.PI * i) / n;
+      const t = (nuevo ? Math.PI / n : Math.PI / 2) + (2 * Math.PI * i) / n;
       return sitio(2.7 * Math.cos(t), 2.7 * Math.sin(t));
     });
     const v = abrirVacio(m.table, 3.1);
@@ -55,7 +59,7 @@ function guardar(m, indices, ctx, side) {
   const queda = (_, i) => !indices.includes(i);
   for (const i of indices) {
     const d = m.table[i];
-    m.won[side ?? 1 - d.owner].push(d);
+    if (side != null || !m.examen.vidas) m.won[side ?? 1 - d.owner].push(d);
   }
   m.table = m.table.filter(queda);
   m.positions = fotos.filter(queda);
@@ -95,6 +99,8 @@ function fractura(m, ctx, emit) {
   guardar(m, caen, ctx, null);
   if (caen.length) a.aviso = "Derrumbe · " + caen.length;
 }
+const RELEVO = 2.9,
+  ESPACIO = 2.65;
 function cierre(m, ctx) {
   const a = m.examen;
   const v = resolverVacio({ ...a.vacio, table: m.table }, ctx.snap());
@@ -106,11 +112,33 @@ function cierre(m, ctx) {
   if (fallen.length)
     a.aviso =
       table.length === 1 ? "Último tazo" : "Al vacío · " + fallen.length;
+  if (
+    a.final &&
+    a.reserva.length &&
+    v.tiros < v.rondas * 2 &&
+    fallen.length &&
+    v.winner !== 0 &&
+    table.some((d) => d.owner)
+  ) {
+    const libre = positions.every(
+      ({ p }) => Math.hypot(p.x, p.z - RELEVO) > ESPACIO,
+    );
+    if (libre && v.radio < RELEVO) {
+      table.push(a.reserva.shift());
+      positions.push(sitio(0, RELEVO));
+      a.vacio.done = false;
+      a.vacio.winner = null;
+      a.vacio.turn = m.turn;
+      a.aviso = "Entra una reserva";
+      return "rebuild";
+    }
+  }
   if (!v.done) return "rebuild";
   m.fmt.winner = v.winner;
   m.fmt.draw = v.winner == null;
   return "end";
 }
+const DESVIO = 0.36;
 export const examen = {
   onThrow(m) {
     if (m.examen?.vidas) {
@@ -128,7 +156,9 @@ export const examen = {
       .sort((a, b) => distancia(a, centro) - distancia(b, centro))[0];
     if (!p) return null;
     return {
-      x: p.x * 0.92,
+      x:
+        p.x * 0.92 +
+        (m.examen.final ? Math.cos(m.examen.vacio.tiros) * DESVIO : 0),
       z: p.z * 0.92,
       p: 0.72,
       angle: Math.atan2(-p.x, p.z),
@@ -163,7 +193,11 @@ export const examen = {
   onResolve(m, ctx, emit) {
     const a = m.examen;
     if (!a) return;
-    if (a.vidas) return resolver(m, ctx);
+    if (a.vidas) {
+      especial(m, ctx);
+      if (m.enc === "quebranto") fractura(m, ctx, emit);
+      return resolver(m, ctx);
+    }
     if (a.vacio) return cierre(m, ctx);
     // El formato cuenta el tiro y conserva su límite de racha.
     if (a.abiertas?.length && !ctx.who && !m.fmt?.duel) {

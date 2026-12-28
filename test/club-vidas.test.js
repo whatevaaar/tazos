@@ -53,3 +53,49 @@ test("Cuatro fallos habilitan impacto directo, incluso tras recargar", () => {
   tiro(copia, []);
   assert.equal(copia.won[0].length, 1);
 });
+function mesa(at) {
+  const { r, s } = inicio();
+  r.at = at;
+  r.match = null;
+  return match(s);
+}
+test("Fortuna arriesga lo ganado y una vida, sin duplicar piezas", () => {
+  const m = mesa(1);
+  tiro(m, [1]);
+  assert.equal(m.examen.bote, 1);
+  m.turn = 1;
+  examen.onResolve(m, { who: 0, n: 0, snap: () => m.table.map(() => ({})) });
+  assert.equal(m.won[1].length, 2);
+  assert.equal(m.won[0].length, 0);
+  assert.equal(m.table.length, 6);
+});
+test("Derrumbe destruye para ambos sin sumar capturas", () => {
+  const m = mesa(2);
+  m.examen.golpes = [{ x: 0, z: 0, n: 3 }];
+  examen.onResolve(
+    m,
+    {
+      who: 1,
+      n: 0,
+      at: () => m.table.map((_, i) => ({ x: i < 2 ? 0 : 3, z: 0 })),
+      snap: () => m.positions,
+    },
+    () => {},
+  );
+  assert.equal(m.table.length, 7);
+  assert.equal(m.won.flat().length, 0);
+});
+test("Cero separa hemisferios y conserva el excedente", () => {
+  const m = mesa(3);
+  assert.equal(m.examen.reserva.length, 1);
+  m.table.forEach((d, i) => assert.equal(m.positions[i].p.z < 0, !!d.owner));
+});
+test("El Coleccionista devuelve el turno incluso tras robar la pieza marcada", () => {
+  const { m } = inicio();
+  m.turn = 1;
+  const i = m.table.findIndex((d) => d.tid === m.examen.marca);
+  assert.equal(tiro(m, [i]), "rebuild");
+  assert.equal(m.turn, 0);
+  assert.equal(m.table.at(-1).owner, 1);
+  assert.equal(m.table.at(-1).tid, m.examen.marca);
+});

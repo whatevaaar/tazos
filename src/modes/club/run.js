@@ -158,7 +158,8 @@ export function match(s) {
   run.match = trial(ORDER[run.at], { seed: mix(run.seed, 7 + run.at), stake });
   if (run.revision === VERSION_VIDAS && ORDER[run.at] !== "cero")
     iniciar(run.match);
-  else if (run.revision >= 2) preparar(run.match);
+  else if (run.revision >= 2)
+    preparar(run.match, run.revision === VERSION_VIDAS);
   return run.match;
 }
 

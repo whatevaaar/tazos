@@ -52,6 +52,7 @@
 //   seguir después la deja guardada con `live` en false.
 import { sealed } from "./ritual.js";
 import { trato, moneda, firmar } from "./gestos.js";
+import { VERSION_VIDAS, cobrar } from "./vidas.js";
 import { oferta, decidir, propuesta } from "./pacto.js";
 import { fondo, marcasMesa, sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
@@ -146,7 +147,7 @@ export function shell(host) {
     host.panel.classList?.add("ingreso");
   }
   function begin() {
-    run.begin(s(), { seed: seed(), now: now(), revision: 2 });
+    run.begin(s(), { seed: seed(), now: now(), revision: VERSION_VIDAS });
     host.save();
     sheet();
   }
@@ -563,6 +564,19 @@ export function shell(host) {
         !m.table.some((d) => d.owner)
       )
         return false;
+      if (m.examen.vidas) {
+        if (!m.examen.bote) return false;
+        if (cambiar) {
+          cobrar(m);
+          host.turnReady();
+          return true;
+        }
+        boton.hidden = false;
+        boton.classList.add("apuesta");
+        moneda(boton);
+        boton.textContent = "Cobrar " + m.examen.bote;
+        return true;
+      }
       if (cambiar) {
         m.examen.apuesta = !m.examen.apuesta;
         host.save();

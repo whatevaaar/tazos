@@ -3,11 +3,11 @@ const Z = 0.85;
 const CENTRO = 0.091;
 const GROSOR = 0.182;
 const FASE = 13;
-const ERROR = 0.38;
+const ERROR = 0.93;
 const BORDE = 0.83;
-const FUERZA = 0.64;
+const FUERZA = 0.48;
 const GIRO = 0.79;
-const SEQUIA = 4;
+export const SEQUIA = 4;
 export const VERSION_VIDAS = 3;
 const INICIO = 4,
   TRES = 3,
@@ -34,11 +34,16 @@ function pilas(m) {
 }
 export function iniciar(m) {
   m.examen = { vidas: true, golpes: [], racha: 0 };
+  if (m.enc === "coleccionista")
+    m.examen.marca = m.table.filter((d) => !d.owner).at(-1).tid;
   pilas(m);
 }
 export function objetivo(m, pts) {
   const candidatos = pts.filter((_, i) => !m.table[i].owner);
-  const p = candidatos.sort((a, b) => b.y - a.y)[0];
+  const marcado = m.table.findIndex(
+    (d) => !d.owner && d.tid === m.examen.marca,
+  );
+  const p = pts[marcado] ?? candidatos.sort((a, b) => b.y - a.y)[0];
   if (!p) return null;
   const error = Math.sin((m.examen.tiros ?? 0) * FASE + m.table.length) * ERROR;
   return {
@@ -72,11 +77,59 @@ export function resolver(m, { n, who }) {
     return "end";
   }
   a.racha = n ? a.racha + 1 : 0;
-  if (a.racha >= 2) {
+  if (who || (a.racha >= 2 && !a.bote)) {
     m.turn = 1 - who;
     a.racha = 0;
   }
   if (m.dry === SEQUIA) a.aviso = "Desempate · un golpe directo captura";
   else if (n && Math.min(propias, ajenas) === 1) a.aviso = "Última apuesta";
   return a.rearmar ? "rebuild" : "go";
+}
+
+export const instrucciones = {
+  coleccionista:
+    "El dorado es su objetivo. Si te lo roba, recupéralo de su pila.",
+  fortuna:
+    "Cobra con la moneda o lanza otra vez. Si fallas pierdes el bote y una vida.",
+  quebranto: "Al tercer impacto se hunde la zona. Nadie cobra lo que cae.",
+  cero: "Empuja las rojas al vacío. El círculo punteado anuncia el próximo cierre.",
+};
+export function cobrar(m) {
+  m.examen.bote = 0;
+  m.examen.racha = 0;
+  m.turn = 1;
+}
+function fortuna(m, { n, who, snap }) {
+  if (who) return;
+  const a = m.examen;
+  if (n) {
+    a.bote = (a.bote ?? 0) + n;
+    a.racha = 0;
+    a.aviso = "Bote " + a.bote + " · cobra o vuelve a tirar";
+  } else if (a.bote) {
+    m.won[1].push(...m.won[0].splice(-a.bote));
+    const i = m.table.findIndex((d) => !d.owner);
+    m.positions = snap();
+    m.positions.splice(i, 1);
+    m.won[1].push(...m.table.splice(i, 1));
+    a.rearmar = true;
+    a.bote = 0;
+    a.aviso = "Perdiste el bote y una vida";
+  }
+}
+function robo(m, { who, n }) {
+  const a = m.examen;
+  if (!who || !n || a.robado || !vidas(m, 0)) return;
+  const i = m.won[1].findIndex((d) => d.tid === a.marca);
+  if (i < 0) return;
+  const [d] = m.won[1].splice(i, 1);
+  m.table.push({ ...d, owner: 1 });
+  a.robado = true;
+  a.aviso = "Recupera el dorado";
+  pilas(m);
+  a.rearmar = true;
+}
+export function especial(m, ctx) {
+  if (m.enc === "fortuna") fortuna(m, ctx);
+  if (m.enc === "coleccionista") robo(m, ctx);
 }
