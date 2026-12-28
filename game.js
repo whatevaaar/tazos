@@ -1535,9 +1535,10 @@ function launch(x, z, p, a, tilt) {
       };
     });
     const tick = (now) => {
+      if (windup !== lift) return; // a screen opened: screen() dropped it
       render();
       if (now - t0 < WIND) return requestAnimationFrame(tick);
-      if (windup === lift) windup = null;
+      windup = null;
       // Fase 67: a restart inside the windup leaves `held` null: check
       // before touching it (it read held.rotation() first: TypeError).
       if (match !== m || shot || !held) return;
@@ -1802,12 +1803,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     $("p").textContent = "No se pudo cargar el juego";
     console.error(e);
   });
-// Deuda F0: lastX/lastY se escriben y nunca se leen (ver PR de F0).
-// eslint-disable-next-line no-unused-vars
-let lastX,
-  // eslint-disable-next-line no-unused-vars
-  lastY,
-  hand,
+let hand,
   anchor,
   samples,
   velocity = 0;
@@ -1815,8 +1811,6 @@ function origin() {
   return (drag || shot) && hand ? hand.origin : W / 2;
 }
 function update(e) {
-  lastX = e.clientX;
-  lastY = e.clientY;
   const dy = drag.clientY - e.clientY;
   if (!target && Math.abs(dy) < 16) {
     anchor = e;
@@ -2130,6 +2124,11 @@ function screen(title, body, actions) {
   clearTimeout(timer);
   atHome = false;
   rivalGo = null;
+  // The rival puts its tazo back down: turnReady() starts its turn again.
+  if (windup) {
+    windup = null;
+    render();
+  }
   panel.hidden = false;
   $("#piles").hidden = true;
   $("#coach").hidden = true;
