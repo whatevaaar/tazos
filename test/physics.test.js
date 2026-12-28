@@ -454,8 +454,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "../src/collection.js";
-test("66 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 66);
+test("98 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 98);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -575,13 +575,13 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   assert.equal(JSON.stringify(m.rivals.lola), lola);
 });
 
-test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
+test("Diez familias, con los índices de Gen I intactos", async () => {
   const { roster, family, members, names, families } =
     await import("../src/collection.js");
-  assert.equal(names.length, 66);
-  assert.equal(families.length, 9);
+  assert.equal(names.length, 98);
+  assert.equal(families.length, 10);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(66).keys()]); // C5: el Club, [57]
+  assert.deepEqual(all, [...Array(98).keys()]); // C5: el Club, [57]
   for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
   // Canal 99: the eight prizes and the farewell piece.
   assert.equal(members(6).length, 9);
@@ -590,7 +590,7 @@ test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y lo
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 66);
+  assert.equal(new Set(names).size, 98);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
@@ -2643,8 +2643,8 @@ test("Lenticulares: transición continua, independiente por cuerpo y por FPS", (
   }
 });
 
-test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
-  assert.equal(maskCount, names.length);
+test("Acabados: el atlas cubre el catálogo con máscaras y está incrustado en WebP", () => {
+  assert.equal(maskCount, names.indexOf("Aldren"));
   const bytes = Buffer.from(maskData.split(",")[1], "base64");
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
@@ -2743,7 +2743,7 @@ test("Álbum: huecos por acabado, familias y orden de las copias", () => {
   ];
   assert.deepEqual(bag.map(albumFinish), [0, 3, 1, 2, 4, 3]);
   const all = albumSlots(bag);
-  assert.equal(all.length, 65);
+  assert.equal(all.length, 97);
   assert.deepEqual(
     all.slice(0, 4).map((s) => s.id),
     [0, 48, 1, 2],

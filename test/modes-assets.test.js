@@ -48,7 +48,7 @@ test("la calle y Canal 99 bajan lo mismo que con UX-1", () => {
   const antes = (k) =>
     /^assets\/canal99\/|^editions\.webp$/.test(k)
       ? "canal"
-      : /^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//.test(
+      : /^assets\/mazmorra-infinita\/|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//.test(
             k,
           )
         ? "calle"

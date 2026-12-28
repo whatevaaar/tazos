@@ -165,7 +165,6 @@ export const fronts = [
   g63,
   g64,
   g65,
-  ...cast.map((name) => keyFor(name)),
 ].map(load);
 export const backs = [
   criptidos,
@@ -192,6 +191,8 @@ export const flips = [
   c9bcanal99,
   k0eclipse,
 ].map(load);
+// Malditos use two complete prints, outside the metal and foil atlas.
+fronts.push(...cast.map((name) => load(keyFor(name))));
 for (const [i, id] of dungeon.entries())
   flips[id - PACKED] = load(keyFor(cast[i], true));
 backs.push(seal());

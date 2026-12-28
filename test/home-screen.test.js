@@ -79,8 +79,8 @@ test("inicio: cada cosa lleva a su lugar, y el lanzador, a su página", () => {
   const t = rig();
   t.front.menu("Se reparó tu guardado");
   assert.match(t.panel.textContent, /Se reparó tu guardado/);
-  assert.match(t.button("Álbum").textContent, /5\/65/);
-  assert.equal(catalog(t.state.bag), 65);
+  assert.match(t.button("Álbum").textContent, /5\/97/);
+  assert.equal(catalog(t.state.bag), 97);
   t.panel.querySelector(".hero").onclick();
   let stopped = 0;
   t.panel.querySelector(".hero").click = () => t.log.push("tecla");

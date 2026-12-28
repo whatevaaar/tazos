@@ -54,43 +54,65 @@ export function seal() {
   image.src = c.canvas.toDataURL();
   return image;
 }
-const teeth = 96,
-  span = tau / teeth;
-// The boundary follows fixed veins in local coordinates, never random per frame.
-function fracture(x, y, progress) {
-  const boundary = new Path2D(),
-    veins = new Path2D();
-  const reach = mid + Math.hypot(x - mid, y - mid);
-  const jag = 0.13,
-    freq = 9,
-    grain = 43,
-    rays = 8,
-    branch = 0.52,
-    fork = 0.22;
-  for (let i = 0; i < teeth; i++) {
-    const a = i * span,
-      r =
-        reach *
-        progress *
-        (1 +
-          (1 - progress) *
-            (jag * Math.sin(a * freq) + jag * Math.cos(a * grain)));
-    const dx = Math.cos(a) * r,
-      dy = Math.sin(a) * r;
-    boundary.lineTo(x + dx, y + dy);
-    if (i % (teeth / rays)) continue;
-    const bx = x + branch * dx - fork * dy,
-      by = y + branch * dy + fork * dx;
-    veins.moveTo(x, y);
-    veins.lineTo(x + dx * fork, y + dy * fork);
-    veins.lineTo(bx, by);
-    veins.lineTo(x + dx, y + dy);
-    veins.moveTo(bx, by);
-    veins.lineTo(bx - dy * fork, by + dx * fork);
-    veins.lineTo(x + dx - dy * branch, y + dy + dx * branch);
+const teeth = 240,
+  span = tau / teeth,
+  golden = 2.399963,
+  rays = 7,
+  steps = 15;
+// Fixed irregular paths in face space. Reveal more segments instead of
+// stretching the visible ones when the finger stays down.
+function veinsAt(x, y, reach, p) {
+  const path = new Path2D();
+  const jitter = 0.27,
+    twist = 0.38,
+    lead = 1.26,
+    spacing = 4,
+    spread = 0.56;
+  for (let i = 0; i < rays; i++) {
+    const a = (i * tau) / rays + jitter * Math.cos(i * golden);
+    let u = x,
+      v = y;
+    path.moveTo(x, y);
+    const length = reach / steps,
+      end = steps * p * lead;
+    for (let j = 0; j < end; j++) {
+      const seed = golden * (i * steps + j);
+      const dir = a + twist * Math.sin(seed) + jitter * Math.cos(seed * golden);
+      const d = length * Math.min(1, end - j);
+      u += Math.cos(dir) * d;
+      v += Math.sin(dir) * d;
+      path.lineTo(u, v);
+      if (j % spacing !== i % spacing || j === 0) continue;
+      const fork = dir + (i % 2 ? 1 : -1) * spread;
+      const extent = length * Math.min(2, end - j);
+      const bx = u + extent * Math.cos(fork),
+        by = v + extent * Math.sin(fork);
+      path.lineTo(bx, by);
+      path.lineTo(bx + d * Math.cos(a), by + d * Math.sin(a));
+      path.moveTo(u, v);
+    }
   }
-  boundary.closePath();
-  return { boundary, veins };
+  return path;
+}
+function fracture(x, y, p, reach) {
+  const path = new Path2D();
+  const bands = [
+    [5, 0.18],
+    [11, 0.09],
+    [21, 0.04],
+    [47, 0.025],
+    [83, 0.012],
+  ];
+  for (let i = 0; i < teeth; i++) {
+    const a = i * span;
+    let noise = 0;
+    for (const [freq, weight] of bands)
+      noise += weight * Math.sin(freq * a + freq * golden);
+    const r = reach * p * (1 + (1 - p) * noise);
+    path.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+  }
+  path.closePath();
+  return path;
 }
 export function paint(c, id, art, x, y, p, pulse = 0) {
   const color = redemption(id) ? gold : dark;
@@ -104,8 +126,10 @@ export function paint(c, id, art, x, y, p, pulse = 0) {
     inner = 149,
     blur = 7,
     depth = 5,
-    opacity = 0.45;
-  const { boundary, veins } = fracture(x, y, p || idle);
+    opacity = 0.28;
+  const reach = mid + Math.hypot(x - mid, y - mid),
+    boundary = fracture(x, y, p || idle, reach),
+    veins = veinsAt(x, y, reach, p || idle);
   c.save();
   c.beginPath();
   c.arc(mid, mid, inner, 0, tau);
@@ -114,7 +138,7 @@ export function paint(c, id, art, x, y, p, pulse = 0) {
     c.save();
     c.clip(boundary);
     c.drawImage(other, depth, 0, size, size);
-    c.clip(fracture(x, y, p * innerScale).boundary);
+    c.clip(fracture(x, y, p * innerScale, reach));
     c.drawImage(other, 0, 0, size, size);
     c.restore();
     // Offset a narrow strip of the alternate print at the fracture lip.
@@ -124,7 +148,7 @@ export function paint(c, id, art, x, y, p, pulse = 0) {
     c.restore();
     c.shadowColor = color[1];
     c.shadowBlur = blur;
-    line(c, boundary, color[1], depth);
+    line(c, boundary, color[1], 2);
     line(c, boundary, color[2], 1);
   } else {
     c.globalAlpha = pulse * opacity;
@@ -134,13 +158,14 @@ export function paint(c, id, art, x, y, p, pulse = 0) {
     c.restore();
     c.globalAlpha = opacity + pulse * opacity;
   }
+  if (p) c.globalAlpha = 1 - p;
   c.save();
   c.translate(2, 1);
   line(c, veins, color[0], 2);
   c.restore();
   c.shadowColor = color[1];
   c.shadowBlur = blur;
-  line(c, veins, color[1], 2);
+  line(c, veins, color[1], 1);
   line(c, veins, color[2], 1);
   c.restore();
 }
