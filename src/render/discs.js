@@ -1,3 +1,5 @@
+import { floating } from "../../art.js";
+import { drink } from "./aqua.js";
 import * as T from "three";
 import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
@@ -76,6 +78,13 @@ function face(material, image, alternate, slide, style, id = 0) {
   u.alternate.value = alternate ? texture(alternate) : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
+  if (style === 4) {
+    const spec = drink(id);
+    u.aqua.value[3] = spec.index;
+    u.floaters.value = texture(floating);
+    u.drinkColor.value.copy(tint(spec.color));
+    u.fizz.value = spec.fizz;
+  }
   u.pancho.value = id === 48;
   u.eclipse.value = twoTake(id) === "eclipse";
   u.rimColor.value.copy(tint(finishes[style].rim));
@@ -143,6 +152,7 @@ export function warmDiscs(keys, artwork, reverse) {
   for (const key of keys)
     for (const image of [artwork(key), reverse(key)])
       renderer.initTexture(texture(image));
+  if (floating.naturalWidth) renderer.initTexture(texture(floating));
   renderer.initTexture(masks);
   // The program is shared by every slot: one textured slot compiles it.
   const [key] = keys,
@@ -178,7 +188,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
     const style = finish(i, b.kind),
-      key = variant(i, { holo: false }),
+      key = variant(i, { holo: false, aqua: false }),
       second = slide && variant(key, { take: "b" });
     line.material.color.copy(outline ? tint(outline) : ink.color);
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));

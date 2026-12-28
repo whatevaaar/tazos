@@ -2187,7 +2187,7 @@ function save() {
 }
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
-const printStyle = (d) => (d.holo ? 3 : d.k === 2 ? 2 : 0);
+const printStyle = (d) => (d.aqua ? 4 : d.holo ? 3 : d.k === 2 ? 2 : 0);
 const { get: thumbnail, printAhead } = thumbnailCache(
   (d) => artKey({ id: d.id, edition: d.edition }) + "#" + printStyle(d),
   (d) => {
@@ -2219,7 +2219,7 @@ function warmUp() {
   // The WebGL faces: uploaded and compiled now, not on the frame that
   // first shows each one.
   warmDiscs(
-    [...new Set(faces.map((d) => art({ ...d, holo: false })))],
+    [...new Set(faces.map((d) => art({ ...d, holo: false, aqua: false })))],
     artwork,
     reverse,
   );

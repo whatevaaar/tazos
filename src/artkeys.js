@@ -32,6 +32,7 @@ export function artKey({
   id,
   edition = null,
   holo = false,
+  aqua = false,
   mark = 0,
   take = "a",
 } = {}) {
@@ -43,7 +44,7 @@ export function artKey({
   if (!TAKES.includes(take)) fail("take", take);
   return (
     (edition == null ? "c" + id : "e" + edition) +
-    (holo ? "+holo" : "") +
+    (aqua ? "+aqua" : holo ? "+holo" : "") +
     (mark ? "+m" + mark : "") +
     (take === "a" ? "" : "@" + take)
   );
@@ -51,7 +52,7 @@ export function artKey({
 
 // Se lee en cada cuadro: una sola vez por llave, congelada.
 const parsed = new Map();
-const FORMAT = /^([ce])(\d+)(\+holo)?(?:\+m(\d+))?(?:@([a-z]+))?$/;
+const FORMAT = /^([ce])(\d+)(\+holo|\+aqua)?(?:\+m(\d+))?(?:@([a-z]+))?$/;
 export function parseArtKey(key) {
   const known = parsed.get(key);
   if (known) return known;
@@ -61,7 +62,8 @@ export function parseArtKey(key) {
     fields = {
       id: m[1] === "c" ? n : null,
       edition: m[1] === "e" ? n : null,
-      holo: !!m[3],
+      holo: m[3] === "+holo",
+      ...(m[3] === "+aqua" ? { aqua: true } : {}),
       mark: m[4] ? Number(m[4]) : 0,
       take: m[5] ?? "a",
     };
@@ -90,7 +92,13 @@ export const badge = (d) =>
 // La cara de un tazo. Solo para pintar: guardado, familia y reverso siguen
 // con el personaje original (`d.id`).
 export const tazoArt = (d) =>
-  artKey({ id: d.id, edition: d.edition, holo: !!d.holo, mark: badge(d) });
+  artKey({
+    id: d.id,
+    edition: d.edition,
+    holo: !!d.holo,
+    aqua: !!d.aqua,
+    mark: badge(d),
+  });
 
 // Índice en el atlas de máscaras (masks.js) o null: las ediciones traen su
 // propio arte y no tienen máscara.
