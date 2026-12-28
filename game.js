@@ -42,21 +42,12 @@ import {
 import { logrosPage, wireLogros } from "./src/ui/logros.js";
 import editionSheet from "./editions.webp";
 import { imagen, arranque, con, url as artUrl } from "./src/activos.js";
-import {
-  impact,
-  cue,
-  sound,
-  listen,
-  applause,
-  rehearse,
-  hiss,
-  sting,
-} from "./src/fx/effects.js";
+import { impact, cue, sound, listen, sting } from "./src/fx/effects.js";
 import * as registro from "./src/modes/index.js";
 import { createStage, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
 import { webDriver } from "./src/fx/haptic-drivers.js";
-import { contactCue, captureCue, girlCue } from "./src/fx/haptic-patterns.js";
+import { contactCue, captureCue } from "./src/fx/haptic-patterns.js";
 import {
   departed,
   finishMiss,
@@ -90,7 +81,6 @@ import * as hud from "./src/hud.js";
 import * as keys from "./src/artkeys.js";
 registerAtlas(floating);
 const { artKey, parseArtKey, variant, maskId, tazoArt: art } = keys;
-const { canal99: tv } = registro;
 const { rivals, line, restack, modes: modos } = registro;
 const tvView = modos.canal99.view;
 const specialArt = imagen(editionSheet);
@@ -322,16 +312,13 @@ let quiet = false,
   slow = 0,
   landedHaptic = false;
 // Gallo's charge goes off on this hit: the engine says so just before it.
-// thrown: the throw event of the shot in flight; rewound, spawned and pre:
-// what settle() did before game.js gets to show it.
+// thrown: the throw event of the shot in flight.
 let charged = false,
-  thrown = null,
-  rewound = false,
-  spawned = null,
-  pre = null;
+  thrown = null;
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
+  aire.heard(type, d, match);
   if (!quiet) club.heard(type, d);
   if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
   else if (type === "charge-blast") charged = true;
@@ -342,8 +329,6 @@ function heard(type, d) {
     // Spent on this throw; Rayos X shows where it lands, exactly.
     if (d.spent === "rayos") exact(d.params);
   } else if (type === "capture" || type === "miss") scored(d);
-  else if (type === "rewind" && d.by === "rebobin") rewound = true;
-  else if (type === "spawn") spawned = d;
   else if (type === "blast") {
     // Gallo's charge lets go where everyone can see it (fase 65).
     sponsorMark("zap", d.at);
@@ -355,7 +340,6 @@ function heard(type, d) {
     feel("bank");
   } else if (type === "glue") {
     // Chicles Pegatodo: the rival's first flip stays stuck, face up.
-    glued = true;
     sponsorMark("gum", eng.world.pieces[d.i].translation());
     sound(5, 0.55, 0.5);
   }
@@ -391,7 +375,7 @@ function feedback(event, impulse, k, at) {
     lastHit = at;
     const deciding =
       match &&
-      !tv.isOn(match) &&
+      !here()?.tv &&
       match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
     if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
@@ -836,7 +820,7 @@ function walls() {
 }
 function circle() {
   c.save();
-  if (tv.isOn(match) && tv.walled(match)) walls();
+  if (aire.walled(match)) walls();
   c.lineCap = "round";
   wobble.forEach(([p, q, gap, start], pass) => {
     c.strokeStyle = pass ? "#f6f1e250" : "#f6f1e2a8";
@@ -994,7 +978,7 @@ function stage(t) {
   v.addColorStop(1, "#0d1818b0");
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
-  if (tv.boss(match)) studio();
+  if (aire.studio(match)) studio();
   return true;
 }
 // Full-screen screen blending forced a canvas readback and doubled
@@ -1136,16 +1120,15 @@ function render() {
 // Profesor Desastre (fase 65): the marked tazo carries a green pin over the
 // pile, so it reads even half covered, with the turns left before it copies.
 function marked() {
-  if (!tv.isOn(match) || tv.show(match) !== "profesor" || shot) return;
-  // Fase 67: after the third copy there is nothing left to wait for.
-  if (!tv.copying(match)) return;
+  const pin = aire.pin(match);
+  if (!pin?.copying || shot) return;
   const i = (shown ?? match.table).findIndex((d) => d.mark),
     b = eng.world.pieces[i];
   if (!b) return;
   const p = b.translation(),
     [x, y] = project(p),
     top = y - S * 1.55,
-    left = tv.roundIn(match);
+    { left } = pin;
   c.save();
   c.strokeStyle = "#16130f";
   c.lineWidth = 3;
@@ -1177,41 +1160,33 @@ function marked() {
   c.restore();
   unblock(x - w / 2 - 4, x + w / 2 + 4, top - 37, top + 15);
 }
+// The table on screen, for what a mode lays over it (canvas units).
+const tableView = () => ({
+  ...{ W, H, S },
+  pieces: eng.world.pieces.map((b) => [
+    ...project(b.translation()),
+    types[b.kind][0] * S,
+  ]),
+});
 // The lowest edge of the HUD (header and nav) in canvas units.
 const roof = () =>
   $("nav").getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
-// Fase 67: the host's bubble never covers the pin and its countdown. If they
-// meet, the bubble goes above the label; with the nav in the way, it narrows
-// to the left of it, and only as a last resort under the pin. Canvas units
-// are CSS pixels.
+// Fase 67: the host's line never covers the pin and its countdown. Canvas
+// units are CSS pixels.
 function unblock(l, r, t, b) {
   const el = $("#say");
   if (el.hidden) return;
   // Fase 68: on the air the line is a lower third with a fixed place; if
   // the pin ever reaches it, it narrows to the left of the label, or steps
   // off the air early, but never moves.
-  if (tv.isOn(match)) {
-    fitSay();
-    const s = el.getBoundingClientRect(),
-      o = cv.getBoundingClientRect();
-    [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
-    if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
-    const room = l - s.left - 8;
-    if (room >= 120) el.style.maxWidth = room + "px";
-    else el.hidden = true;
-    return;
-  }
-  el.style.top = el.style.maxWidth = "";
+  fitSay();
   const s = el.getBoundingClientRect(),
     o = cv.getBoundingClientRect();
   [l, r, t, b] = [l + o.left, r + o.left, t + o.top, b + o.top];
   if (s.right < l || s.left > r || s.bottom < t || s.top > b) return;
-  const up = t - s.height - 6,
-    room = l - s.left - 8,
-    base = $("main").getBoundingClientRect().top;
-  if (up >= roof() + o.top + 4) el.style.top = up - base + "px";
-  else if (room >= 110) el.style.maxWidth = room + "px";
-  else el.style.top = b + 6 - base + "px";
+  const room = l - s.left - 8;
+  if (room >= 120) el.style.maxWidth = room + "px";
+  else el.hidden = true;
 }
 // UX-2: one header for every match (src/hud.js): the street and Canal 99
 // build their view of it; Calentar keeps its own count.
@@ -1222,10 +1197,11 @@ const medal = `<svg class="ink-icon" viewBox="0 0 24 24" role="img" aria-label="
 const sponsorArt = (id) =>
   `<img class="sponsor-art" alt="" src="${brands[id]}">`;
 function status() {
+  const show = aire.hud(match);
   hud.paint(
     match &&
-      (tv.isOn(match)
-        ? hud.onAir(match, { airing, offering, named })
+      (show
+        ? hud.onAir(match, { ...show, named })
         : (club.hud(match, named) ?? hud.street(match, named))),
     $("#turno"),
     $("output"),
@@ -1303,14 +1279,6 @@ function setLesson(step) {
   delete state.seen;
   save();
 }
-// Canal 99 is the campaign, not the classroom: once Calentar was played or
-// a show was won, it teaches nothing over the table.
-const schooled = () =>
-  tv.isOn(match) &&
-  (!!state.warmed ||
-    !!tv.slotOf(state)?.aired ||
-    !!tv.slotOf(state)?.wins ||
-    !!tv.slotOf(state)?.tour?.at);
 function coach() {
   const el = $("#coach"),
     step = state.coach ?? 0,
@@ -1318,7 +1286,7 @@ function coach() {
   el.hidden =
     club.owns(match) ||
     !lesson ||
-    schooled() ||
+    aire.schooled(match) ||
     !panel.hidden ||
     !!match?.duo ||
     cpuTurn() ||
@@ -1328,7 +1296,7 @@ function coach() {
     !!orbit ||
     !!match?.pending ||
     asking ||
-    airing ||
+    aire.busy() ||
     !!reveal ||
     inflight.some(Boolean) ||
     (!match && challenge?.target === -1);
@@ -1352,7 +1320,7 @@ function fade(el, ms = EPHEMERAL) {
   fading.set(
     el,
     setTimeout(() => {
-      if (tv.isOn(match) && el.textContent === text) el.textContent = "";
+      if (here()?.tv && el.textContent === text) el.textContent = "";
     }, ms),
   );
 }
@@ -1518,7 +1486,7 @@ function launch(x, z, p, a, tilt) {
     requestAnimationFrame(tick);
     return;
   }
-  if (!rival && !match?.duo && !schooled() && tutorialOn())
+  if (!rival && !match?.duo && !aire.schooled(match) && tutorialOn())
     setLesson(COACH.length);
   lastHit = null;
   landedHaptic = false;
@@ -1633,10 +1601,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () =>
-      tv.isOn(match)
-        ? powerUp()
-        : club.apuesta(match, $("#stack"), true) || propose();
-    $("#ad").onclick = offerAd;
+      (!shot && aire.charge(match)) ||
+      club.apuesta(match, $("#stack"), true) ||
+      propose();
+    $("#ad").onclick = () => !shot && !asking && aire.offerAd(match);
     $("#ask .yes").onclick = () => answer?.(true);
     $("#ask .no").onclick = () => answer?.(false);
     // A touch drag can suppress the next compatibility click in Chromium.
@@ -1666,7 +1634,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     const notice = $("p");
     // Fase 68: on the air every notice on the line below is ephemeral.
     new MutationObserver(() => {
-      if (tv.isOn(match) && notice.textContent) fade(notice);
+      if (here()?.tv && notice.textContent) fade(notice);
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     for (const layer of [cv, over])
@@ -1678,7 +1646,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       render();
     };
     cv.onpointerdown = (e) => {
-      if (asking || airing || resolving) return;
+      if (asking || aire.busy() || resolving) return;
       // Tapping during the rival's turn hurries it along.
       if (panel.hidden && cpuTurn() && e.isPrimary) {
         hurry = true;
@@ -1870,11 +1838,12 @@ function gauge() {
     right = Math.min(W - 24, origin() + r + 30),
     left = Math.max(24, origin() - r - 30);
   // Fase 69: Fin de transmisión's static gives way to both meters too.
-  clearOf(
+  aire.clearOf(
     [right, left].flatMap((x) => [
       [x, top - 16, 28],
       [x, bottom + 16, 28],
     ]),
+    { W, H },
   );
   meter(
     right,
@@ -1901,7 +1870,7 @@ function gauge() {
 // Rocco (fase 65): aiming at a wall, the guide shows the way back to the
 // pile and the ×2, so the bank shot can be planned instead of guessed.
 function bankHint(pt, angle, sx, sy) {
-  if (!tv.isOn(match) || !tv.walled(match) || cpuTurn()) return;
+  if (!aire.walled(match) || cpuTurn()) return;
   const dz = -Math.cos(angle),
     wall = Math.sign(dz) * WALL;
   if (!dz || (Math.abs(pt.z - wall) > 1.1 && Math.sign(dz) * pt.z < WALL))
@@ -1976,7 +1945,7 @@ function guide() {
   );
   c.stroke();
   // Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
-  if (tv.isOn(match) && !cpuTurn() && tv.boost(match) === "rayos") {
+  if (!cpuTurn() && aire.exact(match)) {
     c.strokeStyle = "#ffc400";
     c.shadowColor = "#ffe680";
     c.shadowBlur = 10;
@@ -1998,10 +1967,13 @@ function guide() {
   }
   bankHint(pt, a + yaw, x, edge);
   // Fase 69: Fin de transmisión never covers the ring or your launcher.
-  clearOf([
-    [x, edge, r * 1.35 + 6],
-    [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
-  ]);
+  aire.clearOf(
+    [
+      [x, edge, r * 1.35 + 6],
+      [origin(), H * 0.742, W * 0.124 * types[kind][0] + 14],
+    ],
+    { W, H },
+  );
   c.lineWidth = 4;
   c.beginPath();
   c.arc(x, edge, 4, 0, 7);
@@ -2019,8 +1991,7 @@ function guide() {
 }
 // The rival of the current match, or the one chosen for the next. On Canal 99
 // it is the show's host.
-const foe = () =>
-  club.foe(match) ?? (tv.isOn(match) ? tv.host(match) : rivals[pal()]);
+const foe = () => club.foe(match) ?? aire.foe(match) ?? rivals[pal()];
 // The street rival of the current match, or the one chosen for the next.
 const pal = () => match?.rival ?? state.foe ?? "lola";
 // Reta: two people, one phone. Turn 1 is a friend, not the machine.
@@ -2029,26 +2000,23 @@ const named = (i) => (match?.duo ? match.duo[i] : i ? foe().name : "Tú");
 let hush;
 function say(event) {
   if (match?.duo) return;
-  const el = $("#say");
-  if (tv.isOn(match)) {
+  const el = $("#say"),
+    street = () => line(pal(), event, Math.random, !!match?.real);
+  if (isCampaign()) {
     // Fase 68: on the air the host speaks in a lower third, always in the
     // same place (left of the nav row, under the menu), with the show's
     // tazo as its portrait. The score already names the rival.
-    const cara = document.createElement("i"),
-      words = document.createElement("span");
-    cara.className = "cara";
-    cara.style.backgroundImage =
-      "url(" + url({ id: tv.shows[tv.show(match)].id, k: 0 }) + ")";
-    words.textContent = tv.say(match, event);
-    el.replaceChildren(cara, words);
-  } else if (club.owns(match)) {
-    const words = document.createElement("span");
+    const words = document.createElement("span"),
+      tazo = aire.portrait(match);
+    if (tazo) {
+      const cara = document.createElement("i");
+      cara.className = "cara";
+      cara.style.backgroundImage = "url(" + url(tazo) + ")";
+      el.replaceChildren(cara, words);
+    } else el.replaceChildren(words);
     words.textContent =
-      club.line(match, event) ?? line(pal(), event, Math.random, !!match?.real);
-    el.replaceChildren(words);
-  } else
-    el.textContent =
-      foe().name + ": " + line(pal(), event, Math.random, !!match?.real);
+      aire.line(match, event) ?? club.line(match, event) ?? street();
+  } else el.textContent = foe().name + ": " + street();
   el.hidden = false;
   // Back to its place; on Profesor's show render() moves it off the pin.
   el.style.top = el.style.maxWidth = "";
@@ -2057,14 +2025,16 @@ function say(event) {
   void el.offsetWidth;
   el.classList.add("in");
   fitSay();
-  if (tv.show(match) === "profesor") render();
+  if (aire.pin(match)) render();
   clearTimeout(hush);
   hush = setTimeout(() => (el.hidden = true), 2600);
 }
+// The shell that owns the match on the table; undefined in Calentar.
+const here = () => shells.find((s) => s.owns(match));
 // Fase 68: the lower third never runs under the action buttons on its
 // right (Cargar, the sponsor), whichever of them are showing.
 function isCampaign() {
-  return tv.isOn(match) || (!!match && club.owns(match));
+  return !!here()?.campaign;
 }
 function fitSay() {
   const el = $("#say");
@@ -2101,7 +2071,7 @@ function screen(title, body, actions) {
   $("#coach").hidden = true;
   $("#ask").hidden = true;
   $("#flash").hidden = true;
-  asking = offering = false;
+  asking = false;
   panel.scrollTop = 0;
   // A cortinilla's dress (fase 70, and Tito's envivo) never carries over
   // to the next screen.
@@ -2194,7 +2164,7 @@ function warmUp() {
       launcher(),
       foe()?.launcher,
       // The host's portrait in the lower third.
-      tv.isOn(m) && { id: tv.shows[tv.show(m)].id, k: 0 },
+      aire.portrait(m),
     ].filter(Boolean);
   // The WebGL faces: uploaded and compiled now, not on the frame that
   // first shows each one.
@@ -2203,8 +2173,7 @@ function warmUp() {
     artwork,
     reverse,
   );
-  // Tito's audience: its three reactions recorded before the first shot.
-  if (tv.boss(m)) rehearse([1, 2, 3].map(clapping));
+  aire.warmUp(m);
   const next = () => {
     if (match !== m || !faces.length) return;
     printAhead(faces.shift());
@@ -2219,20 +2188,26 @@ const token = (d, note = "") =>
   title(d) +
   (note ? "<em>" + note + "</em>" : "") +
   "</span>";
+const aire = modos.canal99.live({
+  ...{ state, save, kit, feel, say, status, question },
+  table: (m, wait) => (match = m) && board(wait),
+  turnReady: (draw) => {
+    turnReady();
+    if (draw) render();
+  },
+  notice: (t) => ($("p").textContent = t),
+  act: (name, arg) => eng.act(name, arg),
+  over(m) {
+    const outcome = channel.settle(m, m.fmt.winner === 0);
+    return (silent) => channel.aired(m, outcome, false, silent);
+  },
+});
 const channel = modos.canal99.shell({
   ...{ state, save, panel, paint, kit, feel, escena, home },
   back: () => front.modes(),
   inspect: (d) => album.inspect(d),
   ended: (m, outcome) => settleProgress(state, m, modos.canal99, outcome),
-  live: {
-    start: onAirStart,
-    resume: (m) => {
-      match = m;
-      board();
-      $("p").textContent = "De vuelta en " + tv.shows[tv.show(m)].name;
-    },
-    leave: () => (match = null),
-  },
+  live: aire,
 });
 const street = modos.calle.shell({
   ...{ state, save, panel, paint, kit, feel, say, home, con },
@@ -2240,6 +2215,12 @@ const street = modos.calle.shell({
   notice: (t) => ($("p").textContent = t),
   ended: (m, outcome) => settleProgress(state, m, modos.calle, outcome),
 });
+// A show's pause is its screens'. The street takes what nobody else owns.
+const shells = [
+  { ...aire, pause: channel.pause },
+  { ...club, campaign: true },
+  street,
+];
 const packs = createPack({
   ...{ state, store, save, panel, screen, kit, feel, reduce, home },
   concrete: () => texture,
@@ -2387,17 +2368,14 @@ async function install() {
   await installPrompt();
   if (atHome) home();
 }
-function board() {
+// wait: how long the rival waits to throw, if it opens.
+function board(wait) {
   panel.hidden = true;
   inflight.fill(0);
   $("footer").hidden = !!match;
   // Canal 99 is seen through an old TV set; everything else is the street.
-  $("#tv").hidden = !tv.isOn(match);
-  // Fase 69: Tito's show is a studio set, with its lights over the table.
-  $("#tv").classList.toggle("tito", tv.boss(match));
-  if (tv.boss(match)) $("#tv").style.setProperty("--estatica", snow());
-  $("#rating").hidden = true;
-  $("main").classList.toggle("onair", tv.isOn(match));
+  aire.dress(match);
+  $("main").classList.toggle("onair", !!here()?.tv);
   $("main").classList.toggle("campaign", isCampaign());
   // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
   // as the turn sign; off the table (Calentar) it stays in the nav.
@@ -2410,38 +2388,37 @@ function board() {
   if (match) {
     if (match.pending) return replay();
     fit();
-    turnReady(!!match.examen);
+    turnReady(!!match.examen, wait);
     render();
     warmUp();
   }
 }
-function turnReady(resume = false) {
+function turnReady(resume = false, wait = hurry ? 120 : 850) {
   resolving = false;
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready(resume);
   match.pending = null;
-  signal();
+  aire.turn(match, tableView());
   save();
   if (hud.take($("#home"))) return menu();
   status();
-  sponsorButton();
-  const power = tv.show(match) === "gallo" && !match.turn && !match.fmt.duel,
-    block = power && tv.chargeBlock(match);
+  aire.sponsor(match);
+  const at = here(),
+    power = aire.power(match);
   $("#stack").innerHTML = power ? "Cargar " + hud.bolt : "Proponer torre";
-  $("#stack").classList.toggle("off", !!block);
-  $("#stack").setAttribute("aria-disabled", String(!!block));
+  $("#stack").classList.toggle("off", !!power?.block);
+  $("#stack").setAttribute("aria-disabled", String(!!power?.block));
   $("#stack").hidden =
     !power &&
     (!!match.duo ||
-      tv.isOn(match) ||
-      club.owns(match) ||
+      !!at.campaign ||
       !!match.declined ||
       !!match.turn ||
       match.table.length < 2);
   club.apuesta(match, $("#stack"));
   $("p").textContent =
-    tv.isOn(match) || !(match.turn || match.duo)
+    at.tv || !(match.turn || match.duo)
       ? ""
       : match.duo
         ? "Le toca a " + named(match.turn) + " · pásale el teléfono"
@@ -2454,13 +2431,13 @@ function turnReady(resume = false) {
       rivalGo = null;
       // The engine aims as seen from the camera, or charges (Gallo).
       const plan = eng.cpu({ yaw, rand: Math.random });
-      if (!plan) return stored(1);
+      if (!plan) return aire.stored(match);
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
-      if (tv.isOn(match)) say("throw");
+      if (at.tv) say("throw");
       launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt);
     };
-    timer = setTimeout(rivalGo, hurry ? 120 : 850);
+    timer = setTimeout(rivalGo, wait);
   }
 }
 // What the shot did, as the engine settles it: flips read face down, the
@@ -2468,18 +2445,21 @@ function turnReady(resume = false) {
 // On Canal 99 the show's rules then run too (Rebobín, resolve, Tito's
 // mangas, the Profesor's copy): see onAir().
 function settle() {
-  rewound = false;
-  spawned = pre = null;
-  const res = eng.settle(),
+  const at = here(),
+    res = eng.settle(),
     { who, n } = res;
   match.declined = false;
-  if (!who && !tv.isOn(match) && !match.duo) recordShot(match, n);
-  if (glued) feel("glue");
-  else feel(captureCue(n));
+  if (!who && !at.tv && !match.duo) recordShot(match, n);
+  feel(aire.stuck() ? "glue" : captureCue(n));
   // Resolved: nothing below may replay this shot (regrouping rebuilds the board).
   match.pending = null;
-  if (tv.isOn(match)) return onAir(res);
-  if (club.owns(match)) return club.settled(res, quiet);
+  if (res.next === "refill") {
+    // The pieces still on screen keep their faces until the new pile is
+    // built: it can be smaller (Profesor's copies) or simply different.
+    shown = match.table;
+    eng.refill(false);
+  }
+  if (at.settled) return at.settled(res, quiet, match);
   const ids = res.ids,
     back = res.back;
   status();
@@ -2521,25 +2501,6 @@ function scored({ who, n, from, tazos }) {
     fly(d, project(from[j]), 2 * S * types[d.k][0], who, j * 180),
   );
   fit();
-  if (tv.isOn(m)) {
-    const t = m.fmt.series;
-    pre = {
-      girl: tv.girl(m),
-      // Fase 67: the manga's own score, for its card. resolve() clears it as
-      // soon as the manga closes, so it is taken now, with this shot added.
-      was: t && {
-        manga: t.manga,
-        mine: t.mangas[0],
-        duel: !!m.fmt.duel,
-        pts: (m.fmt.duel?.got ?? t.pts).map((v, i) =>
-          i === who ? (v ?? 0) + tv.worth(m, n) : (v ?? 0),
-        ),
-      },
-      banked: m.mods.bank?.bonus?.[who] ?? 0,
-      // Fase 69: what the shot is worth on Rocco's manga of Tito's show.
-      worth: t ? tv.worth(m, n) : n,
-    };
-  }
   // Profesor redraws the pin during say(). The physical pieces must
   // already match the remaining faces after take().
   if (n || who) say(n ? (who ? "capture" : "yours") : "miss");
@@ -2558,9 +2519,11 @@ function question(texts, done) {
   answer = (yes) => {
     answer = null;
     el.hidden = true;
-    asking = offering = false;
+    asking = false;
+    coach();
     done(yes);
   };
+  coach();
 }
 function ask(n) {
   match.asked = true;
@@ -2591,422 +2554,6 @@ function carryOn(n) {
       " · +" +
       n;
 }
-// ——— Canal 99 ———
-let glued = false,
-  airing = false,
-  // Vicky is asking whether you repeat (fase 67: the sign and the chip are
-  // hers meanwhile, not the next girl's).
-  offering = false;
-// After each shot: the same table, a fresh identical pile, or the end. The
-// outcome is saved before anything is shown, so a reload never loses a win.
-function onAir({ who, n, ids, next, offers }) {
-  const m = match,
-    silent = quiet,
-    { girl, was, banked, worth } = pre,
-    stuck = glued;
-  glued = false;
-  // Videoclub Rebobín: a miss of yours is taken back, table and all.
-  if (rewound) {
-    save();
-    board();
-    feel("rewind");
-    adFx("vhs", "REBOBINANDO");
-    $("p").textContent = "Rebobín: la mesa volvió como estaba · repites";
-    return;
-  }
-  // Rocco: a bank doubles what it flipped, and the line says so.
-  const plus =
-      m.mods.bank?.bonus && m.mods.bank?.bonus[who] > banked
-        ? "+" + (n + m.mods.bank?.bonus[who] - banked) + " ¡de rebote!"
-        : "+" + n,
-    gift = !!m.mods.refresco?.gift,
-    wait = 300 + 180 * ids.length + 900;
-  // Fase 67: a new pile or manga is on its way: nobody can throw yet, and
-  // the sign must not say so (status() reads `airing`).
-  if (next !== "go") airing = true;
-  status();
-  // Fase 69: Tito's studio audience reacts to every shot.
-  if (tv.boss(m) && !silent) cheer(worth);
-  // Refresco Relámpago: this turn was on the house.
-  if (gift) adFx("rayo", "TURNO DE REGALO");
-  if (gift) feel("lightning");
-  else feel(girlCue(girl, tv.girl(m)));
-  if (spawned) return copy(m, n, who, spawned.placed);
-  if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
-  if (next === "go" && gift) {
-    turnReady();
-    $("p").textContent =
-      "Relámpago: turno de regalo" +
-      (n && m.turn === who ? " · vuelves a tirar · +" + n : "");
-    return;
-  }
-  if (next === "go" && stuck) {
-    turnReady();
-    $("p").textContent =
-      "Chicles Pegatodo: un tazo se quedó pegado" +
-      // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
-      (n && m.turn === who ? " · " + named(1) + " repite · +" + n : "");
-    return;
-  }
-  if (next === "go") {
-    turnReady();
-    // Fase 69: Rocco's double on his manga of Tito's show.
-    if (tv.boss(m) && worth > n)
-      $("p").textContent =
-        (who ? named(who) + " " : "") + "+" + worth + " ¡de rebote!";
-    if (n && m.turn === who)
-      $("p").textContent =
-        (who ? named(who) + " repite" : "Vuelves a tirar") + " · " + plus;
-    else if (n && m.fmt.capped)
-      // Fase 67: whose +2 it was.
-      $("p").textContent =
-        named(who) + " " + plus + " · ¡Racha de " + tv.RUN + "!";
-    // Fase 68: Pancho's «Dejó 3 sueltos · Tu turno» pointed at what to
-    // throw at next; the table shows it and the choice is yours.
-    return;
-  }
-  if (next === "end") {
-    state.active = null;
-    m.noRetry = tv.canalOf(state).tour.again == null;
-    const outcome = channel.settle(m, m.fmt.winner === 0);
-    save();
-    // Settled before its last shot: say so while the pieces come to rest.
-    if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
-    setTimeout(() => {
-      airing = false;
-      channel.aired(m, outcome, false, silent);
-    }, wait);
-    return;
-  }
-  // The pieces still on screen keep their faces until the new pile is built:
-  // the fresh pile can be smaller (Profesor's copies) or simply different.
-  shown = m.table;
-  eng.refill(false);
-  save();
-  // Tito: a manga nobody could turn around closes before its last shot.
-  if (m.fmt.early != null) $("p").textContent = tvView.closing(m).line;
-  // Tito: every manga that closes says so, big, before the next one.
-  const t = m.fmt.series;
-  if (t && t.manga !== was.manga) {
-    // Fase 67: the card says how the manga went («3–1»), not only the
-    // mangas: the HUD shows the next one's 0–0 at once.
-    flash(
-      t.mangas[0] > was.mine ? "¡Manga para ti!" : "Manga para Tito",
-      (was.duel ? "Desempate " : "") +
-        was.pts.join("–") +
-        " · Mangas " +
-        t.mangas[0] +
-        "–" +
-        t.mangas[1],
-      wait + 500,
-    );
-    // The same cue as a result: a manga is Tito's match in miniature.
-    feel(t.mangas[0] > was.mine ? "victory" : "defeat");
-  } else if (t && m.fmt.duel && !was.duel) {
-    flash("Manga empatada", "Desempate · un tiro cada quien", wait + 500);
-    feel("draw");
-  }
-  // Not `timer`: opening a screen must not cancel a pile change.
-  setTimeout(() => {
-    airing = false;
-    if (match !== m) return;
-    board();
-    $("p").textContent = onAirNote(m);
-    // Fase 69: each manga of the review is announced as it starts.
-    if (t && t.manga !== was.manga) announce(m);
-  }, wait);
-}
-// Profesor Desastre: the copy appeared in free room inside the circle, or
-// the attempt was cancelled (the engine placed it). Either way the table is
-// saved and rebuilt.
-function copy(m, n, who, placed) {
-  save();
-  board();
-  if (placed) feel("duplicate");
-  $("p").textContent =
-    (placed
-      ? "¡El duplicador hizo una copia!"
-      : "El duplicador falló: no hay espacio") +
-    (n && m.turn === who ? " · +" + n : "");
-}
-// Ultra Gallo Z: give up this shot to store power.
-function powerUp() {
-  if (!tv.isOn(match) || shot || airing) return;
-  const block = tv.chargeBlock(match);
-  if (block) {
-    if (!match.turn) $("p").textContent = block;
-    return;
-  }
-  const who = match.turn;
-  eng.act("charge");
-  stored(who);
-}
-function stored(who) {
-  feel(match.mods.charge.charge[who] === 2 ? "charge-two" : "charge-one");
-  save();
-  if (who) say("charge");
-  turnReady();
-  // The rival's tazo leaves its hand on the screen too (it stayed drawn
-  // over your turn until the next frame was asked for).
-  render();
-}
-// Commercials (fase 64). The sponsor you hold sits in the nav, always in
-// the same place: it pulses when you can use it, greys out when you cannot
-// (a tap says why), and reads "al aire" once on, until it goes off.
-function sponsorButton() {
-  const el = $("#ad"),
-    t = tv.slotOf(state)?.tour,
-    on = match?.mods?.canal99?.ad;
-  el.hidden = !tv.isOn(match) || cpuTurn() || !(on || t?.ad);
-  if (el.hidden) return;
-  const block = on ? null : tv.adBlock(match, t);
-  const id = on || t.ad;
-  if (el.dataset.sponsor !== id) {
-    el.innerHTML = sponsorArt(id) + tv.ads[id].short + "<span> al aire</span>";
-    el.dataset.sponsor = id;
-  }
-  el.querySelector("span").hidden = !on;
-  el.classList.toggle("on", !!on);
-  el.classList.toggle("ready", !on && !block);
-  el.classList.toggle("off", !on && !!block);
-  el.setAttribute("aria-disabled", String(!!on || !!block));
-}
-function offerAd() {
-  const t = tv.slotOf(state)?.tour;
-  if (!tv.isOn(match) || shot || airing || asking) return;
-  const on = match?.mods?.canal99?.ad,
-    block = on ? null : tv.adBlock(match, t);
-  if (on || block) {
-    $("p").textContent = on
-      ? tv.ads[on].name + " al aire: " + tv.ads[on].on
-      : block;
-    return;
-  }
-  const ad = tv.ads[t.ad],
-    texts = [ad.name + ": " + ad.note, "Usar ahora", "Guardar"];
-  question(texts, (use) => {
-    if (!use) return coach();
-    eng.act("ad", t);
-    save();
-    [0, 90].forEach((ms, i) =>
-      setTimeout(() => sound(4, 0.4, 1.2 + 0.4 * i), ms),
-    );
-    turnReady();
-    feel("ad-ready");
-    $("p").textContent = ad.short + " al aire: " + ad.on;
-  });
-  coach();
-}
-// A show starts on the table; its cut and its cortinilla are the hub's.
-function onAirStart(m, { rematch }) {
-  match = m;
-  board();
-  if (tv.boss(match)) announce(match);
-  $("p").textContent = tv.boss(match)
-    ? onAirNote(match)
-    : rematch
-      ? "Revancha · abres tú"
-      : "Volado · " + (match.turn ? "empieza " + foe().name : "empiezas tú");
-  // Fase 67: when the host opens, the volado is read before his throw wipes
-  // the line (it lasted 850 ms and nobody saw it).
-  if (match.turn && rivalGo) {
-    clearTimeout(timer);
-    timer = setTimeout(rivalGo, 2000);
-  }
-  say("start");
-  feel(girlCue(-1, tv.girl(match)));
-}
-// Vicky: the shot is undone, table and all, and thrown again.
-function vicky(m, who) {
-  eng.act("vicky", who);
-  save();
-  board();
-  feel("rewind");
-  if (who) say("vicky");
-  $("p").textContent = "Vicky borró el tiro · " + named(who) + " repite";
-}
-function offerVicky(m) {
-  offering = true;
-  status();
-  const texts = [
-    "Vicky: ¿repites tu tiro? Se borra lo que pasó",
-    "Repetir",
-    "Así se queda",
-  ];
-  question(texts, (again) => {
-    if (again) return vicky(m, 0);
-    // Declining does not spend her: she may offer again this window.
-    turnReady();
-  });
-}
-// One big card over the table for a moment: a manga that closes.
-let flashTimer;
-function flash(title, note, ms) {
-  const el = $("#flash");
-  el.innerHTML = title + "<small>" + note + "</small>";
-  el.classList.remove("manga");
-  el.hidden = false;
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => (el.hidden = true), ms);
-}
-// A sponsor going off over the whole picture, under a second and never
-// blocking: Rebobín's tape rewinding, Relámpago's lightning.
-let fxTimer;
-function adFx(kind, text) {
-  const el = $("#fx");
-  el.className = kind;
-  el.replaceChildren();
-  if (kind === "rayo") el.innerHTML = sponsorArt("refresco");
-  el.append(text);
-  el.hidden = false;
-  if (kind === "vhs")
-    [0, 90, 180, 270].forEach((ms, i) =>
-      setTimeout(() => sound(6, 0.4, 2.6 - 0.3 * i), ms),
-    );
-  else
-    [0, 110].forEach((ms, i) =>
-      setTimeout(() => sound(4, 0.5, 2 + 0.4 * i), ms),
-    );
-  clearTimeout(fxTimer);
-  fxTimer = setTimeout(() => (el.hidden = true), 900);
-}
-function onAirNote(m) {
-  const c = m.fmt,
-    t = c.series;
-  if (c.duel) return "Desempate · un tiro cada quien · tú primero";
-  if (!t) return "Pila nueva";
-  // Fase 69: the manga and its rule are announced on a card (announce());
-  // the line only says what the card does not: a volado opened the last.
-  if (!t.shots[0] && !t.shots[1])
-    return t.manga === tv.MANGAS - 1
-      ? "Volado · " + (m.turn ? "abre Tito" : "abres tú")
-      : "";
-  return "Pila nueva";
-}
-// Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
-// with a card: its number, the show it comes from and its rule, short.
-function announce(m) {
-  const t = m.fmt.series,
-    rule = tv.rule(m),
-    r = tv.repaso[rule];
-  flash(
-    "Manga " + (t.manga + 1),
-    (rule === tv.FIN ? r.name : "Lo mejor de " + r.name) + "<br>" + r.note,
-    2400,
-  );
-  $("#flash").classList.add("manga");
-  feel("ad-ready");
-  applause(0.35, 900);
-}
-// The studio audience on Tito's show: after every shot, a short meter by the
-// EN VIVO badge, louder for more flips (Rocco's doubles included), a groan
-// for nothing. No number: the score already counts (fase 68, one fact, one
-// place). It goes away by itself.
-let cheerTimer;
-const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"],
-  // The applause of each reaction: how loud, how long (ms).
-  clapping = (level) => [0.25 + 0.25 * level, 700 + 350 * level];
-function cheer(n) {
-  const el = $("#rating"),
-    level = Math.min(3, n);
-  el.dataset.level = String(level);
-  el.querySelector("b").textContent = CHEERS[level];
-  el.hidden = false;
-  clearTimeout(cheerTimer);
-  cheerTimer = setTimeout(() => (el.hidden = true), 1800);
-  if (level) applause(...clapping(level));
-}
-// Fin de transmisión, Tito's last manga: between shots the set loses the
-// signal a little more. The picture closes in from the edges behind static,
-// like a tube shutting down, but it is only pressure: the frame always
-// stops short of every tazo (and so of the aim and its ring, which sit on
-// them), of the strip your launcher is thrown from and of the rival's hand,
-// and it lies under every control. Called between shots, with the table at
-// rest.
-function signal() {
-  const el = $("#tv"),
-    c = match?.fmt,
-    fin = tv.boss(match) && tv.rule(match) === tv.FIN && c.winner == null;
-  el.classList.toggle("fin", fin);
-  if (!fin) {
-    for (const k of ["--l", "--r", "--t", "--b", "--k"])
-      el.style.removeProperty(k);
-    return;
-  }
-  const t = c.series,
-    k = c.duel ? 1 : Math.min(1, (t.shots[0] + t.shots[1] + 1) / 6);
-  let l = W,
-    r = W,
-    top = H;
-  for (const b of eng.world.pieces) {
-    const [x, y] = project(b.translation()),
-      rad = types[b.kind][0] * S + 12;
-    l = Math.min(l, x - rad);
-    r = Math.min(r, W - x - rad);
-    top = Math.min(top, y - rad);
-  }
-  const hand = H - (0.742 * H + S + 14),
-    rival = 0.15 * H - S - 6,
-    side = (most, room) => Math.round(Math.max(0, Math.min(most * k, room)));
-  el.classList.remove("apuntando");
-  frame = {
-    l: side(W * 0.17, l),
-    r: side(W * 0.17, r),
-    t: side(H * 0.2, Math.min(top, rival)),
-    b: side(H * 0.12, hand),
-  };
-  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
-  el.style.setProperty("--k", k.toFixed(2));
-  // The signal drops with a hiss and a tap only as it happens, between two
-  // shots of this match: not when a reload or a new manga paints it.
-  if (lost.m === match && k > lost.k) {
-    hiss(0.05 + 0.08 * k, 380);
-    feel("flip");
-  }
-  lost = { m: match, k };
-}
-let lost = { m: null, k: 0 },
-  frame = null;
-// While you aim on Fin de transmisión, the frame gives way at once to the
-// ring where your shot lands and to the launcher in your hand: they are
-// never under the static. points: [x, y, radius] on screen.
-function clearOf(points) {
-  const el = $("#tv");
-  if (!frame || !el.classList.contains("fin")) return;
-  let moved = false;
-  for (const [x, y, r] of points) {
-    const fit = {
-      l: Math.min(frame.l, x - r),
-      r: Math.min(frame.r, W - x - r),
-      t: Math.min(frame.t, y - r),
-      b: Math.min(frame.b, H - y - r),
-    };
-    for (const s in fit)
-      if (Math.max(0, fit[s]) < frame[s]) {
-        frame[s] = Math.max(0, Math.floor(fit[s]));
-        moved = true;
-      }
-  }
-  if (!moved) return;
-  el.classList.add("apuntando");
-  for (const s in frame) el.style.setProperty("--" + s, frame[s] + "px");
-}
-// TV snow for the static, drawn once: grey noise, tiled and jittered by CSS.
-let snowUrl;
-function snow() {
-  if (snowUrl) return snowUrl;
-  const t = document.createElement("canvas");
-  t.width = t.height = 96;
-  const g = t.getContext("2d"),
-    img = g.createImageData(96, 96);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 40 + Math.random() * 215;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  return (snowUrl = "url(" + t.toDataURL() + ")");
-}
 // Two takes of one tazo; tilting (or the animation) slides one into the other.
 const flip = (id) => flips[id - PACKED].src;
 function lenti(id, cls = "") {
@@ -3026,7 +2573,8 @@ function lenti(id, cls = "") {
 }
 function menu() {
   // UX-2: mid throw or pile change the pause waits for the tazo to land.
-  if (shot || drag || airing) return match && !drag && hud.pause($("#home"));
+  if (shot || drag || aire.busy())
+    return match && !drag && hud.pause($("#home"));
   if (!match) return home();
   // Already settled (as in the Club): nothing to pause or give up.
   if (ending) return ending();
@@ -3035,13 +2583,7 @@ function menu() {
 // UX-4: one pause for every match (src/ui.js, pausa): Continuar leads,
 // sound is an icon, and each mode brings its rule and its ways out.
 function pause() {
-  const how = (
-    tv.isOn(match)
-      ? channel.pause
-      : club.owns(match)
-        ? club.pause
-        : street.pause
-  )(match);
+  const how = here().pause(match);
   if (!how) return;
   screen("Pausa", ui.pausa(how), [
     [

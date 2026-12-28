@@ -362,5 +362,7 @@ export function shell(host) {
       "Dos en un mismo teléfono",
     ],
   ];
-  return { menu, prepare, results, pause };
+  // Asked last: every match no campaign claims.
+  const owns = (m) => !!m;
+  return { owns, menu, prepare, results, pause };
 }

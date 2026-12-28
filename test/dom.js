@@ -111,6 +111,10 @@ class Node_ {
   prepend(...nodes) {
     this.put(0, nodes);
   }
+  replaceChildren(...nodes) {
+    this.childNodes = [];
+    this.append(...nodes);
+  }
   insertBefore(node, ref) {
     this.put(this.childNodes.indexOf(ref), [node]);
   }

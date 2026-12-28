@@ -337,6 +337,7 @@ export function shell(host) {
   function settle(m, won) {
     const p = slot(),
       t = p.tour;
+    m.noRetry = t?.again == null;
     m.back = tv.unspent(state, m);
     const held = t?.ad ?? null,
       outcome = OUTCOME[run.commit(p, t, { won }, { s: state })];
