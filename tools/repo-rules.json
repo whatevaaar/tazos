@@ -1,8 +1,9 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md).",
-    "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR."
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md).",
+    "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
+    "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune."
   ],
   "markdown": {
     "adr": "0003",
@@ -23,6 +24,7 @@
       ".gitignore",
       ".prettierignore",
       ".prettierrc.json",
+      "eslint-suppressions.json",
       "eslint.config.js",
       "HANDOFF.md",
       "index.html",
@@ -192,5 +194,10 @@
         "chicas": 3
       }
     }
+  },
+  "numeros": {
+    "adr": "0007",
+    "suppressions": "eslint-suppressions.json",
+    "rule": "tazos/no-magic-numbers"
   }
 }

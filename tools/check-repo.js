@@ -1,5 +1,5 @@
-// Reglas del repo (ADR 0003), forma de los ADR (ADR 0004) y modos (ADR 0005,
-// en tools/check-modes.js).
+// Reglas del repo (ADR 0003), forma de los ADR (ADR 0004), modos (ADR 0005,
+// en tools/check-modes.js) y números mágicos (ADR 0007, tools/check-numeros.js).
 //
 //   npm run check:repo                       revisa los archivos versionados
 //   npm run check:repo -- --update-baseline  baja la línea base (nunca la sube)
@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkModes, ratchetModes } from "./check-modes.js";
+import { checkNumeros } from "./check-numeros.js";
 
 export const RULES = "tools/repo-rules.json";
 const UPDATE = "npm run check:repo -- --update-baseline";
@@ -367,6 +368,7 @@ export function check(rules, entries) {
     ...checkSize(rules, entries),
     ...checkAdrs(rules, entries),
     ...checkModes(rules, entries),
+    ...checkNumeros(rules, entries),
   ];
 }
 
@@ -495,7 +497,8 @@ export function load(root, rules = {}) {
     const buf = fs.readFileSync(full);
     const entry = { path: file, ...measure(buf) };
     const doc = file.endsWith(".md") && file.startsWith("docs/");
-    if (doc || (scan?.test(file) && entry.lines != null))
+    const numeros = file === rules.numeros?.suppressions;
+    if (doc || numeros || (scan?.test(file) && entry.lines != null))
       entry.text = buf.toString("utf8").replace(/\r\n/g, "\n");
     entries.push(entry);
   }

@@ -164,18 +164,32 @@ export const crew = (rand = Math.random) =>
       { next: 9, bag: rivalBag(rand) },
     ]),
   );
+// Pack odds (ADR 0007: tuning has a name). One roll decides the finish:
+// below metal it is metálico (10 %), below jumbo it is jumbo (the next 20 %),
+// plástico otherwise. A plástico is holographic with odds holo, but the Yeti
+// (id 0) only with yetiHolo. rollAs keeps the same Yeti odds by rerolling: a
+// holographic Yeti survives yetiKeep of the time (holo * yetiKeep ≈ yetiHolo),
+// with at most yetiRerolls tries.
+export const ODDS = {
+  metal: 0.1,
+  jumbo: 0.3,
+  holo: 0.11,
+  yetiHolo: 0.008,
+  yetiKeep: 0.07,
+  yetiRerolls: 64,
+};
 export function roll(rand = Math.random) {
   const id = Math.floor(rand() * PACKED),
     r = rand(),
-    k = r < 0.1 ? 2 : r < 0.3 ? 1 : 0;
-  return { id, k, holo: k === 0 && rand() < (id === 0 ? 0.008 : 0.11) };
+    k = r < ODDS.metal ? 2 : r < ODDS.jumbo ? 1 : 0;
+  const holo = id === 0 ? ODDS.yetiHolo : ODDS.holo;
+  return { id, k, holo: k === 0 && rand() < holo };
 }
 // A forced category for rival top-ups. The holographic Yeti keeps its odds.
 export function rollAs(k, holo, rand = Math.random) {
   let id = Math.floor(rand() * PACKED);
-  // A holographic Yeti survives only 7% of the time; otherwise reroll.
-  for (let tries = 0; holo && id === 0 && tries < 64; tries++) {
-    if (rand() < 0.07) break;
+  for (let tries = 0; holo && id === 0 && tries < ODDS.yetiRerolls; tries++) {
+    if (rand() < ODDS.yetiKeep) break;
     id = Math.floor(rand() * PACKED);
   }
   return { id, k, holo: !!holo };
