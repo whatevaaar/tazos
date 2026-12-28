@@ -76,7 +76,7 @@ La fantasía es recordar lo que significaba llevar tus mejores tazos a la escuel
 - Se juega con una torre de tazos.
 - Actualmente cada jugador aporta tres.
 - Los tazos que volteas son tuyos.
-- Si volteas alguno, vuelves a tirar.
+- Si volteas alguno, vuelves a tirar, menos en el primer tiro de la partida: quien abre tira una vez y pasa el turno ([ADR 0009](docs/adr/0009-un-pulso-y-primer-tiro.md)).
 - Si fallas, cambia el turno.
 - Los tazos permanecen donde terminaron físicamente.
 - Solo se vuelve a apilar por acuerdo mutuo.
@@ -255,6 +255,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/collection.js | Inventario, sobres y rarezas |
 | src/mastery.js | Maestrías, logros y ediciones |
 | src/match/engine.js | Motor de partida headless (M4, ADR 0005): mundo, `throw`/`fire`/`step`/`settle`, `cpu`, `uncovered`, eventos; sin DOM, three.js ni reloj. Lo usan `game.js` (M5) y `tools/campaign.js` |
+| tools/pulse.js | Cuánto de un tiro es la mano y cuánto el temblor, con el gesto real (ADR 0009); lo usan `balance` y `balance:quick` |
 | src/match/format.js | Formatos de partida (M7): `street`, `budget` y `mangas`; cuentan los tiros, cierran la partida (`after`), `result` y la vista del HUD (`hud`). Puro |
 | src/match/encounter.js / src/match/opponent.js | `createMatch(encounter)` y la forma de un encuentro (M7); el `Opponent` único de la calle y Canal 99 y `speak`. Puros |
 | src/match/modifiers.js | Registro de modificadores (M8a): `HOOKS`, `problems`, `use`, `stack` y `emitted`. Puro |
@@ -339,11 +340,22 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
 - **Lint:** ESLint 10, flat config (`eslint.config.js`): recomendadas, `no-unused-vars` y `no-undef` con globals de navegador para el juego, de Node + navegador para herramientas y pruebas (por `page.evaluate`) y de service worker para `sw.js`. Los hallazgos que tocan lógica no se arreglaron: llevan `// eslint-disable-next-line` con «Deuda F0» (`lastX`/`lastY` y `airTimer` en `game.js`, `show` en `canal.js`, el `null` inicial de `shot` en `campaign.js`).
-- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `devis.js`, `canal99.js` y `carga.js`), `lint`, `format`, `format:check`, `balance:quick`.
+- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `primer-tiro.js`, `devis.js`, `canal99.js` y `carga.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
 - **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
 - **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild.
+
+### Un solo pulso y el primer tiro (ADR 0009)
+
+Rama `feel/pulso-y-saque`. Decisión del dueño (28-dic): un pulso para todo el juego y sin doble turno en el primer tiro de la partida. El porqué y los casos (Vicky, Rebobín, cargas, Tito, Club, guardados), en el [ADR 0009](docs/adr/0009-un-pulso-y-primer-tiro.md).
+
+- **Pulso:** `PULSE` en `src/match/rules.js`, σ = 0.03 + 0.30 · fuerza⁵ (antes 0.09 + 0.42 · fuerza³). Lo comparten el jugador y los rivales. No se toca para ajustar un modo: se mueve la puntería, la fuerza o la apuesta de sus rivales.
+- **Regla:** `opened()` en `src/match/format.js` y la marca `m.opening`. El motor lo dice en `res.opening` y con el evento `opening`. Los textos compartidos (`REPEAT`, `NO_REPEAT`) viven ahí mismo.
+- **Dificultad reajustada:** Calle: Lola cierra el rango de inclinación a 0.46–1 (antes 0.4–1.05) y Chuy apunta a 0.12 (0.15); Memo y Toño siguen igual. Canal 99: Tito apunta a 0.42 (0.55) y Rocco a 1.35 (1.15). Club: la mira del Coleccionista se mece menos (0.7, antes 0.93) y Cero apunta a 0.995 de la distancia a tu tazo (0.92), con un vaivén de 0.4 (0.36) a un compás propio de cada partida; sus perillas están en `MIRA` y `EMPUJE` de `src/modes/club/config.js`.
+- **Pendiente del dueño · dos controles de Lola en rojo en `npm run balance`:** «no arrasa al novato con rachas» (230 de 600 partidas, límite 30 %) y «deslizar recto sin mirar pierde» (40 % y décimas, límite 40 %). No empeoraron: medidos con 360 partidas antes de este cambio daban 35 % y 42 %; pasaban porque se medían con 40 y 80. Son opuestos: una Lola que haga menos rachas pierde más contra el deslizamiento recto. Los controles que vivían cerca de su límite usan ahora 200 o 600 partidas, con los mismos límites
+- **Medición:** `tools/pulse.js` tira con el gesto de verdad (del dedo a `engine.js`) y tres manos supuestas. `npm run balance` y `balance:quick` revisan cuánto pesa el temblor, que el experto quede por encima del bueno y que el segundo siempre tire.
+- **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 
 ### Tests de caracterización (refactor F1)
 
@@ -918,7 +930,8 @@ Diseño completo en la rama `design/canal-99-teletazos`, carpeta `docs/canal-99`
     - Hápticas (ADR 0002, sin patrones nuevos): `reveal` en la entrada, `ad-ready` al anunciar la manga, `flip` en cada caída de señal (solo al ocurrir, no al recargar), `impact-metal` en los golpes del lanzador de Tito, y victoria/derrota/empate como antes al cerrar mangas.
   - Pruebas: `physics.test.js` (repaso por semilla y por lo que salió al aire, Profesor fuera, revancha con el mismo repaso, torres, paredes y dobles de Rocco con su `reach`, escudos, Pancho, Chicas Itzel/Nina/Itzel, Gallo cargado, migración de partidas activas y aparcadas, lanzador metálico y la mejor puntería). `mobile.js`: cortinilla en vivo con las tres mangas de la programación, tarjeta de la manga 1, set de estudio, el público sin números, «Salir y seguir después» y la recarga conservan el repaso, una partida vieja recibe el suyo, Fin de transmisión se apaga más entre tiros sin llegar a la torre ni a tu mano, la estática quieta con movimiento reducido, y la victoria con luces.
   - Verificado jugando en Playwright a 390×844 y 320×568 (cortinilla, cada manga, público, cierre de manga, pausa, Fin de transmisión apagándose y apuntando, victoria), sin errores de consola.
-- Revancha de Tito con repaso nuevo (fase 71). Decisión del dueño: al perder contra Tito y usar la revancha, las mangas 1 y 2 salen nuevas para que la revancha se sienta fresca (el novato completaba ~7%).
+
+- Revancha de Tito con repaso nuevo (fase 71). Decisión del dueño: al perder contra Tito y usar la revancha, las mangas 1 y 2 salen nuevas para que la revancha se sienta fresca (el novato completaba ~7%).
   - `tv.plan(t, rerun)`: con `t.again === t.at` (la revancha de Tito) sigue la misma semilla y, en cada bloque, salta el programa del primer intento si hay otro que jugar. Mismos bloques y exclusiones (sin Profesor ni Vicky); la manga 3 sigue siendo Fin de transmisión. Como cada programación pone dos programas de cada bloque, en la revancha sale «el otro»: la manga 1 cambia siempre y la 2 cambia salvo que el Profesor haya salido (su bloque tiene un solo programa para el repaso y se repite; pasa en la mitad de las programaciones). Un Tito suelto (pruebas) sortea del bloque entero sin repetir.
   - Persistencia: `tv.episode` guarda el repaso de la revancha en `canal.tito.plan`, así que recargar o «Salir y seguir después» a media revancha no vuelve a sortear. La cortinilla (`live()`) usa `tv.plan(tour)` con `tour.again` ya puesto, así que la de la revancha muestra las mangas nuevas, igual que la tarjeta de la manga 1 y la pausa. Migración: una revancha guardada en la fase 69–70 (con el repaso repetido) conserva el suyo hasta terminar; una sin repaso (anterior a la 69) recibe el nuevo con `tv.upgrade`. Sin cambio de versión del guardado.
   - **Antes / después** (`npm run campaign --no-ads-table`, 48 cuentas por perfil, tope 60; misma muestra):
