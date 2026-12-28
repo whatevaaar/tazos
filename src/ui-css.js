@@ -187,18 +187,43 @@ section details summary {
 
 /* Primer arranque: Calentar lleva la mano y el sobre espera (las campañas,
    en ui/home-css.js). */
-section.novato .dock .ready {
+section.novato .dock .ready:not(.welcome) {
   border-color: #fff4d544;
   animation: none;
   box-shadow: none;
 }
-section.novato .dock .ready span {
+section.novato .dock .ready:not(.welcome) span {
   color: var(--paper);
   opacity: 0.75;
 }
-section.novato .dock .ready svg {
+section.novato .dock .ready:not(.welcome) svg {
   animation: none;
   opacity: 0.6;
+}
+
+/* Los sobres de bienvenida: el aviso va en dos renglones sin que el dock
+   crezca, y las salidas caben con «Abrir otro». */
+.dock .ready.welcome {
+  gap: 1px;
+}
+.dock .ready.welcome svg {
+  width: clamp(22px, 4.6vh, 44px);
+}
+.dock .ready.welcome span {
+  font-size: 12px;
+  line-height: 1;
+}
+section > button.half {
+  display: inline-block;
+  width: calc(50% - 5px);
+}
+section > button.half + button.half {
+  margin-left: 10px;
+}
+@media (max-height: 700px) {
+  section:has(> .spill) h1 {
+    margin: 0 auto;
+  }
 }
 
 /* El sobre en espera: si lo tocas, se sacude y dice cuánto falta. */

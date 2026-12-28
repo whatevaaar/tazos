@@ -242,7 +242,7 @@ test("ui-css: estilos al final del body, una regla por arreglo", () => {
     "#coach.compact",
     "section:has(.regla) .actions",
     "section > span.label",
-    "section.novato .dock .ready",
+    "section.novato .dock .ready:not(.welcome)",
     "@keyframes nudge",
     "prefers-reduced-motion",
   ])

@@ -8,7 +8,7 @@
 // Eventos, solo los que tienen consumidor hoy:
 //   "match:end"    { mode, won, rounds, … }  maestrías, logros, "matches.won"
 //   "run:complete" { mode, run }             logros, "runs.<mode>"
-//   "tazo:added"   { id, how, first }        "designs.new"
+//   "tazo:added"   { id, how, first, counts? }  "designs.new"
 // (`run:fail` llega cuando alguien lo lea.)
 //
 // La capa genérica no crea campos en el estado (hallazgo del spike del
@@ -37,7 +37,9 @@ export function on(type, fn) {
 const counters = {
   "match:end": (e) => ({ "matches.won": (e.won ? 1 : 0) + (e.rounds ?? 0) }),
   "run:complete": (e) => ({ ["runs." + e.mode]: 1 }),
-  "tazo:added": (e) => ({ "designs.new": e.first ? 1 : 0 }),
+  "tazo:added": (e) => ({
+    "designs.new": e.first && e.counts !== false ? 1 : 0,
+  }),
 };
 
 // Avisa un evento: cuenta, llama a los suscriptores y lo devuelve (un
@@ -66,7 +68,10 @@ export const inbox = (s) => s.inbox ?? [];
 // La segunda vez no agrega nada y devuelve []. Sin `key`, quien llama
 // cuida que no se repita (el sobre del día por `last`, la reta por
 // `s.active`).
-export function grant(s, pieces, key = null) {
+//
+// `counts: false` (los sobres de bienvenida): sus diseños quedan vistos en
+// `s.designs`, pero no suman a "designs.new", ni ahora ni al repetirse.
+export function grant(s, pieces, key = null, { counts = true } = {}) {
   const ledger = s.granted;
   if (key != null && ledger?.includes(key)) return [];
   const added = pieces.map(({ got, ...d }) => ({
@@ -79,7 +84,10 @@ export function grant(s, pieces, key = null) {
       first = seen ? !seen.includes(d.id) : !s.bag.some((o) => o.id === d.id);
     if (first && seen) seen.push(d.id);
     s.bag.push(d);
-    emit(s, { type: "tazo:added", id: d.id, how: d.got?.how, first });
+    emit(s, {
+      ...{ type: "tazo:added", id: d.id, how: d.got?.how, first },
+      ...(counts ? {} : { counts }),
+    });
   }
   if (key != null && ledger) ledger.push(key);
   return added;

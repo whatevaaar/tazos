@@ -15,6 +15,7 @@
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
 import { crew, fresh, names, STARTER } from "./collection.js";
 import { modes } from "./modes/index.js";
+import { newcomer, valid, welcomed } from "./welcome.js";
 
 export const KEY = "tazos.v1";
 export const VERSION = 6;
@@ -82,7 +83,8 @@ const steps = {
 // verificar en él: `designs` son los diseños que ya pasaron por el álbum, y
 // `designs.new` cuenta los que no son de la colección inicial (decisión del
 // PO: `STARTER` nunca cuenta, ni en cuentas nuevas ni en perfiles viejos;
-// los iniciales que un perfil viejo perdió tampoco se restan de más). Los
+// los iniciales que un perfil viejo perdió tampoco se restan de más), ni
+// los de los sobres de bienvenida (welcome.js). Los
 // iniciales cuentan como vistos en toda cuenta: recuperar uno nunca es
 // nuevo. Las programaciones de Canal 99 completas salen de las ganadas en
 // su slot (o de la maestría `tours`, la mayor). No se infieren
@@ -99,7 +101,9 @@ function history(d) {
   return {
     stats: {
       "matches.won": 0,
-      "designs.new": designs.filter((id) => !STARTER.includes(id)).length,
+      "designs.new": designs.filter(
+        (id) => !STARTER.includes(id) && !welcomed(d).includes(id),
+      ).length,
       ["runs." + modes.canal99.id]: Math.max(0, ...runs),
     },
     designs,
@@ -160,6 +164,11 @@ function normalize(d, rand, lost) {
   if (d.canal != null && !isObject(d.canal)) {
     lost.push("canal");
     delete d.canal;
+  }
+  // Los sobres de bienvenida (welcome.js): solo los trae una cuenta nueva.
+  if (d.welcome !== undefined && !valid(d.welcome)) {
+    lost.push("sobres de bienvenida");
+    delete d.welcome;
   }
   progress(d, lost);
   slots(d, lost);
@@ -317,7 +326,7 @@ export function loadSave(
     const store = repository(storage);
     if (raw == null)
       return {
-        state: migrate(fresh(rand), rand),
+        state: newcomer(migrate(fresh(rand), rand)),
         store,
         warning: "",
         status: "nueva",
@@ -340,7 +349,7 @@ export function loadSave(
       if (reason === "futura") return safe("futura", WARN.futura);
       if (!key) return safe("segura");
       // Dañado: se empieza de nuevo y se guarda ya, con el original a salvo.
-      const state = migrate(fresh(rand), rand);
+      const state = newcomer(migrate(fresh(rand), rand));
       store.write(state);
       return { state, store, warning: WARN.corrupto, status: "corrupto" };
     }

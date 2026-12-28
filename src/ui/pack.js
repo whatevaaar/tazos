@@ -30,6 +30,7 @@ import { types } from "../match/physics.js";
 import { bonusPack } from "../mastery.js";
 import { pour, spot } from "../render/pack.js";
 import { finishName, nudge } from "../ui.js";
+import { openWelcome, staleWelcome, welcomeLeft } from "../welcome.js";
 
 // How often a waiting button checks the clock (ms), and the quality of the
 // floor's JPEG.
@@ -63,7 +64,7 @@ export function createPack(host) {
   );
   // "5 h 12 min" until the next free pack, or "" when one is waiting.
   function wait() {
-    if (testing) return "";
+    if (testing || welcomeLeft(state)) return "";
     if (packClock(state, Date.now())) save();
     return waitLabel(packWait(state, Date.now()));
   }
@@ -71,16 +72,24 @@ export function createPack(host) {
   const soon = (b, left) => nudge(b, "Vuelve en " + left, feel);
   // The free pack's button, wherever it is, sets itself from the wait now and
   // keeps counting down: when the day is up it becomes the pack, no reload.
-  // show(left) paints it; the tap is always the same.
+  // show(left, welcome) paints it; the tap is always the same. While there
+  // are welcome packs they go first, and the daily one keeps its clock.
   let packTick;
   function countdown(b, show) {
     const set = () => {
-      const left = wait();
-      show(left);
-      b.onclick = left ? () => soon(b, left) : load(() => openPack());
+      const left = wait(),
+        welcome = welcomeLeft(state);
+      show(left, welcome);
+      b.onclick = left
+        ? () => soon(b, left)
+        : load(() => openPack(welcome ? "welcome" : "daily"));
       b.setAttribute(
         "aria-label",
-        left ? "Siguiente sobre en " + left : "Sobre gratis",
+        welcome
+          ? "Sobre de bienvenida, " + remain(welcome)
+          : left
+            ? "Siguiente sobre en " + left
+            : "Sobre gratis",
       );
       return left;
     };
@@ -90,25 +99,35 @@ export function createPack(host) {
         if (!b.isConnected || !set()) clearInterval(packTick);
       }, RECHECK);
   }
+  const remain = (n) => (n === 1 ? "queda 1" : "quedan " + n);
   let floor;
   // A pack is committed when opened; tearing and flipping only reveal it.
   function openPack(source = "daily") {
-    const gift = source === "gift";
+    const gift = source === "gift",
+      welcome = source === "welcome";
+    // Another tab opened one: start over from what is saved.
+    if (welcome && staleWelcome(state, store)) return location.reload();
     if (source === "daily") lastPack(state, store);
     const have = owned(state.bag),
       pieces = gift
         ? claimGift(state, Date.now())
         : source === "mastery"
           ? bonusPack(state, Date.now())
-          : pack(state, Date.now(), testing);
+          : welcome
+            ? openWelcome(state, Date.now())
+            : pack(state, Date.now(), testing);
     if (!pieces.length) return home();
     save();
+    const more = welcome ? welcomeLeft(state) : 0;
     screen(
-      gift ? "Tu regalo" : "Tu sobre",
+      gift ? "Tu regalo" : welcome ? "Bienvenida" : "Tu sobre",
       packArt(gift, pieces, kit.backs, family),
       [
-        ["Ver álbum", () => album(), "gold"],
-        ["Menú principal", home],
+        ...(more
+          ? [["Abrir otro · " + remain(more), () => openPack(source), "gold"]]
+          : []),
+        ["Ver álbum", () => album(), more ? "half" : "gold"],
+        ["Menú principal", home, more ? "half" : ""],
       ],
     );
     const actions = [...panel.querySelectorAll(":scope > button")];
@@ -259,11 +278,12 @@ export function createPack(host) {
       el.classList.add("shown");
       if (special) el.classList.add("special");
       if (++opened === pieces.length) {
-        hint.textContent = gift
-          ? "Tu sobre diario sigue intacto"
-          : testing
-            ? ""
-            : "El próximo sobre llega en 24 h";
+        hint.textContent =
+          gift || welcome
+            ? "Tu sobre diario sigue intacto"
+            : testing
+              ? ""
+              : "El próximo sobre llega en 24 h";
         actions.forEach((b) => (b.hidden = false));
       }
     }

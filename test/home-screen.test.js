@@ -35,7 +35,7 @@ function shells(state, s, log) {
     modes.calle.shell({ ...host, state }),
   ];
 }
-function rig(state = { ...account(), warmed: true }, left = "") {
+function rig(state = { ...account(), warmed: true }, left = "", welcome = 0) {
   phone();
   const s = stage(),
     log = [],
@@ -44,7 +44,7 @@ function rig(state = { ...account(), warmed: true }, left = "") {
     ...{ state, kit: s.kit, panel: s.panel, screen: s.screen },
     packs: {
       wait: () => left,
-      countdown: (b, show) => (show(left), (b.onclick = go("sobre"))),
+      countdown: (b, show) => (show(left, welcome), (b.onclick = go("sobre"))),
       gift: () => {},
     },
     album: { open: go("album"), inspect: (d) => log.push("ver " + d.uid) },
@@ -115,6 +115,14 @@ test("inicio: el sobre en espera y los logros nuevos se ven", () => {
   progress(t.state).news.push("first");
   t.front.menu("");
   assert.match(t.button("Logros").textContent, /¡Nuevo!/);
+});
+
+test("inicio: el botón Sobre anuncia los de bienvenida, sin mover a Calentar", () => {
+  const t = rig(account(), "", 3);
+  t.front.menu("");
+  assert.match(t.button("Sobre").textContent, /3 de bienvenida\s*$/);
+  assert.equal(t.button("Sobre").className, "ready welcome");
+  assert.equal(t.button("Calentar").className, "gold");
 });
 
 test("Canal 99 aporta su tarjeta: campaña, programa al aire y a medias", () => {
