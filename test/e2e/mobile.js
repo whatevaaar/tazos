@@ -221,7 +221,7 @@ try {
   await page.locator("#home").click();
   assert.deepEqual(errors, [], "abrir el inicio desde práctica");
   await page
-    .locator(".channel button")
+    .locator(".campana.canal")
     .waitFor({ timeout: 5000 })
     .catch(async (error) => {
       console.log(errors, page.url(), await page.locator("body").innerText());
@@ -749,21 +749,20 @@ try {
   await tap("Salir y seguir después");
   assert.equal((await read()).active, null);
   // Fase 67: the main menu says a show is waiting, not only Jugar.
+  const waiting = page.locator(".campana.canal");
   assert.match(
-    await page.locator("small.pendiente").innerText(),
+    await waiting.locator("small").innerText(),
     /A medio programa: 07:00 Súper Pancho/,
   );
   assert.deepEqual((await onAir()).parked.table, rematch.table);
   assert.deepEqual(seedOf((await onAir()).parked), seedOf(rematch));
   assert.equal((await onAir()).tour.again, 0, "la revancha sigue en curso");
-  assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
+  const told = await waiting.innerText();
+  assert.match(told, /PROGRAMA 1 DE/);
   // One datum, one place: the show already says who you play against.
-  assert.doesNotMatch(await page.locator(".channel").innerText(), /Contra/);
-  assert.equal(
-    (await page.locator(".channel").innerText()).match(/Pancho/g).length,
-    1,
-  );
-  await page.locator(".channel button").tap();
+  assert.doesNotMatch(told, /Contra/);
+  assert.equal(told.match(/Pancho/g).length, 1);
+  await waiting.tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, rematch.table);
   assert.equal((await onAir()).parked, null);

@@ -10,16 +10,20 @@ import { editions } from "./mastery.js";
 // lo pone Calentar al entrar. Un guardado de antes de que existiera
 // `warmed` no es nuevo si trae cualquier rastro de juego: el tutorial
 // avanzado o apagado, una partida a medias, un programa de Canal 99
-// sintonizado, estadísticas de maestrías, o un tazo que no sea de los
+// sintonizado, un intento del Club, estadísticas de maestrías, o un tazo que no sea de los
 // iniciales ni de un sobre (los de antes de la procedencia no traen `got`).
 export function novato(s) {
-  // Canal 99's slot (state.progress.canal99): the only one with these.
+  // The modes' slots (state.progress): Canal 99's marks, and the Club's
+  // attempts, which count from the first one begun.
   const c = Object.values(s.progress ?? {});
   return (
     !s.warmed &&
     !s.coach &&
     !s.active &&
-    !c.some((p) => p?.tour || p?.parked || p?.tours || p?.wins || p?.aired) &&
+    !c.some(
+      (p) =>
+        p?.tour || p?.parked || p?.tours || p?.wins || p?.aired || p?.attempts,
+    ) &&
     !Object.keys(s.mastery?.stats ?? {}).length &&
     (s.bag ?? []).every(
       (d) => d.got?.how === "inicial" || d.got?.how === "sobre",
