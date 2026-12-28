@@ -6,6 +6,10 @@ import {
   drinks,
   detail,
   animateLiquid,
+  projectLiquid,
+  drink,
+  registerAtlas,
+  stillAqua,
 } from "../src/render/aqua.js";
 import { tazoArt, parseArtKey } from "../src/artkeys.js";
 import { finish as style } from "../src/render/finishes.js";
@@ -91,4 +95,92 @@ test("Aqua · el primer refresco del sobre se garantiza una vez y sobrevive al c
   assert.ok(
     !discover(JSON.parse(JSON.stringify(s)), [{ id: 58, k: 0 }])[0].aqua,
   );
+});
+
+test("Aqua · cobertura proyectada, reposo y despertar por impacto", () => {
+  const bottom = { r: 1 },
+    top = { r: 1 };
+  projectLiquid(bottom, { x: 2, y: 0, z: 0 });
+  projectLiquid(top, { x: 2, y: 0.5, z: 0 });
+  assert.equal(detail([bottom, top], 0), 1);
+  top.r = 0.7;
+  assert.equal(detail([bottom, top], 0), 2);
+  const s = liquid(),
+    u = {
+      aqua: { value: [0, 0, 0, 0] },
+      fruit: {},
+      wave: {},
+      fizz: { value: 1 },
+    };
+  let sleeping = true,
+    calls = 0;
+  const body = {
+    isSleeping: () => sleeping,
+    linvel: () => {
+      calls++;
+      return { x: sleeping ? 0 : 9, z: 0 };
+    },
+  };
+  const tick = (time, quality) =>
+    animateLiquid(u, s, drink(58), body, Math.PI / 2, quality, time);
+  tick(0, 1);
+  assert.equal(u.fizz.value, 0);
+  assert.equal(u.aqua.value[1], 1);
+  assert.equal(u.fruit.value, s.fruit);
+  const rest = u.wave.value;
+  tick(16, 1);
+  assert.equal(calls, 1);
+  tick(60, 1);
+  assert.equal(calls, 2);
+  sleeping = false;
+  tick(76, 2);
+  assert.equal(calls, 3);
+  assert.ok(u.wave.value > rest);
+  assert.equal(u.aqua.value[0], s.time);
+});
+test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correcta por marca", () => {
+  const atlas = { width: 512 },
+    front = { width: 294 };
+  registerAtlas(atlas);
+  for (let n = 0; n < 8; n++) {
+    const draws = [],
+      fills = [];
+    let clipped = false,
+      rim = false;
+    const ctx = {
+      beginPath() {},
+      arc(x, y, r) {
+        assert.deepEqual([x, y, r], [147, 147, 147]);
+      },
+      clip() {
+        clipped = true;
+      },
+      stroke() {
+        rim = true;
+      },
+      fillRect() {
+        assert.ok(clipped);
+        fills.push(this.fillStyle);
+      },
+      drawImage(...args) {
+        draws.push(args);
+      },
+    };
+    const spec = drink(58 + n);
+    stillAqua(ctx, front, spec, 294);
+    assert.ok(rim && ctx.lineWidth > 0);
+    assert.deepEqual(fills, [spec.color + "55", "#ffffffbb"]);
+    assert.deepEqual(draws.shift(), [front, 0, 0, 294, 294]);
+    assert.equal(draws.length, 3);
+    for (const [image, x, y, w, h, left, top, width, height] of draws) {
+      assert.equal(image, atlas);
+      assert.deepEqual(
+        [x, y, w, h],
+        [128 * (n % 4), 128 * Math.floor(n / 4), 128, 128],
+      );
+      assert.ok(
+        left >= 0 && top >= 0 && left + width <= 294 && top + height <= 294,
+      );
+    }
+  }
 });
