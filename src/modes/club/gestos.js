@@ -16,7 +16,9 @@ function arrastrar(el, validar, ejecutar, mostrar, activo = () => true) {
     if (Math.hypot(x, y) > umbral.arrastre) ignorar = true;
     if (ignorar) mostrar(x, y);
   };
-  el.onpointercancel = () => {
+  el.onpointercancel = (e) => {
+    if (inicio?.pointerId !== e.pointerId) return;
+    ignorar = true;
     inicio = null;
     mostrar(0, 0);
   };
@@ -69,11 +71,11 @@ export function trato(panel, tipo, opt, aceptar, arte) {
   function abrir() {
     if (listo) return;
     listo = true;
-    const anim = objeto.getAnimations?.();
+
     const reducir = hoja.ownerDocument.defaultView.matchMedia(
       "(prefers-reduced-motion:reduce)",
     ).matches;
-    if (!anim || reducir) return aceptar();
+    if (!objeto.animate || reducir) return aceptar();
     const fin = foto
       ? "rotateY(180deg)"
       : caja
@@ -88,7 +90,9 @@ export function trato(panel, tipo, opt, aceptar, arte) {
         () => {
           if (hoja.isConnected) aceptar();
         },
-        () => {},
+        () => {
+          listo = false;
+        },
       );
   }
   objeto.onclick = abrir;
