@@ -1,3 +1,4 @@
+import { entregar } from "./gestos.js";
 import {
   apuesta,
   apostar,
@@ -10,13 +11,36 @@ import * as view from "./view.js";
 import { rewardReveal } from "../../ui/screens.js";
 import { ORDER } from "./config.js";
 
+function indicacion(tipo, o, limite, final) {
+  if (tipo === "retiro")
+    return "Elige el único tazo que llevarás al álbum. Termina el intento.";
+  if (tipo === "apuesta")
+    return final
+      ? "Elige " + limite + " para empezar. Los demás quedan de reserva."
+      : "Elige tus vidas. La primera pieza va abajo. Perder acaba el intento.";
+  if (o.seguro)
+    return "Primero elige la pieza a proteger y luego la que entregas. La protegida vuelve si ganas.";
+  if (o.pacto)
+    return "Recibe un metálico. Apuestas todo y renuncias a retirarte hasta ganar la siguiente mesa.";
+  if (o.racha)
+    return "Entrega dos piezas para encadenar un tercer tiro en la siguiente mesa.";
+  const efecto = o.k
+    ? "Dura todo el intento."
+    : o.sobre
+      ? "Recibes un holográfico."
+      : o.firme
+        ? "El tiro va donde apuntas durante una mesa."
+        : "Repite tu primer fallo en la siguiente mesa.";
+  return "Arrastra o elige " + limite + " para " + o.nombre + ". " + efecto;
+}
+
 export function mostrador(host, s, paint, sheet, now) {
   const r = s.progress.club.run;
   const lista = ofertas(r);
   const opciones = retirarables(r);
   const base = view.pick({ run: r });
   function menu() {
-    const actions = [["Elegir apuesta", "elegir", "gold"]];
+    const actions = r.pacto ? [] : [["Elegir apuesta", "elegir", "gold"]];
     const on = { sheet, elegir: () => elegir("apuesta") };
     for (const [i, o] of lista.entries()) {
       if (r.pool.length <= o.precio) continue;
@@ -59,7 +83,7 @@ export function mostrador(host, s, paint, sheet, now) {
     const retiro = tipo === "retiro",
       jugar = tipo === "apuesta",
       o = lista[tipo];
-    const piezas = retiro ? opciones : r.pool;
+    const piezas = o?.pacto ? [] : retiro ? opciones : r.pool;
     const final = ORDER[r.at] === "cero";
     const limite = jugar
       ? final
@@ -67,38 +91,27 @@ export function mostrador(host, s, paint, sheet, now) {
         : piezas.length
       : retiro
         ? 1
-        : o.precio;
+        : o.seguro
+          ? 2
+          : o.precio;
     const ids = new Set();
     const items = piezas.map((d) => base.items[r.pool.indexOf(d)]);
     const page = rewardReveal(
       {
         ...base,
         title: retiro ? "Retirarte" : jugar ? "Tu apuesta" : o.nombre,
-        quote: {
-          text: retiro
-            ? "Elige el único tazo que llevarás al álbum. Termina el intento."
-            : jugar
-              ? final
-                ? "Elige " +
-                  limite +
-                  " para empezar. Los demás quedan de reserva."
-                : "Elige las vidas que pondrás en la mesa. Perder acaba el intento."
-              : "Entrega " +
-                limite +
-                " para " +
-                o.nombre +
-                ". " +
-                (o.k
-                  ? "Dura todo el intento."
-                  : o.sobre
-                    ? "Recibes un holográfico."
-                    : "Dura una mesa."),
-        },
+        quote: { text: indicacion(tipo, o, limite, final) },
         items,
         pick: "seleccion",
         actions: [
           [
-            retiro ? "Confirmar retiro" : jugar ? "Apostar" : "Entregar",
+            retiro
+              ? "Confirmar retiro"
+              : jugar
+                ? "Apostar"
+                : o.pacto
+                  ? "Firmar pacto"
+                  : "Entregar",
             "confirmar",
             "gold",
           ],
@@ -114,12 +127,18 @@ export function mostrador(host, s, paint, sheet, now) {
         ids.size === limite ||
         (jugar && !final && ids.size)
       );
-      confirmar.textContent =
-        page.actions[0][0] + " · " + ids.size + "/" + limite;
+      confirmar.textContent = o?.pacto
+        ? "Firmar pacto"
+        : page.actions[0][0] + " · " + ids.size + "/" + limite;
       botones().forEach((el, i) => {
         const activo = ids.has(piezas[i].tid);
         el.setAttribute("aria-pressed", String(activo));
         el.style.outline = activo ? "3px solid #ffd04e" : "";
+        if (o?.seguro && activo)
+          el.style.outline =
+            [...ids][0] === piezas[i].tid
+              ? "3px solid #5fecaa"
+              : "3px solid #ff6250";
       });
     }
     paint(page, {
@@ -144,13 +163,19 @@ export function mostrador(host, s, paint, sheet, now) {
           paint(rewardReveal(v, host.kit), { home: host.home });
           return;
         }
-        if (jugar ? apostar(r, [...ids]) : comprar(r, tipo, [...ids])) {
+        const pago = [...ids];
+        const protegido = o?.seguro ? pago.shift() : undefined;
+        if (jugar ? apostar(r, pago) : comprar(r, tipo, pago, protegido)) {
           host.save();
           sheet();
         }
       },
     });
     pintar();
+    if (o)
+      botones().forEach((el) =>
+        entregar(el, host.panel.querySelector("button.gold")),
+      );
   }
   menu();
 }

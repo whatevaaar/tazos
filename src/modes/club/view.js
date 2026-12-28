@@ -173,7 +173,11 @@ export function hub(p, kit, tab = null) {
       ? '<small class="antes">Folio ' +
         esc(last.folio) +
         " · " +
-        (last.outcome === "complete" ? "APROBADO" : "REPROBADO") +
+        (last.outcome === "complete"
+          ? "APROBADO"
+          : last.outcome === "retirada"
+            ? "RETIRO"
+            : "REPROBADO") +
         " en " +
         alias(last.enc) +
         "</small>"
@@ -224,7 +228,14 @@ export function between(b, p) {
     rows.push(["Expediente anterior", "Ya te conozco."]);
   if (p.run.revision === 2 && b.next === "cero" && b.saldo > 3)
     rows.push(["En depósito", tazos(b.saldo - 3)]);
-  if (prev) rows.push([alias(prev.enc), "Superada"]);
+  if (prev) {
+    const balance = prev.end - prev.start;
+    const sello =
+      p.run.revision === VERSION_VIDAS
+        ? "Victoria · " + (balance > 0 ? "+" : "") + balance
+        : "Superada";
+    rows.push([alias(prev.enc), sello]);
+  }
   rows.push([
     "Prueba " + (b.at + 1) + " de " + TOTAL,
     "Rival · " + tazos(rivalStake(p.run).length),
@@ -242,7 +253,7 @@ export function between(b, p) {
             items: [
               "Ámbar es tuyo. Ataca el rojo.",
               "Vacía su pila antes de perder la tuya.",
-              "Cuatro fallos seguidos activan captura por golpe directo.",
+              "Al último de cada lado le basta un golpe directo.",
             ],
           }
         : b.rules
@@ -289,7 +300,11 @@ export function failed(last) {
         ? [
             [
               "Motivo",
-              last.enc === "cero" ? "Faltó vencer a Cero" : "Sin volteos",
+              last.enc === "cero"
+                ? "Faltó vencer a Cero"
+                : last.vidas
+                  ? "Perdiste tu apuesta"
+                  : "Sin volteos",
             ],
           ]
         : []),
@@ -419,6 +434,13 @@ export function intro(run, rand = Math.random) {
 // ── La mesa ──────────────────────────────────────────────────────────────
 // El HUD de una prueba (src/hud.js paint): la cuenta del formato y, en la
 // etiqueta, la regla del examinador, siempre a la vista.
+function avisoVidas(m) {
+  if (m.dry >= SEQUIA) return "GOLPE DIRECTO";
+  if (m.table.length === 2) return "MUERTE SÚBITA";
+  if (vidas(m, 1 - m.turn) === 1) return "GOLPE DIRECTO";
+  if (vidas(m, m.turn) === 1) return "ÚLTIMA APUESTA";
+  return "ÁMBAR · TÚ";
+}
 export function hud(m, named) {
   const v = setup(m).format.hud(m),
     mine = !m.turn,
@@ -447,11 +469,7 @@ export function hud(m, named) {
           : "EN PIE"
         : v.count,
     chip: m.examen?.vidas
-      ? m.dry >= SEQUIA
-        ? "GOLPE DIRECTO"
-        : m.table.length === 2
-          ? "MUERTE SÚBITA"
-          : "ÁMBAR · TÚ"
+      ? avisoVidas(m)
       : vacio
         ? m.table.length <= 2
           ? ""
@@ -476,11 +494,12 @@ export const corto = (name) =>
 
 // La pausa de una prueba (src/ui.js pausa): la regla y cómo se gana.
 export const pause = (m) => ({
-  rule: m.examen?.vidas
-    ? instrucciones[m.enc]
-    : esc(m.examen ? pistas[m.enc] : rules[m.enc]),
+  rule:
+    m.examen?.vidas || m.examen?.final
+      ? instrucciones[m.enc]
+      : esc(m.examen ? pistas[m.enc] : rules[m.enc]),
   how: m.examen?.vidas
-    ? "Vacía la pila roja. Tras cuatro fallos basta golpear directamente."
+    ? "Vacía la pila roja. Un golpe directo captura la última pieza de cada lado, o cualquiera tras cuatro fallos."
     : m.examen?.vacio
       ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
       : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
