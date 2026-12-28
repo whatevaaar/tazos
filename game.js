@@ -4,6 +4,7 @@ import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
   finishPrint,
+  CLUB_OUTLINE,
   hideDiscs,
   warmDiscs,
 } from "./src/render/discs.js";
@@ -914,18 +915,11 @@ function printed(key, style) {
     fallbackPrints.set(cacheKey, printFace(artwork(key), maskId(key), style));
   return fallbackPrints.get(cacheKey);
 }
-function draw(x, y, r, i, b, slide = 0) {
-  const {
-    x: a,
-    y: h,
-    z: j,
-    w: k,
-  } = (b?.translation ? rotateFace(b.rotation(), yaw) : b?.rotation()) || {
-    x: 0,
-    y: 0,
-    z: 0,
-    w: 1,
-  };
+// Canvas2D draws the outline under the print in the same local transform.
+// Every entry, including the held launcher, supplies its rigid body.
+function draw(x, y, r, i, b, slide = 0, outline = null) {
+  const q = rotateFace(b.rotation(), yaw);
+  const { x: a, y: h, z: j, w: k } = q;
   const style = visualFinish(i, b.kind),
     material = finishes[style];
   const A = 1 - 2 * (h * h + j * j),
@@ -940,6 +934,11 @@ function draw(x, y, r, i, b, slide = 0) {
     c.transform(A, B, C, D, 0, 0);
     c.beginPath();
     c.arc(0, 0, r, 0, 7);
+    if (outline) {
+      c.strokeStyle = outline;
+      c.lineWidth = S * 2 * CLUB_OUTLINE;
+      c.stroke();
+    }
     c.fillStyle = n > 0 ? edge(i, material.side) : "#fff2cd";
     c.fill();
     if (!n) {
@@ -1076,6 +1075,7 @@ function render() {
   else circle();
   let list = eng.world.pieces.map((b, i) => ({
     b,
+    outline: club.contorno(match, (shown ?? match?.table)?.[i]),
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
     r: types[b.kind][0],
   }));
@@ -1149,8 +1149,8 @@ function render() {
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
   else {
     hideDiscs();
-    for (let { b, r, i, slide } of list)
-      draw(...project(b.translation()), r * S, i, b, slide);
+    for (let { b, r, i, slide, outline } of list)
+      draw(...project(b.translation()), r * S, i, b, slide, outline);
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);

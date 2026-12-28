@@ -63,8 +63,7 @@ function aro(c, x, y, r, color, w) {
   c.lineWidth = w;
   c.stroke();
 }
-const ANCHO_MARCA = 0.11,
-  INICIAL = 0.15,
+const INICIAL = 0.15,
   AVANCE = 0.85,
   TRAZO = 6;
 export function fondo(c, m, project, s) {
@@ -139,43 +138,19 @@ export function fondo(c, m, project, s) {
   }
   c.restore();
 }
-const SOLAPE = 0.65;
+// El color viaja con el cuerpo antes de ordenar la escena por profundidad.
+// Una pieza recuperable conserva la marca al pasar a la pila rival.
+export function contorno(m, d) {
+  if (!d || !(m?.examen?.vidas || m?.examen?.vacio)) return null;
+  if (m.examen.marca != null && d.tid === m.examen.marca) return "#fff490";
+  return d.owner ? "#ff4028" : "#ffb322";
+}
 export function marcasMesa(c, m, pieces, project, s) {
+  if (m.examen.vidas || m.examen.vacio) return;
   c.save();
-  const centros = m.examen.vidas ? pieces.map((b) => b.translation()) : null;
   for (const [i, d] of m.table.entries()) {
     if (!pieces[i]) continue;
-    const p = centros?.[i] ?? pieces[i].translation();
-    if (
-      centros &&
-      d.tid !== m.examen.marca &&
-      centros.some(
-        (q, j) =>
-          q.y > p.y &&
-          m.table[j].owner === d.owner &&
-          Math.hypot(p.x - q.x, p.z - q.z) < SOLAPE,
-      )
-    )
-      continue;
-    const [x, y] = project(p);
-    if (m.examen.vacio || m.examen.vidas) {
-      aro(
-        c,
-        x,
-        y,
-        s * (d.k === 1 ? 1.31 : 1),
-        d.tid === m.examen.marca && m.examen.marca != null
-          ? "#fff490"
-          : d.owner
-            ? "#ff4028"
-            : "#ffb322",
-        s *
-          (d.tid === m.examen.marca && m.examen.marca != null
-            ? ANCHO_MARCA
-            : 0.065),
-      );
-      continue;
-    }
+    const [x, y] = project(pieces[i].translation());
     if (m.examen.abiertas?.includes(d.tid) && !m.turn)
       aro(c, x, y, s, "#ffe493", cerradura.trazo);
     if (!d.funda && d.tid !== m.examen.moneda) continue;

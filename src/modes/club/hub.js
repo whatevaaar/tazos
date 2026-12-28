@@ -56,7 +56,7 @@ import { sealed } from "./ritual.js";
 import { trato, moneda, firmar } from "./gestos.js";
 import { VERSION_VIDAS, cobrar } from "./vidas.js";
 import { oferta, decidir, propuesta } from "./pacto.js";
-import { fondo, marcasMesa, sleeves, effect } from "./mesa.js";
+import { contorno, fondo, marcasMesa, sleeves, effect } from "./mesa.js";
 import * as screens from "../../ui/screens.js";
 import { speak } from "../../match/opponent.js";
 import { look } from "../../present/stage.js";
@@ -541,7 +541,6 @@ export function shell(host) {
     resume,
     owns,
     foe: (m) => of(m)?.opponent ?? null,
-    // El lanzador lo presta la casa (config.js HOUSE).
     launcher: (m) =>
       of(m) ? (m.lanzador ?? { id: HOUSE.id, k: HOUSE.k }) : null,
     line: (m, event, rand = Math.random) =>
@@ -556,6 +555,7 @@ export function shell(host) {
     sleeves,
     fondo,
     marcasMesa,
+    contorno,
     apuesta(m, boton, cambiar = false) {
       boton.classList?.remove("apuesta", "arriesga");
       if (

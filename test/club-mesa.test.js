@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fondo, marcasMesa } from "../src/modes/club/mesa.js";
+import { contorno, fondo, marcasMesa } from "../src/modes/club/mesa.js";
 import { shell } from "../src/modes/club/hub.js";
 import { pause, hud } from "../src/modes/club/view.js";
 import * as run from "../src/modes/club/run.js";
@@ -73,7 +73,7 @@ test("La proyección de Cero conserva centro y radio; el duelo apaga la luz", ()
     rx: m.examen.vacio.radio * 50,
     ry: m.examen.vacio.radio * 50 * 0.8,
   });
-  assert.equal(l.aros.length, 3 + m.table.length);
+  assert.equal(l.aros.length, 3);
   assert.deepEqual(
     hud(m, named).sides.map((d) => d.value),
     [1, 2],
@@ -203,13 +203,9 @@ test("Las cuatro mesas nuevas proyectan sus vidas y describen su apuesta real", 
     assert.ok(between(run.between(s), s.progress.club).next.note);
     const m = run.match(s);
     const l = pintar(m);
-    if (at === 3) assert.ok(l.aros.length >= m.table.length);
-    else {
-      assert.equal(l.aros.length, 2);
-      const abierta = structuredClone(m);
-      abierta.positions[0].p.x = 0;
-      assert.equal(pintar(abierta).aros.length, 3);
-    }
+    // Sólo quedan los tres trazos del vacío y su próximo límite.
+    assert.equal(l.aros.length, at === 3 ? 4 : 0);
+    for (const d of m.table) assert.ok(contorno(m, d));
     const ficha = hud(m, named);
     assert.equal(ficha.sides[0].value, at === 3 ? 3 : 4);
     assert.ok(pause(m).rule);
@@ -252,4 +248,24 @@ test("Cero permite reincorporar exactamente una reserva en un lugar libre", () =
   assert.equal(m.table.at(-1).tid, reserva);
   assert.equal(m.positions.length, m.table.length);
   assert.equal(m.examen.vacio.done, false);
+});
+
+test("El contorno pertenece a la pieza incluso tras girar, robar y reordenar", () => {
+  const m = run.match(papel(0, 3));
+  const marca = m.table.find((d) => d.tid === m.examen.marca);
+  const propia = m.table[0],
+    rival = m.table[1];
+  assert.equal(contorno(m, propia), "#ffb322");
+  assert.equal(contorno(m, rival), "#ff4028");
+  marca.owner = 1;
+  m.table.reverse();
+  m.positions.forEach(({ p, q }, i) => {
+    p.x = i;
+    q.x = q.w = Math.SQRT1_2;
+  });
+  assert.equal(pintar(m).aros.length, 0);
+  assert.equal(contorno(m, marca), "#fff490");
+  assert.equal(contorno(m, null), null);
+  assert.equal(contorno(null, propia), null);
+  assert.equal(contorno(run.match(papel(0)), propia), null);
 });
