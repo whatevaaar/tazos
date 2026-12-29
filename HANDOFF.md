@@ -82,7 +82,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 ### Después: pulir el Club
 
-- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
+- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. La presentación ya está aprobada: dos tratos con miniatura, lo que recibes y las chapas que pierdes a la vista, y «No, gracias» con el mismo peso; faltan tratos y precios. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
 - **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
 - Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
 
@@ -91,14 +91,15 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
 - **App de Android.**
-- **Espacio para arte**: el sitio queda a unos 124 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+- **Espacio para arte**: el sitio queda a unos 23 KB de su tope de 14 MiB (main ya estaba a 53): lo siguiente que pese lo rebasa. Decidir antes de cualquier arte nuevo (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
-- **Rayos X**: revisar el comercial. Con el pulso nuevo ya no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11): quita un temblor que a fuerza media casi no pesa.
-- Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
+- Propuesta: **Rayos X, «Te marca dónde pegarle»**. Al ponértelo brilla el mejor borde de una chapa de arriba; si tu tiro cae cerca, se corrige hasta ahí, y si cae lejos no ayuda. Hoy quita un temblor que casi no pesa (−4 puntos al novato, −2 al aprendiz, 0 al experto; los otros suman hasta 11), así que no se regala. Se ajusta solo qué tan cerca cuenta como cerca. Meta: de +5 a +10 puntos para novato y aprendiz y casi nada para el experto, medida con `npm run campaign` antes de quitarlo de `RETIRED` (`src/modes/canal99/comerciales.js`).
+- Propuesta: **Relámpago, dos turnos gratis** en vez de uno. Hoy es el regalo más flojo: +3 puntos al novato y nada a los demás.
+- Al pausar con la pregunta de Vicky abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
 
@@ -262,7 +263,7 @@ test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js;
                   carga.js sirve dist/ por HTTP (carga, offline, service worker)
 tools/            herramientas de desarrollo, nunca van al bundle: build.js,
                   balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
-                  medir-carga.mjs, masks.py
+                  cuadros.mjs, medir-carga.mjs, masks.py
 docs/adr/         decisiones de arquitectura
 docs/estetica/    guías estéticas, una por campaña (canal99.md, club.md)
 ```
@@ -280,6 +281,9 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/render/discs.js | Renderizado Three.js |
 | src/render/view.js | La cámara sobre la mesa: tamaño, escala, centro y giro; `project`, `floorX`/`floorZ`, `fit` y `follow`. Un solo objeto que cambia en su lugar |
 | src/render/table.js / src/render/flat.js | Bajo los tazos: banqueta, pisos, círculo, muros, luz y sombras; y el tazo en Canvas 2D cuando no hay WebGL |
+| src/cuadro.js | El trabajo de cada cuadro: `adelanta` (el mundo del próximo tiro, por partes), `firma` (no redibujar lo que no cambió) `reparte` (pausa y cámara lenta del golpe) y `compas` (lo que avanza por cuadros). Ver «Rendimiento en iPhone» |
+| src/render/hand.js | Dónde espera la chapa que se va a tirar, la tuya y la del rival |
+| src/medidor.js / src/ui/medidor.js | El medidor oculto: las cuentas y el informe, y su cuadro en pantalla |
 | src/render/aim.js / src/render/sparks.js | Encima: la guía, los medidores, el rebote, el pin y el blanco; y el polvo, los «+1» y las marcas, con su bucle |
 | src/render/faces.js | La cara de cada tazo por llave de arte, con las marcas de Canal 99, y su reverso |
 | src/render/finishes.js / src/render/materials.js / src/render/masks.js | Acabados, impresión de caras y atlas de máscaras (`masks.js` lo genera `tools/masks.py`) |
@@ -341,6 +345,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/e2e/devis.js | De a devis de principio a fin: preparar, sellar, jugar entera y liquidar una vez |
 | test/e2e/canal99.js / canal-mesas.js | Los momentos de Canal 99 (Vicky, Rebobín, copia, manga, desempate, premio, patrocinador), desde mesas a un tiro |
 | test/e2e/dibujo.js | Lo que se pinta sobre la mesa, llamada por llamada al contexto 2D, y los parámetros de tiro de gestos fijos; contra `fixtures/golden/dibujo.json` (`--update` si cambia a propósito) |
+| test/e2e/cuadros.js | Cuánto trabajo hace cada cuadro, contado y no cronometrado: reposo, apuntar, soltar, tiro y «+1»; y el medidor de Ajustes |
+| test/e2e/sitio.js | `Tazos.html` por HTTP para las pruebas que recargan: por `file://` y con carga, Chromium pierde el `localStorage` al recargar en los contextos de prueba (18 de 83; por HTTP, ninguna). `test/e2e-paginas.test.js` no deja volver atrás |
 | test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`, `canal-hub`, `canal-live`) y un contexto 2D que anota (`faces`, `table`, `aim`, `sparks`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/e2e/inicio.js | El inicio y «A jugar» en 320×568 y 390×844: tarjetas, orden, tamaño, que quepan, el Club callado antes de la invitación y el teclado |
@@ -746,6 +752,37 @@ Por categoría (brotli): Rapier 1.38 MB en base64 → 1.02 MB binario; HTML + JS
 - **Escenarios PNG:** fuentes de 1024 px optimizadas con oxipng. Mandíbula, profesor, mugre y rocco bajan de 600 KB sin cambiar un píxel y salen de la línea base. `gallo.png` era el único en color verdadero: pasó a paleta de 256 colores (como los otros siete, PSNR 39 dB, sin diferencia visible) y bajó de 2.2 MB a 851 KB; sigue en la línea base.
 - **Riesgos aceptados:** sin señal antes de que lleguen `calle`/`canal`, esas pantallas dicen «Sin señal · toca para reintentar» (el resto del juego sigue). Una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados: el aviso recarga a la versión nueva. En 3G, un jugador nuevo que abre el sobre en cuanto entra espera unos segundos a `calle` (con avance).
 - **Al agregar arte o pantallas:** ver §4.1 «Integrar arte» (la carpeta decide el paquete). Una pantalla que muestre tazos que el jugador no tiene, o arte de Canal 99, va envuelta en la puerta de su modo (`con.calle`/`con.canal99`, desde M12).
+
+### Rendimiento en iPhone (perf/iphone)
+
+Reporte del dueño en TestFlight: «se siente como 20 fps» en una partida normal. El teléfono estaba en ahorro de batería; en modo normal va muy bien.
+
+- **Documentado: iOS pone un tope de 30.** Con el ahorro de batería, WebKit reduce `requestAnimationFrame` a la mitad: `halfSpeedThrottlingReasons` incluye `LowPowerMode` en [`AnimationFrameRate.cpp`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/AnimationFrameRate.cpp), y lo reafirma el [bug 215745](https://bugs.webkit.org/show_bug.cgi?id=215745). También lo hace el calor extremo, si WebKit responde de forma agresiva. Los `setTimeout` se agrupan más. No encontramos cómo quitarlo desde la página ni desde la app. En pantallas de 120 Hz, WebKit prefiere 60.
+- **Medido: qué perdía cuadros aun con el tope.** `tools/cuadros.mjs`, Chromium, 393×852 a 3x, CPU a 6x, tope de 30, antes y después intercalados, mediana de 5 rondas:
+
+| Momento | Antes | Ahora |
+|---|---|---|
+| Soltar: el hilo se detiene | 114 ms | 17 ms |
+| De soltar al primer golpe | ~420 ms | ~230 ms |
+| Peor cuadro en el vuelo | 167 ms | 33 ms |
+| Apuntando: trabajo por cuadro | 19.5 ms | 9.5 ms |
+| Apuntando: dibujos por cuadro | 2.2 | 1 |
+| Al asentarse: peor cuadro | 117 ms | 67 ms |
+
+- **Causas y arreglos.**
+  1. Soltar rehacía el mundo del tiro con sus 160 pasos de asentamiento. `engine.prepare` lo hace por partes desde que te toca; `fire` usa ese mundo si la mesa es la misma. El tiro es idéntico bit por bit (`test/engine.test.js`).
+  2. El tirón se cobraba dos veces: el primer cuadro del tiro traía una marca de tiempo anterior a soltar, el tiempo salía negativo y la chapa esperaba otro tanto. `reparte` no acepta tiempo negativo.
+  3. Cada movimiento del dedo dibujaba la mesa. Ahora pide un dibujo (`redraw`) y hay uno por cuadro, con la última posición: se ve en el mismo cuadro que antes.
+  4. La mesa y las chapas se rehacían aunque nada cambiara. `firma` compara lo que entra al dibujo; si es igual, esa capa se queda. Con Aqua, imágenes por cargar o sin WebGL se dibuja siempre.
+  5. De cada chapa se mandaban las dos caras a la GPU; va solo la que mira a la cámara.
+  6. La pausa y la cámara lenta del golpe se redondeaban al cuadro: a 30 duraban más. Ahora duran lo que a 60, y un cuadro perdido se recupera hasta 0.1 s (0.05 si apuras al rival, que ya lleva el triple de pasos).
+  7. El sobre avanzaba cuatro pasos por cuadro: a 30 caía en cámara lenta, el doble de tiempo. Ahora cae a su velocidad (`compas`), con los mismos pasos en el mismo orden.
+  8. La transformación de los Malditos (sobre y vitrina) se pintaba en un lienzo por software y perdía cuadros con la CPU a 6x; ahora va acelerado. Se pinta unas 30 veces por segundo también con el tope; antes, unas 15.
+- **Nada cambia a la vista.** Sin bajar resolución ni efectos. De 113 capturas de siete mesas con WebGL y reloj fijo, 106 son iguales al píxel; las otras difieren en 1 a 3 niveles de 255, salvo el aro punteado de Calentar, que se dibuja un cuadro después. El golden de dibujo bajó porque hay menos dibujos, no otros: el del tiro es el mismo sin el dibujo que soltar hacía de más.
+- **WebKit de Playwright en Windows** dibuja sin GPU y no representa a un iPhone. Sirve para comparar: apuntando pasó de 336 a 136 ms por cuadro.
+- **El medidor.** Ajustes, cinco toques al título. Deja la mesa quieta dos segundos (así sabe el tope), juega unos tiros y toca «Copiar informe». «Tope 30» es el ahorro de batería o el calor. «El juego tarda de más» señala código, y el reparto dice qué etapa; «no es el código del juego» señala la GPU o el sistema. No se guarda ni sale del teléfono; apagado, cada marca es una comparación.
+- **Para no regresar:** `test/e2e/cuadros.js` cuenta dibujos y llamadas a WebGL por cuadro. Código nuevo que dibuje pide `redraw()`, no `render()`, desde un evento.
+- **Supuesto, sin medir:** que CPU a 4x–6x se parezca a un iPhone 8 o X (los más viejos con iOS 16) en ahorro de batería. **Queda:** al caer la mesa se puede perder un cuadro (la frase del rival y el HUD obligan a recalcular el layout), con todo ya quieto.
 
 ### Assets por modo (M12, ADR 0005)
 
@@ -1200,6 +1237,22 @@ La lista ya iba con los repes primero, pero sin agrupar ni decirlo, y el dueño 
 
 - **Pruebas:** `test/dungeon.test.js` (reparto, De a devis, recuperar, repetidos, logros), `test/curse.test.js`, `test/prints.test.js`, `test/faces.test.js`, `test/welcome.test.js`, `test/modes-assets.test.js` y `test/e2e/carga.js`.
 
+### Menos texto, más premio (feat/premio-al-ganar)
+
+Un tester dijo «mucho texto» y casi se salta los comerciales porque «se sienten como intromisión». El dueño eligió la dirección A de las maquetas. Criterio general desde aquí: **si el momento ya lo dice, el texto sobra**. Una regla o un poder se ve en una miniatura y se dice en 8 palabras o menos.
+
+- **El regalo (reemplaza al corte comercial de las fases 61, 64 y 68).** Ganar un programa antes de Tito es una sola pantalla (`src/modes/canal99/regalo.js`, estilos en `regalo-css.js`): «¡Ganaste!», el marcador y, un segundo después, dos productos que caen sobre el piso del programa. Un toque y es tuyo; otro lo cambia, y tocar el que llevas lo suelta. «Ahora no» (o «Me quedo con Pegatodo», si ya traías) no pide confirmación. La parodia sigue en la cinta «Cortesía de nuestros patrocinadores», las marcas y sus jingles. Se fueron «Corte comercial», la programación repetida, «Al volver…», «¡Ya regresamos!» y `stage.cover`.
+- **Un logro nuevo** se dice en un renglón al pie de esa pantalla, sin tarjeta, para no competir con el regalo; completo, en Logros.
+- **La causa** (`cuenta.js`) solo sale al ganar si la decidió la regla del programa (`decidio`: «Tus rebotes valieron doble»). Al perder y con Tito sigue completa. La frase de despedida del anfitrión se dice en la mesa (`live.js`, `say("lose")`), mientras caen las chapas.
+- **Cuándo se decide y se guarda.** `src/modes/canal99/comerciales.js` (salió de `canal.js`) arma `tour.gift = { at, pair, held }` dentro de `run.commit`, en la misma escritura que la victoria. Tocar un producto guarda `tour.ad` luego luego (`run.pick`); seguir pone `tour.seen` y borra `gift` (`run.choose`). Recargar o salir a medias enseña las mismas dos y lo que llevabas; salir con uno ya elegido cierra el regalo. Un guardado de antes, a medio corte (`at` sin `seen` ni `gift`), arma el suyo al preguntar. Sin versión nueva del slot: `gift` es opcional.
+- **Rayos X no se regala** (`RETIRED`) hasta rediseñar su efecto; quien lo trae lo conserva y lo usa. Con cuatro marcas siempre hay dos distintas: a lo más una choca con el programa y otra es la que llevas (`test/canal-regalo.test.js` recorre programas, semillas y marcas). Con #203 a #207 integrados, `npm run campaign` (48 cuentas por perfil, tope 60): completan la programación el 8 % de las veces el novato, 51 % el aprendiz y 100 % el experto, y el aprendiz junta los ocho diseños en 17.3 programaciones. Lo que suma cada comercial (novato · aprendiz · experto): Dinamita +10 · +7 · 0, Pegatodo +11 · +7 · +2, Rebobín +5 · +4 · +1, Relámpago +3 · 0 · 0, Rayos X −4 · −2 · 0. `npm run club` y `npm run balance` pasan.
+- **El poder en la mesa** (`src/modes/canal99/poder.js`, `poder-css.js`). `#ad` sale de la barra y vive junto a tu mano, con la caja del producto. Un toque se lo pone a tu chapa (halo, calcomanía y, con Dinamita, la mecha) y otro se lo quita mientras no tires: la acción `quita` de `match.js` lo devuelve entero a `tour.ad`. Sin preguntas: al ponerlo, la línea de abajo dice qué hace. «¡Úsalo!» sale hasta la primera vez (`flags.usado`). Lo que lleva tu chapa se aparta al agarrarla, así que nada sigue al dedo por cuadro. Los avisos que repetían lo que se ve se fueron.
+- **Su instante** (`src/modes/canal99/instantes.js`, `instantes-css.js`). Cada comercial tiene un segundo propio al actuar, en `#fx`: «¡Pum!» donde pegó Dinamita, el chicle que jala la chapa (`glue`), el casete que rebobina y «Turno gratis» con su lata. Es HTML con `transform` y `opacity`: el lienzo conserva las ondas y los hilos, pero ya no escribe ¡BOOM! ni ¡PEGADO!. Suenan y vibran con lo que ya había. No se repite en un tiro que se resuelve al recargar. Rayos X sigue con su aro dorado.
+- **La entrada a un programa** (`src/modes/canal99/entrada.js`, `entrada-css.js`, `reglas.js`). Una regla nueva se detiene en su cortinilla: la chapa, la frase del anfitrión, su miniatura y 8 palabras o menos (`cortas`). «?» cambia la tarjeta por la regla completa y cómo se gana; la pausa sigue igual. «Voltea más chapas que Pancho.» sale solo en el primer programa de la cuenta. Una regla que ya jugaste (`flags.vistos`, se anota al tocar «¡A jugar!») va directo a la mesa: una franja con el anfitrión pasa en dos segundos (`PASA`) o se quita al tocar, sin recibir el toque, y si él abre espera ese tiempo más. La revancha también entra así. Una cuenta de antes, sin `vistos`, ve cada cortinilla corta una vez.
+- **Las Chicas y Tito.** La cortinilla de las Chicas dice la idea; cada una se presenta en la mesa la primera ronda que le toca, solo mientras el programa es nuevo (`live.js`, `presenta`). Tito siempre se detiene, porque sus mangas cambian: enseña las tres caras y las reglas van tras «?» y en la tarjeta con que ya abre cada manga.
+- **La ficha del Club** (`src/modes/club/ficha.js`, `ficha-css.js`, `minis.js`). Una sola hoja reemplaza a la hoja entre pruebas y a la ficha: a quién venciste, el examinador vestido por su tema, su regla en 8 palabras o menos con miniatura y «?», las dos pilas («Tuyas» en ámbar, «Suyas» en rojo) y el botón que apuesta. «Vacía su pila antes que la tuya.» sale la primera vez. Desde la segunda prueba, tocar una tuya la saca de la apuesta: se pone gris, el botón cuenta («Apostar tres») y la línea dice qué pasa; cada cambio válido se guarda con `apostar`. Con Cero empiezan tres y las demás esperan de reserva. Son las reglas de `cambista.js`, sin cambios: la primera prueba y el pacto de sangre apuestan todo. Los folios de revisiones 1 y 2 siguen con su hoja y su ficha (`view.js`). El Cambista conserva su pantalla; su rediseño va después.
+- **Miniaturas** (`src/ui/minis.js`, `minis-dibujos.js`, `minis-css.js`): cada modo declara las suyas como datos en `src/modes/<id>/minis.js`. Solo `transform` y `opacity`, con la Web Animations API, sin trabajo por cuadro; con movimiento reducido queda quieto su cuadro clave. Decoran (`aria-hidden`): la frase de al lado lo dice todo. Una pieza que se voltea no lleva opacidad: el navegador aplana el 3D y no se vería el reverso.
+
 ### Volteazo: nombre, logo e ícono (feat/volteazo)
 
 El juego deja de llamarse Tazos. Solo cambia lo que se ve; ni reglas, ni balance, ni guardado.
@@ -1237,6 +1290,7 @@ Sale del primer tester: soltaba la chapa en vez de lanzarla, no sabía del canto
 
   Dinamita sí voltea flojito, pero igual a 0.24 que a 0.31 (150 de 150): basta con soltar en movimiento.
 - **La mano hace un tiro que sirve.** La primera versión subía 0.19 del alto a fuerza 0.77 y caía en el centro de la torre: ese gesto, hecho de verdad en Calentar, volteó 0 de 20. Ahora sube 0.135 a fuerza 0.63 y cae en el borde: 20 de 20, a 390 y a 320 px. `test/ayuda.test.js` lee la animación del CSS y revisa fuerza, inclinación y borde; si cambia la física, el gesto o el encuadre, avisa.
+- **Va a donde está la torre** (`feat/mano-dos-torres`). `blanco` elige la chapa más alta, destapada y sin voltear (en Calentar, la del reto; en el Club, nunca la tuya) y `toward` (`gesture.js`) saca el recorrido del dedo que pega en su borde: de lado, si hace falta, y con la misma fuerza aunque suba más. Fuera del centro hay torres en Mugre y Pelusa, la manga de Tito con esa regla y los cuatro examinadores del Club, además de cualquier mesa a media partida. `test/mano.test.js` copia el gesto en el motor para todas esas mesas; `test/e2e/mano.js` lo copia de la animación en la página. `test/e2e/cuadros.js` comprueba que, inclinada, la mesa tampoco dibuja por ella.
 - **Cuándo se da por aprendido:** tres tiros con fuerza de 0.5 o más. Se cuentan en `state.coach`, la llave del tutorial de antes. Quien ya sabía y suelta sin impulso tres veces seguidas ve la mano otra vez.
 - **El canto** sale una vez, después de aprender el tiro: en el turno que sigue a un tiro fuera de la zona verde, o tras seis tiros buenos. Con fuerza 0.65, plana (0.44 o menos) volteó 0 de 150 y entre 0.6 y 0.9, de 143 a 148. `state.ayuda.canto` recuerda que ya se vio.
 - **Guardados de antes:** una cuenta con cualquier rastro de juego no ve ninguna de las dos (`arranca`). Se piden en Ajustes y en la pausa, «Cómo se lanza».

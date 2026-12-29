@@ -15,8 +15,8 @@ import { fresh } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded } from "../../src/rng.js";
 import { modes } from "../../src/modes/index.js";
+import { url } from "./sitio.js";
 
-const url = new URL("../../Tazos.html", import.meta.url).href;
 const { club } = modes;
 const base = () => migrate(fresh(seeded(1)), seeded(1));
 const veteran = () => ({ ...base(), warmed: true, coach: 9 });

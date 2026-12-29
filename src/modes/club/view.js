@@ -11,7 +11,7 @@ import { NO_REPEAT, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
-import { VERSION_VIDAS, SEQUIA, instrucciones, vidas } from "./vidas.js";
+import { SEQUIA, instrucciones, vidas } from "./vidas.js";
 import { apuesta } from "./cambista.js";
 import { pistas } from "./examen.js";
 import { of, setup } from "./match.js";
@@ -231,14 +231,7 @@ export function between(b, p) {
     rows.push(["Expediente anterior", "Ya te conozco."]);
   if (p.run.revision === 2 && b.next === "cero" && b.saldo > 3)
     rows.push(["En depósito", tazos(b.saldo - 3)]);
-  if (prev) {
-    const balance = prev.end - prev.start;
-    const sello =
-      p.run.revision === VERSION_VIDAS
-        ? "Victoria · " + (balance > 0 ? "+" : "") + balance
-        : "Superada";
-    rows.push([alias(prev.enc), sello]);
-  }
+  if (prev) rows.push([alias(prev.enc), "Superada"]);
   rows.push([
     "Prueba " + (b.at + 1) + " de " + TOTAL,
     "Rival · " + tazos(rivalStake(p.run).length),
@@ -249,19 +242,7 @@ export function between(b, p) {
     folio: "Folio " + esc(b.folio),
     title: prev ? "Siguiente prueba" : "Expediente abierto",
     stamp: null,
-    rules:
-      b.rules && p.run.revision === VERSION_VIDAS
-        ? {
-            title: "La apuesta",
-            items: [
-              "Ámbar es tuyo. Ataca el rojo.",
-              "Vacía su pila antes de perder la tuya.",
-              "A la última de cada lado le basta un golpe directo.",
-            ],
-          }
-        : b.rules
-          ? RULES
-          : null,
+    rules: b.rules ? RULES : null,
     once: b.rules,
     rows,
     pick: "intro",
@@ -269,10 +250,7 @@ export function between(b, p) {
     next: {
       name: alias(b.next),
       portrait: ficha(b.next),
-      note:
-        p.run.revision === VERSION_VIDAS
-          ? instrucciones[b.next]
-          : esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
+      note: esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
       inspect: true,
     },
     credential: null,
@@ -407,13 +385,11 @@ export function intro(run, rand = Math.random) {
       text: "“" + esc(speak(o.lines, "start", rand)) + "”",
     },
     rule:
-      run.revision === VERSION_VIDAS
-        ? instrucciones[id]
-        : run.revision === 2
-          ? esc(pistas[id])
-          : id === "cero"
-            ? esc(rules[id])
-            : null,
+      run.revision === 2
+        ? esc(pistas[id])
+        : id === "cero"
+          ? esc(rules[id])
+          : null,
     how: null,
     stake: [
       {

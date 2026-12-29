@@ -42,6 +42,15 @@ export const canal99 = {
       block: (m, t) => (t?.ad ? tv.adBlock(m, t) : "Sin comercial"),
       apply: (m, t) => tv.useAd(m, t),
     },
+    // Quitárselo antes de tirar: vuelve a su lugar, entero.
+    quita: {
+      block: (m, t) =>
+        m.turn || !tv.own(m).ad || t?.ad ? "No hay qué quitar" : null,
+      apply(m, t) {
+        t.ad = tv.own(m).ad;
+        tv.own(m).ad = null;
+      },
+    },
   },
   // What the presentation can listen to, beyond the engine's events.
   emits: ["act"],

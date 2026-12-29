@@ -98,7 +98,7 @@ const leave = ["Salir · tu programación se guarda", "home", "small"];
 export function matchEnd(m, outcome, { slot, quit = false, rand }) {
   // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
   const host = tv.team(m.enc),
-    won = outcome === "next" || outcome === "prize",
+    won = outcome === "prize",
     // El marcador como quedó; un desempate se dice aparte, nunca se suma.
     {
       score: [a, b],
@@ -140,14 +140,6 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
       cheer: true,
     };
   }
-  if (outcome === "next")
-    return {
-      ...view,
-      title: "¡Ganaste!",
-      guide: guide(slot.tour),
-      actions: [["Siguiente programa", "next", "gold"], leave],
-      cue: "victory",
-    };
   if (outcome === "rematch")
     return {
       ...view,

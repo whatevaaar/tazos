@@ -654,7 +654,7 @@ test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", ()
   // Rebobín, Rayos X, Dinamita y el comercial.
   for (const k of ["cpu", "onContact", "onNext", "reach", "shot", "setup"])
     assert.equal(c.rules[k], undefined, k);
-  assert.deepEqual(Object.keys(c.rules.actions), ["ad"]);
+  assert.deepEqual(Object.keys(c.rules.actions), ["ad", "quita"]);
   // setup marca la pila (dress): torres, escudos, la primera diana, y la
   // misma pila en cada recarga.
   const mugre = on("mugre"),

@@ -8,9 +8,11 @@
 // encounter(t)                 → { encounter, match, extraMods }: el
 //                                programa al aire (episode), con los
 //                                comerciales que caben en él
-// between(t)                   → el corte comercial que toca ({ offer,
-//                                held }) o null (due, offer)
-// choose(t, ad)                → el comercial elegido en el corte (tuneIn)
+// between(t)                   → el regalo que toca ({ offer, held, chosen })
+//                                o null: sus dos comerciales, el que ya
+//                                traías y el que llevas elegido (gift)
+// pick(t, ad)                  → te lo llevas; se puede cambiar (pickGift)
+// choose(t, ad)                → seguir con lo que llevas (tuneIn)
 // commit(p, t, { won }, ctx)   → "next" | "retry" | "fail" | "complete":
 //                                advance, lose y award, como siempre
 // rewards(p)                   → el premio que dejó award, como Grant
@@ -34,14 +36,24 @@ export const run = {
       extraMods: commercials(ep),
     };
   },
-  between: (t) =>
-    tv.due(t)
-      ? { kind: "break", offer: tv.offer(t), held: t.ad ?? null }
-      : null,
+  between(t) {
+    const g = tv.gift(t);
+    if (!g) return null;
+    const { pair: offer, held } = g;
+    return {
+      ...{ kind: "gift", offer, held },
+      chosen: offer.includes(t.ad) ? t.ad : null,
+    };
+  },
+  pick: (t, ad = null) => tv.pickGift(t, ad),
   choose: (t, ad = null) => tv.tuneIn(t, ad),
   commit(p, t, { won }, { s, now = Date.now(), r = Math.random } = {}) {
     if (!won) return tv.lose(s) === "rematch" ? "retry" : "fail";
-    if (tv.advance(s)) return "next";
+    if (tv.advance(s)) {
+      // El regalo se decide y se guarda con la victoria, no al enseñarlo.
+      tv.gift(t);
+      return "next";
+    }
     tv.award(s, now, r);
     return "complete";
   },

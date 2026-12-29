@@ -3,7 +3,9 @@
 // movimiento, abajo, solo cambia transform y opacity.
 //
 // --x, --y: el centro de tu chapa; --dedo: dónde se posa el dedo; --sube:
-// cuánto sube; --r: el radio de tu chapa; --tx, --ty: dónde pega.
+// cuánto sube y --lado, cuánto se va de lado; --largo y --giro, su flecha;
+// --ciclo: lo que dura; --r: el radio de tu chapa; --tx, --ty: dónde pega;
+// --salto y --baja: hacia dónde cae la volteada.
 import { addStyles } from "../ui-css.js";
 
 const css = `
@@ -41,9 +43,9 @@ const css = `
 /* La flecha del recorrido del dedo. */
 .estela {
   width: 46px;
-  height: var(--sube);
+  height: var(--largo);
   margin-left: -23px;
-  transform: translate(var(--x), calc(var(--dedo) - var(--sube)));
+  transform: translate(var(--x), calc(var(--dedo) - var(--largo))) rotate(var(--giro));
   transform-origin: 50% 100%;
 }
 .estela::before,
@@ -71,7 +73,7 @@ const css = `
 .lanzada { opacity: 0; transform: translate(var(--x), var(--y)); }
 /* Lo que se quiere: una chapa que salta y queda volteada. */
 .vuelta {
-  transform: translate(calc(var(--tx) + 2 * var(--r)), calc(var(--ty) + 0.4 * var(--r))) rotateX(180deg) scale(0.8);
+  transform: translate(calc(var(--tx) + 2 * var(--salto)), calc(var(--ty) + var(--baja))) rotateX(180deg) scale(0.8);
 }
 .vuelta .cara { opacity: 0; }
 :is(#mano, .ensayo) .reves {
@@ -198,14 +200,14 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tiro > * { animation: 2.8s linear infinite both; }
+  .tiro > * { animation: var(--ciclo) linear infinite both; }
   .tiro .mano { animation-name: ay-mano-tira; }
   .tiro .halo { animation-name: ay-halo-tira; }
   .tiro .estela { animation-name: ay-estela; }
   .tiro .lanzada { animation-name: ay-lanzada; }
   .tiro .aro { animation-name: ay-aro; }
   .tiro .vuelta { animation-name: ay-vuelta; }
-  .vuelta > i { animation: 2.8s step-end infinite both; }
+  .vuelta > i { animation: var(--ciclo) step-end infinite both; }
   .vuelta .cara { animation-name: ay-anverso; }
   .vuelta .reves { animation-name: ay-reverso; }
   .canto > *, .canto .lupa > *, .canto .punto { animation: 6s linear infinite both; }
@@ -225,21 +227,21 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
   10% { opacity: 1; }
   16% { transform: translate(var(--x), var(--dedo)) scale(1.1); }
   20%, 34% { transform: translate(var(--x), var(--dedo)) scale(0.94); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
-  42% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(0.94); }
-  49% { opacity: 1; transform: translate(calc(var(--x) + 8px), calc(var(--dedo) - 1.3 * var(--sube))) scale(1.14) rotate(9deg); }
-  62%, 100% { opacity: 0; transform: translate(calc(var(--x) + 26px), calc(var(--dedo) - 1.35 * var(--sube))) scale(1.14) rotate(14deg); }
+  42% { opacity: 1; transform: translate(calc(var(--x) + var(--lado)), calc(var(--dedo) - var(--sube))) scale(0.94); }
+  49% { opacity: 1; transform: translate(calc(var(--x) + 1.3 * var(--lado) + 8px), calc(var(--dedo) - 1.3 * var(--sube))) scale(1.14) rotate(9deg); }
+  62%, 100% { opacity: 0; transform: translate(calc(var(--x) + 1.35 * var(--lado) + 26px), calc(var(--dedo) - 1.35 * var(--sube))) scale(1.14) rotate(14deg); }
 }
 @keyframes ay-halo-tira {
   0%, 17% { opacity: 0; transform: translate(var(--x), var(--dedo)) scale(1.7); }
   21%, 34% { opacity: 1; transform: translate(var(--x), var(--dedo)); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
-  42% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
-  50%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(2); }
+  42% { opacity: 1; transform: translate(calc(var(--x) + var(--lado)), calc(var(--dedo) - var(--sube))); }
+  50%, 100% { opacity: 0; transform: translate(calc(var(--x) + var(--lado)), calc(var(--dedo) - var(--sube))) scale(2); }
 }
 @keyframes ay-estela {
-  0%, 34% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scaleY(0.05); }
+  0%, 34% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--largo))) rotate(var(--giro)) scaleY(0.05); }
   35% { opacity: 1; }
-  42%, 74% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
-  84%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
+  42%, 74% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--largo))) rotate(var(--giro)); }
+  84%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--largo))) rotate(var(--giro)); }
 }
 @keyframes ay-lanzada {
   0%, 41% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1, 0.6); }
@@ -264,9 +266,9 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
 @keyframes ay-vuelta {
   0%, 60% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotateX(0) scale(0.8); }
   62% { opacity: 1; }
-  72% { transform: translate(calc(var(--tx) + var(--r)), calc(var(--ty) - 1.4 * var(--r))) rotateX(90deg) scale(1.1); }
-  82%, 94% { opacity: 1; transform: translate(calc(var(--tx) + 2 * var(--r)), calc(var(--ty) + 0.4 * var(--r))) rotateX(180deg) scale(0.8); }
-  100% { opacity: 0; transform: translate(calc(var(--tx) + 2 * var(--r)), calc(var(--ty) + 0.4 * var(--r))) rotateX(180deg) scale(0.8); }
+  72% { transform: translate(calc(var(--tx) + var(--salto)), calc(var(--ty) - 1.4 * var(--r))) rotateX(90deg) scale(1.1); }
+  82%, 94% { opacity: 1; transform: translate(calc(var(--tx) + 2 * var(--salto)), calc(var(--ty) + var(--baja))) rotateX(180deg) scale(0.8); }
+  100% { opacity: 0; transform: translate(calc(var(--tx) + 2 * var(--salto)), calc(var(--ty) + var(--baja))) rotateX(180deg) scale(0.8); }
 }
 /* Dos agarres: arriba queda plana (mal), abajo entra de canto (bien) y sale. */
 @keyframes ay-mano-canto {

@@ -1,5 +1,5 @@
 // Canal 99's screens (out of game.js; ADR 0005 §3.1 `hub`, like the Club's):
-// the guide, the commercial break, each show's cortinilla, the result, the
+// the guide, each show's cortinilla, the win with its gift, the result, the
 // prize and the farewell, and what its pause offers. What comes next in the
 // Saturday is the run's (run.js), the same one tools/campaign.js plays. The
 // show on the table is live.js.
@@ -28,9 +28,15 @@ import {
   rewardReveal,
   tear,
 } from "../../ui/screens.js";
+import { anima } from "../../ui/minis.js";
+import { wireRegla } from "../../ui/regla.js";
 import * as tv from "./canal.js";
 import { run } from "./run.js";
-import { commercial, spots, themes } from "./themes.js";
+import * as entrada from "./entrada.js";
+import * as regalo from "./regalo.js";
+import { jugado, visto } from "./reglas.js";
+import { minis } from "./minis.js";
+import { themes } from "./themes.js";
 import {
   card,
   keepsake as keepsakeView,
@@ -48,11 +54,10 @@ const OUTCOME = {
   fail: "off",
   complete: "prize",
 };
-// The channel's back, among the families'.
-const CHANNEL = 6;
-// Layers and shutdowns (ms).
-const RETURN = 500,
-  TUBE = 1700;
+// Las chapas de la torre en las miniaturas: Cíclope, Chupacabra y Nessie.
+const PILE = { blanco: 10, otra: 1, tercera: 12 };
+// The shutdown (ms).
+const TUBE = 1700;
 // The audience: how loud, how long (ms).
 const WELCOME = [0.8, 2200],
   OVATION = [1, 2600];
@@ -77,7 +82,8 @@ const looks = (ep) => look(themes, ep);
 export function shell(host) {
   const { state, save, panel, paint, kit, feel } = host,
     { escena, home, back, inspect, ended, live } = host;
-  const slot = () => tv.canalOf(state);
+  const slot = () => tv.canalOf(state),
+    franja = entrada.createFranja({ kit });
   // Without motion the takes change by tapping.
   const lentis = () =>
     panel
@@ -150,45 +156,25 @@ export function shell(host) {
     // The ident starts on entry. Nothing waits for the sound or the sweep.
     sting(IDENT);
   }
-  // The cortinilla: who, their line and the one rule. One tap and you throw.
-  // Fase 68: how the campaign is played (six shots, streaks, most flips) is
-  // told on the account's first cortinilla and then lives in the pause; Tito's
-  // own rule already says his format.
+  // La entrada (entrada.js): una regla nueva se detiene en su cortinilla; una
+  // que ya jugaste va directo a la mesa y la franja pasa encima. Tito
+  // siempre se detiene: sus mangas cambian. Cómo se gana se dice en el primer
+  // programa de la cuenta y luego vive en «?» y en la pausa.
   function bumper() {
-    const show = tv.showing(slot().tour),
-      c = slot(),
+    const c = slot(),
       ep = c.tour.eps[c.tour.at],
-      teach = ep !== "tito" && !c.flags.told && !c.aired && !c.wins;
+      teach = !c.flags.told && !c.aired && !c.wins;
     if (ep === "tito") return enVivo();
+    if (visto(c, ep)) return play(true);
     if (teach) {
       c.flags.told = true;
       save();
     }
-    paint(
-      {
-        title: show.name,
-        body:
-          '<small class="sabado">' +
-          show.hour +
-          " · Canal 99</small>" +
-          kit.lenti(show.id, "spin") +
-          '<small class="quote">' +
-          show.host +
-          ": “" +
-          show.quote +
-          "”</small>" +
-          '<div class="regla"><b>La regla</b><small>' +
-          show.rule +
-          (teach
-            ? '</small><b class="como">Cómo se gana</b><small>' + tv.format(ep)
-            : "") +
-          "</small></div>",
-        actions: [["¡A jugar!", "play", "gold"]],
-      },
-      { play },
-    );
+    paint(entrada.page(ep, { teach }, kit), { play: () => play() });
     lentis();
     dress(ep);
+    wireRegla(panel);
+    anima(panel, minis, faces(tv.shows[ep].id), reduced());
   }
   // Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
   // `section.c-<ep>` looks in index.html): its floor behind the set, the
@@ -210,127 +196,89 @@ export function shell(host) {
   // claps, and the card lists the three mangas, each with the show it comes
   // from. More presence than any other show, the same single tap to play.
   function enVivo() {
-    const show = tv.shows.tito,
-      review = tv.plan(slot().tour);
-    paint(
-      {
-        title: show.name,
-        body:
-          '<small class="sabado">' +
-          show.hour +
-          " · En vivo desde el Estudio 99</small>" +
-          '<div class="foco">' +
-          kit.lenti(show.id, "spin") +
-          "</div>" +
-          '<small class="quote">Tito: “¡Bienvenidos a lo mejor del sábado!”</small>' +
-          '<div class="regla"><b>La regla</b><small>' +
-          show.rule +
-          "</small>" +
-          repasoList(review) +
-          "</div>",
-        actions: [["¡Que empiece el show!", "play", "gold"]],
-      },
-      { play },
-    );
+    paint(entrada.show(tv.plan(slot().tour), kit), { play: () => play() });
     panel.classList.add("envivo");
     lentis();
+    wireRegla(panel);
     feel("reveal");
     applause(...WELCOME);
   }
-  // The three mangas of the review, the one on now marked (in the pause).
-  function repasoList(review, now = -1) {
-    return (
-      '<ol class="repaso">' +
-      review
-        .map((rule, i) => {
-          const r = tv.repaso[rule];
-          return (
-            '<li class="' +
-            (i === now ? "now" : i < now ? "done" : "") +
-            '"><b>' +
-            (i + 1) +
-            "</b><span>" +
-            r.name +
-            "<em>" +
-            r.note +
-            "</em></span></li>"
-          );
-        })
-        .join("") +
-      "</ol>"
-    );
-  }
-  // Tuned in and dressed: the show's match goes on the air.
-  function play() {
-    const { tour } = slot(),
+  // Tuned in and dressed: the show's match goes on the air. known: straight
+  // from the last screen, with its firma over the table instead of the cut.
+  function play(known = false) {
+    const c = slot(),
+      { tour } = c,
       m = (state.active = run.encounter(tour).match);
+    jugado(c, m.enc);
     save();
-    live.start(m, { rematch: tour.again === tour.at });
-    corte(m.enc);
+    live.start(m, { rematch: tour.again === tour.at, known });
+    if (!known) return corte(m.enc);
+    franja.pasa(m.enc);
+    sting(looks(m.enc).sting);
+    feel(looks(m.enc).feel, { ui: true });
   }
-  // After a win before Tito: two sponsors, or keep what you have. You pick by
-  // tapping the product itself; one button below confirms it by name.
-  function adBreak() {
-    const t = slot().tour,
-      cut = run.between(t),
-      held = cut.held && tv.ads[cut.held],
-      card = (ad) => `
-      <button class="ad" data-ad="${ad}" aria-pressed="false">
-        <span class="spot-art"><img alt="" src="${kit.brands[ad]}"></span>
-        <b>${tv.ads[ad].name}</b>
-        <small>${tv.ads[ad].note}</small>
-        <i aria-hidden="true">¡Elegido!</i>
-      </button>`;
-    let chosen = null;
-    const keep = () => {
-      run.choose(t, chosen);
-      save();
-      bumper();
-      // Share the channel's non-interactive layer. An immediate tap on Play
-      // cancels this cut and starts the episode's own transition.
-      if (reduced()) return;
-      escena.cover(cutLayer(), "regreso", RETURN);
-    };
-    paint(
-      {
-        title: "Corte comercial",
-        body: `<div class="spot-set" aria-hidden="true"></div>
-     <div class="spot-strip"><img alt="Canal 99" src="${kit.backs[CHANNEL].src}"></div>
-     <div class="ads">${cut.offer.map(card).join("")}</div>
-     <small class="spot-next">Al volver · ${tv.showing(t).name}</small>`,
-        actions: [
-          ["Toca un producto", "keep", "gold"],
-          [
-            held ? "Conservar " + held.short : "Saltar comerciales",
-            "skip",
-            "small",
-          ],
-        ],
+  // Ganar antes de Tito: la victoria y su regalo (regalo.js). Las dos marcas
+  // ya están guardadas desde que se liquidó el programa (settle); elegir se
+  // guarda en el toque. m: el programa ganado, o null si el regalo esperaba.
+  function won(m = null) {
+    const { tour } = slot(),
+      gift = run.between(tour),
+      close = () => {
+        run.choose(tour);
+        save();
       },
-      { keep: () => chosen && keep(), skip: () => ((chosen = null), keep()) },
-    );
-    panel.className = "comerciales";
-    sting(commercial);
-    const go = panel.querySelector("button.gold"),
-      set = panel.querySelector(".spot-set"),
-      cards = [...panel.querySelectorAll(".ads button")];
-    go.disabled = true;
-    cards.forEach((b) => {
-      b.onclick = () => {
-        if (chosen === b.dataset.ad) return;
-        chosen = b.dataset.ad;
-        set.dataset.ad = chosen;
-        cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-        go.disabled = false;
-        go.textContent =
-          "Llevarme " +
-          tv.ads[chosen].short +
-          (held ? " · dejo " + held.short : "");
-        sting(spots[chosen]);
-      };
+      next = () => (close(), bumper()),
+      theirs = tv.showing(tour),
+      floor = kit.art(themes[m?.enc ?? tour.eps[tour.at - 1]].floor);
+    // Un regalo armado hasta ahora (un guardado de antes) también se queda.
+    save();
+    const p = regalo.page({ gift, tour, m }, kit);
+    paint(p, {
+      next,
+      skip: () => (run.pick(tour), next()),
+      // Con uno elegido ya no queda nada por escoger; sin elegir, espera.
+      home: () => (run.between(tour).chosen && close(), home()),
     });
+    panel.className = "regalo";
+    if (floor) panel.style.setProperty("--piso", "url(" + floor + ")");
+    const cabeza = document.createElement("div"),
+      pie = document.createElement("div");
+    cabeza.className = "cabeza";
+    cabeza.append(
+      ...[...panel.children].filter((el) => el.matches("h1, .placa")),
+    );
+    pie.className = "pie";
+    pie.append(...[...panel.children].filter((el) => el.matches(".gold, .no")));
+    panel.prepend(cabeza);
+    panel.append(pie);
+    anima(panel, minis, faces(theirs.id), reduced());
+    regalo.wire(panel, {
+      gift,
+      on: {
+        sound: sting,
+        pick(ad) {
+          run.pick(tour, ad);
+          save();
+          if (ad) feel("ad-ready", { ui: true });
+        },
+      },
+    });
+    sting(regalo.entrada);
   }
-  const nextUp = () => (run.between(slot().tour) ? adBreak() : bumper());
+  // Las chapas de las miniaturas: la tuya, una de la torre y la del rival.
+  const faces = (rival) => ({
+    caras: {
+      mia: kit.url(
+        state.bag.find((d) => d.uid === state.launcher) ?? { id: 0, k: 0 },
+      ),
+      ...Object.fromEntries(
+        Object.entries(PILE).map(([k, id]) => [k, kit.url({ id, k: 0 })]),
+      ),
+      rival: kit.url({ id: rival, k: 0 }),
+    },
+    reverso: kit.backs[0].src,
+  });
+  const nextUp = () => (run.between(slot().tour) ? won() : bumper());
   // The show is over: the run settles it (won or lost) and the bus hears it.
   // A sponsor on the air that never went off goes back to the slot (fase 64:
   // m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
@@ -350,6 +298,11 @@ export function shell(host) {
   // The end of a show, already settled in the save (M10: the view is
   // Canal 99's, src/modes/canal99/view.js; the screen is shared).
   function aired(m, outcome, quit = false, silent = false) {
+    if (outcome === "next") {
+      won(m);
+      if (!silent) feel("victory");
+      return;
+    }
     const v = matchEnd(m, outcome, { slot: slot(), quit });
     paint(matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
       next: nextUp,
@@ -455,7 +408,9 @@ export function shell(host) {
   const pause = (m) => ({
     rule: tv.showing(slot().tour).rule,
     // Fase 69: Tito's three mangas, the one on now marked.
-    extra: tv.boss(m) ? repasoList(m.mods.tito.plan, m.fmt.series.manga) : "",
+    extra: tv.boss(m)
+      ? entrada.repaso(m.mods.tito.plan, m.fmt.series.manga)
+      : "",
     how: tv.format(m.enc),
     exits: [
       [

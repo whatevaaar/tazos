@@ -1,13 +1,16 @@
 import { impactCurse, stains } from "./src/render/curse-match.js";
-
 import { createAlbum } from "./src/ui/album.js";
 import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
 import { createAyuda } from "./src/ui/ayuda.js";
+import { blanco, meta } from "./src/ayuda.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
+import { adelanta, reparte, enCuadros } from "./src/cuadro.js";
+import { sonda } from "./src/medidor.js";
+import { handSpot, handTurn } from "./src/render/hand.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -16,6 +19,7 @@ import {
   CLUB_OUTLINE,
   hideDiscs,
   warmDiscs,
+  live,
 } from "./src/render/discs.js";
 import {
   floating,
@@ -57,8 +61,6 @@ import {
   recoilTransform,
   follow,
   turn,
-  rotateFace,
-  CY,
 } from "./src/match/camera.js";
 import { ready, dt, types, normal } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
@@ -136,7 +138,7 @@ let charged = false,
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
-  aire.heard(type, d, match);
+  aire.heard(type, d, match, quiet);
   if (!quiet) club.heard(type, d);
   if (type === "contact") {
     if (d.event === "hit") impactCurse(d, match, eng.world, shot, shooter());
@@ -203,7 +205,7 @@ function feedback(event, impulse, k, at) {
       !here()?.tv &&
       match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
-    if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
+    if (!reduce.matches) slow = enCuadros(deciding ? 0.42 : 0.22);
   }
   const strength = Math.min(1, impulse / 65) ** (event === "hit" ? 0.5 : 1);
   if (["fall", "roll", "slide"].includes(event)) {
@@ -221,7 +223,7 @@ function feedback(event, impulse, k, at) {
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
-    freeze = strength >= 0.45 ? 0.025 + 0.02 * strength : 0;
+    freeze = strength >= 0.45 ? enCuadros(0.025 + 0.02 * strength) : 0;
     kickTime = performance.now();
     kick = (3 + 8 * strength) * (k === 1 ? 1.2 : k === 2 ? 0.8 : 1);
     sparks.dust(at, strength, k, foil);
@@ -286,6 +288,34 @@ function jolt(transform) {
   for (const el of document.querySelectorAll("main > canvas"))
     el.style.transform = transform;
 }
+// Puts the tazo about to be thrown where its hand is, and says whose it is.
+function hold() {
+  // Winding up: the rival's tazo rises and pulls back to where it throws.
+  const pos =
+    windup?.(performance.now()) ??
+    handSpot(view, cpuTurn(), view.floorX(origin()));
+  // Fase 72: face and material come from the same tazo, the one about to
+  // be thrown. The body used the global `kind`, which only catches up in
+  // turnReady(): between a manga that closes and the next one, your tazo
+  // was drawn on Tito's metal body (and his on your plastic one).
+  const thrower = shooter();
+  if (!held || held.kind !== thrower.k) {
+    if (held) eng.world.w.removeRigidBody(held);
+    held = eng.world.hold(thrower.k, pos);
+  }
+  held.setTranslation(pos, true);
+  held.setRotation(
+    handTurn(view, target?.angle || 0, drag ? hand.tilt : 0),
+    true,
+  );
+  return thrower;
+}
+// However many times the finger moves, the table is drawn once a frame, right
+// before it shows.
+function redraw() {
+  cancelAnimationFrame(settleFrame);
+  settleFrame = requestAnimationFrame(render);
+}
 let settleFrame;
 function render() {
   const { W, H, S, X, Z, yaw, project } = view;
@@ -293,12 +323,8 @@ function render() {
   // The table until the tazos are down; then, what goes over them.
   let c = table;
   if (!W || !H) return;
-  clearLayer(table, W, H);
+  const antes = sonda("mesa");
   clearLayer(overlay, W, H);
-  if (tabletop.floor(c, ground(themeOf(match)?.floor)) && aire.studio(match))
-    tabletop.light(c);
-  if (match?.examen) club.fondo(c, match, project, S);
-  else tabletop.circle(c, aire.walled(match));
   let list = eng.world.pieces.map((b, i) => ({
     b,
     copy: (shown ?? match?.table)?.[i],
@@ -312,76 +338,32 @@ function render() {
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
   else ghost = null;
-  for (let { b, r } of list) {
-    let q = b.translation();
-    let [x, y] = project({ ...q, y: 0 });
-    tabletop.shade(
-      c,
-      x + S * (0.06 + q.y * 0.09),
-      y + S * (0.07 + q.y * 0.04),
-      S * r,
-      Math.min(40, 4 + q.y * 10),
-    );
-  }
+  tabletop.paint(c, {
+    img: ground(themeOf(match)?.floor),
+    studio: aire.studio(match),
+    walled: aire.walled(match),
+    cloth: match?.examen && (() => club.fondo(c, match, project, S)),
+    ...{ list, alone: live() },
+  });
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
     return 0.8 * q.y + 0.6 * q.z;
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
   if (!shot && !resolving) {
-    const a = target?.angle || 0,
-      h = drag ? hand.tilt / 2 : 0;
-    // The rival holds its tazo on the far side, across the circle.
-    let pos = turn(
-      cpuTurn()
-        ? // Low and past the far edge of the circle: never over the tower.
-          {
-            x: X,
-            y: 6,
-            z: Z + (3.6 - ((CY - 0.15) * H) / S) / 0.8,
-          }
-        : {
-            x: view.floorX(origin()),
-            y: 12,
-            z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
-          },
-      -yaw,
-    );
-    // Winding up: the rival's tazo rises and pulls back to where it throws.
-    if (windup) pos = windup(performance.now());
-    // Fase 72: face and material come from the same tazo, the one about to
-    // be thrown. The body used the global `kind`, which only catches up in
-    // turnReady(): between a manga that closes and the next one, your tazo
-    // was drawn on Tito's metal body (and his on your plastic one).
-    const thrower = shooter();
-    if (!held || held.kind !== thrower.k) {
-      if (held) eng.world.w.removeRigidBody(held);
-      held = eng.world.hold(thrower.k, pos);
-    }
-    held.setTranslation(pos, true);
-    held.setRotation(
-      rotateFace(
-        {
-          x: -Math.cos(a) * Math.sin(h),
-          y: 0,
-          z: -Math.sin(a) * Math.sin(h),
-          w: Math.cos(h),
-        },
-        -yaw,
-      ),
-      true,
-    );
+    const thrower = hold();
     list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
+  sonda("chapas");
   const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
-  if ((updateLens(list) || wet) && !shot)
-    settleFrame = requestAnimationFrame(render);
+  if ((updateLens(list) || wet) && !shot) redraw();
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
   else {
     hideDiscs();
     for (let { b, r, i, slide, outline, print } of list)
       flat(c, ...project(b.translation()), r * S, i, b, slide, outline, print);
   }
+  sonda("encima");
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
@@ -400,6 +382,7 @@ function render() {
       !cpuTurn() && aire.exact(match),
       !cpuTurn() && aire.walled(match),
     );
+  sonda(antes);
 }
 // Profesor Desastre: the pin on the tazo he is about to copy.
 function marked(c) {
@@ -505,6 +488,8 @@ const CALENTAR = () => ({
   turn: 0,
 });
 function fire(o) {
+  // From here the shot's own loop draws.
+  cancelAnimationFrame(settleFrame);
   if (held) eng.world.w.removeRigidBody(held);
   held = null;
   kind = o.kind;
@@ -536,18 +521,15 @@ function coach() {
       (!!match || challenge?.target !== -1),
   );
 }
-// Where the hand goes: your tazo, the tower's near lip and its top edge.
+// Where the hand goes: your tazo and the one it throws at. In Calentar, the
+// target you were given.
 function stand() {
-  const { W, H, S, project } = view,
-    all = eng.world.pieces.map((b) => {
-      const [x, y] = project(b.translation());
-      return { x, y, r: S * types[b.kind][0] };
-    }),
-    top = all.reduce((a, b) => (b.y < a.y ? b : a));
+  const { W, H, S } = view,
+    { pieces } = eng.world,
+    b = match ? blanco(pieces, match.table) : pieces[challenge.target];
   return {
     ...{ W, H, r: S * types[shooter().k][0] },
-    torre: [top.x, top.y + top.r / 2],
-    alto: Math.min(...all.map((d) => d.y - d.r)),
+    ...meta(view, pieces, b),
   };
 }
 // Notices about turns and powers expire on air.
@@ -722,17 +704,17 @@ function launch(x, z, p, a, tilt) {
     local = shot;
   function frame(now) {
     if (local !== shot) return;
-    const delta = Math.min(0.05, (now - last) / 1000);
+    sonda("fisica");
+    const cabe = reparte(now - last, freeze, slow, hurry && cpuTurn());
+    ({ freeze, slow } = cabe);
+    last = now;
     shake(now);
-    if (freeze > 0) {
-      freeze = Math.max(0, freeze - delta);
-      last = now;
+    if (cabe.parado) {
       render();
+      sonda();
       return requestAnimationFrame(frame);
     }
-    acc += delta * (hurry && cpuTurn() ? 3 : slow > 0 ? 0.3 : 1);
-    slow -= delta;
-    last = now;
+    acc += cabe.tiempo;
     let done = false;
     while (acc >= dt) {
       acc -= dt;
@@ -744,14 +726,16 @@ function launch(x, z, p, a, tilt) {
       departed(eng, view.project, view.W, view.H, view.S, types[kind][0])
     )
       done = finishMiss(eng, () => lastHit);
-    sinceImpact += delta;
-    view.follow(eng.world.pieces, follow(delta, sinceImpact));
+    sinceImpact += cabe.sigue;
+    view.follow(eng.world.pieces, follow(cabe.sigue, sinceImpact));
+    sonda("juego");
     if (done) {
       kick = 0;
       shake(now);
       land();
     } else requestAnimationFrame(frame);
     render();
+    sonda();
   }
   requestAnimationFrame(frame);
 }
@@ -836,7 +820,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     for (const layer of [cv, over])
-      layer.addEventListener("contextrestored", render);
+      layer.addEventListener("contextrestored", () => {
+        tabletop.forget();
+        render();
+      });
     window.onresize = () => {
       cancel();
       resize();
@@ -895,12 +882,12 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       if (orbit?.id === e.pointerId) {
         view.yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / view.W;
         view.fit(eng.world.pieces);
-        render();
+        redraw();
         return;
       }
       if (e.pointerId === drag?.pointerId) {
         update(e);
-        render();
+        redraw();
       }
     };
     cv.onpointerup = (e) => {
@@ -920,7 +907,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         if (slipped) ayuda.falla(slipped);
         return;
       }
-      render();
+      hold();
       drag = target = null;
       launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
     };
@@ -1026,22 +1013,20 @@ function say(event) {
 }
 // The shell that owns the match on the table; undefined in Calentar.
 const here = () => shells.find((s) => s.owns(match));
-// Fase 68: the lower third never runs under the action buttons on its
-// right (Cargar, the sponsor), whichever of them are showing.
+// Fase 68: the lower third never runs under the action button on its
+// right (Cargar).
 function isCampaign() {
   return !!here()?.campaign;
 }
-function fitSay() {
+function fitSay(gap = 14) {
   const el = $("#say");
   if (el.hidden || !isCampaign()) return;
   el.style.maxWidth = "";
   // Its resting place, not where its entrance slide has it right now.
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
-    right = [$("#stack"), $("#ad")]
-      .filter((b) => !b.hidden && b.getClientRects().length)
-      .map((b) => b.getBoundingClientRect().left);
-  const edge = right.length
-    ? Math.min(...right) - 14
+    stack = $("#stack");
+  const edge = stack.getClientRects().length
+    ? stack.getBoundingClientRect().left - gap
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
@@ -1119,7 +1104,8 @@ const club = modos.club.shell({
 let { state, store, warning } = cargar();
 haptics.configure(state.haptics);
 function save() {
-  const kept = new Set(state.bag.map((d) => d.uid));
+  const antes = sonda("guarda"),
+    kept = new Set(state.bag.map((d) => d.uid));
   state.albumSeen = state.albumSeen.filter((uid) => kept.has(uid));
   try {
     store?.write(state);
@@ -1127,6 +1113,7 @@ function save() {
     warning = "No se pudo guardar";
     $("p").textContent = warning;
   }
+  sonda(antes);
 }
 const { finishName } = ui;
 const title = (d) =>
@@ -1181,7 +1168,8 @@ const aire = modos.canal99.live({
     if (draw) render();
   },
   notice: (t) => ($("p").textContent = t),
-  act: (name, arg) => eng.act(name, arg),
+  ...{ point: view.project, act: (name, arg) => eng.act(name, arg) },
+  piece: (i) => view.project(eng.world.pieces[i].translation()),
   over(m) {
     const outcome = channel.settle(m, m.fmt.winner === 0);
     return (silent) => channel.aired(m, outcome, false, silent);
@@ -1222,6 +1210,15 @@ const ayuda = createAyuda({
 const settings = createSettings({
   ...{ state, save, panel, screen, feel, haptics, install, home },
   ayuda: ayuda.pagina,
+  medidor: {
+    momento() {
+      if (shot) return lastHit ? "golpe" : "vuelo";
+      if (drag || orbit) return "apuntando";
+      const vivo = resolving || cpuTurn() || inflight.some(Boolean);
+      return vivo ? "entre tiros" : "reposo";
+    },
+    lienzos: () => ({ mesa: cv, chapas: $("canvas.discs") }),
+  },
 });
 const front = createHome({
   ...{ state, panel, screen, kit, packs, album, home, warm },
@@ -1312,7 +1309,6 @@ function masteryPage() {
     ),
   );
 }
-
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
@@ -1370,6 +1366,7 @@ function turnReady(resume = false, wait = hurry ? 120 : 850) {
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready(resume);
+  adelanta((pasos) => eng.prepare(pasos));
   match.pending = null;
   aire.turn(match, tableView());
   save();

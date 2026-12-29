@@ -1,5 +1,4 @@
 import { mostrador } from "./mostrador.js";
-import { disponible, apuesta } from "./cambista.js";
 // El shell del Club (ADR 0005 §3.1 `hub`, C3): el expediente, las hojas del
 // intento y la partida en vivo sobre la mesa de game.js. Las vistas son
 // puras (view.js) y las pantallas, las de todos (src/ui/screens.js); esto
@@ -68,6 +67,7 @@ import { encounters } from "./encounters.js";
 import { themes } from "./themes.js";
 import * as run from "./run.js";
 import * as view from "./view.js";
+import * as ficha from "./ficha.js";
 import * as socio from "./socio.js";
 import * as unlock from "./unlock.js";
 import * as carta from "./carta.js";
@@ -194,19 +194,12 @@ export function shell(host) {
       run.seen(s(), b.rules);
       host.save();
     }
+    if (r.revision === VERSION_VIDAS) return prueba(r, !!b.rules);
+    // Un folio de antes de las vidas sigue con su hoja y su ficha.
     const hoja = view.between(b, slot());
-    if (disponible(r)) {
-      hoja.actions.splice(1, 0, ["El Cambista", "cambiar"]);
-      hoja.rows.push(["Tu apuesta", String(apuesta(r).length)]);
-    }
     paint(
       sealed(screens.runSheet(hoja, host.kit), slot().run.log, false, b.folio),
-      {
-        enter,
-        intro,
-        cambiar: () => mostrador(host, s(), paint, sheet, now),
-        hub: () => hub(),
-      },
+      { enter, intro, hub: () => hub() },
     );
     firmar(host.panel);
     const pieces = host.panel.querySelectorAll?.(".pieza") ?? [];
@@ -217,6 +210,18 @@ export function shell(host) {
           other.setAttribute("aria-pressed", String(open && piece === other));
         host.sound?.(1, 0.2, 0.85);
       };
+  }
+  // La ficha de la prueba (ficha.js): regla, chapas de los dos y apuesta en
+  // una sola hoja, vestida por su examinador.
+  function prueba(r, first) {
+    const { kit, panel, save } = host;
+    paint(ficha.page(r, kit, { first }), {
+      enter,
+      cambiar: () => mostrador(host, s(), paint, sheet, now),
+      hub: () => hub(),
+    });
+    if (host.escena?.intro(panel, theme(r))) panel.classList.add(view.TONE);
+    ficha.wire(panel, r, { kit, save, reduce: reduced() });
   }
   function intro() {
     const r = slot().run;

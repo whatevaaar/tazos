@@ -245,6 +245,7 @@ export function stage() {
     lenti: (id, cls = "") => `<div class="lenti ${cls}" data-id="${id}"></div>`,
     icon: (i) => `<b class="icon">${i.sponsor ?? "logro"}</b>`,
     brands: {},
+    art: (key) => key,
     backs: Array.from({ length: 10 }, (_, i) => ({ src: "back-" + i })),
     face,
     token: (d, note = "") =>

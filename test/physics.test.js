@@ -2327,7 +2327,7 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   assert.ok(!tv.canAd(gallo, t));
 });
 
-test("Canal 99: el sorteo de comerciales reparte las cinco marcas entre los cortes", () => {
+test("Canal 99: el sorteo de comerciales reparte cuatro marcas entre las victorias", () => {
   const eps = ["pancho", "mugre", "rocco", "gallo", "tito"],
     seen = Object.fromEntries(Object.keys(tv.ads).map((k) => [k, 0]));
   for (let seed = 1; seed <= 400; seed++) {
@@ -2350,14 +2350,14 @@ test("Canal 99: el sorteo de comerciales reparte las cinco marcas entre los cort
         tour[ad] = (tour[ad] ?? 0) + 1;
       }
     }
-    // Four breaks: all five brands, none more than twice.
-    assert.equal(Object.keys(tour).length, 5, String(seed));
-    assert.ok(Object.values(tour).every((n) => n <= 2));
+    assert.equal(Object.keys(tour).length, 4, String(seed));
+    assert.ok(Object.values(tour).every((n) => n <= 3));
   }
   // Over many schedules each brand comes up about as often as the others;
   // Relámpago a bit less, since it never airs before Tito, where it clashes.
-  const mean = (400 * 8) / 5;
-  for (const [ad, n] of Object.entries(seen))
+  const mean = (400 * 8) / 4;
+  assert.equal(seen.rayos, 0, "fuera del sorteo");
+  for (const [ad, n] of Object.entries(seen).filter(([, n]) => n))
     assert.ok(
       ad === "refresco" ? n > mean * 0.7 : Math.abs(n - mean) < mean * 0.15,
       ad + " " + n,

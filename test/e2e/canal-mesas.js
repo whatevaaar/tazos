@@ -7,6 +7,8 @@ import { fresh } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded } from "../../src/rng.js";
 
+// Una semilla con la que el volado de Mandíbula te toca a ti.
+const ABRES = 2;
 // La pila en fila, lejos de la mano: de pie o, con `down`, boca abajo.
 const spread = (m, down = []) =>
   m.table.map((_, i) => ({
@@ -118,6 +120,14 @@ export const mesas = {
         m.won[1].push(m.table.pop());
       },
     }),
+  // Sin mesa: el programa que sigue es Mandíbula. vistos: los ya jugados. La
+  // semilla te deja abrir.
+  entrada(vistos = []) {
+    const s = mesa("mandibula", { tour: { seed: ABRES } });
+    s.active = null;
+    s.progress.canal99.flags = { told: true, vistos };
+    return s;
+  },
   // Dos de un tiro: el mismo lado sigue, con su tiro extra.
   voltea: () => mesa("rocco", { down: [0, 1] }),
   // Los mismos dos en el primer tiro de la partida: el turno pasa.

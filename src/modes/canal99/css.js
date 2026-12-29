@@ -2,7 +2,13 @@
 // src/present/stage.js agrega al final del body): el monitor encendido, con
 // sus líneas y su cian, y la mosca del 99. La forma de la tarjeta es de
 // todos (src/ui/home-css.js). Lo demás del canal sigue en index.html.
-export const css = `
+import { css as entrada } from "./entrada-css.js";
+import { css as instantes } from "./instantes-css.js";
+import { css as poder } from "./poder-css.js";
+import { css as regalo } from "./regalo-css.js";
+
+export const css =
+  `
 .canal {
   --id-fondo: repeating-linear-gradient(#0000 0 3px, #67eeff14 3px 4px),
     radial-gradient(at 18% 50%, #1b2c6b, #07091d 62%);
@@ -19,4 +25,8 @@ export const css = `
   font: italic 27px/1.25 Anton, sans-serif;
   rotate: -6deg;
 }
-`;
+` +
+  regalo +
+  poder +
+  entrada +
+  instantes;

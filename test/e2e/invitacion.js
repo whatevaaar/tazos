@@ -223,7 +223,7 @@ try {
     await tap("El Club de la Última Chapa");
     await page.locator(".expediente-hub").waitFor({ timeout: 30000 });
     await tap("Presentarse al examen");
-    await page.locator(".hoja .reglas").waitFor();
+    await page.locator(".corta .meta").waitFor();
     assert.equal(letters(await read()), 1, "el examen no repite la carta");
     assert.deepEqual(errors, []);
     await context.close();

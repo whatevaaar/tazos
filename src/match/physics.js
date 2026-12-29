@@ -76,10 +76,11 @@ const LAUNCH = {
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
 // walls: two low walls just outside the circle, far and near (Rocco's show).
 export const WALL = 3.7;
-export function lab(n = 5, stack = [], feedback, spots, walls = false) {
+// Steps a fresh pile takes to rest; later: the caller asks for them (settle).
+export const SETTLE = 160;
+export function lab(n = 5, stack = [], feedback, spots, walls, later) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
-  w.timestep = dt;
-  w.numSolverIterations = 8;
+  Object.assign(w, { timestep: dt, numSolverIterations: 8 });
   w.maxCcdSubsteps = 4;
   const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
@@ -126,7 +127,12 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       stack[i],
     ),
   );
-  for (let i = 0; i < 160; i++) w.step();
+  let left = SETTLE;
+  const settle = (most = left) => {
+    for (; most > 0 && left > 0; most--, left--) w.step();
+    return !left;
+  };
+  if (!later) settle();
   function hold(type, pos) {
     const b = disc(pos.x, pos.y, pos.z, type);
     b.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
@@ -527,7 +533,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
     }
     return moved;
   }
-  return { w, pieces, shoot, advance, hold, corral, sides };
+  return { w, pieces, shoot, advance, hold, corral, sides, settle };
 }
 
 // A pack poured onto the floor: the same gravity, discs and floor as the

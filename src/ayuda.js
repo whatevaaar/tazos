@@ -7,7 +7,9 @@
 //                 Es la llave del tutorial de antes, que valía 3 al terminar.
 //   state.ayuda   { canto: 0 | 1 }: 1 cuando ya se enseñó el canto. Que exista
 //                 dice que esta cuenta ya pasó por arranca().
-import { TILT } from "./match/physics.js";
+import { uncovered } from "./match/engine.js";
+import { normal, TILT, types } from "./match/physics.js";
+import { DEPTH } from "./render/view.js";
 import { novato } from "./ui.js";
 
 // Tiros buenos para darlo por aprendido.
@@ -73,4 +75,36 @@ export function tira(s, memo, { power, tilt }) {
 export function suelta(s, memo) {
   memo.sueltas++;
   if (sabe(s) && memo.sueltas >= REPASO) memo.repaso = true;
+}
+
+// Un buen tiro pega en el borde que da a ti: en partes del radio, desde el
+// centro de la chapa. Ahí voltea.
+const BORDE = 0.82;
+// A cuál le tira la mano: la más alta de las que están destapadas y sin
+// voltear. No siempre está en el centro: Mugre y Pelusa y el Club ponen dos
+// torres, y a media partida quedan regadas. En el Club, la tuya no cuenta.
+export function blanco(pieces, table = []) {
+  const libres = uncovered(pieces),
+    todas = pieces.map((b, i) => ({ b, i, p: b.translation() })),
+    buenas = todas.filter(
+      ({ b, i }) =>
+        libres.includes(i) && normal(b) > 0 && table[i]?.owner !== 0,
+    );
+  const [primera, ...resto] = buenas.length ? buenas : todas;
+  return resto.reduce((a, b) => (b.p.y > a.p.y ? b : a), primera).b;
+}
+// Esa chapa en pantalla: torre, dónde se ve el golpe; punto, a dónde se apunta
+// (al piso, como el aro del tiro); alto, lo más arriba que llegan todas.
+export function meta(view, pieces, b) {
+  const { S, project } = view,
+    p = b.translation(),
+    r = S * types[b.kind][0],
+    [x, y] = project(p);
+  return {
+    torre: [x, y + r / 2],
+    punto: [x, project({ ...p, y: 0 })[1] + BORDE * DEPTH * r],
+    alto: Math.min(
+      ...pieces.map((d) => project(d.translation())[1] - S * types[d.kind][0]),
+    ),
+  };
 }
