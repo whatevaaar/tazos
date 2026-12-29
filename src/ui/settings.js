@@ -11,11 +11,13 @@
 //   tutorial       { on(), set(on) }
 //   install()      the browser's install dialog
 //   home()         the way out
+//   medidor        what the hidden meter reads (src/ui/medidor.js)
 // }
 import { offer } from "../../install.js";
 import { setSound } from "../fx/effects.js";
 import { levels, preferences } from "../fx/haptic-patterns.js";
 import { PRIVACIDAD } from "../privacidad.js";
+import { alterna, escucha } from "./medidor.js";
 import { createPase } from "./pase.js";
 
 const share =
@@ -103,6 +105,7 @@ export function createSettings(host) {
     panel
       .querySelectorAll(":scope > button")
       .forEach((b, i) => rows[i] && (b.dataset.note = rows[i][3]));
+    escucha(panel.querySelector("h1"), () => alterna(host.medidor));
   }
   function setHaptics(value) {
     state.haptics = preferences(value);

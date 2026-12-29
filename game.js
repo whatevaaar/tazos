@@ -7,6 +7,7 @@ import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
 import { adelanta, reparte, enCuadros } from "./src/cuadro.js";
+import { sonda } from "./src/medidor.js";
 import { handSpot, handTurn } from "./src/render/hand.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
@@ -320,6 +321,7 @@ function render() {
   // The table until the tazos are down; then, what goes over them.
   let c = table;
   if (!W || !H) return;
+  const antes = sonda?.("mesa");
   clearLayer(overlay, W, H);
   let list = eng.world.pieces.map((b, i) => ({
     b,
@@ -350,6 +352,7 @@ function render() {
     const thrower = hold();
     list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
+  sonda?.("chapas");
   const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
   if ((updateLens(list) || wet) && !shot) redraw();
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
@@ -358,6 +361,7 @@ function render() {
     for (let { b, r, i, slide, outline, print } of list)
       flat(c, ...project(b.translation()), r * S, i, b, slide, outline, print);
   }
+  sonda?.("encima");
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
   if (match?.examen) club.marcasMesa(c, match, eng.world.pieces, project, S);
@@ -376,6 +380,7 @@ function render() {
       !cpuTurn() && aire.exact(match),
       !cpuTurn() && aire.walled(match),
     );
+  sonda?.(antes);
 }
 // Profesor Desastre: the pin on the tazo he is about to copy.
 function marked(c) {
@@ -712,12 +717,14 @@ function launch(x, z, p, a, tilt) {
     local = shot;
   function frame(now) {
     if (local !== shot) return;
+    sonda?.("fisica");
     const cabe = reparte(now - last, freeze, slow, hurry && cpuTurn());
     ({ freeze, slow } = cabe);
     last = now;
     shake(now);
     if (cabe.parado) {
       render();
+      sonda?.();
       return requestAnimationFrame(frame);
     }
     acc += cabe.tiempo;
@@ -734,12 +741,14 @@ function launch(x, z, p, a, tilt) {
       done = finishMiss(eng, () => lastHit);
     sinceImpact += cabe.sigue;
     view.follow(eng.world.pieces, follow(cabe.sigue, sinceImpact));
+    sonda?.("juego");
     if (done) {
       kick = 0;
       shake(now);
       land();
     } else requestAnimationFrame(frame);
     render();
+    sonda?.();
   }
   requestAnimationFrame(frame);
 }
@@ -1106,7 +1115,8 @@ const club = modos.club.shell({
 let { state, store, warning } = cargar();
 haptics.configure(state.haptics);
 function save() {
-  const kept = new Set(state.bag.map((d) => d.uid));
+  const antes = sonda?.("guarda"),
+    kept = new Set(state.bag.map((d) => d.uid));
   state.albumSeen = state.albumSeen.filter((uid) => kept.has(uid));
   try {
     store?.write(state);
@@ -1114,6 +1124,7 @@ function save() {
     warning = "No se pudo guardar";
     $("p").textContent = warning;
   }
+  sonda?.(antes);
 }
 const { finishName } = ui;
 const title = (d) =>
@@ -1207,6 +1218,15 @@ const settings = createSettings({
   tutorial: {
     on: tutorialOn,
     set: (on) => setLesson(on ? 0 : COACH.length),
+  },
+  medidor: {
+    momento() {
+      if (shot) return lastHit ? "golpe" : "vuelo";
+      if (drag || orbit) return "apuntando";
+      const vivo = resolving || cpuTurn() || inflight.some(Boolean);
+      return vivo ? "entre tiros" : "reposo";
+    },
+    lienzos: () => ({ mesa: cv, chapas: $("canvas.discs") }),
   },
 });
 const front = createHome({
