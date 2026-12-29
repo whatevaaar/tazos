@@ -24,6 +24,7 @@ import { girlCue } from "../../fx/haptic-patterns.js";
 import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
+import { createPoder } from "./poder.js";
 import { falta, ultimo } from "./cuenta.js";
 import { closing } from "./view.js";
 
@@ -123,7 +124,7 @@ export function live(host) {
       table(m);
       feel("rewind");
       adFx("vhs", "REBOBINANDO");
-      return notice("Rebobín: la mesa volvió como estaba · repites");
+      return notice("Repites el tiro");
     }
     const gift = !!m.mods.refresco?.gift;
     // Fase 67: a new pile or manga is on its way, and the sign must not say
@@ -140,7 +141,7 @@ export function live(host) {
     if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
     if (next === "go") {
       turnReady();
-      const text = told(m, { ...res, gift, stuck: shot.stuck, banked, worth });
+      const text = told(m, { ...res, banked, worth });
       if (text) notice(text);
       return;
     }
@@ -162,28 +163,10 @@ export function live(host) {
     }
     changePile(m, was, wait);
   }
-  // The line under the table when the same table plays on.
-  function told(m, { who, n, opening, gift, stuck, banked, worth }) {
+  // The line under the table when the same table plays on. A sponsor that went
+  // off already said so over it (adFx, sparks.js).
+  function told(m, { who, n, opening, banked, worth }) {
     const again = n && m.turn === who;
-    if (gift)
-      return (
-        "Relámpago: turno de regalo" +
-        (again
-          ? " · vuelves a tirar · +" + n
-          : opening
-            ? " · " + NO_REPEAT + " · +" + n
-            : "")
-      );
-    if (stuck)
-      return (
-        "Chicles Pegatodo: una chapa se quedó pegada" +
-        // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
-        (again
-          ? " · " + named(m, 1) + " repite · +" + n
-          : opening
-            ? " · " + NO_REPEAT + " · +" + n
-            : "")
-      );
     // Rocco: a bank doubles what it flipped, and the line says so.
     const bonus = m.mods.bank?.bonus,
       plus =
@@ -310,47 +293,40 @@ export function live(host) {
     turnReady(true);
   }
 
-  // Commercials (fase 64). The sponsor you hold sits in the nav, always in
-  // the same place: it pulses when you can use it, greys out when you cannot
-  // (a tap says why), and reads "al aire" once on, until it goes off.
+  // El comercial que traes (poder.js): junto a tu mano, en tu turno.
+  const poder = createPoder({ kit });
+  let radio = 0;
   function sponsor(m) {
-    const el = $("#ad"),
-      t = tour(),
-      on = owns(m) ? tv.own(m).ad : null;
-    el.hidden = !owns(m) || !!m.turn || !(on || t?.ad);
-    if (el.hidden) return;
-    const block = on ? null : tv.adBlock(m, t),
-      id = on || t.ad;
-    if (el.dataset.sponsor !== id) {
-      el.innerHTML =
-        kit.icon({ sponsor: id }) + tv.ads[id].short + "<span> al aire</span>";
-      el.dataset.sponsor = id;
-    }
-    el.querySelector("span").hidden = !on;
-    el.classList.toggle("on", !!on);
-    el.classList.toggle("ready", !on && !block);
-    el.classList.toggle("off", !on && !!block);
-    el.setAttribute("aria-disabled", String(!!on || !!block));
+    const t = tour(),
+      on = owns(m) ? tv.own(m).ad : null,
+      mine = owns(m) && !m.turn;
+    poder({
+      ...{ id: mine ? on || t?.ad : null, on: !!on, r: radio },
+      block: on || !mine ? null : tv.adBlock(m, t),
+      nuevo: !tv.slotOf(state)?.flags.usado,
+    });
   }
+  // El toque: se lo pone a tu chapa, o se lo quita si todavía no tiras. El
+  // que no se puede usar dice por qué.
   function offerAd(m) {
     const t = tour();
-    if (!owns(m) || airing) return;
-    const on = tv.own(m).ad,
-      block = on ? null : tv.adBlock(m, t);
-    if (on || block)
-      return notice(
-        on ? tv.ads[on].name + " al aire: " + tv.ads[on].on : block,
-      );
-    const ad = tv.ads[t.ad];
-    question([ad.name + ": " + ad.note, "Usar ahora", "Guardar"], (use) => {
-      if (!use) return;
-      act("ad", t);
+    if (!owns(m) || airing || m.turn || m.pending) return;
+    if (tv.own(m).ad) {
+      act("quita", t);
       save();
-      ring(RINGS.ad);
       turnReady();
-      feel("ad-ready");
-      notice(ad.short + " al aire: " + ad.on);
-    });
+      return feel("select");
+    }
+    const block = tv.adBlock(m, t);
+    if (block) return notice(block);
+    const { note } = tv.ads[t.ad];
+    act("ad", t);
+    tv.canalOf(state).flags.usado = true;
+    save();
+    ring(RINGS.ad);
+    turnReady();
+    feel("ad-ready");
+    notice(note);
   }
 
   // One big card over the table for a moment: a manga that closes.
@@ -374,7 +350,8 @@ export function live(host) {
     $("#flash").classList.add("ultimo");
   }
   // A sponsor going off over the whole picture, under a second and never
-  // blocking: Rebobín's tape rewinding, Relámpago's lightning.
+  // blocking: Rebobín's tape rewinding, Relámpago's lightning. The rest go
+  // off on the table (src/render/sparks.js).
   let fxTimer;
   function adFx(kind, text) {
     const el = $("#fx");
@@ -481,6 +458,7 @@ export function live(host) {
     // Between shots, before the turn is saved (view: fin.js).
     turn(m, view) {
       offering = false;
+      radio = view.S;
       fin.signal(m, view);
       if (owns(m)) lastCall(m);
     },

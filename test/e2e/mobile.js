@@ -839,13 +839,11 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
-  await page.locator("#ad .sponsor-art").evaluate((img) => img.decode());
+  await page.locator("#ad img").evaluate((img) => img.decode());
   await page.locator("#ad").tap();
-  await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.mods.canal99.ad, kept);
   assert.equal((await onAir()).tour.ad, null);
-  assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
-  assert.match(await page.locator("#ad").innerText(), /al aire/i);
+  assert.equal(await page.locator("#ad").getAttribute("aria-pressed"), "true");
   assert.ok(
     await page.evaluate(() =>
       window.hapticCalls.some(
@@ -854,10 +852,6 @@ try {
     ),
     "patrocinador confirmado",
   );
-  // Tapping it again says what it waits for instead of doing nothing
-  // (aria-disabled still takes the tap; Playwright needs force for it).
-  await page.locator("#ad").tap({ force: true });
-  assert.match(await page.locator("p").innerText(), /al aire/);
   await page.screenshot({ path: capture("comercial.png") });
   // Gallo: el poder solo vibra cuando se carga, incluso con movimiento reducido.
   const galloTour = { id: 100, seed: 5, eps: ["gallo", "tito"], at: 0 };

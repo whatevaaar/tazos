@@ -363,23 +363,49 @@ try {
     },
   );
   await test(
-    "patrocinador: se guarda, se usa y se gasta en el tiro",
+    "el comercial: se pone, se quita y se gasta en el tiro",
     mesas.patrocinador(),
     async (t) => {
       await t.sign("Tu turno");
+      const ad = t.page.locator("#ad"),
+        puesto = t.page.locator("#puesto");
+      assert.match(await ad.getAttribute("class"), /ready/);
+      assert.ok(
+        await ad.locator("span").isVisible(),
+        "¡Úsalo!, la primera vez",
+      );
+      assert.ok(await puesto.isHidden());
+      // Junto a tu mano, sin tapar tu chapa ni las que ya ganaste.
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        const [b, pila] = await t.page.evaluate(() =>
+          ["#ad", "#piles .me"].map((q) =>
+            document.querySelector(q).getBoundingClientRect().toJSON(),
+          ),
+        );
+        assert.ok(b.left >= 0 && b.width >= 44);
+        assert.ok(b.right < width / 2 - width * 0.1, JSON.stringify(b));
+        assert.ok(b.bottom <= pila.top + 1, JSON.stringify([b, pila]));
+      }
       await t.click("#ad");
-      assert.match(await t.text("#ask span"), /^Lentes Rayos X: /);
-      await t.click("#ask .no");
-      assert.equal((await t.canal()).tour.ad, "rayos", "Guardar lo deja");
-      assert.match(await t.page.locator("#ad").getAttribute("class"), /ready/);
-      await t.click("#ad");
-      await t.click("#ask .yes");
-      assert.match(await t.text("p"), /^Rayos X al aire: /);
+      assert.ok(await t.page.locator("#ask").isHidden(), "sin preguntas");
+      assert.equal(await t.text("p"), "Tu próximo tiro cae justo en el aro.");
       assert.equal((await t.canal()).tour.ad, null);
       assert.equal((await t.match()).mods.canal99.ad, "rayos");
+      assert.ok(await puesto.isVisible());
+      // Quitarlo lo devuelve entero.
+      await t.click("#ad");
+      assert.equal((await t.canal()).tour.ad, "rayos");
+      assert.equal((await t.match()).mods.canal99.ad, null);
+      assert.ok(await puesto.isHidden());
+      await t.click("#ad");
       await t.reload();
       await t.sign("Tu turno");
-      assert.match(await t.text("#ad"), /al aire$/);
+      assert.equal(await ad.getAttribute("aria-pressed"), "true");
+      assert.ok(await puesto.isVisible(), "recargar no te lo quita");
       await t.miss();
       await t.sign("Su turno");
       assert.equal((await t.match()).mods.canal99.ad, null);

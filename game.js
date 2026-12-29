@@ -1026,22 +1026,21 @@ function say(event) {
 }
 // The shell that owns the match on the table; undefined in Calentar.
 const here = () => shells.find((s) => s.owns(match));
-// Fase 68: the lower third never runs under the action buttons on its
-// right (Cargar, the sponsor), whichever of them are showing.
+// Fase 68: the lower third never runs under the action button on its
+// right (Cargar).
 function isCampaign() {
   return !!here()?.campaign;
 }
+const GAP = 14;
 function fitSay() {
   const el = $("#say");
   if (el.hidden || !isCampaign()) return;
   el.style.maxWidth = "";
   // Its resting place, not where its entrance slide has it right now.
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
-    right = [$("#stack"), $("#ad")]
-      .filter((b) => !b.hidden && b.getClientRects().length)
-      .map((b) => b.getBoundingClientRect().left);
-  const edge = right.length
-    ? Math.min(...right) - 14
+    stack = $("#stack");
+  const edge = stack.getClientRects().length
+    ? stack.getBoundingClientRect().left - GAP
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }

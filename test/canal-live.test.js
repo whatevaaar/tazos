@@ -163,7 +163,6 @@ on(
   () => mesa("rocco", { set: (m) => (m.mods.canal99.ad = "refresco") }),
   (t) => {
     t.shoot();
-    assert.equal(t.line(), "Relámpago: turno de regalo");
     assert.ok(t.log.includes("lightning"));
     assert.match(t.$("#fx").textContent, /TURNO DE REGALO$/);
   },
@@ -182,10 +181,7 @@ on(
     }),
   (t) => {
     t.shoot();
-    assert.match(
-      t.line(),
-      /^Chicles Pegatodo: una chapa se quedó pegada · Rocco repite/,
-    );
+    assert.match(t.line(), /^Rocco repite · \+/);
     assert.equal(t.aire.stuck(), false, "se dice una vez");
   },
 );
@@ -204,10 +200,7 @@ on(
     }),
   (t) => {
     t.shoot();
-    assert.match(
-      t.line(),
-      /^Chicles Pegatodo: .+ se quedó pegad[ao] · El primer tiro no repite · \+1$/,
-    );
+    assert.match(t.line(), /^El primer tiro no repite · \+1$/);
     assert.equal(t.m.turn, 0);
   },
 );
@@ -281,32 +274,87 @@ on(
 );
 
 on(
-  "el patrocinador: botón, guardar, usar y por qué no",
+  "el comercial: un toque se lo pone a tu chapa y otro se lo quita",
   mesas.patrocinador,
   (t) => {
-    const ad = t.$("#ad");
+    const ad = t.$("#ad"),
+      tour = t.state.progress.canal99.tour,
+      ropa = () => t.$("main").children.at(-1);
     t.aire.sponsor(t.m);
     assert.equal(ad.hidden, false);
     assert.ok(ad.classList.contains("ready"));
-    t.aire.offerAd(t.m);
+    assert.ok(ad.classList.contains("nuevo"), "la primera vez dice ¡Úsalo!");
+    assert.equal(
+      ad.getAttribute("aria-label"),
+      "Lentes Rayos X. Tu próximo tiro cae justo en el aro.",
+    );
+    assert.equal(ropa().id, "puesto");
+    assert.equal(ropa().hidden, true);
     t.log.length = 0;
-    t.answer(false);
-    assert.deepEqual(t.log, []);
     t.aire.offerAd(t.m);
-    t.answer(true);
     assert.equal(t.m.mods.canal99.ad, "rayos");
+    assert.equal(tour.ad, null);
     assert.equal(t.aire.exact(t.m), true);
-    assert.match(t.line(), /^Rayos X al aire: /);
+    assert.deepEqual(t.log, [
+      "save",
+      "turno",
+      "ad-ready",
+      "· Tu próximo tiro cae justo en el aro.",
+    ]);
     t.aire.sponsor(t.m);
-    assert.equal(ad.getAttribute("aria-disabled"), "true");
+    assert.equal(ad.getAttribute("aria-pressed"), "true");
+    assert.equal(ropa().hidden, false);
+    assert.equal(ropa().style.getPropertyValue("--r"), "40px");
+    // Quitárselo: vuelve entero a su lugar, y ya no hace falta la pista.
     t.aire.offerAd(t.m);
-    assert.match(t.line(), /^Lentes Rayos X al aire: /);
+    assert.equal(t.m.mods.canal99.ad, null);
+    assert.equal(tour.ad, "rayos");
+    t.aire.sponsor(t.m);
+    assert.equal(ad.getAttribute("aria-pressed"), "false");
+    assert.ok(!ad.classList.contains("nuevo"));
+    assert.equal(ropa().hidden, true);
+    // Con el tiro en el aire o en el turno del rival no se toca.
+    t.aire.offerAd(t.m);
+    t.m.pending = {};
+    t.aire.offerAd(t.m);
+    assert.equal(t.m.mods.canal99.ad, "rayos");
+    t.m.pending = null;
     t.m.turn = 1;
+    t.aire.offerAd(t.m);
+    assert.equal(t.m.mods.canal99.ad, "rayos");
     t.aire.sponsor(t.m);
     assert.equal(ad.hidden, true);
     mock.timers.tick(90);
   },
 );
+
+on(
+  "el comercial que no se puede usar dice por qué",
+  () => mesa("chicas", { tour: { ad: "rebobin" } }),
+  (t) => {
+    t.m.turn = 0;
+    t.aire.sponsor(t.m);
+    assert.ok(t.$("#ad").classList.contains("off"));
+    assert.equal(t.$("#ad").getAttribute("aria-disabled"), "true");
+    t.aire.offerAd(t.m);
+    assert.match(t.line(), /Vicky ya rebobina$/);
+    assert.equal(t.m.mods.canal99.ad, null);
+  },
+);
+
+on("al agarrar tu chapa, lo que lleva se aparta", mesas.patrocinador, (t) => {
+  const main = t.$("main"),
+    on = {};
+  main.addEventListener = (type, fn) => (on[type] = fn);
+  t.aire.sponsor(t.m);
+  const ropa = main.children.at(-1);
+  on.pointerdown({ target: { matches: () => false } });
+  assert.ok(!ropa.classList.contains("agarrada"));
+  on.pointerdown({ target: { matches: (q) => q === "canvas" } });
+  assert.ok(ropa.classList.contains("agarrada"));
+  on.pointercancel();
+  assert.ok(!ropa.classList.contains("agarrada"));
+});
 
 on(
   "Gallo: cargar entrega el turno, y al tope dice por qué no",

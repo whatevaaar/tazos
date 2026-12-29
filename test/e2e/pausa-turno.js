@@ -19,6 +19,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import * as run from "../../src/modes/club/run.js";
+import { mesas } from "./canal-mesas.js";
 import { finish, fresh, offer } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { grant } from "../../src/progress/bus.js";
@@ -65,9 +66,9 @@ function street(real, turn) {
   s.active.rival = s.foe;
   return s;
 }
-function saturday(turn, ad) {
+function saturday(turn) {
   const s = veteran(),
-    tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0, ad };
+    tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0 };
   s.progress = {
     ...s.progress,
     canal99: { v: 1, tours: 1, wins: 0, found: [], tour, prize: null },
@@ -316,9 +317,9 @@ try {
   }
 
   // ── 3. La tarjeta de preguntas ──────────────────────────────────────────
-  // El patrocinador pregunta y se queda sin respuesta (☰); en la reta los
+  // Vicky pregunta y se queda sin respuesta (☰); en la reta los
   // dos fallan hasta que toca juntar la torre.
-  await test("cada pregunta con su texto", saturday(0, "rayos"), async (t) => {
+  await test("cada pregunta con su texto", mesas.vicky(), async (t) => {
     const card = () =>
       t.page.evaluate(() =>
         ["span", ".yes", ".no"].map(
@@ -326,8 +327,9 @@ try {
         ),
       );
     await myTurn(t.page);
-    await t.page.evaluate(() => document.querySelector("#ad").click());
-    assert.deepEqual((await card()).slice(1), ["Usar ahora", "Guardar"]);
+    await t.miss();
+    await t.page.locator("#ask").waitFor({ timeout: 20000 });
+    assert.deepEqual((await card()).slice(1), ["Repetir", "Así se queda"]);
     await t.page.evaluate(() => document.querySelector("#home").click());
     await t.press("Salir y seguir después");
     await t.press("Jugar");
