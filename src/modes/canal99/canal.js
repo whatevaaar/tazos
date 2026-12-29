@@ -9,7 +9,7 @@ import { grant } from "../../progress/bus.js";
 import { makeFormat, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { snapshot, restore } from "./tape.js";
-import { canalOf } from "./save.js";
+import { canalOf } from "./slot.js";
 import { ads, fits, why } from "./comerciales.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
@@ -334,7 +334,7 @@ export const worth = (m, n) =>
 // reload replays the same choices (a revancha has its own seed: seedOf).
 export { draw, stream };
 
-export { slotOf, canalOf } from "./save.js";
+export { slotOf, canalOf } from "./slot.js";
 
 // The five shows a seed puts on the air, without tuning in: the guide shows
 // them before you press Sintonizar. Only 12 schedules can open an account

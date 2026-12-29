@@ -257,6 +257,7 @@ Las reglas verificables están en `tools/repo-rules.json` y las revisa `npm run 
 - **Modos ([ADR 0005](docs/adr/0005-modos-de-progresion.md)):** los ids de un modo y de sus encuentros solo se escriben en `src/modes/<id>/`, `test/` y `tools/`; de un modo solo importa el registro `src/modes/index.js`.
 - **Sin números mágicos ([ADR 0007](docs/adr/0007-sin-numeros-magicos.md)):** el tuning va en una constante o tabla con nombre. Lo viejo está congelado en `eslint-suppressions.json`; si baja, `npm run lint:prune`.
 - **Tipos ([ADR 0012](docs/adr/0012-tipos-sin-migrar.md)):** JSDoc y `src/contratos.d.ts`; `npm run lint` los revisa. Lo viejo está congelado por archivo en `tools/types-baseline.json`; si baja, `npm run types -- --update-baseline`.
+- **Capas ([ADR 0013](docs/adr/0013-capas-y-estado.md)):** qué capa importa de cuál, cero ciclos, quién escribe `state` y qué módulos son puros. Lo revisan `check:repo` (`tools/check-capas.js`) y `lint`; lo viejo está congelado en `capas` de `tools/repo-rules.json`.
 
 ### Un solo pulso y el primer tiro (ADR 0009)
 
@@ -442,6 +443,7 @@ El roadmap está en §2.1. Aquí, lo que falta confirmar o decidir de lo ya hech
 ### Probar en teléfonos reales
 
 - **Instalación de la PWA** en un iPhone y un Android.
+- **«Traer una partida» en TestFlight:** que «Cambiando…» se vea bien y que «Recuperar la anterior» siga tras cerrar y reabrir la app.
 - **Audio en iPhone:** llamada entrante, bloqueo, Siri, otra app con música, audífonos Bluetooth, y volver: el sonido debe regresar al primer toque. Volumen de los stings, los aplausos y los sonidos de los comerciales, que son clips existentes a otro tono: unos jingles propios habría que grabarlos.
 - **Hápticos:** calibración.
 - **Safari:** confirmar qué dispara el recorte que en Chromium se reprodujo al restablecer la transformación 2D con DPR 2 y 3. Contorno del título de las Chicas, onda del subrayado del Profesor y máscaras de Pancho.

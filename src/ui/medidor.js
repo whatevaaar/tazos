@@ -90,10 +90,6 @@ function corto(cuadros, r) {
     veredicto(r),
   ].join("\n");
 }
-const APPS = {
-  ios: "iPhone (TestFlight o tienda)",
-  android: "Android (Google Play)",
-};
 // Lo que no cambia de cuadro en cuadro.
 function equipo({ mesa, chapas }) {
   const gl = chapas?.getContext("webgl2"),
@@ -108,7 +104,14 @@ function equipo({ mesa, chapas }) {
         ? "sí · " + (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?")
         : "no (respaldo 2D)",
     ],
-    ["App", globalThis.__nativo ? APPS[globalThis.__nativo.plataforma] : "web"],
+    [
+      "App",
+      globalThis.__nativo
+        ? globalThis.__nativo.plataforma === "android"
+          ? "Android (Google Play)"
+          : "iPhone (TestFlight o tienda)"
+        : "web",
+    ],
     ["Navegador", navigator.userAgent],
   ];
 }

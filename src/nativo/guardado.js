@@ -10,13 +10,16 @@
 // suma tiene el guardado de al lado.
 //
 // Al arrancar gana el número más alto que se pueda leer. Lo que pierde y es
-// distinto queda como respaldo (tazos.backup.*), nunca se tira.
+// distinto queda como respaldo (tazos.backup.*), nunca se tira. Los respaldos
+// y la nota ANTERIOR que falten en una copia se reponen desde la otra.
 import { suma } from "../suma.js";
 
 export const KEY = "tazos.v1";
 export const BACKUP = "tazos.backup.";
 // La nota de src/pase.js: cuál respaldo es la partida que se quitó de aquí.
 export const ANTERIOR = "volteazo.anterior";
+// Cuántos respaldos deja save.js (los más nuevos).
+export const KEEP = 5;
 export const SELLO = "volteazo.sello";
 export const SLOTS = [KEY + ".a", KEY + ".b"];
 export const AVISO =
@@ -76,8 +79,8 @@ const intenta = (f) => {
 
 // local: localStorage (o una función que lo da: leerlo puede lanzar).
 // nativo: { get(k), set(k, v), remove(k), keys() }, todo con promesas.
-// Devuelve { storage, aviso, vacia(), gano }: `storage` es lo que recibe
-// save.js. Nunca lanza.
+// Devuelve { storage, aviso, vacia(), baja(), gano }: `storage` es lo que
+// recibe save.js. Nunca lanza.
 export async function abrirGuardado(
   local,
   nativo,
@@ -152,20 +155,52 @@ export async function abrirGuardado(
     pendiente = null,
     activo = null,
     otra = null;
+  // Los respaldos y la nota que faltan de bajar: llave → texto, o null si se
+  // borra. Van antes que la partida: la nueva no llega sin la que quitó.
+  const sueltos = new Map();
+  const sube = async (f, falla) => {
+    try {
+      await conLimite(f(), espera);
+      return true;
+    } catch (e) {
+      log.warn?.("Guardado nativo: no se pudo escribir", e);
+      falla();
+      return false;
+    }
+  };
   async function escribir() {
-    while (pendiente) {
-      const { n, raw } = pendiente,
-        i = 1 - buena;
-      pendiente = null;
-      try {
-        await conLimite(
-          nativo.set(SLOTS[i], JSON.stringify({ n, suma: suma(raw), raw })),
-          espera,
+    while (pendiente || sueltos.size) {
+      let bien = true;
+      if (sueltos.size) {
+        const van = [...sueltos];
+        sueltos.clear();
+        const fueron = await Promise.all(
+          van.map(([k, v]) =>
+            sube(
+              () => (v == null ? nativo.remove(k) : nativo.set(k, v)),
+              () => sueltos.has(k) || sueltos.set(k, v),
+            ),
+          ),
         );
-        buena = i;
-      } catch (e) {
-        log.warn?.("Guardado nativo: no se pudo escribir", e);
-        pendiente ??= { n, raw };
+        bien = !fueron.includes(false);
+        // Mientras tanto pudo llegar otro.
+        if (bien && sueltos.size) continue;
+      }
+      if (pendiente) {
+        const p = pendiente,
+          i = 1 - buena;
+        pendiente = null;
+        const texto = JSON.stringify({ n: p.n, suma: suma(p.raw), raw: p.raw });
+        if (
+          await sube(
+            () => nativo.set(SLOTS[i], texto),
+            () => (pendiente ??= p),
+          )
+        )
+          buena = i;
+        else bien = false;
+      }
+      if (!bien) {
         clearTimeout(otra);
         otra = setTimeout(vacia, reintento);
         otra.unref?.();
@@ -179,16 +214,18 @@ export async function abrirGuardado(
     clearTimeout(otra);
     return (activo ??= escribir().finally(() => (activo = null)));
   }
+  // Lo mismo, antes de recargar: espera un rato y no más. Dice si bajó todo;
+  // si no, lo que falte se repone al abrir.
+  const baja = () => conLimite(vacia(), espera).catch(() => false);
   const guarda = (raw) => {
     if (!puede) return;
     pendiente = { n, raw };
     void vacia();
   };
   const copia = (k, v) => {
-    if (puede)
-      Promise.resolve(
-        intenta(() => (v == null ? nativo.remove(k) : nativo.set(k, v))),
-      ).catch((e) => log.warn?.("Guardado nativo: respaldo", e));
+    if (!puede) return;
+    sueltos.set(k, v);
+    void vacia();
   };
 
   const storage = {
@@ -216,12 +253,27 @@ export async function abrirGuardado(
     },
   };
 
-  // Los respaldos que solo quedaron en el almacén nativo.
-  for (const [k, v] of Object.entries(lectura?.respaldos ?? {}))
-    if (!datos.has(k)) (datos.set(k, v), enDisco(k, v));
+  // Las dos copias quedan con los mismos respaldos: lo que falta en una se
+  // toma de la otra. La nota va con la partida que gana.
+  const ganaNativo = !!mejor && mejor.n > orden;
+  if (puede) {
+    const alla = lectura.respaldos;
+    for (const [k, v] of Object.entries(alla))
+      if (!datos.has(k) || (k === ANTERIOR && ganaNativo))
+        (datos.set(k, v), enDisco(k, v));
+    // Uno ya podado que quedó en una sola copia no regresa: se poda en las dos,
+    // salvo que sea la partida anterior.
+    const sobran = [...datos.keys()]
+      .filter((k) => k.startsWith(BACKUP))
+      .sort((a, b) => (a < b ? -1 : 1))
+      .slice(0, -KEEP);
+    for (const k of sobran)
+      if (k !== datos.get(ANTERIOR)) storage.removeItem(k);
+    for (const [k, v] of datos) if (acompana(k) && alla[k] !== v) copia(k, v);
+  }
 
   let gano = "ninguno";
-  if (mejor && mejor.n > orden) {
+  if (ganaNativo) {
     gano = "nativo";
     if (mio != null && mio !== mejor.raw) respalda(storage, mio, ahora());
     n = Math.max(n0, mejor.n);
@@ -239,7 +291,7 @@ export async function abrirGuardado(
     }
   }
   return {
-    ...{ storage, gano, vacia },
+    ...{ storage, gano, vacia, baja },
     aviso: duda ? AVISO : "",
   };
 }

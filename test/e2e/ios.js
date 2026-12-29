@@ -158,6 +158,25 @@ const mejor = (nativo) =>
     .map((k) => JSON.parse(nativo.get(k) ?? "null"))
     .filter(Boolean)
     .sort((a, b) => b.n - a.n)[0];
+// Espera a que se cumpla, no un tiempo: lo nativo se escribe aparte.
+async function hasta(cumple, que, ms = 40000) {
+  for (const fin = Date.now() + ms; !cumple();) {
+    assert.ok(Date.now() < fin, "no llegó: " + que);
+    await new Promise((ok) => setTimeout(ok, 20));
+  }
+}
+// Toca un botón que recarga la página, y espera a la página nueva.
+async function recarga(page, texto) {
+  await page.evaluate(() => (window.deAntes = true));
+  await toca(page, texto);
+  await page.waitForFunction(() => !window.deAntes, null, { timeout: 40000 });
+  await page.waitForSelector("#boot", { state: "detached", timeout: 40000 });
+  await page.locator(".dock").waitFor({ timeout: 40000 });
+}
+const nativa = (nativo) => JSON.parse(mejor(nativo)?.raw ?? "null");
+// La partida que se quitó, si ya están en lo nativo su respaldo y la nota.
+const quitada = (nativo) =>
+  JSON.parse(nativo.get(nativo.get("volteazo.anterior")) ?? "null");
 const foto = async (page, name) =>
   process.env.CAPTURAS &&
   page.screenshot({ path: `${process.env.CAPTURAS}/${name}.png` });
@@ -234,30 +253,32 @@ try {
   await page.locator("textarea").fill(codigo(JSON.stringify(web)));
   await toca(page, "Revisar");
   assert.match(await page.locator(".partidas").innerText(), /13 chapas/);
-  await toca(page, "Reemplazar mi partida");
-  await page.waitForSelector("#boot", { state: "detached", timeout: 40000 });
-  await page.locator(".dock").waitFor();
+  // Lo peor: nada de lo que se escribe al cambiar llega al teléfono. No se
+  // queda esperando, y al abrir se repone.
+  const mia = await cuatro.lee();
+  cuatro.falla.set = "nunca";
+  await recarga(page, "Reemplazar mi partida");
   assert.deepEqual(await cuatro.lee(), web);
-  await page.waitForTimeout(300);
-  assert.deepEqual(JSON.parse(mejor(cuatro.nativo).raw), web);
-  assert.equal(
-    [...cuatro.nativo.keys()].filter((k) => k.startsWith("tazos.backup."))
-      .length,
-    1,
+  assert.equal(quitada(cuatro.nativo), null);
+  delete cuatro.falla.set;
+  await cuatro.abre();
+  await hasta(
+    () => quitada(cuatro.nativo) && nativa(cuatro.nativo).bag.length === 13,
     "la de antes, respaldada también en el teléfono",
   );
+  assert.deepEqual(nativa(cuatro.nativo), web);
+  assert.deepEqual(quitada(cuatro.nativo), mia);
   // Aunque iOS borre localStorage, la de antes se puede recuperar.
   await page.evaluate(() => localStorage.clear());
   await cuatro.abre();
   await page.getByLabel("Ajustes").click();
   await toca(page, "Pasar mi partida");
   await toca(page, "Recuperar la anterior");
-  await toca(page, "Recuperar esta partida");
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("tazos.v1") ?? "{}").bag?.length === 8,
-  );
-  await page.locator(".dock").waitFor({ timeout: 40000 });
+  // Con el teléfono contestando, al recargar ya está todo allá.
+  await recarga(page, "Recuperar esta partida");
+  assert.deepEqual(await cuatro.lee(), mia);
+  assert.deepEqual(nativa(cuatro.nativo), mia);
+  assert.deepEqual(quitada(cuatro.nativo), web);
   await cuatro.cierra();
   done("la partida de la web llega a la app, y la de antes se recupera");
 

@@ -41,7 +41,7 @@ No se migra a TypeScript porque:
 | Contrato | Dónde |
 |---|---|
 | `Tazo`, `Match` (la partida), `Counters` (`m.fmt`), `Format` y su configuración, `Opponent`, `Encounter`, `Modifier`, eventos del motor (`EngineEvents`), eventos del bus, `Condition`, `Save` (el estado, versión 6), `Slot`, `ModeSave` y `Mode` | `src/contratos.d.ts` |
-| El slot de cada modo (`CanalSlot`, `ClubSlot`) | `src/modes/<id>/save.js`, con `@typedef`: nada fuera de su carpeta nombra un modo (ADR 0005) |
+| El slot de cada modo (`CanalSlot`, `ClubSlot`) | `src/modes/<id>/save.js` (en Canal 99, `slot.js`), con `@typedef`: nada fuera de su carpeta nombra un modo (ADR 0005) |
 | Los tipos de un solo módulo | Ese módulo, con `@typedef` (`Engine` y `World` en `engine.js`) |
 | Imports que no son código (imágenes) | `src/modulos.d.ts` |
 

@@ -29,6 +29,7 @@ globalThis.arrancaNativo = async (sigue) => {
   globalThis.__nativo = {
     plataforma,
     ...{ storage: guardado.storage, aviso: guardado.aviso },
+    baja: guardado.baja,
     // El WebView de Android sí tiene la Vibration API, con los mismos pulsos
     // que Chrome; allá, los golpes de Haptics duran 43 ms o más.
     vibra: android
