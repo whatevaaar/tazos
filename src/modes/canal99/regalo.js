@@ -6,7 +6,6 @@
 // Aquí no se decide nada: las dos marcas y lo que llevas vienen de la
 // programación (comerciales.js), ya guardados.
 import { lugar } from "../../ui/minis.js";
-import { unlockNotice } from "../../ui/logros.js";
 import * as tv from "./canal.js";
 import { decidio } from "./cuenta.js";
 import { commercial, spots } from "./themes.js";
@@ -44,6 +43,14 @@ const producto = (kit, chosen) => (id) => {
     `<small>${ad.note}</small><i>¡Tuyo!</i></button>`
   );
 };
+// Un logro nuevo, en un renglón al pie: se dice sin competir con el regalo.
+// Completo, en Logros.
+const logro = (list = []) =>
+  list.length
+    ? `<small class="logro" role="status">★ ${list[0].edition ? "Edición" : "Logro"}: ${list[0].text}` +
+      (list.length > 1 ? ` · +${list.length - 1}` : "") +
+      "</small>"
+    : "";
 const dejas = (held) => (held ? "Dejas " + tv.ads[held].short : "");
 
 // gift: { offer, held, chosen } (run.between). m: el programa ganado, o null
@@ -59,7 +66,7 @@ export function page({ gift, tour, m = null }, kit) {
       '<div class="cortesia"><b>Cortesía de nuestros patrocinadores</b></div>' +
       `<p class="pide" role="status">${chosen ? dejas(held) : "Escoge uno"}</p>` +
       `<div class="ads">${offer.map(producto(kit, chosen)).join("")}</div>` +
-      unlockNotice(m?.unlocks),
+      logro(m?.unlocks),
     actions: [
       ["Seguir contra " + tv.team(tour.eps[tour.at]), "next", "gold"],
       [held ? "Me quedo con " + tv.ads[held].short : "Ahora no", "skip", "no"],

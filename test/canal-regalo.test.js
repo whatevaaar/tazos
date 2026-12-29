@@ -150,6 +150,18 @@ test("la causa sale solo si la decidió la regla del programa", () => {
   assert.equal(decidio(tito), null);
 });
 
+test("un logro nuevo va en un renglón al pie, sin tarjeta", () => {
+  const m = ganado();
+  m.unlocks = [{ text: "En el aire" }, { text: "Oro", edition: 1 }];
+  assert.match(
+    page({}, m).body,
+    /<\/div><small class="logro" role="status">★ Logro: En el aire · \+1<\/small>$/,
+  );
+  m.unlocks = [{ text: "Oro", edition: 1 }];
+  assert.match(page({}, m).body, /★ Edición: Oro<\/small>$/);
+  assert.doesNotMatch(page({}, ganado()).body, /logro/);
+});
+
 test("el jingle espera a la victoria", () => {
   assert.equal(regalo.entrada.length, commercial.length);
   assert.ok(regalo.entrada.every((n) => n.at >= 1));

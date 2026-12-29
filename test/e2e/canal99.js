@@ -239,7 +239,7 @@ try {
   await test("Rebobín regresa la mesa y se gasta", r, async (t) => {
     await t.miss();
     await t.line("^Repites el tiro");
-    assert.equal(await t.text("#fx"), "REBOBINANDO");
+    assert.equal(await t.text("#fx"), "Rebobinando");
     assert.equal(await t.page.locator("#fx").getAttribute("class"), "vhs");
     const m = await t.match();
     assert.equal(m.turn, 0);

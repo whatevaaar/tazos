@@ -136,7 +136,7 @@ let charged = false,
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
-  aire.heard(type, d, match);
+  aire.heard(type, d, match, quiet);
   if (!quiet) club.heard(type, d);
   if (type === "contact") {
     if (d.event === "hit") impactCurse(d, match, eng.world, shot, shooter());
@@ -1031,8 +1031,7 @@ const here = () => shells.find((s) => s.owns(match));
 function isCampaign() {
   return !!here()?.campaign;
 }
-const GAP = 14;
-function fitSay() {
+function fitSay(gap = 14) {
   const el = $("#say");
   if (el.hidden || !isCampaign()) return;
   el.style.maxWidth = "";
@@ -1040,7 +1039,7 @@ function fitSay() {
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
     stack = $("#stack");
   const edge = stack.getClientRects().length
-    ? stack.getBoundingClientRect().left - GAP
+    ? stack.getBoundingClientRect().left - gap
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
@@ -1180,7 +1179,8 @@ const aire = modos.canal99.live({
     if (draw) render();
   },
   notice: (t) => ($("p").textContent = t),
-  act: (name, arg) => eng.act(name, arg),
+  ...{ point: view.project, act: (name, arg) => eng.act(name, arg) },
+  piece: (i) => view.project(eng.world.pieces[i].translation()),
   over(m) {
     const outcome = channel.settle(m, m.fmt.winner === 0);
     return (silent) => channel.aired(m, outcome, false, silent);

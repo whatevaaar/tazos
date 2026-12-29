@@ -15,16 +15,19 @@
 //   turnReady(draw)  the next turn; draw: paint it at once
 //   status()       paints the header
 //   notice(t)      the line under the table
+//   point(at)      where a point of the world is on screen, [x, y]
+//   piece(i)       where a piece is
 //   question(texts, done)  asks: [text, yes, no]
 //   act(name, arg) an action of the match's mods (engine.act)
 //   over(m)        settles the show; returns show(silent), its result
 // }
-import { applause, rehearse, sound } from "../../fx/effects.js";
+import { applause, rehearse } from "../../fx/effects.js";
 import { girlCue } from "../../fx/haptic-patterns.js";
 import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
 import { PASA } from "./entrada.js";
+import { createInstantes, ring, RINGS } from "./instantes.js";
 import { createPoder } from "./poder.js";
 import { poderes } from "./reglas.js";
 import { falta, ultimo } from "./cuenta.js";
@@ -39,21 +42,9 @@ const REST = 1200,
 const LINGER = 500,
   ANNOUNCE = 2400,
   CALL = 1700,
-  FX = 900,
   METER = 1800;
 // The host opens: time to read the volado before his throw wipes the line.
 const VOLADO = 2000;
-// Sounds (effects.js): the clink and the tape. Volume, first rate and how it
-// moves, at these times (ms).
-const CLINK = 4,
-  TAPE = 6;
-const RINGS = {
-  ad: { i: CLINK, v: 0.4, from: 1.2, step: 0.4, at: [0, 90] },
-  rayo: { i: CLINK, v: 0.5, from: 2, step: 0.4, at: [0, 110] },
-  vhs: { i: TAPE, v: 0.4, from: 2.6, step: -0.3, at: [0, 90, 180, 270] },
-};
-const ring = ({ i, v, from, step, at }) =>
-  at.forEach((ms, k) => setTimeout(() => sound(i, v, from + step * k), ms));
 // The studio audience, by reaction (its level).
 const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"];
 // Applause: how loud, how long (ms); a reaction's grows with its level.
@@ -82,12 +73,22 @@ export function live(host) {
   let glued = false,
     rewound = false,
     spawned = null,
-    pre = null;
+    pre = null,
+    // Your throw carries Dinamita and has not touched anything yet.
+    lit = false;
+  const instante = createInstantes({ kit });
 
-  function heard(type, d, m) {
+  // quiet: un tiro que se resuelve al recargar no se vuelve a ver.
+  function heard(type, d, m, quiet = false) {
     if (!owns(m)) return;
-    if (type === "glue") glued = true;
-    else if (type === "rewind" && d.by === "rebobin") rewound = true;
+    if (type === "throw") lit = d.spent === "dinamita";
+    if (type === "contact" && d.event === "hit") {
+      if (lit && !quiet) instante("pum", host.point(d.at));
+      lit = false;
+    } else if (type === "glue") {
+      glued = true;
+      if (!quiet) instante("chicle", host.piece(d.i));
+    } else if (type === "rewind" && d.by === "rebobin") rewound = true;
     else if (type === "spawn") spawned = d;
     else if (type === "capture" || type === "miss") pre = before(m, d);
   }
@@ -125,7 +126,7 @@ export function live(host) {
       save();
       table(m);
       feel("rewind");
-      adFx("vhs", "REBOBINANDO");
+      if (!silent) instante("vhs");
       return notice("Repites el tiro");
     }
     const gift = !!m.mods.refresco?.gift;
@@ -136,7 +137,7 @@ export function live(host) {
     // Fase 69: Tito's studio audience reacts to every shot.
     if (tv.boss(m) && !silent) cheer(worth);
     // Refresco Relámpago: this turn was on the house.
-    if (gift) adFx("rayo", "TURNO DE REGALO");
+    if (gift && !silent) instante("rayo");
     if (gift) feel("lightning");
     else feel(girlCue(girl, tv.girl(m)));
     if (shot.spawned) return copy(m, n, who, shot.spawned.placed);
@@ -167,7 +168,7 @@ export function live(host) {
     changePile(m, was, wait);
   }
   // The line under the table when the same table plays on. A sponsor that went
-  // off already said so over it (adFx, sparks.js).
+  // off already said so over it (instantes.js).
   function told(m, { who, n, opening, banked, worth }) {
     const again = n && m.turn === who;
     // Rocco: a bank doubles what it flipped, and the line says so.
@@ -352,21 +353,6 @@ export function live(host) {
     called = m;
     flash("¡Último tiro!", falta(m), CALL);
     $("#flash").classList.add("ultimo");
-  }
-  // A sponsor going off over the whole picture, under a second and never
-  // blocking: Rebobín's tape rewinding, Relámpago's lightning. The rest go
-  // off on the table (src/render/sparks.js).
-  let fxTimer;
-  function adFx(kind, text) {
-    const el = $("#fx");
-    el.className = kind;
-    el.replaceChildren();
-    if (kind === "rayo") el.innerHTML = kit.icon({ sponsor: "refresco" });
-    el.append(text);
-    el.hidden = false;
-    ring(RINGS[kind]);
-    clearTimeout(fxTimer);
-    fxTimer = setTimeout(() => (el.hidden = true), FX);
   }
   // The line under the table when a pile starts.
   function opens(m) {

@@ -20,8 +20,8 @@ section.regalo {
     max(16px, env(safe-area-inset-left));
   background: linear-gradient(#04121f9c, #04121fd9), var(--piso, none) center / cover, #07091d;
 }
-/* Con un logro nuevo todo cede un poco: cabe sin deslizar. */
-section.regalo:has(.unlock-notice) { --g: min(100vw / 390, 100dvh / 850); }
+/* El renglón de un logro nuevo, al pie, también cabe sin deslizar. */
+section.regalo:has(.logro) { --g: min(100vw / 390, 100dvh / 755); }
 section.regalo::before {
   content: "";
   position: absolute;
@@ -161,7 +161,13 @@ section.regalo .pide {
 }
 .regalo .ad[aria-pressed="true"] > i { display: block; }
 .regalo.elegido .ad[aria-pressed="false"] { opacity: 0.6; transform: scale(0.93); }
-.regalo .unlock-notice { margin: 0; }
+.regalo .logro {
+  margin: auto 0 0;
+  color: var(--sun);
+  font: 700 15px/1.2 "Barlow Condensed", sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+.regalo .logro + .pie { margin-top: 0; }
 .regalo .pie {
   display: flex;
   flex-wrap: wrap;
@@ -212,10 +218,6 @@ section.regalo .pide {
   --print: repeating-linear-gradient(0deg, #11022666 0 2px, transparent 2px 5px),
     linear-gradient(154deg, #371070 36%, #ef42c6 36% 43%, #ff9068 43% 49%, #42eeff 49% 55%, #75179a 55%);
 }
-/* En un teléfono chico el logro, ya leído, le deja el lugar al botón. */
-@media (max-height: 640px) {
-  .regalo.elegido .unlock-notice { display: none; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .regalo h1 { animation: regalo-golpe 0.38s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
   .regalo .placa { animation: regalo-golpe 0.3s 0.4s backwards; }
@@ -223,7 +225,7 @@ section.regalo .pide {
   .regalo :is(.cortesia, .pide, .porque) { animation: regalo-sale 0.3s 1.2s backwards; }
   .regalo .ad { animation: regalo-cae 0.55s 1.35s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
   .regalo .ad + .ad { animation-delay: 1.5s; }
-  .regalo :is(.pie, .unlock-notice) { animation: regalo-sale 0.3s 2s backwards; }
+  .regalo :is(.pie, .logro) { animation: regalo-sale 0.3s 2s backwards; }
   .regalo .ad[aria-pressed="true"] > i { animation: regalo-golpe 0.25s backwards; }
 }
 @keyframes regalo-golpe { from { opacity: 0; transform: scale(2.4) rotate(8deg); } }

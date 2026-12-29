@@ -46,6 +46,8 @@ function rig(state) {
       asked = done;
     },
     act: (name, arg) => eng.act(name, arg),
+    point: ({ x, z }) => [x * 10, z * 10],
+    piece: (i) => [i, i],
     over: (m) => {
       log.push("se acabó");
       return (silent) => log.push("resultado" + (silent ? " callado" : ""));
@@ -130,8 +132,8 @@ on("Rebobín regresa la mesa", mesas.rebobin, (t) => {
   t.shoot();
   assert.deepEqual(t.log.slice(0, 3), ["save", "mesa", "rewind"]);
   assert.equal(t.$("#fx").className, "vhs");
-  assert.equal(t.$("#fx").textContent, "REBOBINANDO");
-  mock.timers.tick(900);
+  assert.equal(t.$("#fx").querySelector("b").textContent, "Rebobinando");
+  mock.timers.tick(1000);
   assert.equal(t.$("#fx").hidden, true);
   assert.equal(t.m.fmt.shots[0], 0);
 });
@@ -164,7 +166,7 @@ on(
   (t) => {
     t.shoot();
     assert.ok(t.log.includes("lightning"));
-    assert.match(t.$("#fx").textContent, /TURNO DE REGALO$/);
+    assert.equal(t.$("#fx").className, "rayo");
   },
 );
 
@@ -183,6 +185,7 @@ on(
     t.shoot();
     assert.match(t.line(), /^Rocco repite · \+/);
     assert.equal(t.aire.stuck(), false, "se dice una vez");
+    assert.equal(t.$("#fx").className, "chicle");
   },
 );
 
@@ -504,5 +507,37 @@ on(
     t.aire.start(t.m, { rematch: false });
     assert.equal(t.$("#flash").className, "manga");
     assert.match(t.$("#flash").textContent, /^Manga 1Lo mejor de Las Chicas/);
+  },
+);
+
+on(
+  "Dinamita truena donde pegó, una vez, y no al recargar",
+  mesas.voltea,
+  (t) => {
+    const fx = t.$("#fx"),
+      pasa = (type, d, quiet) => t.aire.heard(type, d, t.m, quiet),
+      golpe = (quiet) =>
+        pasa("contact", { event: "hit", at: { x: 3, z: -2 } }, quiet);
+    fx.className = "";
+    golpe();
+    assert.equal(fx.className, "", "un tiro cualquiera no truena");
+    pasa("throw", { spent: "dinamita" });
+    pasa("contact", { event: "fall" });
+    assert.equal(fx.className, "");
+    golpe();
+    assert.equal(fx.className, "pum");
+    const { style } = fx.children[0];
+    assert.deepEqual(
+      ["--x", "--y"].map((k) => style.getPropertyValue(k)),
+      ["30px", "-20px"],
+    );
+    fx.className = "";
+    golpe();
+    assert.equal(fx.className, "", "ya se gastó");
+    pasa("throw", { spent: "dinamita" }, true);
+    golpe(true);
+    assert.equal(fx.className, "", "resuelto al recargar, no se repite");
+    mock.timers.tick(1000);
+    assert.equal(fx.hidden, true);
   },
 );
