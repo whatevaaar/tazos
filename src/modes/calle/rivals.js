@@ -28,7 +28,7 @@ export const rivals = {
     style: { aim: 0.5, power: [0.8, 1], tilt: [0.3, 0.85] },
     restack: "never",
     lines: {
-      start: ["¡Ahí te va el trancazo!", "Pura metálica, compa."],
+      start: ["¡Ahí te va el trancazo!", "Puro metal, compa."],
       capture: ["¡Pum! Eso es fuerza.", "¿Viste ese golpe?"],
       miss: ["Le di muy duro, ¿verdad?", "Se me fue."],
       yours: ["Ni dolió.", { real: "Bah, esa ni me gustaba." }],
