@@ -312,14 +312,12 @@ export function shell(host) {
       host.save();
     }
     const page = screens.runSheet(view.approved(p), host.kit);
-    if (p.passed > 1)
-      page.actions = [["Elegir tu chapa del saldo", "pick", "gold"]];
     paint(sealed(page, p.run.log, first), { tazo, pick });
     host.feel("victory", { ui: true });
   }
   function tazo() {
     if (!slot().run?.done) return hub();
-    paint(screens.rewardReveal(socio.tazo(), host.kit), { pick });
+    paint(screens.rewardReveal(socio.tazo(slot()), host.kit), { pick });
     socio.wire(host.panel);
     host.feel("reveal", { ui: true });
   }

@@ -68,6 +68,12 @@ test("la calle y Canal 99 bajan lo mismo que con UX-1", () => {
 const socio = [
   "assets/club/fronts/cero.webp",
   "assets/club/eclipse/cero.webp",
+  "assets/club/fronts/coleccionista.webp",
+  "assets/club/fronts/fortuna.webp",
+  "assets/club/fronts/quebranto.webp",
+  "assets/club/eclipse/coleccionista.webp",
+  "assets/club/eclipse/fortuna.webp",
+  "assets/club/eclipse/quebranto.webp",
   "assets/club/papel/forro.webp",
 ];
 test("el arte del Club va a su paquete, fuera de inicio (salvo el tazo del socio)", async () => {
@@ -83,7 +89,7 @@ test("el arte del Club va a su paquete, fuera de inicio (salvo el tazo del socio
     assert.ok(art.includes('"./' + key + '"'), key + " lo importa art.js");
     assert.ok(!modes.club.assets.llaves.test(key), key);
   }
-  // Las caras de los otros examinadores no tienen tazo: fuera de todo paquete.
+  // Cada examinador tiene dos caras en el paquete inicial.
   for (const k of webp.filter((k) =>
     /^assets\/club\/(fronts|eclipse)\//.test(k),
   ))

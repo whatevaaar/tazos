@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { dedo } from "./dedo.js";
 import { mkdirSync } from "node:fs";
-import { family, members, finish4, names } from "../../src/collection.js";
+import { family, members, finish4, catalog } from "../../src/collection.js";
 import { fresh as newAccount } from "../../src/collection.js";
 import {
   lineup,
@@ -373,7 +373,7 @@ try {
   assert.equal(await page.locator("#grid .missing").count(), 0);
   assert.ok(await page.locator("#grid .new-copy").count());
   await page.locator('[data-view="1"]').tap();
-  assert.equal(await page.locator("#grid button").count(), names.length - 1); // C5: sin el del Club
+  assert.equal(await page.locator("#grid button").count(), catalog(bag));
   await page.locator('[data-key="group"]').selectOption(String(f));
   assert.equal(await page.locator("#grid button").count(), members(f).length);
   await page.locator('[data-view="2"]').tap();

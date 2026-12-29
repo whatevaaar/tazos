@@ -39,7 +39,7 @@ export const VERSION = 1;
 /**
  * @typedef {{
  *   v: number,
- *   member: { number: string, since: number, rank: string, eclipse: { from: string, finish: string, paid: boolean } } | null,
+ *   member: { number: string, since: number, rank: string, eclipse: { from: string, finish: string, paid: boolean, through?: number, latest?: number } } | null,
  *   attempts: number,
  *   passed: number,
  *   best: number,

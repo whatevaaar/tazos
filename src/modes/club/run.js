@@ -19,12 +19,12 @@ import { iniciar, VERSION_VIDAS, INICIO, APUESTAS } from "./vidas.js";
 // Las piezas del pool llevan `play: true` (sin dueño en el álbum: ni
 // collection.finish ni el álbum las leen) y nunca `uid`. El álbum (s.bag)
 // solo cambia por grant(): el tazo Eclipse al aprobar (pay, una vez por
-// cuenta) y el tazo del saldo al elegirlo (choose, una vez por folio).
+// victoria) y el tazo del saldo al elegirlo (choose, una vez por folio).
 //
 // Flujo: begin → [between → match → (el motor juega m) → commit] × 4 →
 // choose. commit y choose se guardan antes de mostrar nada: recargar en
 // cualquier punto retoma donde iba, y ninguna recompensa se repite.
-import { campaignRoll, MEMBER } from "../../collection.js";
+import { campaignRoll, eclipses, MEMBER } from "../../collection.js";
 import { grant, emit } from "../../progress/bus.js";
 import { seeded } from "../../rng.js";
 import { ORDER, START, STAKE, RARITY, REWARD } from "./config.js";
@@ -42,32 +42,31 @@ export function slot(s) {
   return s.progress[ID];
 }
 
-// El tazo del socio con acabado Eclipse (C5): entra al álbum por grant, una
-// sola vez por cuenta (llave ECLIPSE) aunque se apruebe otra vez o se
-// recargue, y marca `paid`. Un socio de antes de C5 (aprobó con la deuda,
-// `paid: false`) lo cobra aquí, al entrar al Club. Devuelve lo que entró.
+// La primera llave conserva las credenciales de C5. El contador de
+// aprobados permite saldar revanchas anteriores sin repetirlas al cargar.
 export const ECLIPSE = ID + ":eclipse";
 export function pay(s, p, now = 0) {
   const e = p.member?.eclipse;
-  if (!e || e.paid) return [];
-  const got = grant(
-    s,
-    [
-      {
-        id: MEMBER,
-        k: 0,
-        safe: true,
-        got: {
-          how: "socio",
-          number: p.member.number,
-          at: now || p.member.since,
-        },
-      },
-    ],
-    ECLIPSE,
-  );
-  e.paid = true;
-  return got;
+  if (!e) return [];
+  const added = [];
+  const at = now || p.member.since;
+  if (!e.paid) {
+    const got = { how: "socio", number: p.member.number, at };
+    const card = { id: MEMBER, k: 0, safe: true, got };
+    added.push(...grant(s, [card], ECLIPSE));
+    e.paid = true;
+  }
+  const start = e.through ?? 1;
+  for (let win = start + 1; win <= p.passed; win++) {
+    const missing = eclipses.find((id) => !s.bag.some((d) => d.id === id));
+    const id = missing ?? eclipses[(win - 1) % eclipses.length];
+    const got = { how: "eclipse", at };
+    const card = { id, k: 0, safe: missing != null, got };
+    added.push(...grant(s, [card], ECLIPSE + ":" + win));
+    e.through = win;
+    e.latest = id;
+  }
+  return added;
 }
 
 // Una pieza del pool: solo lo que la define (sin `owner`, `funda`…).
@@ -286,7 +285,7 @@ export function commit(s, { now = 0 } = {}) {
 }
 
 // APROBADO: la membresía (una vez), el rango por el saldo final, el récord
-// y el tazo Eclipse (una vez, pay). El tazo del saldo se elige después
+// y el tazo Eclipse (por victoria, pay). El tazo del saldo se elige después
 // (choose).
 function approve(s, p, run, now) {
   const n = run.pool.length;

@@ -376,7 +376,7 @@ test("C5 · la credencial: número, rango, fecha, permanente y nadie la firma", 
   );
 });
 
-test("la iniciación se sella una sola vez y el socio vuelve directo a elegir", () => {
+test("la iniciación se sella una sola vez y cada victoria revela su Eclipse", () => {
   const s = account(),
     { h, last } = host(s),
     shell = club.shell(h);
@@ -393,7 +393,11 @@ test("la iniciación se sella una sola vez y el socio vuelve directo a elegir", 
       shell.open();
       assert.doesNotMatch(last().page.body, /visados iniciacion/);
       last().on.tazo();
-    } else assert.equal(last().page.actions[0][1], "pick");
+    } else {
+      assert.equal(last().page.actions[0][1], "tazo");
+      last().on.tazo();
+      assert.match(last().page.body, /El Coleccionista/);
+    }
     last().on.pick();
     last().on.keep(0);
   }
