@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { modes } from "../src/modes/index.js";
+import { PRIVACIDAD, VIGENTE } from "../src/privacidad.js";
 import { logo } from "../src/ui/logo.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
@@ -11,7 +12,7 @@ process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // las pruebas) los lleva; dist/ (producción) no: esbuild cambia cada uno por
 // undefined y el minificador borra la línea entera.
 const TEST_HOOKS = { "globalThis.__discs": "undefined" };
-// `--ios` (npm run build:ios, ADR 0009): el sitio que va dentro de la app, con
+// `--ios` (npm run build:ios, ADR 0010): el sitio que va dentro de la app, con
 // src/nativo/arranque.js y sin service worker, manifiesto ni íconos. Sin él,
 // `globalThis.__nativo` se borra igual que los ganchos y la web no lo lleva.
 const IOS = process.argv.includes("--ios");
@@ -193,13 +194,14 @@ const page = fs
     fs.readFileSync("src/compartir.html", "utf8"),
   )
   .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
+const LOGO = /<!--LOGO:([\w-]+)-->/g;
 const html = (m, js) =>
   page
     .replace(
       "/*CARGA*/",
       () => `globalThis.TAZOS=${JSON.stringify(m)};${cargador}`,
     )
-    .replace(/<!--LOGO:([\w-]+)-->/g, (_, id) => logo(id))
+    .replace(LOGO, (_, id) => logo(id))
     .replace("/*SCRIPT*/", () => js);
 
 const MIME = { bin: "application/octet-stream", wasm: "application/wasm" };
@@ -260,6 +262,19 @@ fs.writeFileSync(
       "const OPCIONALES = [];",
       `const OPCIONALES = ${JSON.stringify(opcionales)};`,
     ),
+);
+// La política de privacidad, para la App Store (ADR 0010): una página suelta que
+// el service worker no guarda. En la app el mismo texto está en Ajustes.
+fs.writeFileSync(
+  "dist/privacidad.html",
+  fs
+    .readFileSync("src/privacidad.html", "utf8")
+    .replace(LOGO, (_, id) => logo(id))
+    .replace("<!--TEXTO-->", () =>
+      PRIVACIDAD.map((p) => `<p>${p}</p>`).join("\n      "),
+    )
+    .replace("<!--VIGENTE-->", () => VIGENTE)
+    .replace(/\s*<!--[\s\S]*?-->/g, ""),
 );
 fs.copyFileSync("manifest.webmanifest", "dist/manifest.webmanifest");
 for (const f of fs.readdirSync("icons"))

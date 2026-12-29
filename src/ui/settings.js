@@ -15,6 +15,7 @@
 import { offer } from "../../install.js";
 import { setSound } from "../fx/effects.js";
 import { levels, preferences } from "../fx/haptic-patterns.js";
+import { PRIVACIDAD } from "../privacidad.js";
 import { createPase } from "./pase.js";
 
 const share =
@@ -91,7 +92,7 @@ export function createSettings(host) {
       ]);
     rows.push([
       "Pasar mi partida",
-      pase.open,
+      () => pase.open(),
       "",
       "A otro teléfono o a la app, con un código",
     ]);
@@ -120,15 +121,12 @@ export function createSettings(host) {
     () => (sfx(!!state.quiet), back()),
     "small sound" + (state.quiet ? " off" : ""),
   ];
-  function privacy() {
+  const privacy = () =>
     screen(
       "Privacidad",
-      "<small>Volteazo no recopila datos. No pide cuenta, no tiene anuncios ni medidores, y no se conecta a internet.</small>" +
-        "<small>Tu partida se guarda solo en este teléfono y en tu respaldo de iCloud, si lo usas. Se borra al eliminar la app.</small>" +
-        "<small>Si copias tu código en «Pasar mi partida», tú decides a quién se lo mandas.</small>",
+      PRIVACIDAD.map((p) => "<small>" + p + "</small>").join(""),
       [["Volver", open, "gold"]],
     );
-  }
   // Safari has no install dialog: show the taps it takes.
   function steps() {
     screen(
