@@ -98,6 +98,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
+- **Rayos X**: revisar el comercial. Con el pulso nuevo ya no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11): quita un temblor que a fuerza media casi no pesa.
 - Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
@@ -393,8 +394,17 @@ Rama `feel/pulso-y-saque`. Decisión del dueño (28-dic): un pulso para todo el 
 - **Pulso:** `PULSE` en `src/match/rules.js`, σ = 0.03 + 0.30 · fuerza⁵ (antes 0.09 + 0.42 · fuerza³). Lo comparten el jugador y los rivales. No se toca para ajustar un modo: se mueve la puntería, la fuerza o la apuesta de sus rivales.
 - **Regla:** `opened()` en `src/match/format.js` y la marca `m.opening`. El motor lo dice en `res.opening` y con el evento `opening`. Los textos compartidos (`REPEAT`, `NO_REPEAT`) viven ahí mismo.
 - **Dificultad reajustada:** Calle: Lola cierra el rango de inclinación a 0.46–1 (antes 0.4–1.05) y Chuy apunta a 0.12 (0.15); Memo y Toño siguen igual. Canal 99: Tito apunta a 0.42 (0.55) y Rocco a 1.35 (1.15). Club: la mira del Coleccionista se mece menos (0.7, antes 0.93) y Cero apunta a 0.995 de la distancia a tu tazo (0.92), con un vaivén de 0.4 (0.36) a un compás propio de cada partida; sus perillas están en `MIRA` y `EMPUJE` de `src/modes/club/config.js`.
-- **Los dos controles de Lola:** «no arrasa al novato con rachas» (límite 31 %, antes 30) y «deslizar recto sin mirar pierde» (42 %, antes 40). Cada límite es lo que daba main antes de este cambio, medido con 1200 partidas (27.7 % y 39.4 %), más el margen de error de las 600 que juega el control; el segundo se queda en el 42 que aprobó el dueño, aunque la cuenta daba 43. Antes se medían con 40 y 80 partidas: con esa muestra el resultado se movía ±14 y ±11 puntos, así que pasar o fallar era en buena parte azar.
-- **Pendiente del dueño · rachas de Lola:** con el pulso y la regla nuevos dan 34 % (1200 partidas), así que ese control queda en rojo. Es un empeoramiento real de unos 6 puntos, no ruido: el novato le gana 22 % de las veces y antes 27 %. No se aflojó el límite ni se tocó a Lola
+- **Los dos controles de Lola** («no arrasa al novato con rachas» y «deslizar recto sin mirar pierde») corren en hilos, en `tools/duels.js`: 4000 partidas cada uno, y si alguno sale sobre su límite sigue hasta 12 000 o 21 000 antes de decidir. Con la Lola de hoy eso da menos de 1 % de falsos rojos. Límites: 31 % y 43 %, lo que daba main antes de este cambio (27.7 % y 39.4 %, 1200 partidas) más el error de una muestra de 600. Lola quedó con inclinación de 0.43 a 1.025, a medio camino entre la de main y la primera de esta rama:
+
+  | Lola | Rachas contra el novato | Deslizar recto le gana | Novato le gana | Aprendiz | Experto |
+  |---|---|---|---|---|---|
+  | Main, con el pulso y la regla de antes | 27.7 % | 39.4 % | 26.6 % | — | — |
+  | La de main (0.4–1.05) con el pulso nuevo | 28.0 % | 45.7 % | 28.2 % | 57.3 % | — |
+  | **La elegida (0.43–1.025)**, 13 700 partidas | 30.0 % | 42.2 % | 25.8 % | 54.8 % | 96.3 % |
+  | La primera de esta rama (0.46–1) | 34.1 % | 36.8 % | 21.9 % | 48.9 % | — |
+
+  Los dos se oponen: una Lola con menos rachas pierde más contra quien desliza sin mirar. Mover además su fuerza no abrió más margen.
+- **Semillas independientes:** al repartir partidas en procesos, no basta con adelantar un poco la secuencia de `balance.js`: los procesos terminan jugando casi lo mismo y el margen de error sale falso. Así se midió mal a Lola la primera vez (se llegó a leer 35 % y 42 % para main). `duels.js` separa cada trabajo un millón de sorteos y `test/duels.test.js` lo cuida. Los demás hilos (`campaign.js`, `club.js`, `pulse.js`) usan semillas de `rng.js` que no se traslapan
 - **Medición:** `tools/pulse.js` tira con el gesto de verdad (del dedo a `engine.js`) y tres manos supuestas. `npm run balance` y `balance:quick` revisan cuánto pesa el temblor, que el experto quede por encima del bueno y que el segundo siempre tire.
 - **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 

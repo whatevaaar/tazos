@@ -30,7 +30,7 @@ Cómo se aplica la regla:
 - La habilidad se nota más por tiro, y pegar fuerte sigue siendo una apuesta.
 - Nadie pierde sin tirar.
 - La ventaja cambia de lado: entre dos manos buenas quien abre gana cerca del 18 % de las veces y entre dos expertas, cerca del 3 %, porque el segundo casi no falla y encuentra la torre con dos tazos menos. Es conocido y aceptado al elegir una regla sin excepciones; el volado reparte quién abre.
-- Los rivales de la calle, los anfitriones de Canal 99 y los examinadores del Club se volvieron a ajustar. Los golden de campaña y del Club se regeneraron por este cambio.
+- Los rivales de la calle, los anfitriones de Canal 99 y los examinadores del Club se volvieron a ajustar. Lola queda entre la de antes y una más certera: sus rachas contra el novato pasan de 27.7 % a 30.0 % de las partidas, y quien desliza recto sin mirar le gana 42.2 % (antes 39.4 %). Los golden de campaña y del Club se regeneraron por este cambio.
 - Rayos X vale menos a fuerza media, donde el pulso ya casi no pesa, y conserva su valor en los tiros fuertes.
 
 ## Alternativas medidas para la apertura
@@ -59,4 +59,5 @@ Con seis tazos y dos volteos por tiro bueno, la partida son tres tiros buenos y 
 
 - `test/opening.test.js`: la regla en la calle, por turnos, en el Club y con tiros borrados; los guardados de antes; los textos y la forma del pulso.
 - `test/e2e/primer-tiro.js`: el gesto real, la recarga en pleno primer tiro y una partida anterior a la regla.
+- `tools/duels.js` (en `npm run balance`) y `test/duels.test.js`: los dos controles de Lola, con partidas de azar independiente.
 - `npm run balance` y `npm run balance:quick`: cuánto pesa el temblor a fuerza media, el experto por encima del bueno y que el segundo siempre tira.
