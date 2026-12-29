@@ -442,6 +442,7 @@ El roadmap está en §2.1. Aquí, lo que falta confirmar o decidir de lo ya hech
 ### Probar en teléfonos reales
 
 - **Instalación de la PWA** en un iPhone y un Android.
+- **«Traer una partida» en TestFlight:** que «Cambiando…» se vea bien y que «Recuperar la anterior» siga tras cerrar y reabrir la app.
 - **Audio en iPhone:** llamada entrante, bloqueo, Siri, otra app con música, audífonos Bluetooth, y volver: el sonido debe regresar al primer toque. Volumen de los stings, los aplausos y los sonidos de los comerciales, que son clips existentes a otro tono: unos jingles propios habría que grabarlos.
 - **Hápticos:** calibración.
 - **Safari:** confirmar qué dispara el recorte que en Chromium se reprodujo al restablecer la transformación 2D con DPR 2 y 3. Contorno del título de las Chicas, onda del subrayado del Profesor y máscaras de Pancho.

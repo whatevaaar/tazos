@@ -148,7 +148,12 @@ export function createPase({ state, save, panel, screen, back }) {
       // Lo que quedaba en memoria ya no cuenta: si algo lo guardara al
       // recargar, vuelve a quedar la que llegó.
       addEventListener("pagehide", () => almacen().setItem(KEY, raw));
-      location.reload();
+      if (globalThis.__nativo) {
+        // La app espera a que el teléfono tenga todo, con límite, y mientras no
+        // hay nada que tocar.
+        screen("Cambiando…", "<small>No cierres la app.</small>", []);
+        globalThis.__nativo.baja().finally(() => location.reload());
+      } else location.reload();
     });
   }
   return { open };
