@@ -24,6 +24,25 @@ import { boss, own, plan } from "./canal.js";
 
 export const VERSION = 1;
 
+/** @import { Match, ModeSave } from "../../contratos.d.ts" */
+/** @typedef {{ id: number, seed: number, eps: string[], at: number, again?: number, ad?: string | null }} Tour */
+/**
+ * @typedef {{
+ *   v: number,
+ *   tours: number,
+ *   wins: number,
+ *   found: number[],
+ *   tour: Tour | null,
+ *   prize: { tour: number, uid: number, opened: boolean, eps: string[] } | null,
+ *   parked?: Match | null,
+ *   last?: string[],
+ *   next?: number,
+ *   aired?: number,
+ *   memento?: { uid: number, shown: boolean },
+ *   flags: { told?: boolean, usado?: boolean, vistos?: string[] },
+ * }} CanalSlot
+ */
+/** @type {() => CanalSlot} */
 export const init = () => ({
   v: VERSION,
   tours: 0,
@@ -36,10 +55,13 @@ export const init = () => ({
 
 // La cuenta del canal: slotOf solo lee; canalOf crea el slot la primera
 // vez que hace falta (canal.js tune y lo demás de la programación).
+/** @type {(s: any) => CanalSlot | null} */
 export const slotOf = (s) => s?.progress?.canal99 ?? null;
+/** @type {(s: any) => CanalSlot} */
 export const canalOf = (s) => ((s.progress ??= {}).canal99 ??= init());
 
 // steps[v] lleva el slot de v a v + 1. Hoy no hay pasos.
+/** @type {ModeSave["steps"]} */
 export const steps = {};
 
 const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -86,4 +108,5 @@ export function fill(p, s) {
   return p;
 }
 
+/** @type {ModeSave} */
 export const save = { version: VERSION, init, steps, fill, adopt };

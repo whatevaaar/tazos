@@ -256,6 +256,7 @@ Las reglas verificables están en `tools/repo-rules.json` y las revisa `npm run 
 - **ADR ([ADR 0004](docs/adr/0004-como-escribimos-adrs.md)):** nombre, título, estado y que cada regla cite el suyo.
 - **Modos ([ADR 0005](docs/adr/0005-modos-de-progresion.md)):** los ids de un modo y de sus encuentros solo se escriben en `src/modes/<id>/`, `test/` y `tools/`; de un modo solo importa el registro `src/modes/index.js`.
 - **Sin números mágicos ([ADR 0007](docs/adr/0007-sin-numeros-magicos.md)):** el tuning va en una constante o tabla con nombre. Lo viejo está congelado en `eslint-suppressions.json`; si baja, `npm run lint:prune`.
+- **Tipos ([ADR 0012](docs/adr/0012-tipos-sin-migrar.md)):** JSDoc y `src/contratos.d.ts`; `npm run lint` los revisa. Lo viejo está congelado por archivo en `tools/types-baseline.json`; si baja, `npm run types -- --update-baseline`.
 
 ### Un solo pulso y el primer tiro (ADR 0009)
 

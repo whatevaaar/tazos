@@ -1,5 +1,10 @@
 // Vertical centre of the board on screen, as a share of the height.
 export const CY = 0.45;
+/**
+ * Gira un punto de la mesa; `y`, si viene, pasa igual.
+ * @param {{ x: number, y?: number, z: number }} q
+ * @param {number} a
+ */
 export function turn({ x, y, z }, a) {
   return {
     x: x * Math.cos(a) + z * Math.sin(a),

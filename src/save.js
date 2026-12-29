@@ -17,6 +17,10 @@ import { crew, fresh, names, STARTER } from "./collection.js";
 import { modes } from "./modes/index.js";
 import { newcomer, valid, welcomed } from "./welcome.js";
 
+/** @import { Rand, Save } from "./contratos.d.ts" */
+/** @typedef {Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">} Store */
+/** @typedef {"nueva" | "ok" | "migrada" | "reparada" | "corrupto" | "futura" | "segura"} Status */
+
 export const KEY = "tazos.v1";
 export const VERSION = 6;
 export const BACKUP = "tazos.backup.";
@@ -29,7 +33,9 @@ const isCount = (n) => Number.isInteger(n) && n >= 0;
 
 // Un paso por versión: steps[v] lleva un guardado de v a v + 1. Cada paso
 // hace solo lo que cambió en esa versión; los valores por defecto de cada
-// campo los pone normalize(), que corre siempre.
+// campo los pone normalize(), que corre siempre. `d` es any a propósito:
+// cada versión tuvo su forma, y ninguna es la de hoy.
+/** @type {Record<number, (d: any, rand?: Rand) => void>} */
 const steps = {
   // v1 → v2 (fase 7, 271248a): llegan los rivales; en una partida a medias
   // los tazos de Lola (sin uid) se juegan de a mentís.
@@ -90,6 +96,7 @@ const steps = {
 // su slot (o de la maestría `tours`, la mayor). No se infieren
 // rondas ganadas de partidas empezadas: `matches.won` empieza en 0. Corre
 // con la colección ya reparada.
+/** @param {Save} d */
 function history(d) {
   const designs = [...new Set([...STARTER, ...d.bag.map((t) => t.id)])].sort(
     (a, b) => a - b,
@@ -114,6 +121,12 @@ function history(d) {
 // guardado entero. Lo que se completa (un rival que llegó después, el álbum
 // visto, el lanzador) no se reporta; lo que se pierde o se reemplaza va a
 // `lost`, que pide avisar al jugador (el original queda en el respaldo).
+/**
+ * @param {any} d Lo que sea que traía el guardado: aquí se comprueba.
+ * @param {Rand} rand
+ * @param {string[]} lost
+ * @returns {Save}
+ */
 function normalize(d, rand, lost) {
   if (!Array.isArray(d.bag)) {
     lost.push("bag");
@@ -177,14 +190,22 @@ function normalize(d, rand, lost) {
 
 // El progreso del bus (v4), campo por campo. Lo que falta se completa
 // desde el historial; un campo con otra forma se reemplaza y se avisa.
+/**
+ * @param {Save} d
+ * @param {string[]} lost
+ */
 function progress(d, lost) {
   const h = history(d);
-  for (const [k, ok, value] of [
+  for (const [
+    k,
+    ok,
+    value,
+  ] of /** @type {[string, (x: unknown) => boolean, unknown][]} */ ([
     ["stats", isObject, h.stats],
     ["designs", (x) => Array.isArray(x) && x.every(isCount), h.designs],
     ["inbox", Array.isArray, []],
     ["granted", Array.isArray, []],
-  ]) {
+  ])) {
     if (ok(d[k])) continue;
     if (d[k] !== undefined) lost.push(k);
     d[k] = value;
@@ -205,6 +226,10 @@ function progress(d, lost) {
 // modo al entrar por primera vez: ningún guardado cambia de forma por un
 // modo que no se ha jugado); uno del futuro, o de un modo que este código
 // no conoce, se conserva intacto. Uno ilegible se quita y se avisa.
+/**
+ * @param {Save} d
+ * @param {string[]} lost
+ */
 function slots(d, lost) {
   if (d.progress === undefined) return;
   if (!isObject(d.progress)) {
@@ -233,6 +258,10 @@ function slots(d, lost) {
 // Un error de carga con su motivo: "corrupto" (no es JSON o no tiene forma
 // de guardado) o "futura" (version mayor que VERSION).
 class SaveError extends Error {
+  /**
+   * @param {"corrupto" | "futura"} reason
+   * @param {string} message
+   */
   constructor(reason, message) {
     super(message);
     this.reason = reason;
@@ -243,6 +272,12 @@ class SaveError extends Error {
 // `data`. Idempotente: migrar lo migrado no cambia nada. Lanza SaveError si
 // no se puede leer o es de una versión más nueva. Lo que se perdió al
 // reparar se agrega a `lost`.
+/**
+ * @param {any} data
+ * @param {Rand} [rand]
+ * @param {string[]} [lost]
+ * @returns {Save}
+ */
 export function migrate(data, rand = Math.random, lost = []) {
   if (!isObject(data)) throw new SaveError("corrupto", "No es un guardado");
   const v = data.version;
@@ -258,6 +293,12 @@ export function migrate(data, rand = Math.random, lost = []) {
 
 // Copia el texto crudo a BACKUP + fecha, salvo que ese mismo texto ya esté
 // respaldado. Deja solo los KEEP más nuevos. Devuelve la clave o lanza.
+/**
+ * @param {Store} storage
+ * @param {string} raw
+ * @param {number} [now]
+ * @returns {string}
+ */
 export function backup(storage, raw, now = Date.now()) {
   const keys = backups(storage);
   const same = keys.find((k) => storage.getItem(k) === raw);
@@ -274,6 +315,10 @@ export function backup(storage, raw, now = Date.now()) {
 // Fecha ISO en la clave: el orden de los textos es el orden en el tiempo.
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Las claves de respaldo, de la más vieja a la más nueva.
+/**
+ * @param {Store} storage
+ * @returns {string[]}
+ */
 export function backups(storage) {
   const keys = [];
   for (let i = 0; i < storage.length; i++) {
@@ -283,9 +328,11 @@ export function backups(storage) {
   return keys.sort(byText);
 }
 
+/** @param {Store} storage */
 const repository = (storage) => ({
   // Relee el guardado sin escribir nada (otra pestaña pudo cambiarlo).
   read: () => migrate(JSON.parse(storage.getItem(KEY))),
+  /** @param {Save} data */
   write: (data) => storage.setItem(KEY, JSON.stringify(data)),
 });
 
@@ -303,12 +350,18 @@ export const WARN = {
 // corrupto, futura o segura (algo falló: partida nueva en memoria).
 // `storage` puede ser una función: leer `localStorage` lanza en algunos
 // modos privados.
+/**
+ * @param {Store | (() => Store)} storage
+ * @param {{ rand?: Rand, now?: number, log?: Partial<Pick<Console, "warn" | "error">> }} [options]
+ * @returns {{ state: Save, store: ReturnType<typeof repository> | null, warning: string, status: Status }}
+ */
 export function loadSave(
   storage,
   { rand = Math.random, now = Date.now(), log = console } = {},
 ) {
   // Modo seguro: con Math.random, por si lo que falló fue `rand`.
-  const safe = (status, warning = WARN.none) => ({
+  /** @returns {ReturnType<typeof loadSave>} */
+  const safe = (/** @type {Status} */ status, warning = WARN.none) => ({
     state: migrate(fresh()),
     store: null,
     warning,
@@ -337,7 +390,7 @@ export function loadSave(
       data = migrate(JSON.parse(raw), rand, lost);
     } catch (e) {
       if (!(e instanceof SyntaxError || e instanceof SaveError)) throw e;
-      const reason = e.reason ?? "corrupto";
+      const reason = /** @type {SaveError} */ (e).reason ?? "corrupto";
       let key = null;
       try {
         key = backup(storage, raw, now);

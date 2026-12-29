@@ -15,7 +15,8 @@
     "balance": "node tools/balance.js",
     "balance:quick": "node tools/balance-quick.js",
     "campaign": "node tools/campaign.js",
-    "lint": "eslint .",
+    "types": "node tools/check-types.js",
+    "lint": "npm run types && eslint .",
     "lint:prune": "eslint . --prune-suppressions",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -43,6 +44,7 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
   }
 }
