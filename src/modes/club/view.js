@@ -7,6 +7,7 @@
 // Todo texto que llega de datos se escapa (esc): hoy ninguno lo escribe el
 // jugador, pero el slot viene del guardado y un guardado se puede editar.
 import { names, materials, takeNames, twoTake } from "../../collection.js";
+import { NO_REPEAT, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
@@ -61,9 +62,11 @@ const item = (d) => ({ tazo: shown(d) });
 // Cómo se gana, del formato de config.js (el mismo de las cuatro pruebas).
 export const HOW =
   FORMAT.side +
-  " tiros por lado. Si volteas, repites (hasta " +
+  " tiros por lado, hasta " +
   FORMAT.run +
-  " seguidos). Gana quien voltee más; lo que nadie voltea vuelve a su dueño.";
+  " seguidos. " +
+  REPEAT +
+  " Gana quien voltee más; lo que nadie voltea vuelve a su dueño.";
 
 // Las reglas del examen, en la primera hoja (una sola vez por cuenta).
 export const RULES = {
@@ -497,12 +500,22 @@ export const pause = (m) => ({
       ? instrucciones[m.enc]
       : esc(m.examen ? pistas[m.enc] : rules[m.enc]),
   how: m.examen?.vidas
-    ? "Vacía la pila roja. Un golpe directo captura la última pieza de cada lado, o cualquiera tras cuatro fallos."
+    ? "Vacía la pila roja. " +
+      REPEAT +
+      " Un golpe directo captura la última pieza de cada lado, o cualquiera tras cuatro fallos."
     : m.examen?.vacio
       ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
       : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
         "<br>Voltea una y conserva una. Salir guarda tu partida.",
 });
+
+// Lo que pasa con el turno tras un tiro que volteó.
+export const turno = ({ who, n, again, opening }) =>
+  n && again
+    ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
+    : opening
+      ? NO_REPEAT + " · +" + n
+      : "";
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.
 export function note(type, d, enc) {

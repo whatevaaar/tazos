@@ -61,6 +61,19 @@ export const STYLE = {
   quebranto: { aim: 0.6, power: [0.7, 0.95], tilt: [0.4, 0.9] },
   cero: { aim: 0.84, power: [0.4, 1], tilt: [0.5, 1] },
 };
+// Cómo tira cada examinador en las mesas de vidas (vidas.js objetivo): no
+// falla al azar, su mira se mece alrededor del borde. error: cuánto se
+// aparta, en radios de tazo (menos, mejor); power, su fuerza.
+export const MIRA = {
+  coleccionista: { error: 0.7, power: 0.48 },
+  fortuna: { error: 0.93, power: 0.48 },
+  quebranto: { error: 0.93, power: 0.48 },
+};
+// Cero empuja hacia el vacío (examen.js cpu): alcance es a qué parte de la
+// distancia entre el centro de la mesa y tu tazo apunta (de 1 en adelante, lo
+// toma por fuera y no falla); desvio, cuánto se mece de lado, a un compás propio de
+// cada partida (la semilla): fijo, una centésima cambiaba todo el examen.
+export const EMPUJE = { alcance: 0.995, desvio: 0.4, power: 0.72, tilt: 0.8 };
 export const LAUNCHER = {
   coleccionista: { id: 33, k: 0 },
   fortuna: { id: 26, k: 1 },

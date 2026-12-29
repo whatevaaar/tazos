@@ -95,7 +95,8 @@ const css = `
   stroke-linejoin: round;
   filter: drop-shadow(3px 4px 0 #0006);
 }
-.tiro .mano { transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
+/* Quieta: el dedo donde empieza y la flecha, libre, hacia arriba. */
+.tiro .mano { transform: translate(var(--x), var(--dedo)); }
 /* El dedo tocando la pantalla. */
 .halo {
   width: 54px;
@@ -196,9 +197,6 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
   font: 800 16px "Barlow Condensed", sans-serif;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tiro .halo { transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
-}
 @media (prefers-reduced-motion: no-preference) {
   .tiro > * { animation: 2.8s linear infinite both; }
   .tiro .mano { animation-name: ay-mano-tira; }
@@ -220,32 +218,33 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
   .canto .mal { animation-name: ay-mal; }
   .canto .bien { animation-name: ay-bien; }
 }
-/* Llega, aprieta, sube de golpe y se despega todavía en movimiento. */
+/* Llega, aprieta, sube de golpe y se despega todavía en movimiento. Es un tiro
+   de fuerza media, que es la que voltea: test/ayuda.test.js lo mide. */
 @keyframes ay-mano-tira {
   0% { opacity: 0; transform: translate(calc(var(--x) + 44px), calc(var(--dedo) + 50px)) rotate(8deg); }
   10% { opacity: 1; }
   16% { transform: translate(var(--x), var(--dedo)) scale(1.1); }
-  20%, 34% { transform: translate(var(--x), var(--dedo)) scale(0.94); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
-  46% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(0.94); }
-  52% { opacity: 1; transform: translate(calc(var(--x) + 8px), calc(var(--dedo) - 1.3 * var(--sube))) scale(1.14) rotate(9deg); }
+  20%, 34% { transform: translate(var(--x), var(--dedo)) scale(0.94); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
+  42% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(0.94); }
+  49% { opacity: 1; transform: translate(calc(var(--x) + 8px), calc(var(--dedo) - 1.3 * var(--sube))) scale(1.14) rotate(9deg); }
   62%, 100% { opacity: 0; transform: translate(calc(var(--x) + 26px), calc(var(--dedo) - 1.35 * var(--sube))) scale(1.14) rotate(14deg); }
 }
 @keyframes ay-halo-tira {
   0%, 17% { opacity: 0; transform: translate(var(--x), var(--dedo)) scale(1.7); }
-  21%, 34% { opacity: 1; transform: translate(var(--x), var(--dedo)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
-  46% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
-  54%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(2); }
+  21%, 34% { opacity: 1; transform: translate(var(--x), var(--dedo)); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
+  42% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
+  50%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scale(2); }
 }
 @keyframes ay-estela {
   0%, 34% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))) scaleY(0.05); }
-  36% { opacity: 1; }
-  46%, 74% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
+  35% { opacity: 1; }
+  42%, 74% { opacity: 1; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
   84%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--dedo) - var(--sube))); }
 }
 @keyframes ay-lanzada {
-  0%, 45% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1, 0.6); }
-  46% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1, 0.6); }
-  54% { transform: translate(calc((var(--x) + var(--tx)) / 2), calc((var(--y) + var(--ty)) / 2 - 24px)) scale(1.2, 0.6); }
+  0%, 41% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1, 0.6); }
+  42% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1, 0.6); }
+  52% { transform: translate(calc((var(--x) + var(--tx)) / 2), calc((var(--y) + var(--ty)) / 2 - 24px)) scale(1.2, 0.6); }
   61% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(0.95, 0.4); }
   64%, 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.95, 0.4); }
 }
@@ -277,7 +276,7 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
   12%, 34% { transform: translate(var(--cx), var(--alto)) scale(0.94); }
   38% { transform: translate(calc(var(--cx) + 26px), calc(var(--alto) + 30px)) scale(1.12); }
   46% { transform: translate(var(--cx), var(--bajo)) scale(1.1); }
-  48%, 80% { opacity: 1; transform: translate(var(--cx), var(--bajo)) scale(0.94); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  48%, 80% { opacity: 1; transform: translate(var(--cx), var(--bajo)) scale(0.94); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
   86% { opacity: 1; transform: translate(var(--cx), calc(var(--bajo) - 3 * var(--r))) scale(1); }
   90%, 100% { opacity: 0; transform: translate(var(--cx), calc(var(--bajo) - 3.6 * var(--r))) scale(1.1); }
 }
@@ -291,7 +290,7 @@ section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
 }
 @keyframes ay-pieza {
   0%, 46% { opacity: 1; transform: scaleY(0.86); }
-  52%, 80% { opacity: 1; transform: scaleY(0.34); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  52%, 80% { opacity: 1; transform: scaleY(0.34); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.8); }
   86% { opacity: 0; transform: translateY(calc(-3 * var(--r))) scaleY(0.34); }
   86.1%, 93% { opacity: 0; transform: scaleY(0.86); }
   100% { opacity: 1; transform: scaleY(0.86); }

@@ -22,9 +22,10 @@ const QUIETO = 2600;
 // Lo que dura un aviso sin demostración (ms).
 const AVISO = 2800;
 // El gesto, en partes del alto: dónde se posa el dedo (la inclinación buena)
-// y cuánto sube.
-const DEDO = 0.768,
-  SUBE = 0.19;
+// y cuánto sube: lo justo para caer en el borde de la torre que da a ti. Más
+// arriba pega en el centro y no voltea.
+export const DEDO = 0.768,
+  SUBE = 0.135;
 // La mesita de Ajustes (px).
 const ENSAYO = {
   tiro: { x: 140, y: 212, dedo: 224, sube: 96, r: 38, tx: 140, ty: 84 },

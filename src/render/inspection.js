@@ -8,7 +8,7 @@ export const lighting =
   (printStyle, artwork, reduce) =>
   (d, disc, reveal = false) =>
     cursed(d.id)
-      ? inspectCurse(d.id, disc, artwork, reduce, reveal)
+      ? inspectCurse(d.id, disc, artwork, reduce)
       : inspectorLight(
           d,
           disc,

@@ -2,6 +2,21 @@
 // (al final del body), así que ganan a igual especificidad. El build no
 // empaqueta CSS suelto: este módulo lo inserta al cargarse.
 export const css = `
+.transform-hint:not([hidden]) {
+ text-shadow:none;
+ display:block;
+ width:fit-content;
+ margin:5px auto;
+ padding:4px 12px;
+ color:#191128;
+ background:#ffdb48;
+ border:2px solid #191128;
+ box-shadow:3px 3px #191128;
+ font:bold 14px/1.12 system-ui;
+ text-align:center;
+}
+.lift:has(.transform-hint) .disc {touch-action:none;-webkit-touch-callout:none}
+
 .dock:has(.aqua-gift){gap:5px}
 .dock:has(.aqua-gift) button{padding-inline:1px;min-width:0}
 .dock:has(.aqua-gift) b{font-size:clamp(16px,4.7vw,22px)}

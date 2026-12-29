@@ -2,7 +2,7 @@
 // enseña a lanzar, el error de soltar sin impulso, el canto en su momento y,
 // en Canal 99, el último tiro y por qué se perdió. A 390×844 y 320×568.
 //
-// node test/e2e/primeros-tiros.js (después de npm run build).
+// node test/e2e/ayuda.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mesa, mesas } from "./canal-mesas.js";

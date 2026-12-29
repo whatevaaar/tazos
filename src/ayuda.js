@@ -14,8 +14,8 @@ import { novato } from "./ui.js";
 export const SABE = 3;
 // El canto se enseña al primer tiro mal inclinado; si no hay, a estos tiros.
 export const CANTO_YA = 6;
-// Un tiro bueno lleva al menos esta fuerza: con menos no voltea nada.
-export const FIRME = 0.4;
+// Un tiro bueno lleva al menos esta fuerza: con 0.45 o menos no voltea nada.
+export const FIRME = 0.5;
 // Veces seguidas que alguien que ya sabía suelta sin impulso antes de volver
 // a ver la demostración.
 export const REPASO = 3;

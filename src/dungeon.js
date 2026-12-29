@@ -78,3 +78,6 @@ export function packPiece(ordinary, rand = Math.random) {
       }
     : ordinary(rand);
 }
+
+export const transformHint =
+  '<span class="transform-hint">Mantén pulsada la chapa<br>para transformarla</span>';

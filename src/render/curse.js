@@ -53,7 +53,7 @@ export function seal() {
   // A canvas is ready synchronously for WebGL and the fallback. The album uses its URL.
   return Object.assign(c.canvas, { src: c.canvas.toDataURL() });
 }
-const teeth = 240,
+const teeth = 44,
   span = tau / teeth,
   golden = 2.399963,
   rays = 7,
@@ -95,18 +95,11 @@ function veinsAt(x, y, reach, p) {
 }
 function fracture(x, y, p, reach) {
   const path = new Path2D();
-  const bands = [
-    [5, 0.18],
-    [11, 0.09],
-    [21, 0.04],
-    [47, 0.025],
-    [83, 0.012],
-  ];
+  const spike = 0.26,
+    variation = 0.09;
   for (let i = 0; i < teeth; i++) {
     const a = i * span;
-    let noise = 0;
-    for (const [freq, weight] of bands)
-      noise += weight * Math.sin(freq * a + freq * golden);
+    const noise = (i % 2 ? spike : -spike) + variation * Math.sin(i * golden);
     const r = reach * p * (1 + (1 - p) * noise);
     path.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
   }
@@ -126,9 +119,8 @@ export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
   const innerScale = 0.93,
     idle = 0.34,
     inner = 149,
-    glow = 7,
-    // Shadows ignore the transform.
-    blur = glow * scale,
+    ink = 10,
+    stripe = 6,
     depth = 5,
     opacity = 0.28;
   const reach = mid + Math.hypot(x - mid, y - mid),
@@ -150,9 +142,8 @@ export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
     c.clip(boundary);
     line(c, boundary, color[0], depth);
     c.restore();
-    c.shadowColor = color[1];
-    c.shadowBlur = blur;
-    line(c, boundary, color[1], 2);
+    line(c, boundary, "#160f20", ink);
+    line(c, boundary, color[1], stripe);
     line(c, boundary, color[2], 1);
   } else {
     c.globalAlpha = pulse * opacity;
@@ -165,11 +156,10 @@ export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
   if (p) c.globalAlpha = 1 - p;
   c.save();
   c.translate(2, 1);
-  line(c, veins, color[0], 2);
+  line(c, veins, color[0], depth);
   c.restore();
-  c.shadowColor = color[1];
-  c.shadowBlur = blur;
-  line(c, veins, color[1], 1);
+
+  line(c, veins, color[1], 2);
   line(c, veins, color[2], 1);
   c.restore();
 }
@@ -178,7 +168,10 @@ const delay = 190,
   linger = 1900,
   heal = 970,
   interval = 40,
-  cycle = 4300;
+  wait = 750,
+  sample = 1050,
+  fraction = 0.29,
+  offset = 54;
 function motes(c, id, t) {
   const count = 12,
     travel = 110,
@@ -198,13 +191,14 @@ function motes(c, id, t) {
   }
   c.restore();
 }
-export function inspectCurse(id, disc, art, reduce, reveal) {
+export function inspectCurse(id, disc, art, reduce) {
   const c = surface(),
     el = c.canvas;
   el.style.cssText =
     "display:block;width:100%;height:100%;border-radius:50%;pointer-events:none";
   disc.querySelector(".front").prepend(el);
-  let start = null,
+  let preview = true,
+    start = null,
     x = mid,
     y = mid,
     p = 0,
@@ -230,10 +224,13 @@ export function inspectCurse(id, disc, art, reduce, reveal) {
         const dt = Math.max(0, t - released - (peak === 1 ? linger : 0));
         p = reduce.matches && dt ? 0 : Math.max(0, peak - dt / heal);
       }
-      const pulse = reduce.matches
-        ? 0
-        : Math.max(0, Math.cos(((t - born) * tau) / cycle));
-      paint(c, id, art, x, y, p, pulse);
+      const phase = (t - born - wait) / sample;
+      const peek =
+        preview && !reduce.matches && phase > 0 && phase < 1
+          ? fraction * Math.sin(phase * Math.PI)
+          : 0;
+      if (peek) paint(c, id, art, mid + offset, mid + offset, peek);
+      else paint(c, id, art, x, y, p);
       if (el.dataset.revealed !== String(p === 1))
         el.dataset.revealed = String(p === 1);
       if (!reduce.matches) motes(c, id, t);
@@ -242,25 +239,24 @@ export function inspectCurse(id, disc, art, reduce, reveal) {
   }
   requestAnimationFrame(tick);
   const light = () => {};
-  if (!reveal) {
-    light.press = (e, done) => {
-      const rect = disc.getBoundingClientRect();
-      x = ((e.clientX - rect.left) * size) / rect.width;
-      y = ((e.clientY - rect.top) * size) / rect.height;
-      start = performance.now();
-      active = false;
-      signal = done;
-      p = 0;
-    };
-    light.release = () => {
-      if (start === null) return false;
-      const held = active || performance.now() - start >= delay;
-      start = null;
-      released = performance.now();
-      peak = p;
-      signal = null;
-      return held;
-    };
-  }
+  light.press = (e, done) => {
+    const rect = disc.getBoundingClientRect();
+    x = ((e.clientX - rect.left) * size) / rect.width;
+    y = ((e.clientY - rect.top) * size) / rect.height;
+    preview = false;
+    start = performance.now();
+    active = false;
+    signal = done;
+    p = 0;
+  };
+  light.release = () => {
+    if (start === null) return false;
+    const held = active || performance.now() - start >= delay;
+    start = null;
+    released = performance.now();
+    peak = p;
+    signal = null;
+    return held;
+  };
   return light;
 }

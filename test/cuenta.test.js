@@ -4,6 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mesa, mesas } from "./e2e/canal-mesas.js";
 import * as hud from "../src/hud.js";
+import { play } from "../src/modes/index.js";
+import * as tv from "../src/modes/canal99/canal.js";
+import { closing } from "../src/modes/canal99/view.js";
 import { css } from "../src/hud-css.js";
 import { falta, porque, ultimo } from "../src/modes/canal99/cuenta.js";
 
@@ -138,6 +141,35 @@ test("el último tiro y lo que pide", () => {
   assert.equal(falta(t), "Con 1 empatas, con 2 ganas");
 });
 
+test("el primer tiro que no repite: ni extra, ni último, ni causa", () => {
+  // La misma mesa, con la regla y guardada antes de ella (sin `opening`).
+  for (const opening of [true, false]) {
+    const m = mesa("rocco", { opening }).active,
+      { format } = play(m);
+    m.won[0].push(m.table.pop());
+    assert.equal(ultimo(m), false);
+    assert.equal(format.after(m, 0, 1), "go");
+    assert.deepEqual(m.fmt.shots, [1, 0]);
+    // Con la regla pasa el turno; sin ella, te toca el tiro extra.
+    assert.equal(m.turn, opening ? 1 : 0);
+    const { html, sign } = pinta(m);
+    assert.equal(/class="libre"/.test(html), !opening);
+    assert.equal(sign.textContent, opening ? "Su turno" : "Tu turno");
+    // La causa cuenta lo volteado, repita o no.
+    Object.assign(m.fmt, { shots: [6, 6], winner: 0, free: false });
+    assert.equal(
+      porque(m),
+      "Se acabaron los tiros y ganaste 1 a 0.",
+      "opening " + opening,
+    );
+  }
+  // Quien abre cargando deja el primer tiro al otro: tampoco es el último.
+  const g = mesa("gallo", { opening: true }).active;
+  tv.charge(g);
+  assert.equal(g.opening, true);
+  assert.equal(ultimo(g), false);
+});
+
 const pinta = (m, ctx = {}, out = {}) => {
   const sign = { on: {}, classList: { toggle: (c, v) => (sign.on[c] = v) } };
   const named = (i) => (i ? "Rocco" : "Tú");
@@ -182,4 +214,23 @@ test("tablero: fichas que se gastan, tiro extra, mangas y desempate", () => {
   assert.match(tito, /Le quedan 1 de 3. Mangas ganadas: 1/);
   assert.match(tito, /★☆/);
   assert.match(css, /prefers-reduced-motion: no-preference/);
+});
+
+test("la línea de la mesa cuando se cierra antes del último tiro", () => {
+  const dice = (ep, early, o = {}) =>
+    closing(fin(ep, 0, 0, { fmt: { early, winner: early, ...o } }));
+  assert.match(dice("gallo", 0), /A Gallo ya no le quedan tiros/);
+  assert.match(
+    dice("mugre", 0, { shots: [3, 3] }),
+    /A Mugre y Pelusa ya no les alcanzan las chapas/,
+  );
+  assert.match(dice("gallo", 1), /¡Se acabaron tus tiros! Gallo ya ganó/);
+  assert.match(
+    dice("mugre", 1, { shots: [3, 3] }),
+    /¡Ya no te alcanzan! Mugre y Pelusa ya ganaron/,
+  );
+  assert.match(dice("tito", 0, { winner: null }), /¡Manga para ti!/);
+  assert.match(dice("tito", 1, { winner: null }), /Manga para Tito/);
+  assert.match(dice("tito", 0), /¡Ya es tuyo! Mangas 0–0/);
+  assert.match(dice("tito", 1), /¡Ya no te alcanzan! Mangas/);
 });

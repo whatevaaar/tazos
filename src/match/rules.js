@@ -5,6 +5,8 @@ export function round(mine, theirs, real = false, first = 0) {
     won: [[], []],
     turn: first,
     first,
+    // The first shot of the match is still to come (format.js opened).
+    opening: true,
   };
 }
 export const toss = (rand = Math.random) => (rand() < 0.5 ? 0 : 1);
@@ -25,8 +27,12 @@ const mix = ([a, b], t) => a + (b - a) * t;
 // Normal deviate from two uniforms (Box-Muller).
 const gauss = (rand) =>
   Math.sqrt(-2 * Math.log(1 - rand() * 0.999)) * Math.cos(2 * Math.PI * rand());
-// Execution error grows with power: a hard throw is a gamble.
-export const wobble = (p) => 0.09 + 0.42 * p ** 3;
+// The one hand shake of the game, for you and for every rival (ADR 0009): how
+// far a throw lands from where it was aimed (standard deviation per axis, in
+// tazo radii of the plain one). At medium force the hand decides; the shake
+// is mostly the price of throwing hard: base + hard * power ** grow.
+export const PULSE = { base: 0.03, hard: 0.3, grow: 5 };
+export const wobble = (p) => PULSE.base + PULSE.hard * p ** PULSE.grow;
 export function scatter(x, z, p, rand = Math.random) {
   const s = wobble(p);
   return [x + gauss(rand) * s, z + gauss(rand) * s];

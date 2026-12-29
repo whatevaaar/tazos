@@ -77,9 +77,8 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 ### Ahora, hacia el release
 
-1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
-2. **App de iOS**: el proyecto, el guardado nativo y la compilación en Codemagic ya están (ADR 0010). Falta compilarla por primera vez y probarla en un iPhone con TestFlight.
-3. **Release en la App Store**: privacidad, clasificación por edad y capturas.
+1. **App de iOS**: el proyecto, el guardado nativo y la compilación en Codemagic ya están (ADR 0010). Falta compilarla por primera vez y probarla en un iPhone con TestFlight.
+2. **Release en la App Store**: privacidad, clasificación por edad y capturas.
 
 ### Después: pulir el Club
 
@@ -98,6 +97,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
+- **Rayos X**: revisar el comercial. Con el pulso nuevo ya no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11): quita un temblor que a fuerza media casi no pesa.
 - Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
@@ -107,7 +107,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - Se juega con una torre de tazos.
 - Actualmente cada jugador aporta tres.
 - Los tazos que volteas son tuyos.
-- Si volteas alguno, vuelves a tirar.
+- Si volteas alguno, vuelves a tirar, menos en el primer tiro de la partida: quien abre tira una vez y pasa el turno ([ADR 0009](docs/adr/0009-un-pulso-y-primer-tiro.md)).
 - Si fallas, cambia el turno.
 - Los tazos permanecen donde terminaron físicamente.
 - Solo se vuelve a apilar por acuerdo mutuo.
@@ -290,6 +290,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/collection.js | Inventario, sobres y rarezas |
 | src/mastery.js | Maestrías, logros y ediciones |
 | src/match/engine.js | Motor de partida headless (M4, ADR 0005): mundo, `throw`/`fire`/`step`/`settle`, `cpu`, `uncovered`, eventos; sin DOM, three.js ni reloj. Lo usan `game.js` (M5) y `tools/campaign.js` |
+| tools/pulse.js | Cuánto de un tiro es la mano y cuánto el temblor, con el gesto real (ADR 0009); lo usan `balance` y `balance:quick` |
 | src/match/format.js | Formatos de partida (M7): `street`, `budget` y `mangas`; cuentan los tiros, cierran la partida (`after`), `result` y la vista del HUD (`hud`). Puro |
 | src/match/encounter.js / src/match/opponent.js | `createMatch(encounter)` y la forma de un encuentro (M7); el `Opponent` único de la calle y Canal 99 y `speak`. Puros |
 | src/match/modifiers.js | Registro de modificadores (M8a): `HOOKS`, `problems`, `use`, `stack` y `emitted`. Puro |
@@ -381,11 +382,32 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 
 - **Formato:** Prettier con `.prettierrc.json` explícito (los valores por defecto de Prettier 3, que es lo que ya seguía el repo, y `endOfLine: auto` por `autocrlf` en Windows). `.prettierignore` deja fuera `index.html` (su CSS y texto van tal cual a `Tazos.html`), los `.md`, `assets/` y los datos. El commit que formateó los archivos que no pasaban (6, más `masks.js`, que se restauró después porque es generado y quedó en `.prettierignore`) está en `.git-blame-ignore-revs` (localmente: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). Integrar con merge commit, no squash, para que el hash siga valiendo.
 - **Lint:** ESLint 10, flat config (`eslint.config.js`): recomendadas, `no-unused-vars` y `no-undef` con globals de navegador para el juego, de Node + navegador para herramientas y pruebas (por `page.evaluate`) y de service worker para `sw.js`. Los hallazgos que tocan lógica no se arreglaron: llevan `// eslint-disable-next-line` con «Deuda F0» (`lastX`/`lastY` y `airTimer` en `game.js`, `show` en `canal.js`, el `null` inicial de `shot` en `campaign.js`).
-- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `devis.js`, `canal99.js`, `primeros-tiros.js`, `dibujo.js`, `carga.js`, `club.js`, `invitacion.js`, `inicio.js`, `bienvenida.js`, `repetidos.js`, `logros.js` y `audio.js`), `lint`, `format`, `format:check`, `balance:quick`.
+- **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `primer-tiro.js`, `devis.js`, `canal99.js`, `ayuda.js`, `dibujo.js`, `carga.js`, `club.js`, `invitacion.js`, `inicio.js`, `bienvenida.js`, `repetidos.js`, `logros.js` y `audio.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
 - **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
 - **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild.
+
+### Un solo pulso y el primer tiro (ADR 0009)
+
+Rama `feel/pulso-y-saque`. Decisión del dueño (28-dic): un pulso para todo el juego y sin doble turno en el primer tiro de la partida. El porqué y los casos (Vicky, Rebobín, cargas, Tito, Club, guardados), en el [ADR 0009](docs/adr/0009-un-pulso-y-primer-tiro.md).
+
+- **Pulso:** `PULSE` en `src/match/rules.js`, σ = 0.03 + 0.30 · fuerza⁵ (antes 0.09 + 0.42 · fuerza³). Lo comparten el jugador y los rivales. No se toca para ajustar un modo: se mueve la puntería, la fuerza o la apuesta de sus rivales.
+- **Regla:** `opened()` en `src/match/format.js` y la marca `m.opening`. El motor lo dice en `res.opening` y con el evento `opening`. Los textos compartidos (`REPEAT`, `NO_REPEAT`) viven ahí mismo.
+- **Dificultad reajustada:** Calle: Lola cierra el rango de inclinación a 0.46–1 (antes 0.4–1.05) y Chuy apunta a 0.12 (0.15); Memo y Toño siguen igual. Canal 99: Tito apunta a 0.42 (0.55) y Rocco a 1.35 (1.15). Club: la mira del Coleccionista se mece menos (0.7, antes 0.93) y Cero apunta a 0.995 de la distancia a tu tazo (0.92), con un vaivén de 0.4 (0.36) a un compás propio de cada partida; sus perillas están en `MIRA` y `EMPUJE` de `src/modes/club/config.js`.
+- **Los dos controles de Lola** («no arrasa al novato con rachas» y «deslizar recto sin mirar pierde») corren en hilos, en `tools/duels.js`: 4000 partidas cada uno, y si alguno sale sobre su límite sigue hasta 12 000 o 21 000 antes de decidir. Con la Lola de hoy eso da menos de 1 % de falsos rojos. Límites: 31 % y 43 %, lo que daba main antes de este cambio (27.7 % y 39.4 %, 1200 partidas) más el error de una muestra de 600. Lola quedó con inclinación de 0.43 a 1.025, a medio camino entre la de main y la primera de esta rama:
+
+  | Lola | Rachas contra el novato | Deslizar recto le gana | Novato le gana | Aprendiz | Experto |
+  |---|---|---|---|---|---|
+  | Main, con el pulso y la regla de antes | 27.7 % | 39.4 % | 26.6 % | — | — |
+  | La de main (0.4–1.05) con el pulso nuevo | 28.0 % | 45.7 % | 28.2 % | 57.3 % | — |
+  | **La elegida (0.43–1.025)**, 13 700 partidas | 30.0 % | 42.2 % | 25.8 % | 54.8 % | 96.3 % |
+  | La primera de esta rama (0.46–1) | 34.1 % | 36.8 % | 21.9 % | 48.9 % | — |
+
+  Los dos se oponen: una Lola con menos rachas pierde más contra quien desliza sin mirar. Mover además su fuerza no abrió más margen.
+- **Semillas independientes:** al repartir partidas en procesos, no basta con adelantar un poco la secuencia de `balance.js`: los procesos terminan jugando casi lo mismo y el margen de error sale falso. Así se midió mal a Lola la primera vez (se llegó a leer 35 % y 42 % para main). `duels.js` separa cada trabajo cien mil sorteos, mucho más de lo que gasta, y `test/duels.test.js` lo cuida. Los otros controles que viven cerca de su límite (novato por tiro, tiros de novato–Memo, aprendiz–Lola y experto–Chuy) van por ahí también, con los límites de siempre: con 40 o 200 partidas salían en rojo por azar. Los demás hilos (`campaign.js`, `club.js`, `pulse.js`) usan semillas de `rng.js` que no se traslapan
+- **Medición:** `tools/pulse.js` tira con el gesto de verdad (del dedo a `engine.js`) y tres manos supuestas. `npm run balance` y `balance:quick` revisan cuánto pesa el temblor, que el experto quede por encima del bueno y que el segundo siempre tire.
+- **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 
 ### Tests de caracterización (refactor F1)
 
@@ -1207,14 +1229,22 @@ Todo el porqué está en el [ADR 0010](docs/adr/0010-app-de-ios.md). **Aún no s
 Sale del primer tester: soltaba la chapa en vez de lanzarla, no sabía del canto y en Canal 99 no vio que se le acababan los tiros.
 
 - **La mano** (`src/ayuda.js` decide, `src/ui/ayuda.js` la pinta). Hace el gesto real sobre tu chapa, en el primer tiro de cualquier modo. Se quita al tocar y vuelve a los 2.6 s de quietud. Sustituye las tres tarjetas del tutorial, «Siguiente», «Apagar» y la fila «Tutorial» de Ajustes. Es CSS (`transform` y `opacity`); con movimiento reducido queda una figura quieta. Los `@keyframes` llevan `ay-` porque los nombres son de todo el documento (`reverso` ya era de la carta del Club).
-- **Soltar sin impulso no es un tiro** (`slip`, `src/match/gesture.js`): soltarla quieta, jalarla para atrás o frenar antes de soltar no gasta nada, lo dice y repite la mano. Regresar al inicio sigue siendo cancelar, sin aviso. **Cambio:** antes, subir y frenar tiraba a la fuerza mínima (0.24). El corte es 0.3, donde la física da cero (`FORCE[0]`); a 0.24, 0.30 y 0.40 voltearon 0 de 150 tiros cada una.
-- **Cuándo se da por aprendido:** tres tiros con fuerza de 0.4 o más. Se cuentan en `state.coach`, la llave del tutorial de antes. Quien ya sabía y suelta sin impulso tres veces seguidas ve la mano otra vez.
-- **El canto** sale una vez, después de aprender el tiro: en el turno que sigue a un tiro fuera de la zona verde, o tras seis tiros buenos. Con fuerza 0.65, plana (0.44 o menos) volteó 0 de 150 y entre 0.6 y 0.9, de 67 a 75 %. `state.ayuda.canto` recuerda que ya se vio.
+- **Soltar sin impulso no es un tiro** (`slip`, `src/match/gesture.js`): soltarla quieta, jalarla para atrás o frenar antes de soltar no gasta nada, lo dice y repite la mano. Regresar al inicio sigue siendo cancelar, sin aviso. **Cambio:** antes, subir y frenar tiraba a la fuerza mínima (0.24). El corte es 0.3, donde la física da cero (`FORCE[0]`). Con el pulso del ADR 0009, 150 tiros por fuerza bien apuntados al borde:
+
+  | Fuerza | 0.24 a 0.45 (ocho valores) | 0.5 | 0.6 | 0.65 | 0.8 | 0.9 | 1 |
+  |---|---|---|---|---|---|---|---|
+  | Voltean | 0 de 150 cada una | 133 | 146 | 149 | 137 | 108 | 86 |
+
+  Dinamita sí voltea flojito, pero igual a 0.24 que a 0.31 (150 de 150): basta con soltar en movimiento.
+- **La mano hace un tiro que sirve.** La primera versión subía 0.19 del alto a fuerza 0.77 y caía en el centro de la torre: ese gesto, hecho de verdad en Calentar, volteó 0 de 20. Ahora sube 0.135 a fuerza 0.63 y cae en el borde: 20 de 20, a 390 y a 320 px. `test/ayuda.test.js` lee la animación del CSS y revisa fuerza, inclinación y borde; si cambia la física, el gesto o el encuadre, avisa.
+- **Cuándo se da por aprendido:** tres tiros con fuerza de 0.5 o más. Se cuentan en `state.coach`, la llave del tutorial de antes. Quien ya sabía y suelta sin impulso tres veces seguidas ve la mano otra vez.
+- **El canto** sale una vez, después de aprender el tiro: en el turno que sigue a un tiro fuera de la zona verde, o tras seis tiros buenos. Con fuerza 0.65, plana (0.44 o menos) volteó 0 de 150 y entre 0.6 y 0.9, de 143 a 148. `state.ayuda.canto` recuerda que ya se vio.
 - **Guardados de antes:** una cuenta con cualquier rastro de juego no ve ninguna de las dos (`arranca`). Se piden en Ajustes y en la pausa, «Cómo se lanza».
 - **Canal 99:** el marcador es un tablero con una caja por lado: puntos y tiros como fichas en dos filas de tres (18 px; 15 en 320), que al gastarse saltan y quedan en un punto. El tiro extra es un «+1» y en Tito las mangas son estrellas. La caja mide 62 px de alto (54 en pantallas angostas) y no llega a la fila 2; el letrero usa dos renglones si no cabe. `format.hud(m)` trae `shots` y `free`. En tu último tiro cambia el letrero y una tarjeta dice qué necesitas (con Tito, solo el letrero).
 - **El resultado empieza por la causa** (`why` en `matchEndScreen`): los tiros, la mesa vacía, que ya no alcanzaba, el desempate, las mangas, o la regla del programa si sin ella el resultado cambiaba (rebotes de Rocco, copias del Profesor). La calle dice quién le ganó cuántas a quién, y el Club pone el motivo como primer renglón de su hoja de REPROBADO.
-- **Pruebas:** `test/ayuda.test.js`, `test/cuenta.test.js` y `test/e2e/primeros-tiros.js`. Los e2e que tiran usan `test/e2e/dedo.js`, un dedo con reloj propio: en una máquina lenta la pausa entre eventos se leería como frenar.
-- **Golden del dibujo:** cambió solo el tiro de la escena `rocco` (`dibujo.json`): la prueba soltaba bajando, que ya no es un tiro. Si otra rama también lo cambia, se integra y se corre `node test/e2e/dibujo.js --update`.
+- **Con «el primer tiro no repite»** (ADR 0009): quien voltea al abrir no recibe el «+1» y el letrero pasa al rival. La causa y «¡Último tiro!» hablan de puntos y tiros, nunca de repetir, así que dicen lo mismo en una partida guardada antes de la regla, donde ese tiro sí da su extra.
+- **Pruebas:** `test/ayuda.test.js`, `test/cuenta.test.js` y `test/e2e/ayuda.js`. Los e2e que tiran usan `test/e2e/dedo.js`, un dedo con reloj propio: en una máquina lenta la pausa entre eventos se leería como frenar.
+- **Golden del dibujo:** cambió solo el tiro de la escena `rocco` (`dibujo.json`): la prueba soltaba bajando, que ya no es un tiro. Tras integrar main (#202) esa escena sigue siendo la única distinta. Si otra rama también lo cambia, se integra y se corre `node test/e2e/dibujo.js --update`.
 - **Para el PO:** (1) ya no hay forma de apagar la ayuda antes de aprender, solo tirar bien tres veces; (2) el Club no lleva fichas porque ahí no se cuentan tiros, sino chapas.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)

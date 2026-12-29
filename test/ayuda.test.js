@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import { element, stage } from "./dom.js";
 import * as saber from "../src/ayuda.js";
 import { fresh } from "../src/collection.js";
-import { LIMP, slip } from "../src/match/gesture.js";
-import { FORCE } from "../src/match/physics.js";
-import { createAyuda } from "../src/ui/ayuda.js";
+import { aim, flick, grip, LIMP, release, slip } from "../src/match/gesture.js";
+import { CY } from "../src/match/camera.js";
+import { FORCE, lab, LIP, ready, TILT } from "../src/match/physics.js";
+import { createView, DEPTH } from "../src/render/view.js";
+import { createAyuda, DEDO, SUBE } from "../src/ui/ayuda.js";
 import { css } from "../src/ui/ayuda-css.js";
 
 const nueva = (o = {}) => ({ ...fresh(() => 0.3), ...o });
@@ -194,6 +196,72 @@ con("las dos demostraciones, cuando las pides", nueva({ coach: 9 }), (t) => {
   assert.equal(t.s.title(), "Cómo se lanza");
   t.s.press("Volver");
   assert.equal(vuelve, 1);
+});
+
+// El avance de una curva cubic-bezier en el momento x.
+function curva([x1, y1, x2, y2], x) {
+  const en = (t, p, q) =>
+    3 * (1 - t) ** 2 * t * p + 3 * (1 - t) * t * t * q + t ** 3;
+  let [a, b] = [0, 1];
+  for (let i = 0; i < 40; i++)
+    en((a + b) / 2, x1, x2) < x ? (a = (a + b) / 2) : (b = (a + b) / 2);
+  return en(a, y1, y2);
+}
+test("la mano hace un tiro que sirve: fuerza, inclinación y borde", async () => {
+  await ready;
+  const frames = css.match(/@keyframes ay-mano-tira \{([\s\S]*?)\n\}/)[1],
+    [, desde, bezier] = frames.match(
+      /(\d+)% \{[^}]*animation-timing-function: cubic-bezier\(([^)]*)\)/,
+    ),
+    hasta = +frames.match(
+      /(\d+)% \{[^}]*calc\(var\(--dedo\) - var\(--sube\)\)/,
+    )[1],
+    ciclo = 1000 * css.match(/\.tiro > \* \{ animation: ([\d.]+)s/)[1],
+    ms = ((hasta - desde) / 100) * ciclo,
+    puntos = bezier.split(",").map(Number);
+  for (const [W, H] of [
+    [390, 844],
+    [320, 568],
+  ]) {
+    const samples = [],
+      en = (t) =>
+        flick(
+          samples,
+          {
+            clientY: H * (DEDO - SUBE * curva(puntos, t / ms)),
+            timeStamp: t,
+          },
+          H,
+        );
+    for (let t = 0; t < ms; t += 1000 / 60) en(t);
+    const tiro = release(
+      aim(0, SUBE * H, ms, W, H),
+      grip(W / 2, DEDO * H, W, H),
+      en(ms),
+      W,
+      H,
+    );
+    // Ahí voltea casi siempre (HANDOFF, «Primeros tiros»).
+    assert.ok(tiro.power > 0.55 && tiro.power < 0.7, "fuerza " + tiro.power);
+    assert.ok(tiro.tilt > TILT[1] && tiro.tilt < TILT[2], "canto " + tiro.tilt);
+    // Cae en el borde bueno de la de arriba, en Calentar y en las partidas.
+    for (const pila of [
+      [1, 0, 2, 0, 0],
+      Array(6).fill(0),
+      Array(7).fill(0),
+      Array(9).fill(0),
+    ]) {
+      const g = lab(pila.length, pila),
+        view = Object.assign(createView(), { W, H });
+      view.fit(g.pieces);
+      const { z } = g.pieces
+          .map((b) => b.translation())
+          .reduce((a, b) => (b.y > a.y ? b : a)),
+        borde = ((tiro.y - H * CY) / (DEPTH * view.S) + view.Z - z).toFixed(3);
+      assert.ok(borde > LIP[1] && borde < LIP[2], pila + " " + borde);
+      g.w.free();
+    }
+  }
 });
 
 test("la mano solo mueve transform y opacity", () => {
