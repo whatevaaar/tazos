@@ -90,7 +90,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
-- **App de Android.**
+- **App de Android.** El ícono ya está (`assets/marca/android/`); falta el proyecto. Al crearlo con `npx cap add android`, copiar `res/` sobre `android/app/src/main/res/`: usa los nombres de la plantilla y agrega el monocromo de los íconos temáticos. No pasar por `@capacitor/assets`: le mete 16.7 % de margen a cada capa y no hace monocromo. `play-512.png` es el de la ficha de Google Play. Se rehacen con `npm run icons`; medidas y fuentes, en `tools/icono-android.js`.
 - **Espacio para arte**: el sitio queda a unos 23 KB de su tope de 14 MiB (main ya estaba a 53): lo siguiente que pese lo rebasa. Decidir antes de cualquier arte nuevo (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
@@ -334,7 +334,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | tools/check-modes.js | Regla `modes` (ADR 0005, M2): ids de modo y de encuentro solo en su `src/modes/<id>/`, imports de un modo solo por el registro, línea base de tokens |
 | src/modes/index.js | Registro de modos (ADR 0005 §3.1): el único módulo fuera de `src/modes/<id>/` que importa de un modo. `modes` (desde M12) lleva lo que cada modo declara; se importa también en Node (`tools/build.js`, pruebas) |
 | src/modes/<id>/index.js | La declaración del modo: sus assets (M12: `grupos`, `usa`, `espera` y `llaves`), encuentros y reglas (M7), `themes` y, si quiere, `css` (M9) |
-| tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512, adaptable) y la imagen al compartir |
+| tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512, adaptable) y la imagen al compartir; también el de la App Store y los de Android (`assets/marca/android/`, fuera del sitio) |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, sonido (`effects.test.js`), hápticos, maestrías, sobres, temas y escenario (`themes.test.js`, `stage.test.js`), rng |
