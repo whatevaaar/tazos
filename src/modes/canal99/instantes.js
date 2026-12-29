@@ -9,7 +9,8 @@
 //   vhs     Videoclub Rebobín: la cinta corre para atrás
 //   rayo    Refresco Relámpago: ese turno no gastó ficha
 //
-// Lentes Rayos X tiene el suyo en la mesa: el aro dorado (sparks.js).
+// Lentes Rayos X tiene el suyo en la mesa: su marca y el aro dorado (aim.js,
+// sparks.js).
 import { sound } from "../../fx/effects.js";
 import { DIBUJOS } from "../../ui/minis-dibujos.js";
 

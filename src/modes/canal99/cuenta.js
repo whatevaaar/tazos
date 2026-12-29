@@ -14,7 +14,8 @@ const puntos = (m) =>
 export function ultimo(m) {
   const f = m.fmt;
   if (f.winner != null || f.duel || f.free) return false;
-  if (!m.turn && tv.own(m).ad === "refresco") return false;
+  if (!m.turn && (tv.own(m).ad === "refresco" || m.mods.refresco?.left > 0))
+    return false;
   return tv.throws(m, m.turn) === 1;
 }
 

@@ -93,6 +93,7 @@ export const mesas = {
     }),
   // Un patrocinador en la mano, tu turno.
   patrocinador: () => mesa("rocco", { tour: { ad: "rayos" } }),
+  relampago: () => mesa("rocco", { tour: { ad: "refresco" } }),
   // Tu último tiro, arriba, con Pegatodo al aire sin estrenar.
   gana: () =>
     mesa("rocco", {

@@ -33,7 +33,7 @@ export const css = `
   color: var(--ink);
   font: 800 16px/20px "Barlow Condensed", sans-serif;
 }
-#ad.on b { display: block; }
+#ad.on:not(.fijo) b { display: block; }
 #ad.on img { opacity: 0.45; }
 #ad.off { filter: grayscale(1) brightness(0.75); }
 #ad span {

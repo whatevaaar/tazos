@@ -7,7 +7,7 @@ import { anima, cuadros, lugar, quieta, VUELTA } from "../src/ui/minis.js";
 import { DIBUJOS } from "../src/ui/minis-dibujos.js";
 import { minis as club } from "../src/modes/club/minis.js";
 import { minis as canal } from "../src/modes/canal99/minis.js";
-import { ads, RETIRED } from "../src/modes/canal99/canal.js";
+import { ads } from "../src/modes/canal99/canal.js";
 
 const arte = {
   caras: {
@@ -40,7 +40,7 @@ test("cada miniatura: pasos en orden, formas y papeles que existen", () => {
 test("cada comercial que se regala tiene su miniatura y su frase corta", () => {
   for (const [id, ad] of Object.entries(ads)) {
     assert.ok(ad.note.split(" ").length <= 8, id);
-    assert.equal(!!canal[id], !RETIRED.includes(id), id);
+    assert.ok(canal[id], id);
   }
 });
 
