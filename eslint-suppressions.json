@@ -269,11 +269,6 @@
       "count": 6
     }
   },
-  "tools/icons.js": {
-    "tazos/no-magic-numbers": {
-      "count": 5
-    }
-  },
   "tools/impactos.js": {
     "tazos/no-magic-numbers": {
       "count": 30
