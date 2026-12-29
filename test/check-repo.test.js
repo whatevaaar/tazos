@@ -433,6 +433,18 @@ test("check-repo: main recuerda las excepciones temporales en cada corrida", (t)
   assert.match(out.out, /recordatorio \[markdown · temporal\]/);
 });
 
+test("check-repo: los topes del build son los del ADR 0006", () => {
+  const url = new URL("../tools/repo-rules.json", import.meta.url),
+    { bundle } = JSON.parse(fs.readFileSync(url, "utf8")),
+    MiB = 1024 * 1024;
+  assert.deepEqual(bundle.files, { "dist/index.html": 400 * 1024 });
+  assert.deepEqual(
+    bundle.groups.map((g) => g.max),
+    [6 * MiB, 20 * MiB],
+  );
+  assert.equal(bundle.groups[1].match, ".", "el sitio completo, sin excluir");
+});
+
 test("check-repo: main --bundle", (t) => {
   const { dir, write, run } = tmpRepo();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
