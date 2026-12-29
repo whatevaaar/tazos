@@ -21,6 +21,7 @@
 // }
 import { applause, rehearse, sound } from "../../fx/effects.js";
 import { girlCue } from "../../fx/haptic-patterns.js";
+import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
 import { closing } from "./view.js";
@@ -137,7 +138,7 @@ export function live(host) {
     if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
     if (next === "go") {
       turnReady();
-      const text = told(m, { who, n, gift, stuck: shot.stuck, banked, worth });
+      const text = told(m, { ...res, gift, stuck: shot.stuck, banked, worth });
       if (text) notice(text);
       return;
     }
@@ -157,18 +158,26 @@ export function live(host) {
     changePile(m, was, wait);
   }
   // The line under the table when the same table plays on.
-  function told(m, { who, n, gift, stuck, banked, worth }) {
+  function told(m, { who, n, opening, gift, stuck, banked, worth }) {
     const again = n && m.turn === who;
     if (gift)
       return (
         "Relámpago: turno de regalo" +
-        (again ? " · vuelves a tirar · +" + n : "")
+        (again
+          ? " · vuelves a tirar · +" + n
+          : opening
+            ? " · " + NO_REPEAT + " · +" + n
+            : "")
       );
     if (stuck)
       return (
         "Chicles Pegatodo: una chapa se quedó pegada" +
         // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
-        (again ? " · " + named(m, 1) + " repite · +" + n : "")
+        (again
+          ? " · " + named(m, 1) + " repite · +" + n
+          : opening
+            ? " · " + NO_REPEAT + " · +" + n
+            : "")
       );
     // Rocco: a bank doubles what it flipped, and the line says so.
     const bonus = m.mods.bank?.bonus,
@@ -180,6 +189,7 @@ export function live(host) {
       return (
         (who ? named(m, who) + " repite" : "Vuelves a tirar") + " · " + plus
       );
+    if (opening) return NO_REPEAT + " · " + plus;
     // Fase 67: whose +2 it was.
     if (n && m.fmt.capped)
       return named(m, who) + " " + plus + " · ¡Racha de " + tv.RUN + "!";

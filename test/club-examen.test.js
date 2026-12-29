@@ -105,6 +105,7 @@ test("Un derrumbe sin volteos no acredita al aspirante", () => {
 test("El golpe de apertura sin captura retiene la mano una sola vez", () => {
   const m = run.match(folio().s),
     f = fundas();
+  delete m.opening;
   examen.onContact(m, { event: "hit", at: m.positions[1].p });
   f.onSettle(m, [], 0, () => {});
   m.turn = 1;

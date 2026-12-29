@@ -8,7 +8,7 @@ export const rivals = {
     name: "Lola",
     tag: "La presumida de quinto",
     launcher: { id: 9, k: 1 },
-    style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.4, 1.05] },
+    style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.43, 1.025] },
     restack: "behind",
     lines: {
       start: ["Va, pero no llores.", { real: "Esa chapa ya es mía." }],
@@ -61,7 +61,7 @@ rivals.chuy = {
   name: "Chuy",
   tag: "El campeón de la cuadra",
   launcher: { id: 0, k: 0 },
-  style: { aim: 0.15, power: [0.6, 0.72], tilt: [0.6, 0.9] },
+  style: { aim: 0.12, power: [0.6, 0.72], tilt: [0.6, 0.9] },
   restack: "behind",
   lines: {
     start: ["A ver qué traes.", "Tira tú primero, si quieres."],

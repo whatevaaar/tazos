@@ -15,6 +15,7 @@
 // }
 // `short` es el nombre en pantallas bajas, donde la etiqueta no cabe: lleva
 // el poder como ícono junto al nombre («ITZEL 0 ⬇75 %»).
+import { NO_REPEAT } from "./match/format.js";
 import { canal99 as tv, play } from "./modes/index.js";
 import "./hud-css.js";
 
@@ -81,6 +82,20 @@ export function street(m, named, view = count(m)) {
     count: view.count,
   };
 }
+
+// La línea tras un tiro que volteó en la calle: quién repite o, en el primer
+// tiro de la partida, por qué no (ADR 0009). En la reta, a quién se le pasa.
+export const told = (m, n, opening, named) =>
+  (opening
+    ? NO_REPEAT
+    : m.duo || m.turn
+      ? named(m.turn) + " repite"
+      : "Vuelves a tirar") +
+  " · +" +
+  n +
+  (opening && m.duo
+    ? " · Le toca a " + named(m.turn) + " · pásale el teléfono"
+    : "");
 
 // Canal 99: el turno sabe de pilas que llegan (`airing`), de Vicky y del
 // desempate; la cuenta (tiros, mangas y desempates) es la del formato.
