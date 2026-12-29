@@ -33,7 +33,7 @@ export const esPuro = (conf, file) =>
 // import(), sin repetir y resueltas desde la raíz.
 function destinos(file, { code, literals }) {
   const out = new Set();
-  for (const m of code.matchAll(/\b(?:from|import)\s*\(?\s*"#(\d+)"/g)) {
+  for (const m of code.matchAll(/\b(?:from|import)\b[\s(]*"#(\d+)"/g)) {
     const { text } = literals[Number(m[1])];
     if (text.startsWith(".")) out.add(resolve(file, text));
   }
@@ -57,6 +57,9 @@ const ESCRITURAS = [
 export const escrituras = (code) =>
   ESCRITURAS.reduce((n, re) => n + [...code.matchAll(re)].length, 0);
 
+// El mismo orden en cualquier máquina, sin depender del idioma.
+const porTexto = (a, b) => (a < b ? -1 : Number(a > b));
+
 // Los ciclos de un grafo { archivo: [destinos] }: componentes fuertemente
 // conexas de más de un módulo, o un módulo que se importa a sí mismo.
 export function ciclos(grafo) {
@@ -73,7 +76,7 @@ export function ciclos(grafo) {
       if (pila.includes(d)) bajo.set(f, Math.min(bajo.get(f), bajo.get(d)));
     }
     if (bajo.get(f) !== orden.get(f)) return;
-    const grupo = pila.splice(pila.indexOf(f)).sort();
+    const grupo = pila.splice(pila.indexOf(f)).sort(porTexto);
     if (grupo.length > 1 || grafo[f].includes(f)) out.push(grupo);
   };
   for (const f of Object.keys(grafo)) if (!orden.has(f)) visita(f);
