@@ -23,6 +23,9 @@ const EXCEPTION = "ADR 0003, «Cómo pedir una excepción»";
 
 // --- Medición ---------------------------------------------------------------
 
+// Esperas de tiempo fijo en un recorrido de Playwright.
+export const countWaits = (text) => text.split(/\.waitForTimeout\b/).length - 1;
+
 // Igual que git: un NUL en los primeros 8000 bytes lo hace binario.
 export const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
@@ -51,7 +54,11 @@ const firstMatch = (limits = [], file) =>
   limits.find((l) => test(l.match, file));
 const kib = (n) => `${Math.round(n / 1024)} KB`;
 const fmt = (kind, n) =>
-  kind === "bytes" ? `${n} bytes (${kib(n)})` : `${n} líneas`;
+  ({
+    bytes: `${n} bytes (${kib(n)})`,
+    lines: `${n} líneas`,
+    waits: `${n} esperas fijas`,
+  })[kind];
 
 function problem(group, rules, file, message, fix) {
   const adr = rules[group]?.adr;
@@ -201,13 +208,14 @@ function checkRoot(rules, entries) {
   return out;
 }
 
-// Para cada archivo y cada medida (lines/bytes): el límite que le toca, su
-// valor actual y lo que dice la línea base.
+// Para cada archivo y cada medida (lines, bytes y, en e2e, waits: las esperas
+// fijas, `waitForTimeout`): el límite que le toca, su valor actual y lo que dice
+// la línea base.
 function sizes(rules, entries) {
   const size = rules.size ?? {};
   const out = [];
   for (const e of entries) {
-    for (const kind of ["lines", "bytes"]) {
+    for (const kind of ["lines", "bytes", "waits"]) {
       const limit = firstMatch(size[kind], e.path);
       if (!limit || e[kind] == null) continue;
       const base = size.baseline?.[e.path]?.[kind];
@@ -234,9 +242,11 @@ function checkSize(rules, entries) {
             rules,
             file,
             `${what}; ${label}.`,
-            "Pártelo (un módulo por responsabilidad) o, si es imagen, " +
-              "comprímela o bájale la resolución. La línea base no admite " +
-              "archivos nuevos por sí sola: una excepción se agrega a mano en " +
+            (limit.fix ??
+              "Pártelo (un módulo por responsabilidad) o, si es imagen, " +
+                "comprímela o bájale la resolución.") +
+              " La línea base no admite archivos nuevos por sí sola: una " +
+              "excepción se agrega a mano en " +
               `size.baseline de ${RULES} (${EXCEPTION}).`,
           ),
         );
@@ -260,8 +270,10 @@ function checkSize(rules, entries) {
           file,
           `${what}; la línea base dice ${base} (+${value - base}). ` +
             "Un archivo de la línea base no puede crecer.",
-          "Saca lo nuevo a otro módulo, o compensa quitando lo mismo del " +
-            "archivo. Si es imprescindible, sube el valor a mano en " +
+          (limit.fix ??
+            "Saca lo nuevo a otro módulo, o compensa quitando lo mismo del " +
+              "archivo.") +
+            " Si es imprescindible, sube el valor a mano en " +
             `size.baseline de ${RULES} y explícalo en el PR (${EXCEPTION}).`,
         ),
       );
@@ -506,6 +518,8 @@ export function load(root, rules = {}) {
       (ci.e2e && file.startsWith(ci.e2e));
     if (doc || datos || (scan?.test(file) && entry.lines != null))
       entry.text = buf.toString("utf8").replace(/\r\n/g, "\n");
+    if (firstMatch(rules.size?.waits, file))
+      entry.waits = countWaits(buf.toString("utf8"));
     entries.push(entry);
   }
   return entries;
