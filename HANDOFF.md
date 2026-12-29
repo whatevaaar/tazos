@@ -75,10 +75,9 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 ### Ahora, hacia el release
 
-1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
-2. **Volteazo**: nombre nuevo del juego; los tazos pasan a ser chapas y TeleTazos, TeleChapas (#198). Logo A1 e ícono del Yeti en petróleo. La llave del guardado y la dirección web no cambian.
-3. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
-4. **Release en la App Store**: privacidad, clasificación por edad y capturas.
+1. **Volteazo**: nombre nuevo del juego; los tazos pasan a ser chapas y TeleTazos, TeleChapas (#198). Logo A1 e ícono del Yeti en petróleo. La llave del guardado y la dirección web no cambian.
+2. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
+3. **Release en la App Store**: privacidad, clasificación por edad y capturas.
 
 ### Después: pulir el Club
 
