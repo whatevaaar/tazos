@@ -1376,7 +1376,9 @@ try {
   assert.match(await notice.innerText(), /logros? desbloquead/i);
   assert.ok(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: capture("sabado.png") });
-  await tap("Abrir tu premio");
+  // El DOM y no un tap: tras un tiro por CDP, Chromium descarta a veces el
+  // clic sintético (ver club.js).
+  await page.getByText("Abrir tu premio").evaluate((b) => b.click());
   assert.equal(await notice.count(), 0);
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
