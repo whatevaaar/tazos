@@ -133,10 +133,14 @@ try {
       "0px",
       "Sonido es un ícono",
     );
-    await page.getByText("Sonido: sí").tap();
+    // El DOM y no un tap: ver club.js (Chromium descarta a veces el clic que
+    // sigue a un tiro por CDP).
+    await page.getByText("Sonido: sí").evaluate((b) => b.click());
     assert.equal((await read()).quiet, true);
     await page.locator("section .actions button.sound.off").waitFor();
-    await tap("Continuar");
+    await page
+      .getByText("Continuar", { exact: true })
+      .evaluate((b) => b.click());
     assert.equal(await page.locator("section").isHidden(), true);
     assert.deepEqual(errors, []);
     await context.close();

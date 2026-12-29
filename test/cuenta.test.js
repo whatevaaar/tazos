@@ -163,7 +163,7 @@ test("tablero: fichas que se gastan, tiro extra, mangas y desempate", () => {
   assert.equal(cuantas(pinta(m, {}, out).html, /ya gasta/g), 1);
   m.fmt.free = true;
   const extra = pinta(m).html;
-  assert.match(extra, /class="libre">Extra/);
+  assert.match(extra, /class="libre" role="img" aria-label="Tiro extra">\+1/);
   assert.equal(cuantas(extra, /<i class="va">/g), 0);
   Object.assign(m.fmt, { free: false, shots: [5, 6] });
   const fin = pinta(m);

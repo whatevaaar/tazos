@@ -204,6 +204,11 @@ try {
           );
         return (
           r("#turno").right <= boxes[0].left &&
+          // Los tiros, de un vistazo: fichas grandes, y arriba de la fila 2.
+          [...document.querySelectorAll(".fichas i")].every(
+            (f) => f.offsetWidth >= 15,
+          ) &&
+          boxes[1].bottom <= r("nav").top &&
           boxes[0].right <= boxes[1].left &&
           boxes[1].right <= innerWidth
         );

@@ -173,7 +173,7 @@ export function onAir(
 // El tablero de Canal 99: cada lado en su caja, con su marcador grande y sus
 // tiros como fichas. La última que se gastó cae una vez (`gasta`: hace cuántos
 // ms), aunque el encabezado se vuelva a pintar a media caída.
-const CAE = 450;
+const CAE = 700;
 const mangasPara = 2;
 const mangas = (s) =>
   s.mangas == null
@@ -208,7 +208,7 @@ function fichas(s, gasta) {
 const lado = (s, gasta) =>
   '<span class="lado' +
   (s.on ? " on" : "") +
-  '"><span class="quien">' +
+  '"><span class="quien"><span class="nombre">' +
   (s.short
     ? '<span class="team">' +
       s.name +
@@ -216,13 +216,18 @@ const lado = (s, gasta) =>
       s.short +
       "</span>"
     : s.name) +
-  '</span> <span class="puntos">' +
+  "</span>" +
+  (s.gratis
+    ? '<span class="libre" role="img" aria-label="Tiro extra">+1</span>'
+    : "") +
+  (s.extra ? '<span class="carga">' + s.extra + "</span>" : "") +
+  (s.power ? poder(s.power) : "") +
+  '</span> <span class="puntos' +
+  (String(s.value).length > 1 ? " dos" : "") +
+  '">' +
   s.value +
   "</span> " +
-  (s.gratis ? '<span class="libre">Extra</span>' : "") +
-  (s.extra ? '<span class="carga">' + s.extra + "</span>" : "") +
   fichas(s, gasta) +
-  (s.power ? poder(s.power) : "") +
   "</span>";
 // UX-4: el ícono se toca y saca la etiqueta completa como globo.
 const poder = ([icon, text]) =>

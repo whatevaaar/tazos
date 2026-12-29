@@ -251,85 +251,97 @@ main.mesa output.tablero .marca {
   display: flex;
   gap: 5px;
 }
+/* --f: una ficha. En dos filas de tres se cuentan de un vistazo, como en un
+   dado, y caben grandes. */
 output.tablero .lado {
-  position: relative;
+  --f: 18px;
   display: grid;
-  grid-template: 1fr auto / minmax(0, 1fr) auto;
+  grid-template: 14px auto / auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 4px;
+  gap: 2px 4px;
+  flex-shrink: 0;
   box-sizing: border-box;
-  width: 97px;
-  height: 46px;
-  padding: 1px 6px 4px;
+  width: 93px;
+  height: 62px;
+  padding: 2px 5px 3px;
   border: 3px solid var(--ink);
   border-radius: 8px;
-  background: #cfc5ac;
+  background: #d9d0b8;
   color: var(--ink);
   text-align: left;
-}
-output.tablero .lado:first-child {
-  width: 85px;
 }
 output.tablero .lado.on {
   background: var(--sun);
   box-shadow: 3px 3px 0 var(--chili);
 }
 output.tablero .quien {
-  overflow: hidden;
-  font: 800 13px/1 "Barlow Condensed", sans-serif;
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-output.tablero .puntos {
-  font: 22px/1 Anton, sans-serif;
-}
-output.tablero .mangas {
-  margin-left: auto;
-  color: var(--chili-text);
-  font: 15px/11px "Barlow Condensed", sans-serif;
-}
-output.tablero .fichas {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 3px;
-  height: 11px;
+  min-width: 0;
+  font: 800 13px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+output.tablero .nombre {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+output.tablero .puntos {
+  grid-area: 2 / 2;
+  font: 27px/1 Anton, sans-serif;
+  text-align: right;
+}
+output.tablero .fichas {
+  grid-area: 2 / 1;
+  display: grid;
+  grid-template-columns: repeat(3, var(--f));
+  gap: 2px;
 }
 output.tablero .fichas i {
   box-sizing: border-box;
-  flex: 0 0 10px;
-  height: 10px;
-  border: 2px solid var(--ink);
+  width: var(--f);
+  height: var(--f);
+  border: 2.5px solid var(--ink);
   border-radius: 50%;
   background: var(--chili);
 }
+/* Gastada: se vuelve un punto. Cambia el tamaño y no solo el color. */
 output.tablero .fichas .ya {
-  background: #0000;
-  opacity: 0.4;
+  border-color: #0000;
+  background: var(--ink) content-box;
+  opacity: 0.45;
+  transform: scale(0.4);
 }
-output.tablero .fichas .va {
-  transform: scale(1.25);
+/* Mientras se gasta sigue roja: se ve cuál se va. */
+output.tablero .fichas .gasta {
+  border-color: var(--ink);
+  background: var(--chili);
 }
-/* Prendidos de la esquina de su lado: la carga de Gallo y, a la izquierda, el
-   tiro extra, que no gasta ficha. */
+/* Las mangas de Tito van en la segunda fila, bajo sus tres tiros. */
+output.tablero .mangas {
+  grid-column: 1 / -1;
+  height: var(--f);
+  color: var(--chili-text);
+  font: 21px / var(--f) "Barlow Condensed", sans-serif;
+  letter-spacing: 1px;
+}
+/* Junto al nombre: el tiro extra, que no gasta ficha, y la carga de Gallo. */
 output.tablero .libre,
 output.tablero .carga {
-  position: absolute;
-  right: -3px;
-  top: calc(100% - 4px);
+  flex-shrink: 0;
   padding: 0 4px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
+  border-radius: 5px;
   background: #07091d;
   color: #fff;
-  font-size: 13px;
-  line-height: 1.2;
+  font-size: 12px;
+  line-height: 14px;
 }
 output.tablero .libre {
-  right: auto;
-  left: -3px;
-  background: #2f9e6e;
+  background: #1c7350;
+  font-size: 14px;
 }
 main.mesa output.tablero .cuenta:not(.callada) {
   position: absolute;
@@ -348,6 +360,22 @@ output.tablero .callada {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+/* El letrero cede el ancho: si no cabe en un renglón, usa dos. */
+main.mesa header:has(output.tablero) #turno {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 8px;
+  font-size: 16px;
+  letter-spacing: 0;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+main.mesa header:has(output.tablero) output {
+  flex-shrink: 0;
 }
 /* El último tiro: el letrero cambia de color y entra de golpe, una vez. */
 main.mesa #turno.ultimo {
@@ -389,24 +417,22 @@ section small.porque {
 }
 @media (prefers-reduced-motion: no-preference) {
   output.tablero .fichas .gasta {
-    animation: gasta 0.45s ease-in both;
+    animation: gasta 0.7s ease-in both;
   }
   #turno.ultimo {
     animation: ultimo 0.45s ease-out;
   }
 }
+/* Entera, salta, y se apaga hasta quedar en punto. */
 @keyframes gasta {
   0% {
     opacity: 1;
-    transform: scale(1.25);
-  }
-  40% {
-    opacity: 1;
-    transform: scale(1.9);
-  }
-  100% {
-    opacity: 0.4;
     transform: none;
+  }
+  35%,
+  50% {
+    opacity: 1;
+    transform: scale(1.5);
   }
 }
 @keyframes ultimo {
@@ -427,38 +453,67 @@ section small.porque {
     gap: 3px;
   }
   output.tablero .lado {
+    --f: 15px;
+    column-gap: 1px;
     width: 77px;
-    padding-inline: 3px;
-  }
-  output.tablero .lado:first-child {
-    width: 66px;
+    height: 54px;
+    padding: 1px 3px 2px;
+    row-gap: 1px;
   }
   output.tablero .quien {
     font-size: 11.5px;
     letter-spacing: -0.2px;
   }
   output.tablero .puntos {
-    font-size: 19px;
+    font-size: 22px;
   }
-  output.tablero .fichas {
-    gap: 1px;
+  output.tablero .puntos.dos {
+    font-size: 15px;
   }
-  output.tablero .fichas i {
-    flex-basis: 8px;
-    height: 8px;
+  output.tablero .carga {
+    padding: 0 2px;
+    font-size: 11px;
   }
   main.mesa header:has(output.tablero) #turno {
-    padding: 0 7px;
+    padding: 0 6px;
+    font-size: 14px;
     letter-spacing: 0;
   }
 }
-/* El poder de la chica, prendido de su caja. */
+/* El poder de la chica, en la caja, es su ícono: al tocar sale completo. */
 main.mesa output.tablero .poder {
-  position: absolute;
-  right: -3px;
-  top: calc(100% - 6px);
+  flex-shrink: 0;
   margin: 0;
-  font-size: 12px;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1;
+}
+main.mesa output.tablero .poder span {
+  display: none;
+}
+/* El tablero es más alto que la fila: con espacio crece hacia abajo, y su
+   etiqueta con él; en pantallas bajas se reparte y no llega a la fila 2. */
+@media (min-height: 750px) {
+  main.mesa output.tablero {
+    align-self: flex-start;
+    margin-bottom: -16px;
+  }
+  main.mesa output.tablero .activa,
+  main.mesa output.tablero .cuenta:not(.callada) {
+    top: calc(100% + 18px);
+  }
+  /* En la app, bajo el notch: la fila 2 sigue al tablero. */
+  main.mesa:has(output.tablero) nav,
+  main.mesa:has(output.tablero) #say {
+    top: max(13%, calc(env(safe-area-inset-top) + 68px));
+  }
+}
+@media (max-height: 749px) {
+  main.mesa output.tablero {
+    margin-block: -8px;
+  }
 }
 @media (max-height: 640px), (max-width: 340px) {
   main.mesa output .marca {

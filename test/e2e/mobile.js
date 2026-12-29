@@ -881,7 +881,7 @@ try {
   await page.getByRole("button", { name: /^Cargar/ }).tap();
   assert.equal((await read()).active.mods.charge.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
-  assert.match(await page.locator("output").innerText(), /TÚ\s+0\s+1\/2/);
+  assert.match(await page.locator("output").innerText(), /TÚ\s+1\/2\s+0/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
   assert.equal(await page.locator("#read").count(), 0);
   assert.ok(
@@ -947,7 +947,10 @@ try {
   const resolved = (await read()).active;
   assert.equal(resolved.positions.length, resolved.table.length);
   assert.equal(resolved.table.length + resolved.won[0].length, 7);
-  assert.match(await page.locator("header").innerText(), /TÚ\s+[1-7]/i);
+  assert.match(
+    await page.locator("header").innerText(),
+    /TÚ\s+(\+1\s+)?[1-7]\s/i,
+  );
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {
