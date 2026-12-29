@@ -12,7 +12,7 @@ import { duel, judge, GATES } from "./duels.js";
 import { isMainThread } from "node:worker_threads";
 
 await ready;
-const [WIDE, LONG] = [200, 600]; // games, for gates near their limit
+const WIDE = 200; // games, where 40 would flicker
 let seed = 20261223;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // Its own stretch of the stream for a job of duels.js.
@@ -155,7 +155,7 @@ export function skill(who, games = 40) {
     }
     g.w.free();
   }
-  return { rate: hits / shots, flips: flips / shots };
+  return { rate: hits / shots, flips: flips / shots, hits, shots };
 }
 // Canal 99 hosts, by their own throwing style (the show's twist aside).
 for (const ep in shows) {
@@ -430,7 +430,7 @@ if (
     if (!ok) failed++;
   };
   // Thousands of matches on threads of their own, meanwhile (duels.js).
-  const close = judge([GATES.streak, GATES.blind]);
+  const close = judge(Object.values(GATES));
   for (const [name, fn] of gates) check(name, fn());
   const tidy = tidiness(WIDE);
   check(
@@ -452,44 +452,26 @@ if (
   const s = {};
   // Canal 99 hosts have their own gate at the end, off this seed.
   for (const who of Object.keys(players))
-    if (!who.startsWith("tv:"))
-      s[who] = skill(who, who === "novato" ? LONG : 40);
+    if (!who.startsWith("tv:")) s[who] = skill(who);
   const pct = (v) => (100 * v).toFixed(0) + "%";
-  check("el novato acierta poco", s.novato.rate <= 0.2, pct(s.novato.rate));
   check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
   // Rivals: each beatable by the player it is meant for, none a wall.
   const share = (d) => d.wins[0] / (d.wins[0] + d.wins[1] + d.wins[2]);
   const memo = duel("novato", "memo", WIDE),
-    lola = duel("aprendiz", "lola"),
-    tono = duel("aprendiz", "tono"),
-    pro = duel("experto", "lola"),
-    champ = duel("experto", "chuy", 200);
+    tono = duel("aprendiz", "tono", WIDE),
+    pro = duel("experto", "lola");
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
     pct(share(memo)),
   );
-  // "Pelea": neither side walks it. Above 60% Lola is a formality.
-  check(
-    "el aprendiz pelea con Lola",
-    share(lola) >= 0.3 && share(lola) <= 0.6,
-    pct(share(lola)),
-  );
   check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
   // The bottom pairing is where matches used to stall for half a minute.
   check(
-    "las partidas no se atoran",
-    memo.dead / WIDE <= 5 && memo.shots / WIDE <= 26,
-    (memo.dead / WIDE).toFixed(1) +
-      " secos seguidos como máximo · " +
-      (memo.shots / WIDE).toFixed(1) +
-      " tiros por partida",
-  );
-  check(
-    "Chuy le pelea parejo al experto",
-    share(champ) >= 0.45 && share(champ) <= 0.6,
-    pct(share(champ)),
+    "las partidas no se atoran en fallos",
+    memo.dead / WIDE <= 5,
+    (memo.dead / WIDE).toFixed(1) + " secos seguidos como máximo",
   );
   // ADR 0009, through the real gesture (pulse.js, its own seeds): one shake
   // that leaves medium force to the hand, and the first shot never repeats.
@@ -573,7 +555,16 @@ if (
       " pts/tiro",
   );
   // Before the campaign takes the threads.
-  const [rookie, blind] = await close;
+  const [rookie, blind, lola, champ, long, tap] = await close;
+  check("el novato acierta poco", tap.ok, tap.text + " tiros");
+  check("las partidas no se alargan (novato–Memo)", long.ok, long.text);
+  // "Pelea": neither side walks it. The top of the range is in GATES.
+  check("el aprendiz pelea con Lola", lola.ok && lola.rate >= 0.3, lola.text);
+  check(
+    "Chuy le pelea parejo al experto",
+    champ.ok && champ.rate >= 0.45,
+    champ.text,
+  );
   check(
     "Lola no arrasa al novato con rachas",
     rookie.ok,

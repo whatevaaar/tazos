@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { duel, sample, stream } from "../tools/duels.js";
 import { reseed } from "../tools/balance.js";
 
-test("los trabajos no comparten azar: empiezan a un millón de sorteos", () => {
+test("los trabajos no comparten azar: empiezan a cien mil sorteos", () => {
   let s = stream(0);
-  for (let i = 0; i < 1e6; i++) s = (s * 16807) % 2147483647;
+  for (let i = 0; i < 1e5; i++) s = (s * 16807) % 2147483647;
   assert.equal(stream(1), s);
-  const all = Array.from({ length: 400 }, (_, k) => stream(k));
+  const all = Array.from({ length: 400 }, (_, k) => stream(15 * k));
   assert.equal(new Set(all).size, all.length);
 });
 
@@ -32,13 +32,18 @@ test("el resultado no depende de cuántos hilos haya, y no pierde partidas", asy
   const gates = [
       { a: "novato", b: "lola", of: "streak", games: 8 },
       { a: "recto", b: "lola", of: "win", games: 8 },
+      { a: "novato", b: "memo", of: "shots", games: 4 },
+      { a: "novato", of: "hit", games: 4 },
     ],
     one = await sample(gates, 1, 4);
   assert.deepEqual(await sample(gates, 3, 4), one);
   assert.deepEqual(
-    one.map((r) => r.n),
-    [8, 8],
+    one.slice(0, 3).map((r) => r.n),
+    [8, 8, 4],
   );
+  // Tiros por partida y tiros que voltean: del tamaño que toca.
+  assert.ok(one[2].hits > 4 * 6 && one[3].n > 4 * 6);
+  assert.ok(one[3].hits < one[3].n / 2);
   // Seguir desde donde se quedó da lo mismo que jugarlas todas.
   const [half] = await sample([{ ...gates[0], games: 4 }], 1, 4),
     [rest] = await sample([{ ...gates[0], from: 4 }], 1, 4);

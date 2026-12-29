@@ -1,6 +1,6 @@
-// Street matches between the hands of balance.js, and the two gates of
-// Lola's that sit close to their limit (ADR 0009): they need thousands of
-// matches, so they run on worker threads.
+// Street matches between the hands of balance.js, and the gates that sit
+// close to their limit: they need thousands of matches to tell a change from
+// a bad draw, so they run on worker threads.
 //
 // Independent means independent: balance.js draws from one stream, and
 // workers that start a few thousand draws apart play almost the same matches
@@ -17,7 +17,7 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { lab } from "../src/match/physics.js";
 import { DRY } from "../src/match/rules.js";
-import { players, kinds, fire, reseed } from "./balance.js";
+import { players, kinds, fire, reseed, skill } from "./balance.js";
 
 const PILE = 6,
   // Turns before a match is given up, and what counts as a streak.
@@ -91,26 +91,42 @@ export function duel(a, b, games = 40, regroup = DRY, of = null) {
 }
 
 // The gates: who plays whom, what is counted (`of`), its limit and how many
-// matches. limit: what main gave before ADR 0009, measured with independent
-// streams (27.7% and 39.4%), plus the error of 600 matches. looks: a first
-// sample, and the size it grows to when that one lands over the limit. Lola
-// gives 30.0% and 42.2% now (13,700 matches): one look small enough to be
-// quick would be red by chance one time in ten; with the second, under 1%.
+// matches. looks: a first sample, and the size it grows to when that one
+// lands over the limit; by chance alone, each ends red less than one time in
+// a hundred at what the game gives now (`now`, thousands of matches).
+// Lola's two limits are what main gave before ADR 0009, measured with
+// independent streams (27.7% and 39.4%), plus the error of 600 matches.
 export const GATES = {
   streak: {
     ...{ a: "novato", b: "lola", of: "streak" },
-    ...{ limit: 0.31, looks: [4000, 12000] },
+    ...{ limit: 0.31, now: 0.3, looks: [4000, 12000] },
   },
   blind: {
     ...{ a: "recto", b: "lola", of: "win" },
-    ...{ limit: 0.43, looks: [4000, 21000] },
+    ...{ limit: 0.43, now: 0.422, looks: [4000, 21000] },
   },
+  // Above it Lola is a formality for the aprendiz, or Chuy for the experto.
+  lola: {
+    ...{ a: "aprendiz", b: "lola", of: "win" },
+    ...{ limit: 0.6, now: 0.55, looks: [600, 3000] },
+  },
+  chuy: {
+    ...{ a: "experto", b: "chuy", of: "win" },
+    ...{ limit: 0.6, now: 0.55, looks: [600, 6000] },
+  },
+  // Shots a match lasts at the bottom of the ladder, where it used to stall.
+  long: {
+    ...{ a: "novato", b: "memo", of: "shots" },
+    ...{ limit: 26, now: 24.8, looks: [600, 3000] },
+  },
+  // Throws of a hand that taps anywhere that flip something.
+  tap: { a: "novato", of: "hit", limit: 0.2, now: 0.196, looks: [600, 6000] },
 };
 
 // The stream of balance.js (Park–Miller), JUMP draws ahead per job.
 const LCG = { start: 20261223n, by: 16807n, mod: 2147483647n },
   // Draws between two jobs.
-  JUMP = 1000000n,
+  JUMP = 100000n,
   // Matches per job: some tens of thousands of draws.
   EACH = 50,
   // Jobs set aside for each gate.
@@ -128,13 +144,21 @@ function ahead(steps) {
 }
 // Where job k starts.
 export const stream = (k) => ahead(BigInt(k + 1) * JUMP);
+// → [what is counted, out of how many].
 function job({ a, b, of, k, each }) {
   reseed(stream(k));
-  const r = duel(a, b, each, DRY, of);
-  return of === "streak" ? r.chain3[1] : r.wins[0];
+  if (of === "hit") {
+    const { hits, shots } = skill(a, each);
+    return [hits, shots];
+  }
+  const r = duel(a, b, each, DRY, settled[of] ? of : null);
+  return [
+    of === "shots" ? r.shots : of === "streak" ? r.chain3[1] : r.wins[0],
+    each,
+  ];
 }
 if (!isMainThread && workerData?.duels)
-  parentPort.postMessage(workerData.duels.map((j) => [j.i, job(j)]));
+  parentPort.postMessage(workerData.duels.map((j) => [j.i, ...job(j)]));
 
 // Plays gates on worker threads → [{ hits, n }], in order: each one's
 // matches `from` … `games`. Each worker takes its whole share at the start,
@@ -167,7 +191,7 @@ export async function sample(
     const mine = done.flat().filter((d) => d[0] === i);
     return {
       hits: mine.reduce((a, d) => a + d[1], 0),
-      n: mine.length * each,
+      n: mine.reduce((a, d) => a + d[2], 0),
     };
   });
 }
@@ -186,7 +210,10 @@ export async function judge(gates) {
       const rate = hits / n;
       return {
         ...{ ok: rate <= g.limit, rate, n },
-        text: `${(100 * rate).toFixed(1)}% de ${n} partidas`,
+        text:
+          g.of === "shots"
+            ? rate.toFixed(1) + " tiros por partida"
+            : `${(100 * rate).toFixed(1)}% de ${n}`,
       };
     }),
   );
