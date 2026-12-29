@@ -2,18 +2,21 @@
 // when the game stops rewarding skill. `npm run balance`.
 import { lab, normal, ready, types, AIR, WALL } from "../src/match/physics.js";
 import { still } from "../src/match/flight.js";
-import { cpu, scatter, DRY } from "../src/match/rules.js";
+import { cpu, scatter } from "../src/match/rules.js";
 import { rivals } from "../src/modes/calle/rivals.js";
 import { grip, REST_Y } from "../src/match/gesture.js";
 import { shows, SIDE, RUN } from "../src/modes/canal99/canal.js";
 import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
 import { weight, against, PULSE } from "./pulse.js";
+import { duel, sample, GATES } from "./duels.js";
+import { isMainThread } from "node:worker_threads";
 
 await ready;
-const LOLA = { streak: 0.31, blind: 0.42 }; // main's rates + LONG's error
 const [WIDE, LONG] = [200, 600]; // games, for gates near their limit
 let seed = 20261223;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Its own stretch of the stream for a job of duels.js.
+export const reseed = (s) => (seed = s);
 const mix = ([a, b]) => a + (b - a) * rand();
 // The tilt of a thumb resting on its own tazo, from the game's own gesture.
 const REST = grip(195, REST_Y * 844, 390, 844).tilt;
@@ -36,7 +39,7 @@ function settle(g, b, each, limit = 14) {
       return fl;
   }
 }
-function fire(g, kind, [x, z, p, a, t]) {
+export function fire(g, kind, [x, z, p, a, t]) {
   const b = g.shoot(kind, x, z, p, a, t);
   const time = settle(g, b);
   g.w.removeRigidBody(b);
@@ -126,7 +129,7 @@ export const players = {
 };
 for (const who in rivals)
   players[who] = (g) => cpu([top(g)], rand, rivals[who].style);
-const kinds = {
+export const kinds = {
   novato: 0,
   aprendiz: 0,
   experto: 0,
@@ -212,57 +215,6 @@ export function onAir(a, b, games = 40) {
     opener += first ? 1 - share : share;
   }
   return { rate: wins / games, opener: opener / games, early: early / games };
-}
-// Full matches: turn passes on a miss, as in the game. regroup: after that
-// many dry shots in a row the leftovers go back into a tower (0 = never).
-export function duel(a, b, games = 40, regroup = DRY) {
-  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0 };
-  for (let i = 0; i < games; i++) {
-    let g = lab(6, Array(6).fill(0));
-    const won = [0, 0],
-      best = [0, 0];
-    let turn = i % 2,
-      opening = true,
-      guard = 0,
-      dry = 0,
-      longest = 0;
-    while (g.pieces.length && guard++ < 60) {
-      const who = turn ? b : a;
-      let run = 0,
-        k;
-      do {
-        k = fire(g, kinds[who], players[who](g)).flips;
-        // As in the game: whatever left the chalk circle comes back inside.
-        g.corral();
-        run += k;
-        res.shots++;
-        dry = k ? 0 : dry + 1;
-        longest = Math.max(longest, dry);
-        // The last tazo left alone goes home after a dry spell.
-        if (regroup && g.pieces.length === 1 && dry >= regroup + 1) {
-          g.w.removeRigidBody(g.pieces.pop());
-          break;
-        }
-        if (regroup && dry >= regroup && g.pieces.length > 1) {
-          const left = g.pieces.map((d) => d.kind);
-          g.w.free();
-          g = lab(left.length, left);
-          dry = 0;
-        }
-        // The first shot of the match never repeats (format.js opened).
-        if (opening) k = 0;
-        opening = false;
-      } while (k && g.pieces.length);
-      won[turn] += run;
-      best[turn] = Math.max(best[turn], run);
-      turn = 1 - turn;
-    }
-    g.w.free();
-    res.wins[won[0] > won[1] ? 0 : won[0] < won[1] ? 1 : 2]++;
-    res.dead += longest;
-    for (const t of [0, 1]) if (best[t] >= 3) res.chain3[t]++;
-  }
-  return res;
 }
 function one(n, z, p, t, kind = 0) {
   const g = lab(n, Array(n).fill(kind));
@@ -467,6 +419,7 @@ export const gates = [
   ],
 ];
 if (
+  isMainThread &&
   import.meta.url.endsWith(
     (process.argv[1] ?? "").replaceAll("\\", "/").split("/").pop(),
   )
@@ -476,6 +429,8 @@ if (
     console.log(`${ok ? "✔" : "✖"} ${name}${detail ? " · " + detail : ""}`);
     if (!ok) failed++;
   };
+  // Thousands of matches on threads of their own, meanwhile (duels.js).
+  const close = sample([GATES.streak, GATES.blind]);
   for (const [name, fn] of gates) check(name, fn());
   const tidy = tidiness(WIDE);
   check(
@@ -507,10 +462,8 @@ if (
   const memo = duel("novato", "memo", WIDE),
     lola = duel("aprendiz", "lola"),
     tono = duel("aprendiz", "tono"),
-    rookie = duel("novato", "lola", LONG),
     pro = duel("experto", "lola"),
-    champ = duel("experto", "chuy", 200),
-    blind = duel("recto", "lola", LONG);
+    champ = duel("experto", "chuy", 200);
   check(
     "el novato le gana a Memo",
     memo.wins[0] > memo.wins[1],
@@ -523,16 +476,6 @@ if (
     pct(share(lola)),
   );
   check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
-  check(
-    "Lola no arrasa al novato con rachas",
-    rookie.chain3[1] <= LOLA.streak * LONG,
-    rookie.chain3[1] + "/" + LONG + " partidas con racha ≥3",
-  );
-  check(
-    "deslizar recto sin mirar pierde con Lola",
-    share(blind) <= LOLA.blind,
-    pct(share(blind)) + " · inclinación en reposo " + REST.toFixed(2),
-  );
   check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
   // The bottom pairing is where matches used to stall for half a minute.
   check(
@@ -628,6 +571,18 @@ if (
       " · novato directo " +
       straight.pts.toFixed(2) +
       " pts/tiro",
+  );
+  // Before the campaign takes the threads.
+  const [rookie, blind] = await close;
+  check(
+    "Lola no arrasa al novato con rachas",
+    rookie.rate <= GATES.streak.limit,
+    rookie.text + " de las partidas con racha ≥3",
+  );
+  check(
+    "deslizar recto sin mirar pierde con Lola",
+    blind.rate <= GATES.blind.limit,
+    blind.text + " · inclinación en reposo " + REST.toFixed(2),
   );
   // Fase 66: whole Saturdays on the real physics, each show with its rule,
   // the revancha, the commercials and the prize (campaign.js; the full

@@ -201,7 +201,8 @@ export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
     });
     if (mine.length) seen.push(mine[k % mine.length]);
   }
-  const r = seeded(SEED),
+  // A stream of its own: SEED is the hand's of the first match above.
+  const r = seeded(SEED - 1),
     all = seen.map((t) => {
       const m = { ...t, won: [[], []], turn: 0 },
         e = open(m),

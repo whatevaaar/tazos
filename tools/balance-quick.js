@@ -17,12 +17,12 @@ import {
   tidiness,
   fairness,
   skill,
-  duel,
   launcherClip,
   onAir,
   bank,
 } from "./balance.js";
 import { slice, PROFILES } from "./campaign.js";
+import { duel } from "./duels.js";
 import { weight, against, opener } from "./pulse.js";
 import { shows } from "../src/modes/canal99/canal.js";
 
