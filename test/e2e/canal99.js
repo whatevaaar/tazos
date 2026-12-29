@@ -17,10 +17,24 @@ import assert from "node:assert/strict";
 import { url as sitio } from "./sitio.js";
 import { mesas } from "./canal-mesas.js";
 import { draw } from "../../src/rng.js";
+import { MARCA, marca } from "../../src/modes/canal99/marca.js";
 
 const url = sitio + "?prueba";
 const W = 390,
   H = 844;
+// El tiro que falla y uno a la pila (de dónde a dónde), y los segundos entre
+// dos toques.
+const LADO = [
+  [195, 625],
+  [340, 560],
+];
+const A_LA_PILA = [
+  [195, 640],
+  [195, 600],
+  [195, 560],
+  [197, 522],
+];
+const PASO = 0.01;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
@@ -114,8 +128,9 @@ async function open(save) {
         re,
         { timeout: 20000 },
       ),
-    // Tu tiro, hacia un lado y con el reloj fijo: el mismo en cada corrida.
-    miss: async () => {
+    // Tu tiro con el reloj fijo, el mismo en cada corrida: hacia un lado, o por
+    // los puntos de `path`.
+    miss: async (...path) => {
       await page.waitForFunction(
         () =>
           /Tu turno|tú|Último/i.test(
@@ -132,9 +147,11 @@ async function open(save) {
             touchPoints: type === "touchEnd" ? [] : [{ x, y }],
             timestamp: at + dt,
           });
-      await touch("touchStart", 195, 625, 0);
-      await touch("touchMove", 340, 560, 0.01);
-      await touch("touchEnd", 0, 0, 0.02);
+      const [from, ...rest] = path.length ? path : LADO;
+      await touch("touchStart", ...from, 0);
+      for (const [i, to] of rest.entries())
+        await touch("touchMove", ...to, PASO * (i + 1));
+      await touch("touchEnd", 0, 0, PASO * (rest.length + 1));
       await page.waitForFunction(() =>
         window.__writes.some((w) => JSON.parse(w).active?.pending),
       );
@@ -383,7 +400,7 @@ try {
       }
       await t.click("#ad");
       assert.ok(await t.page.locator("#ask").isHidden(), "sin preguntas");
-      assert.equal(await t.text("p"), "Tu próximo tiro cae justo en el aro.");
+      assert.equal(await t.text("p"), "", "la marca en la mesa lo dice");
       assert.equal((await t.canal()).tour.ad, null);
       assert.equal((await t.match()).mods.canal99.ad, "rayos");
       assert.ok(await puesto.isVisible());
@@ -401,6 +418,73 @@ try {
       await t.sign("Su turno");
       assert.equal((await t.match()).mods.canal99.ad, null);
       assert.ok(await t.page.locator("#ad").isHidden());
+    },
+  );
+  // Dónde cayó de verdad: el primer tiro que se guardó.
+  const tiro = (t) =>
+    t.page.evaluate(
+      () =>
+        window.__writes
+          .map((w) => JSON.parse(w).active)
+          .find((m) => m?.pending && m.turn === 0).pending,
+    );
+  await test(
+    "Rayos X: cerca de la marca el tiro va a ella; lejos, a donde lo mandas",
+    mesas.patrocinador(),
+    async (t) => {
+      await t.sign("Tu turno");
+      await t.click("#ad");
+      const m = await t.match(),
+        en = marca(
+          m.positions?.map(({ p }) => ({ ...p, r: 1 })) ??
+            m.table.map((_, i) => ({ x: 0, y: i, z: 0, r: 1 })),
+          m.table,
+        );
+      await t.miss(...A_LA_PILA);
+      const { x, z, tilt } = await tiro(t);
+      assert.ok(
+        Math.hypot(x - en.x, z - en.z) < 0.05,
+        JSON.stringify([x, z, en]),
+      );
+      assert.ok(Math.abs(tilt - MARCA.tilt) <= MARCA.holgura + 1e-9);
+      const lejos = await open(mesas.patrocinador());
+      try {
+        await lejos.sign("Tu turno");
+        await lejos.click("#ad");
+        await lejos.miss();
+        const p = await tiro(lejos);
+        assert.ok(Math.hypot(p.x - en.x, p.z - en.z) > MARCA.cerca);
+      } finally {
+        await lejos.context.close();
+      }
+    },
+  );
+  await test(
+    "Relámpago: dos turnos sin gastar tiro, también al recargar",
+    mesas.relampago(),
+    async (t) => {
+      await t.sign("Tu turno");
+      await t.click("#ad");
+      await t.miss();
+      await t.sign("Su turno");
+      let m = await t.match();
+      assert.deepEqual([m.fmt.shots[0], m.mods.refresco.left], [0, 1]);
+      await t.sign("Tu turno");
+      // El segundo sigue puesto y ya no se quita.
+      await t.reload();
+      await t.sign("Tu turno");
+      assert.match(await t.page.locator("#ad").getAttribute("class"), /fijo/);
+      await t.click("#ad");
+      assert.equal((await t.canal()).tour.ad, null, "no vuelve a tu bolsa");
+      await t.miss();
+      await t.sign("Su turno");
+      m = await t.match();
+      assert.deepEqual([m.fmt.shots[0], m.mods.refresco.left], [0, 0]);
+      await t.sign("Tu turno");
+      assert.ok(await t.page.locator("#ad").isHidden());
+      await t.miss();
+      await t.sign("Su turno");
+      assert.equal((await t.match()).fmt.shots[0], 1, "el tercero ya cuenta");
     },
   );
   await test(
