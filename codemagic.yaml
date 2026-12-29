@@ -1,0 +1,63 @@
+# La app de iOS en Codemagic (ADR 0009). Se corre a mano («Start new build») o
+# al subir una etiqueta `ios-*`; nunca en cada push: el plan gratuito da 250
+# minutos de Mac al mes.
+#
+# Aquí no hay secretos. La llave de App Store Connect vive en Codemagic como
+# integración «volteazo», y la llave privada del certificado, en el grupo de
+# variables `firma`.
+workflows:
+  ios:
+    name: Volteazo · iOS a TestFlight
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: volteazo
+    environment:
+      groups:
+        - firma # CERTIFICATE_PRIVATE_KEY
+      vars:
+        BUNDLE_ID: com.whatevaaar.volteazo
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      # Capacitor 9 pide Node 24 y Xcode 27.
+      node: 24
+      xcode: 27.2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ios-*"
+          include: true
+    scripts:
+      - name: Dependencias
+        script: npm ci --ignore-scripts
+      - name: Compilar el juego y copiarlo al proyecto
+        script: npm run ios
+      - name: Certificado y perfil (los crea si faltan)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --strict-match-identifier \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Número de build
+        # El contador de Codemagic: sube solo y no se repite.
+        working_directory: ios/App
+        script: agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+      - name: Compilar y firmar
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      # Solo la sube: queda en TestFlight para los probadores internos, sin
+      # revisión de Apple. A los externos o a la tienda se manda a mano.
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
