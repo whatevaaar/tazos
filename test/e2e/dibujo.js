@@ -54,6 +54,24 @@ function prime({ save, rng }) {
   HTMLCanvasElement.prototype.getContext = function (kind, ...o) {
     return kind === "2d" ? get.call(this, kind, ...o) : null;
   };
+  // El piso del Club repinta la mesa cuando carga (ground(), en game.js). Ese
+  // aviso llega con el reloj de verdad: si caía después de tomarlo, sumaba un
+  // cuadro. La prueba espera a que no falte ninguno.
+  const alCargar = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "onload",
+  );
+  window.porCargar = 0;
+  Object.defineProperty(HTMLImageElement.prototype, "onload", {
+    ...alCargar,
+    set(fn) {
+      window.porCargar++;
+      alCargar.set.call(this, (e) => {
+        fn.call(this, e);
+        window.porCargar--;
+      });
+    },
+  });
   const logs = new Map();
   // El reloj: corre solo hasta que la prueba lo toma (reloj.toma).
   const real = {
@@ -342,6 +360,7 @@ async function open(save, hash = "") {
   await page.waitForFunction(
     (mesa) =>
       !document.querySelector("#boot") &&
+      !window.porCargar &&
       (!mesa || document.querySelector("#turno").textContent),
     !!(save.active || save.progress?.club),
     { timeout: 60000 },
