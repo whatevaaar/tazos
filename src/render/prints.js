@@ -19,9 +19,15 @@ export function prints(printStyle, artwork, reduce) {
     },
   );
   const url = (d) => thumbnail(d).url;
+  // A cursed piece also gets its other face ready: painting it for the first
+  // time in the middle of an impact cost a frame.
+  function warm(d) {
+    printAhead(d);
+    if (cursed(d.id)) artwork(artKey({ id: d.id, take: "b" }));
+  }
   function faceBackground(d) {
     const { url, rim } = thumbnail(d);
     return `${d.holo ? " foil" : ""}${rim ? " printed" : ""}" style="background-image:url(${url})`;
   }
-  return { lightDisc, printAhead, url, faceBackground };
+  return { lightDisc, printAhead: warm, url, faceBackground };
 }

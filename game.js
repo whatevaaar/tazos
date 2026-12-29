@@ -372,7 +372,7 @@ function render() {
     );
     list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
-  const wet = stains(list, match, artwork, reduce.matches, releasePrint);
+  const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
   if ((updateLens(list) || wet) && !shot)
     settleFrame = requestAnimationFrame(render);
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;

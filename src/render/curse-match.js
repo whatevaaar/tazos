@@ -8,6 +8,29 @@ const size = 320,
   minimum = 0.12,
   travel = 300,
   frames = 8;
+// Until the table is calm the fracture is painted at half size, on a canvas of
+// its own: the glow is a blur, and with it one frame cost more than the whole
+// table (HANDOFF, Mazmorra Infinita). Then comes the print that stays, at
+// full size and exactly as it always was (the step after `frames`).
+const FULL = frames + 1;
+function board(side) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = side;
+  return canvas.getContext("2d", { willReadFrequently: true });
+}
+function halved(image) {
+  const c = board(half);
+  c.drawImage(image, 0, 0, half, half);
+  return c.canvas;
+}
+// Both faces of each design at half size, made once: scaling them on every
+// frame cost as much as the glow.
+const small = new Map();
+const smaller = (art) => (key) => {
+  const image = art(key);
+  if (!small.has(image)) small.set(image, halved(image));
+  return small.get(image);
+};
 export function localPoint(body, at) {
   const v = new Vector3()
     .copy(at)
@@ -29,10 +52,11 @@ function strike(d, body, hit) {
   const key = identity(d);
   let s = prints.get(key);
   if (!s) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
     s = {
-      c: canvas.getContext("2d", { willReadFrequently: true }),
+      c: board(size),
+      draft: board(half),
+      // What the disc shows: null until its first fracture is painted.
+      shown: null,
       target: 0,
       step: -1,
     };
@@ -40,12 +64,13 @@ function strike(d, body, hit) {
   }
   if (s.target === 1) return;
   // Keep the old fractures underneath the next contact, even across a restack.
-  if (s.target) {
+  if (s.shown) {
     const previous = s.c.canvas.cloneNode();
     previous
       .getContext("2d", { willReadFrequently: true })
-      .drawImage(s.c.canvas, 0, 0);
+      .drawImage(s.shown, 0, 0, size, size);
     s.previous = previous;
+    s.under = halved(previous);
   }
   s.point = localPoint(body, hit.at);
   s.start = s.target;
@@ -58,34 +83,46 @@ export function impactCurse(hit, m, world, shot, launcher) {
   strike(m.table[hit.target], world.pieces[hit.target], hit);
   strike(launcher, shot, hit);
 }
-export function stains(list, m, art, reduce, dispose) {
+// calm: no launcher in flight, so a costly frame does not show.
+export function stains(list, m, art, reduce, dispose, calm = true) {
   if (m !== current) {
-    for (const s of prints.values()) dispose(s.c.canvas);
+    for (const s of prints.values())
+      for (const c of [s.c, s.draft]) dispose(c.canvas);
     prints.clear();
     current = m;
   }
   if (!prints.size) return false;
   const now = performance.now();
-  let moving = false;
+  let moving = false,
+    busy = false;
   for (const item of list) {
     const d = item.copy;
     if (!cursed(d?.id)) continue;
     const s = prints.get(identity(d));
     if (!s) continue;
-    const step =
-      reduce || s.step === frames
-        ? frames
-        : Math.min(frames, Math.floor(((now - s.time) * frames) / travel));
-    if (step < frames) moving = true;
-    if (step !== s.step) {
-      s.step = step;
-      const spread = s.target === 1 ? 1 : s.target - s.start;
-      const p = (spread * step) / frames;
-      paint(s.c, d.id, art, ...s.point, p, 0, s.previous);
-      if (step === frames) s.previous = null;
-      s.c.canvas.dirty = true;
+    if (s.step < FULL) {
+      const at = reduce
+          ? frames
+          : Math.min(frames, Math.floor(((now - s.time) * frames) / travel)),
+        step = at === frames && (calm || reduce) ? FULL : at;
+      // The launcher and the piece it hits break at once: one print a frame.
+      const wait = step !== s.step && busy;
+      if (wait || step < FULL) moving = true;
+      if (!wait && step !== s.step) {
+        busy = !reduce;
+        s.step = step;
+        const spread = s.target === 1 ? 1 : s.target - s.start,
+          p = (spread * at) / frames,
+          last = step === FULL,
+          c = last ? s.c : s.draft;
+        if (last) paint(c, d.id, art, ...s.point, p, 0, s.previous);
+        else paint(c, d.id, smaller(art), ...s.point, p, 0, s.under);
+        if (last) s.previous = s.under = null;
+        s.shown = c.canvas;
+        s.shown.dirty = true;
+      }
     }
-    item.print = s.c.canvas;
+    if (s.shown) item.print = s.shown;
   }
   return moving;
 }

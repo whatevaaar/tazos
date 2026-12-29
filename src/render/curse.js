@@ -113,7 +113,10 @@ function fracture(x, y, p, reach) {
   path.closePath();
   return path;
 }
+// Works in units of `size`; a smaller canvas gets the same print, smaller.
 export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
+  const scale = (c.canvas.width || size) / size;
+  c.setTransform(scale, 0, 0, scale, 0, 0);
   const color = redemption(id) ? gold : dark;
   const base = underlay ?? art(artKey({ id })),
     other = art(artKey({ id, take: "b" }));
@@ -123,7 +126,9 @@ export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
   const innerScale = 0.93,
     idle = 0.34,
     inner = 149,
-    blur = 7,
+    glow = 7,
+    // Shadows ignore the transform.
+    blur = glow * scale,
     depth = 5,
     opacity = 0.28;
   const reach = mid + Math.hypot(x - mid, y - mid),

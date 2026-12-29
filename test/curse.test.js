@@ -155,6 +155,8 @@ test("Mesa · se conserva la impresión por copia tras rearmar y se libera al sa
   impactCurse(hit, m, world, body, launcher);
   assert.equal(frame().running, true);
   tick(400);
+  // Una impresión por cuadro: el lanzador, en el siguiente.
+  frame();
   const { list, running } = frame();
   assert.equal(running, false);
   assert.equal(list[0].print, undefined);
@@ -181,5 +183,42 @@ test("Mesa · se conserva la impresión por copia tras rearmar y se libera al sa
   assert.equal(c.log.length, full);
   assert.equal(JSON.stringify(m), before);
   assert.equal(frame({}).list[1].print, undefined);
-  assert.equal(gone.length, 2);
+  // Cada una con su lienzo y su boceto.
+  assert.equal(gone.length, 4);
+});
+
+test("Mesa · en vuelo se pinta un boceto a la mitad; en calma, la impresión entera", (t) => {
+  const tick = clock(t);
+  const target = { id: 70, uid: 11 },
+    launcher = { id: 77, uid: 12 },
+    m = { table: [target] };
+  const body = {
+    translation: () => ({ x: 0, y: 0, z: 0 }),
+    rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+  };
+  const hit = {
+    ...{ event: "hit", target: 0, impulse: 15 },
+    at: { x: 0.4, y: 0, z: 0 },
+  };
+  const frame = (calm) => {
+    const list = [target, launcher].map((copy) => ({ copy }));
+    const more = stains(list, m, art, false, () => {}, calm);
+    return { more, sides: list.map((d) => d.print?.width) };
+  };
+  frame(false);
+  impactCurse(hit, m, { pieces: [body] }, body, launcher);
+  // Uno por cuadro; el que espera no se queda en blanco.
+  assert.deepEqual(frame(false), { more: true, sides: [160, undefined] });
+  assert.deepEqual(frame(false).sides, [160, 160]);
+  tick(400);
+  frame(false);
+  frame(false);
+  assert.deepEqual(frame(false), { more: true, sides: [160, 160] });
+  // Cae el lanzador: cada una pasa a la entera, y ahí termina.
+  assert.deepEqual(frame(true), { more: true, sides: [320, 160] });
+  assert.deepEqual(frame(true).sides, [320, 320]);
+  assert.equal(frame(true).more, false);
+  // El siguiente golpe parte de lo que se veía.
+  impactCurse(hit, m, { pieces: [body] }, null, null);
+  assert.deepEqual(frame(false).sides, [160, 320]);
 });
