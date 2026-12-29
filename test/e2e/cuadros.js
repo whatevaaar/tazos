@@ -17,11 +17,8 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { fresh, offer, stock } from "../../src/collection.js";
-import { round } from "../../src/match/rules.js";
-import { grant } from "../../src/progress/bus.js";
-import { draw, seeded } from "../../src/rng.js";
-import { migrate } from "../../src/save.js";
+import { draw } from "../../src/rng.js";
+import { partida } from "../../tools/cuadros.mjs";
 
 const html = path.resolve(process.env.TAZOS ?? "Tazos.html"),
   W = 393,
@@ -40,21 +37,6 @@ const context = await browser.newContext({
   errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 
-function partida() {
-  const s = {
-      ...migrate(fresh(seeded(1)), seeded(1)),
-      ...{ warmed: true, coach: 9, quiet: true, foe: "lola" },
-    },
-    mias = grant(
-      s,
-      [24, 25, 26].map((id) => ({ id, k: 0, got: { how: "sobre", at: 0 } })),
-    );
-  s.launcher = mias[0].uid;
-  stock(s, s.foe, seeded(2));
-  s.active = round(mias, offer(s, mias), false, 0);
-  s.active.rival = s.foe;
-  return s;
-}
 await page.addInitScript(
   ({ save, rng, ms }) => {
     if (!localStorage.getItem("tazos.v1"))

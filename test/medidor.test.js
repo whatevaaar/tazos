@@ -2,7 +2,10 @@
 // veces y distingue un tope del sistema de un juego lento.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { stage } from "./dom.js";
 import * as medidor from "../src/medidor.js";
+import { copia } from "../src/ui/copia.js";
+import { alterna, escucha } from "../src/ui/medidor.js";
 
 let t = 0,
   m;
@@ -103,4 +106,122 @@ test("el informe dice todo lo que hace falta y nada de quién juega", () => {
     ...["Mesa (2D) 30.0", "perdidos 3 de 3", "Los peores cuadros:"],
   ])
     assert.ok(texto.includes(parte), parte + "\n" + texto);
+});
+
+// ── En pantalla ───────────────────────────────────────────────────────────
+function pantalla(t, { gl = true, copiar = async () => {} } = {}) {
+  stage();
+  const oyentes = new Set();
+  let cola = [];
+  const globales = {
+    innerWidth: 393,
+    innerHeight: 852,
+    devicePixelRatio: 3,
+    navigator: { userAgent: "iPhone", clipboard: { writeText: copiar } },
+    requestAnimationFrame: (fn) => cola.push(fn),
+    cancelAnimationFrame: () => (cola = []),
+    addEventListener: (_, fn) => oyentes.add(fn),
+    removeEventListener: (_, fn) => oyentes.delete(fn),
+  };
+  for (const [k, value] of Object.entries(globales)) {
+    const antes = Object.getOwnPropertyDescriptor(globalThis, k);
+    Object.defineProperty(globalThis, k, {
+      ...{ value, configurable: true, writable: true },
+    });
+    t.after(() =>
+      antes
+        ? Object.defineProperty(globalThis, k, antes)
+        : delete globalThis[k],
+    );
+  }
+  const contexto = {
+      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+      getParameter: () => "Apple GPU",
+      isContextLost: () => false,
+    },
+    host = {
+      que: "reposo",
+      momento: () => host.que,
+      lienzos: () => ({
+        mesa: { width: 786, height: 1704 },
+        chapas: gl ? { getContext: () => contexto } : null,
+      }),
+    };
+  let ahora = 0;
+  return {
+    ...{ host, oyentes },
+    corre(n, ms) {
+      for (let i = 0; i < n; i++) {
+        const fns = cola;
+        cola = [];
+        ahora += ms;
+        for (const fn of fns) fn(ahora);
+      }
+    },
+    caja: () => document.body.querySelector("aside"),
+    boton: (i) => document.body.querySelectorAll("aside button")[i],
+  };
+}
+test("cinco toques seguidos lo abren; sueltos, no", () => {
+  const titulo = {};
+  let abre = 0;
+  escucha(titulo, () => abre++);
+  for (let i = 0; i < 9; i++) titulo.onclick({ timeStamp: i * 1000 });
+  assert.equal(abre, 0);
+  for (let i = 0; i < 5; i++) titulo.onclick({ timeStamp: 60000 + i * 200 });
+  assert.equal(abre, 1);
+  escucha(null, () => abre++);
+});
+test("en pantalla: escribe una vez por segundo, copia y se cierra sin dejar nada", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let copiado;
+  const p = pantalla(t, { copiar: async (x) => (copiado = x) });
+  alterna(p.host);
+  assert.equal(typeof medidor.sonda, "function");
+  p.corre(70, 33.3);
+  p.host.que = "vuelo";
+  for (let i = 0; i < 40; i++) {
+    for (const fn of p.oyentes) fn();
+    const antes = medidor.sonda("fisica");
+    medidor.sonda(antes);
+    p.corre(1, 33.3);
+  }
+  const texto = p.caja().querySelector("span").textContent;
+  assert.match(texto, /^30 fps · tope 30\n/);
+  assert.match(texto, /vuelo: juego[^]*Física[^]*va al tope/);
+  await p.boton(0).onclick();
+  assert.equal(p.boton(0).textContent, "Copiado");
+  t.mock.timers.tick(2000);
+  assert.equal(p.boton(0).textContent, "Copiar informe");
+  assert.ok(copiado.includes("WebGL: sí · Apple GPU"));
+  assert.ok(copiado.includes("Pantalla: 393x852 a 3x"));
+  p.boton(1).onclick();
+  assert.equal(p.caja(), null);
+  assert.equal(p.oyentes.size, 0);
+  assert.equal(medidor.sonda, null);
+});
+test("el mismo gesto lo cierra, y sin WebGL lo dice", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let copiado;
+  const p = pantalla(t, { gl: false, copiar: async (x) => (copiado = x) });
+  alterna(p.host);
+  p.corre(3, 16.7);
+  await p.boton(0).onclick();
+  assert.ok(copiado.includes("WebGL: no (respaldo 2D)"));
+  alterna(p.host);
+  assert.equal(p.caja(), null);
+});
+test("copiar: sin portapapeles moderno, por un cuadro de texto que no se queda", async (t) => {
+  pantalla(t, { copiar: () => Promise.reject(new Error("no")) });
+  let elegido;
+  const crea = document.createElement;
+  document.createElement = (tag) =>
+    Object.assign(crea(tag), {
+      select() {},
+      setSelectionRange: (a, b) => (elegido = [a, b]),
+    });
+  document.execCommand = () => true;
+  assert.equal(await copia("hola"), true);
+  assert.deepEqual(elegido, [0, 4]);
+  assert.equal(document.body.querySelector("textarea"), null);
 });
