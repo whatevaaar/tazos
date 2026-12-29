@@ -23,7 +23,10 @@
 import { boss, own, plan } from "./canal.js";
 import { VERSION, init } from "./slot.js";
 
+/** @import { ModeSave } from "../../contratos.d.ts" */
+
 // steps[v] lleva el slot de v a v + 1. Hoy no hay pasos.
+/** @type {ModeSave["steps"]} */
 export const steps = {};
 
 const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -70,4 +73,5 @@ export function fill(p, s) {
   return p;
 }
 
+/** @type {ModeSave} */
 export const save = { version: VERSION, init, steps, fill, adopt };

@@ -5,6 +5,8 @@ import { finish4 } from "../../collection.js";
 // La partida terminó. `outcome`: el saldo de una de a devis, "quit" al
 // abandonar, o nada (de a mentís se decide por volteos). Ganar cuenta como
 // ronda ganada; la reta local (`duo`) no llega aquí (src/mastery.js, settle).
+/** @import { ProgressEvent } from "../../contratos.d.ts" */
+/** @returns {ProgressEvent[]} */
 export function ended(m, outcome) {
   const score = m.won.map((w) => w.length),
     quit = outcome === "quit";
