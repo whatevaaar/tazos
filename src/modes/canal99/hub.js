@@ -177,7 +177,7 @@ export function shell(host) {
     anima(panel, minis, faces(tv.shows[ep].id), reduced());
   }
   // Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
-  // `section.c-<ep>` looks in index.html): its floor behind the set, the
+  // `section.c-<ep>` looks in cortinillas/<ep>.css): its floor behind the set, the
   // title word by word for its lettering, its motif, the channel's frame, a
   // sting and one haptic. The text is the same. Since M9 the dress is
   // src/present/stage.js (`intro`). A show without a cortinilla in its theme

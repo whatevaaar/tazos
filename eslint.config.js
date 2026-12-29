@@ -26,6 +26,9 @@ export default [
       "assets/",
       "ios/",
       "Tazos.html",
+      // El CSS no es de ESLint: lo mira check:repo (ADR 0014). Sin esto, la regla
+      // de módulos puros, que elige por carpeta, lo leería como JS.
+      "**/*.css",
     ],
   },
   js.configs.recommended,
