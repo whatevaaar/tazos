@@ -10,7 +10,7 @@
 - Producción: https://tazos-sooty.vercel.app/ (Vercel publica `main`). Instalable como PWA y jugable sin red.
 - App de iOS: el flujo Codemagic → TestFlight ya está listo ([ADR 0010](docs/adr/0010-app-de-ios.md)).
 - El juego de hoy: partidas de calle (de a mentís, de a devis y reta local), Calentar, dos campañas (Canal 99 y El Club), álbum, sobres, logros y maestrías.
-- Catálogo: 97 personajes. Gen I (0–23), Gen II (24–47), Canal 99 (48–56), El Número Cero (57), Refrescos Radioactivos (58–65, [ADR 0008](docs/adr/0008-aqua.md), [guía](docs/estetica/refrescos.md)) y Mazmorra Infinita (66–97). `PACKED` sigue en 48 para campañas y tomas alternativas; los sorteos generales usan el catálogo elegible.
+- Catálogo: 101 personajes. Gen I (0–23), Gen II (24–47), Canal 99 (48–56), los cuatro examinadores del Club (57 y 98–100), Refrescos Radioactivos (58–65, [ADR 0008](docs/adr/0008-aqua.md), [guía](docs/estetica/refrescos.md)) y Mazmorra Infinita (66–97). `PACKED` sigue en 48 para campañas y tomas alternativas; los sorteos generales usan el catálogo elegible.
 - Actualizado: 2026-12-29.
 
 ## 2. Visión de producto
@@ -116,7 +116,7 @@ Las imágenes nuevas se generan con ChatGPT y se integran aquí. Las guías est�
 
 - **El arte entregado** (`assets/club/`, 30 archivos, todos bajo 600 KB; el mayor, `fichas/fortuna.webp`, 301 KB). Medidas de la spec, que `test/club-themes.test.js` comprueba: `floors/{id}` y `floors/admision` 1024×1024 sin alfa, repetibles y con el centro de bajo contraste; `bordes/{id}` atlas RGBA 1024×1024 de cuatro esquinas; `fichas/{id}` 1024×1280 con alfa (busto fuera del círculo); `fronts/{id}` y `eclipse/{id}` 320×320 RGBA, mismo pivote y contorno; `papel/{marfil,carpeta,forro}` muestras repetibles 512×512; `carta/lacre` 512×512 con alfa, sin sombra proyectada (C2 lo parte en dos con recortes complementarios); `marcas/{id}.svg` y `identidad/cerradura.svg` como grupos editables (copiados a `arte.js`). **Sin usar todavía:** `fronts/`/`eclipse/` de Coleccionista, Fortuna y Quebranto (solo Cero tiene tazo, C5).
 - **Cómo pedir arte nuevo del Club:** ilustraciones maestras por capas de al menos 1536×1536, con aire alrededor del busto, y dos PNG RGBA de 412×412 por pareja A/B antes de convertir (como Canal 99). El mismo dibujo en ficha y tazo; no regenerar al personaje por separado. Texto, cifras, sellos, folios, pliegues, sombras y campos de credencial se dibujan en ejecución: ninguna pantalla completa se entrega aplanada ni lleva datos personales. Para cada entrega, registrar ruta, medidas, alfa, revisión visual y peso en el paquete del Club.
-- **Propuestas que siguen abiertas** (decide el PO): el Eclipse de los otros tres examinadores (validado solo con Cero), los rangos más allá de los cuatro de `REWARD.ranks`, el escenario desbloqueable, las recompensas de repetir el Club siendo socio (§6 B8) y dos pruebas de aspirantes en la sala de admisión antes de los examinadores (si se hacen, en la misma sala, con fichas anónimas de distinto folio).
+- **Propuestas que siguen abiertas** (decide el PO): los rangos más allá de los cuatro de `REWARD.ranks`, el escenario desbloqueable y dos pruebas de aspirantes en la sala de admisión antes de los examinadores (si se hacen, en la misma sala, con fichas anónimas de distinto folio).
 - **Revisión pendiente de la spec:** las mesas sin costuras en una cuadrícula 2×2, ninguna región opaca fuera de los discos de `fronts/` y `eclipse/`, y una pasada a tamaño móvil con sonido, hápticos y animaciones desactivados de punta a punta (carta → expediente → cuatro pruebas → iniciación).
 
 Reglas que valen para cualquier pedido:
@@ -277,7 +277,7 @@ La cara de una chapa se pide con una llave de texto (`src/artkeys.js`): `c<id>` 
 
 - **Nunca se pierde un guardado.** Antes de migrar, reparar o empezar de nuevo, el texto crudo se copia a `tazos.backup.<fecha ISO>` (los 5 más nuevos). Si no se puede respaldar, no se toca y la sesión corre en memoria.
 - **Un guardado del futuro no se pisa:** se juega una cuenta nueva en memoria y se avisa. `loadSave` no lanza nunca.
-- Una versión nueva es un paso en `steps` y un fixture en `test/fixtures/saves/`. Después de los pasos, `normalize()` completa y repara campo por campo.
+- Una versión nueva es un paso en `steps` y un fixture en `test/fixtures/saves/`. Después de los pasos, `normalize()` completa y repara campo por campo, también por dentro (`src/cuenta/repara.js` y el `repara.js` de cada modo); una partida a medias que no se puede jugar se quita y se avisa.
 - **Recuperar un respaldo a mano:** en la consola, `localStorage.setItem("tazos.v1", localStorage.getItem("tazos.backup.<fecha>"))` y recargar.
 - **Riesgo de un rollback:** el código viejo no lee una versión más nueva; no la pisa, pero el jugador ve su cuenta vacía. Un rollback conserva el lector de la versión actual. Uno a antes de C5 borra además la chapa 57 al cargar (queda en el respaldo).
 
@@ -397,7 +397,7 @@ Cuatro examinadores en orden fijo: El Coleccionista, Madame Fortuna, Don Quebran
 - **Cómo se avanza:** se empieza con cuatro chapas de plástico que pone el examen y cada prueba se gana o termina el intento. Entre pruebas, el Cambista ofrece tratos. El álbum no se toca hasta la admisión.
 - **Un intento guardado conserva las reglas de su revisión**, incluso entre pruebas. Las pantallas de revisiones anteriores siguen en `view.js`.
 - **La invitación** llega con la primera de tres condiciones (`INVITE`): completar Canal 99, 10 rondas ganadas o 10 diseños nuevos. Es una sola carta para siempre, sale solo en el inicio y nunca encima de un premio sin abrir. **Antes de ella, nada en la pantalla nombra al Club.**
-- **El premio:** al aprobar, la chapa 57 con acabado Eclipse, una vez, y una pieza del saldo. Quien la debía de antes la cobra al entrar.
+- **El premio:** una pieza del saldo y una chapa Eclipse por victoria: primero los cuatro examinadores (57, 98, 99 y 100), protegidos, y después copias que se pueden apostar. Las que se deban se cobran al entrar, hasta 12 por visita.
 - **La torre más grande es de 16 chapas** (`STAKE.rivalMax`): con más, baja de 60 fps y ya no se lee en un teléfono. Si algo sube la apuesta, volver a medir con `node tools/medir-club.mjs` (`GPU=1`).
 - **Temas** (`themes.js`, `temas/`): cada examinador trae mesa, ficha, corte, motivo y remate; `test/club-themes.test.js` dice qué debe cumplir uno.
 - **Gate** (`npm run club`): aprueban 5–15 % los novatos, 30–50 % los aprendices y 75–90 % los expertos. Hoy, 12, 32 y 82 % (600 intentos).
