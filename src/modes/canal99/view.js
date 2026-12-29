@@ -32,7 +32,7 @@ export function card(s) {
   if (!tour)
     return {
       ongoing: false,
-      title: "Canal 99 · TeleTazos",
+      title: "Canal 99 · TeleChapas",
       note: won(slot?.wins, s.mastery?.stats?.perfect),
       way: "Un canal que ayer no existía · su premio no sale en sobres",
       tazo: null,
@@ -91,14 +91,14 @@ export function closing(m) {
           "¡Ya es tuyo! A " +
           host +
           (many ? " ya no les" : " ya no le") +
-          (dry ? " quedan tiros" : " alcanzan los tazos"),
+          (dry ? " quedan tiros" : " alcanzan las chapas"),
         note:
           "A " +
           host +
           (many ? " ya no les" : " ya no le") +
           (dry
             ? " quedaban tiros para alcanzarte."
-            : " alcanzaban los tazos de la mesa."),
+            : " alcanzaban las chapas de la mesa."),
       }
     : {
         title: dry ? "¡Se acabaron tus tiros!" : "¡Ya no te alcanzan!",
@@ -108,7 +108,7 @@ export function closing(m) {
           (many ? " ya ganaron" : " ya ganó"),
         note: dry
           ? "Ya no te quedaban tiros para alcanzar."
-          : "Ya no te alcanzaban los tazos de la mesa.",
+          : "Ya no te alcanzaban las chapas de la mesa.",
       };
 }
 
@@ -160,7 +160,7 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
       ...view,
       title: "¡Ganaste el sábado!",
       guide: eps ? guide({ eps, at: eps.length }) : null,
-      foot: [{ text: "Tu premio: el lenticular de uno de ellos." }],
+      foot: [{ text: "Tu premio: la lenticular de uno de ellos." }],
       actions: [["Abrir tu premio", "prize", "gold"]],
       tone: "envivo",
       cue: "victory",
@@ -206,7 +206,7 @@ export const prizeBag = () => ({
   container: {
     kind: "bolsa",
     brand: "CANAL 99",
-    label: "TeleTazos · 1 pieza lenticular",
+    label: "TeleChapas · 1 pieza lenticular",
     hint: "Desliza el dedo sobre la tira para abrirla",
   },
   actions: [["Saltar", "open", "small"]],
@@ -229,7 +229,7 @@ export const prizeOpen = (d, { first, fresh, farewell }) => ({
       lenti: d.id,
       cls: "spin big",
       note:
-        (first ? "¡Nuevo en tu álbum! · " : "") +
+        (first ? "¡Nueva en tu álbum! · " : "") +
         "Lenticular · solo sale en Canal 99",
     },
   ],
@@ -244,7 +244,7 @@ export const keepsake = (d, { fresh }) => ({
     {
       lenti: d.id,
       cls: "spin big",
-      note: "¡Nuevo en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga",
+      note: "¡Nueva en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga",
     },
   ],
   actions: after,

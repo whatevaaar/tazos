@@ -113,7 +113,7 @@ try {
     // La de Canal 99: la regla en su tarjeta y la misma fila de acciones.
     assert.match(
       await page.locator("section .regla").innerText(),
-      /Tres tazos por lado[\s\S]*Gana quien se lleve más/,
+      /Tres chapas por lado[\s\S]*Gana quien se lleve más/,
     );
     // De a mentís no hay nada en juego (de a devis: ui.test.js).
     assert.doesNotMatch(

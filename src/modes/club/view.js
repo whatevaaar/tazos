@@ -36,7 +36,7 @@ export const papel = {
   marfil: "assets/club/papel/marfil.webp",
   carpeta: "assets/club/papel/carpeta.webp",
 };
-const tazos = (n) => n + (n === 1 ? " tazo" : " tazos");
+const tazos = (n) => n + (n === 1 ? " chapa" : " chapas");
 export const folio = (p) =>
   p.run?.folio ?? String((p.attempts ?? 0) + 1).padStart(4, "0");
 // Una fecha como la escribe un sello: 27-12-2026.
@@ -69,9 +69,9 @@ export const HOW =
 export const RULES = {
   title: "El pacto",
   items: [
-    "La casa pone tu primer tazo.",
+    "El Club pone tu primera chapa.",
     "En cada mesa apuestas todo.",
-    "Voltea uno y conserva uno. Ante Cero, sobrevive.",
+    "Voltea una y conserva una. Ante Cero, sobrevive.",
   ],
 };
 
@@ -162,7 +162,7 @@ export function hub(p, kit, tab = null) {
       "</b></div></div>"
     : "";
   const mine = pool.length
-    ? '<div class="haul disponibles"><small>Tazos disponibles · ' +
+    ? '<div class="haul disponibles"><small>Chapas disponibles · ' +
       tazos(pool.length) +
       "</small><div>" +
       pool.map((d) => kit.token(shown(d))).join("") +
@@ -185,7 +185,7 @@ export function hub(p, kit, tab = null) {
   const actions = !run
     ? [["Presentarse al examen", "begin", "gold"]]
     : run.done
-      ? [["Elegir tu tazo", "approved", "gold"]]
+      ? [["Elegir tu chapa", "approved", "gold"]]
       : run.match
         ? [["Volver a la mesa", "resume", "gold"]]
         : [["Seguir el examen", "sheet", "gold"]];
@@ -194,7 +194,7 @@ export function hub(p, kit, tab = null) {
     body:
       '<div class="expediente-hub"><div class="portada">' +
       svg(cerradura, "cerradura") +
-      '<b class="club">El Club del Último Tazo</b><small class="folio">Folio ' +
+      '<b class="club">El Club de la Última Chapa</b><small class="folio">Folio ' +
       esc(folio(p)) +
       "</small></div>" +
       before +
@@ -253,7 +253,7 @@ export function between(b, p) {
             items: [
               "Ámbar es tuyo. Ataca el rojo.",
               "Vacía su pila antes de perder la tuya.",
-              "Al último de cada lado le basta un golpe directo.",
+              "A la última de cada lado le basta un golpe directo.",
             ],
           }
         : b.rules
@@ -349,15 +349,15 @@ export function approved(p) {
       since: fecha(m.since),
     },
     // C5: la iniciación sigue con el tazo del Club (socio.js tazo).
-    actions: [["Recibir el tazo del Club", "tazo", "gold"]],
+    actions: [["Recibir la chapa del Club", "tazo", "gold"]],
   };
 }
 
 // Elegir REWARD.pick tazos del saldo final (rewardReveal con pick).
 export const pick = (p) => ({
-  title: "Elige tu tazo",
+  title: "Elige tu chapa",
   quote: {
-    text: "Uno de tu saldo final entra a tu álbum. Lo demás se queda en el Club.",
+    text: "Una de tu saldo final entra a tu álbum. Lo demás se queda en el Club.",
   },
   container: null,
   items: p.run.pool.map((d) => ({
@@ -503,7 +503,7 @@ export const pause = (m) => ({
     : m.examen?.vacio
       ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
       : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
-        "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
+        "<br>Voltea una y conserva una. Salir guarda tu partida.",
 });
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.

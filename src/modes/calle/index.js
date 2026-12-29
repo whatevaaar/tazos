@@ -48,7 +48,7 @@ export default {
     tarde: ["malditos"],
     llaves: /^assets\/mazmorra-infinita\/[a-z-]+\.webp$/,
     usa: ["calle"],
-    espera: "Juntando los tazos…",
+    espera: "Juntando las chapas…",
   },
   progress,
   view,

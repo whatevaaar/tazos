@@ -396,7 +396,7 @@ export function provenance(d, rivals) {
         })
       : "";
   if (!g) return d.safe ? "Protegida" : "De tu colección";
-  if (g.how === "mastery") return "Maestría · Protegido" + when;
+  if (g.how === "mastery") return "Maestría · Protegida" + when;
   if (g.how === "inicial") return "Protegida";
   if (g.how === "regalo-aqua") return "Regalo Aqua" + when;
   if (g.how === "sobre") return "Salió en un sobre" + when;
@@ -408,7 +408,7 @@ export function provenance(d, rivals) {
   if (g.how === "despedida")
     return "Despedida de Canal 99 · no se arriesga" + when;
   const name = rivals[g.who]?.name ?? "un rival";
-  return (g.back ? "Se lo recuperaste a " : "Se lo ganaste a ") + name + when;
+  return (g.back ? "Se la recuperaste a " : "Se la ganaste a ") + name + when;
 }
 // One slot per character. Filtering the copies first lets an owned character
 // still have an empty slot for a finish the player hasn't collected.

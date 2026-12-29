@@ -15,7 +15,7 @@ export async function pruebaCambista({
   run.seen(s, "rules");
   const { context, page, tap, read, errors } = await open(s);
   await tap("Jugar");
-  await tap("El Club del Último Tazo");
+  await tap("El Club de la Última Chapa");
   await tap("Seguir el examen");
   await tap("El Cambista");
   await tap("Elegir apuesta");
@@ -23,7 +23,7 @@ export async function pruebaCambista({
   await tap("Apostar · 1/4");
   assert.deepEqual(club_(await read()).run.elegidos, [1]);
   await tap("El Cambista");
-  await tap("Retirarme con un tazo");
+  await tap("Retirarme con una chapa");
   await page.locator("button.premio").first().click();
   await tap("Confirmar retiro · 1/1");
   assert.equal(club_(await read()).run, null);

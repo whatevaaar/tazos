@@ -54,7 +54,7 @@ export function shell(host) {
   function friends() {
     const [one, two] = state.duo ?? ["Tú", "Tu cuate"];
     const body =
-      "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva tazos.</small>" +
+      "<small>Un teléfono, dos jugadores. Se lo pasan en cada turno; si volteas, repites. Nadie se lleva chapas.</small>" +
       '<label class="duo">Primero<input id="one" maxlength="12" value="' +
       one +
       '"></label><label class="duo">Segundo<input id="two" maxlength="12" value="' +
@@ -129,7 +129,7 @@ export function shell(host) {
     let view = counts.repes ? "repes" : "todos";
     function slot(d, i) {
       if (!mine[i])
-        return '<span class="token empty"><i class="face"></i>Pon un tazo</span>';
+        return '<span class="token empty"><i class="face"></i>Pon una chapa</span>';
       const note =
         !real || d.play ? "Sin valor" : owned.has(d.id) ? "" : "¡Te falta!";
       return kit.token(d, note || "&nbsp;");
@@ -173,7 +173,7 @@ export function shell(host) {
             (real
               ? "Lo que te volteen se lo queda " +
                 foe().name +
-                ". <details><summary>¿Cómo pone?</summary>Iguala cada tazo en riesgo con uno del mismo material. Contra un protegido pone uno de a mentís.</details>"
+                ". <details><summary>¿Cómo pone?</summary>Iguala cada chapa en riesgo con una del mismo material. Contra una protegida pone una de a mentís.</details>"
               : "Nada cambia en tu colección.<br>") +
             "Lanzas con " +
             kit.title(launcher()) +
@@ -208,7 +208,7 @@ export function shell(host) {
     // sealed by holding, not by a tap that could be a slip.
     function ritual() {
       const theirs = offer(state, mine, state.foe),
-        risk = (d) => (d.safe ? "Protegido" : "En riesgo"),
+        risk = (d) => (d.safe ? "Protegida" : "En riesgo"),
         side = (list, cls, note) =>
           '<div class="side ' +
           cls +
@@ -286,7 +286,7 @@ export function shell(host) {
       panel.querySelector(".gold").disabled = mine.length !== STAKE || !stakes;
       if (mine.length === STAKE && !stakes)
         panel.querySelector(".offer small").textContent =
-          "Arriesga al menos uno: con puros protegidos es de a mentís";
+          "Arriesga al menos una: con puras protegidas es de a mentís";
       if (quick && mine.length === STAKE) {
         quick = false;
         return panel.querySelector(".gold").click();
@@ -307,13 +307,13 @@ export function shell(host) {
         b.innerHTML =
           kit.token(d) +
           (d.safe
-            ? "Protegido"
+            ? "Protegida"
             : !real
               ? "Sin riesgo"
               : {
                   repe: "Repe · en riesgo",
                   "": "En riesgo",
-                  unico: "¡Único! · en riesgo",
+                  unico: "¡Única! · en riesgo",
                 }[label(state.bag, d)]);
         b.onclick = () => {
           if (mine.includes(d)) stake(mine.filter((v) => v !== d));
@@ -370,7 +370,7 @@ export function shell(host) {
     ...house(state.active.real),
     exits: [
       [
-        state.active.real ? "Abandonar y ceder los restantes" : "Abandonar",
+        state.active.real ? "Abandonar y ceder las restantes" : "Abandonar",
         () => {
           // De a devis: say what was handed over instead of vanishing to the menu.
           const m = state.active,

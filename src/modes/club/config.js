@@ -115,8 +115,8 @@ export const INVITE = {
 export const LETTER = {
   lines: [
     "Hemos estado observando tus partidas.",
-    "Trae un tazo.",
+    "Trae una sola chapa.",
     "Ven solo.",
   ],
-  sign: "El Club del Último Tazo",
+  sign: "El Club de la Última Chapa",
 };
