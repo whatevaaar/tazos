@@ -39,9 +39,11 @@ function rig({ reduce = false, state } = {}) {
       settleProgress(state, m, modes.canal99, how)
     ),
     live: {
-      start: (m, { rematch }) => (
+      start: (m, { rematch, known }) => (
         (match = m),
-        log.push(rematch ? "revancha" : "al aire")
+        log.push(
+          (rematch ? "revancha" : "al aire") + (known ? " conocida" : ""),
+        )
       ),
       resume: (m) => ((match = m), log.push("de vuelta")),
       leave: () => ((match = null), log.push("sin mesa")),
@@ -72,7 +74,11 @@ test("un sábado: guía, cortes, cinco programas, premio y otra vez la guía", (
   t.press("Sintonizar");
   const { tour } = t.slot();
   assert.equal(tour.seed, next);
-  assert.match(t.panel.textContent, /Cómo se gana/, "la primera cortinilla");
+  assert.equal(
+    t.panel.querySelector(".meta").textContent,
+    "Voltea más chapas que Pancho.",
+    "cómo se gana, en la primera cortinilla",
+  );
   assert.equal(t.slot().flags.told, true);
   for (let i = 0; i < 5; i++) {
     if (i) {
@@ -108,7 +114,7 @@ test("un sábado: guía, cortes, cinco programas, premio y otra vez la guía", (
       assert.equal(tour.seen, i);
       assert.ok(!("gift" in tour));
     }
-    assert.doesNotMatch(i ? t.panel.textContent : "", /Cómo se gana/);
+    if (i) assert.equal(t.panel.querySelector(".meta"), null);
     t.log.length = 0;
     gold(t).click();
     assert.deepEqual(t.log, ["save", "al aire", "corte"]);
@@ -150,8 +156,8 @@ test("perder da una revancha; perderla corta la señal y se lleva el comercial",
   assert.equal(t.over(1), "rematch");
   assert.equal(t.match().lost, null);
   t.press("Revancha");
-  gold(t).click();
-  assert.ok(t.log.includes("revancha"));
+  assert.ok(t.log.includes("revancha conocida"), "directo a la mesa");
+  assert.ok(!t.log.includes("corte"));
   assert.equal(t.over(1), "off");
   assert.equal(t.match().lost, "rayos");
   assert.equal(t.slot().tour, null);

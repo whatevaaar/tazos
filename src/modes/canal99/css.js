@@ -2,6 +2,7 @@
 // src/present/stage.js agrega al final del body): el monitor encendido, con
 // sus líneas y su cian, y la mosca del 99. La forma de la tarjeta es de
 // todos (src/ui/home-css.js). Lo demás del canal sigue en index.html.
+import { css as entrada } from "./entrada-css.js";
 import { css as poder } from "./poder-css.js";
 import { css as regalo } from "./regalo-css.js";
 
@@ -25,4 +26,5 @@ export const css =
 }
 ` +
   regalo +
-  poder;
+  poder +
+  entrada;

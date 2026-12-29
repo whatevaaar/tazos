@@ -477,3 +477,32 @@ on(
     assert.equal(flash.hidden, true, "volver de la pausa no lo repite");
   },
 );
+
+on(
+  "las Chicas se presentan una por una la primera vez, y ya no después",
+  () => mesa("chicas"),
+  (t) => {
+    const flash = t.$("#flash");
+    t.aire.start(t.m, { rematch: false });
+    assert.equal(flash.textContent, "ItzelTodo flota");
+    assert.ok(flash.classList.contains("chica"));
+    t.m.mods.canal99.turns = 1;
+    t.m.turn = 1;
+    t.shoot();
+    assert.equal(flash.textContent, "VickyRepites un tiro");
+    flash.innerHTML = "";
+    t.aire.start(t.m, { rematch: false, known: true });
+    assert.equal(flash.textContent, "", "conocidas: el marcador basta");
+    assert.ok(!t.log.includes("dice start"), "ya habló en la franja");
+  },
+);
+
+on(
+  "en la manga de las Chicas de Tito manda la tarjeta de la manga",
+  () => mesa("tito", { set: (m) => (m.mods.tito.plan[0] = "chicas") }),
+  (t) => {
+    t.aire.start(t.m, { rematch: false });
+    assert.equal(t.$("#flash").className, "manga");
+    assert.match(t.$("#flash").textContent, /^Manga 1Lo mejor de Las Chicas/);
+  },
+);

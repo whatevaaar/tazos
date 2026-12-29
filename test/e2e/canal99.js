@@ -238,7 +238,7 @@ try {
   const r = mesas.rebobin();
   await test("Rebobín regresa la mesa y se gasta", r, async (t) => {
     await t.miss();
-    await t.line("^Rebobín: la mesa volvió como estaba · repites");
+    await t.line("^Repites el tiro");
     assert.equal(await t.text("#fx"), "REBOBINANDO");
     assert.equal(await t.page.locator("#fx").getAttribute("class"), "vhs");
     const m = await t.match();
@@ -483,6 +483,47 @@ try {
       await t.press("¡A jugar!");
       assert.equal(await t.text("p"), "Revancha · abres tú");
       assert.equal((await t.match()).turn, 0);
+    },
+  );
+  await test(
+    "la entrada: la regla nueva se detiene, y cabe con «?» abierto",
+    mesas.entrada(),
+    async (t) => {
+      const abrir = async () => {
+        await t.click(".campana.canal");
+        await t.press("Seguir viendo");
+      };
+      await abrir();
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        assert.deepEqual(await t.outside(), [], `${width}×${height}`);
+        await t.click(".duda");
+        assert.ok(await t.page.locator(".completa").isVisible());
+        assert.match(await t.text(".completa"), /estrella.*6 tiros por lado/);
+        assert.deepEqual(await t.outside(), [], `«?» a ${width}×${height}`);
+        await t.click(".duda");
+      }
+      await t.press("¡A jugar!");
+      assert.equal(await t.page.locator("#franja").count(), 0);
+      assert.deepEqual((await t.canal()).flags.vistos, ["mandibula"]);
+    },
+  );
+  await test(
+    "la entrada: la regla conocida pasa sola y no se queda con tu tiro",
+    mesas.entrada(["mandibula"]),
+    async (t) => {
+      await t.click(".campana.canal");
+      await t.press("Seguir viendo");
+      await t.shown("#franja");
+      assert.equal(await t.page.locator("section").isVisible(), false);
+      assert.match(await t.text("#franja"), /^Mandíbula/);
+      assert.equal((await t.match()).turn, 0);
+      // El dedo que la quita es el mismo que lanza.
+      await t.miss();
+      assert.ok(await t.page.locator("#franja").isHidden());
     },
   );
   await test("perder la revancha corta la señal", mesas.corta(), async (t) => {

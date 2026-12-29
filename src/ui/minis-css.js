@@ -65,7 +65,8 @@ const css = `
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  color: #fff15a;
+  /* La cortinilla pinta sus <b>; estas son del dibujo. */
+  color: #fff15a !important;
   font: 10cqw/1 Anton, sans-serif;
   -webkit-text-stroke: 0;
   text-shadow: 0.8cqw 1cqw 0 var(--ink), 0 0 1cqw var(--ink);
@@ -76,7 +77,7 @@ const css = `
   border-radius: 50%;
   background: #1f7a48;
   box-shadow: 0 0 0 0.8cqw var(--ink);
-  color: #fff;
+  color: #fff !important;
   font: 800 14cqw/17cqw "Barlow Condensed", sans-serif;
   text-align: center;
   text-shadow: none;
@@ -86,6 +87,15 @@ const css = `
   border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--sun);
+}
+.mini .aura .cara {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 14px 7px #ffd34dcc;
+}
+.mini .doble b { font-size: 19cqw; }
+.mini .foco { border: 2px solid #fff8; border-radius: 10px; background: #ffffff2e; }
+.mini .pared {
+  border: 2px solid var(--ink);
+  background: repeating-linear-gradient(-45deg, #ffc21a 0 5cqw, #16130f 5cqw 10cqw);
 }
 .mini .cinta { background: repeating-linear-gradient(#fff3 0 2px, #0005 2px 6px); }
 `;

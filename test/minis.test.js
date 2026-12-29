@@ -9,7 +9,10 @@ import { minis as canal } from "../src/modes/canal99/minis.js";
 import { ads, RETIRED } from "../src/modes/canal99/canal.js";
 
 const arte = {
-  caras: { mia: "u-mia", blanco: "u-blanco", rival: "u-rival" },
+  caras: {
+    ...{ mia: "u-mia", rival: "u-rival" },
+    ...{ blanco: "u-blanco", otra: "u-otra", tercera: "u-tercera" },
+  },
   reverso: "u-reverso",
 };
 const TODAS = { ...canal };

@@ -31,7 +31,9 @@ import {
 import { anima } from "../../ui/minis.js";
 import * as tv from "./canal.js";
 import { run } from "./run.js";
+import * as entrada from "./entrada.js";
 import * as regalo from "./regalo.js";
+import { jugado, visto } from "./reglas.js";
 import { minis } from "./minis.js";
 import { themes } from "./themes.js";
 import {
@@ -51,8 +53,8 @@ const OUTCOME = {
   fail: "off",
   complete: "prize",
 };
-// La chapa que voltean las miniaturas: Cíclope.
-const TARGET = { id: 10, k: 0 };
+// Las chapas de la torre en las miniaturas: Cíclope, Chupacabra y Nessie.
+const PILE = { blanco: 10, otra: 1, tercera: 12 };
 // The shutdown (ms).
 const TUBE = 1700;
 // The audience: how loud, how long (ms).
@@ -79,7 +81,8 @@ const looks = (ep) => look(themes, ep);
 export function shell(host) {
   const { state, save, panel, paint, kit, feel } = host,
     { escena, home, back, inspect, ended, live } = host;
-  const slot = () => tv.canalOf(state);
+  const slot = () => tv.canalOf(state),
+    franja = entrada.createFranja({ kit });
   // Without motion the takes change by tapping.
   const lentis = () =>
     panel
@@ -152,45 +155,25 @@ export function shell(host) {
     // The ident starts on entry. Nothing waits for the sound or the sweep.
     sting(IDENT);
   }
-  // The cortinilla: who, their line and the one rule. One tap and you throw.
-  // Fase 68: how the campaign is played (six shots, streaks, most flips) is
-  // told on the account's first cortinilla and then lives in the pause; Tito's
-  // own rule already says his format.
+  // La entrada (entrada.js): una regla nueva se detiene en su cortinilla; una
+  // que ya jugaste va directo a la mesa y la franja pasa encima. Tito
+  // siempre se detiene: sus mangas cambian. Cómo se gana se dice en el primer
+  // programa de la cuenta y luego vive en «?» y en la pausa.
   function bumper() {
-    const show = tv.showing(slot().tour),
-      c = slot(),
+    const c = slot(),
       ep = c.tour.eps[c.tour.at],
-      teach = ep !== "tito" && !c.flags.told && !c.aired && !c.wins;
+      teach = !c.flags.told && !c.aired && !c.wins;
     if (ep === "tito") return enVivo();
+    if (visto(c, ep)) return play(true);
     if (teach) {
       c.flags.told = true;
       save();
     }
-    paint(
-      {
-        title: show.name,
-        body:
-          '<small class="sabado">' +
-          show.hour +
-          " · Canal 99</small>" +
-          kit.lenti(show.id, "spin") +
-          '<small class="quote">' +
-          show.host +
-          ": “" +
-          show.quote +
-          "”</small>" +
-          '<div class="regla"><b>La regla</b><small>' +
-          show.rule +
-          (teach
-            ? '</small><b class="como">Cómo se gana</b><small>' + tv.format(ep)
-            : "") +
-          "</small></div>",
-        actions: [["¡A jugar!", "play", "gold"]],
-      },
-      { play },
-    );
+    paint(entrada.page(ep, { teach }, kit), { play: () => play() });
     lentis();
     dress(ep);
+    entrada.wire(panel);
+    anima(panel, minis, faces(tv.shows[ep].id), reduced());
   }
   // Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
   // `section.c-<ep>` looks in index.html): its floor behind the set, the
@@ -212,63 +195,26 @@ export function shell(host) {
   // claps, and the card lists the three mangas, each with the show it comes
   // from. More presence than any other show, the same single tap to play.
   function enVivo() {
-    const show = tv.shows.tito,
-      review = tv.plan(slot().tour);
-    paint(
-      {
-        title: show.name,
-        body:
-          '<small class="sabado">' +
-          show.hour +
-          " · En vivo desde el Estudio 99</small>" +
-          '<div class="foco">' +
-          kit.lenti(show.id, "spin") +
-          "</div>" +
-          '<small class="quote">Tito: “¡Bienvenidos a lo mejor del sábado!”</small>' +
-          '<div class="regla"><b>La regla</b><small>' +
-          show.rule +
-          "</small>" +
-          repasoList(review) +
-          "</div>",
-        actions: [["¡Que empiece el show!", "play", "gold"]],
-      },
-      { play },
-    );
+    paint(entrada.show(tv.plan(slot().tour), kit), { play: () => play() });
     panel.classList.add("envivo");
     lentis();
+    entrada.wire(panel);
     feel("reveal");
     applause(...WELCOME);
   }
-  // The three mangas of the review, the one on now marked (in the pause).
-  function repasoList(review, now = -1) {
-    return (
-      '<ol class="repaso">' +
-      review
-        .map((rule, i) => {
-          const r = tv.repaso[rule];
-          return (
-            '<li class="' +
-            (i === now ? "now" : i < now ? "done" : "") +
-            '"><b>' +
-            (i + 1) +
-            "</b><span>" +
-            r.name +
-            "<em>" +
-            r.note +
-            "</em></span></li>"
-          );
-        })
-        .join("") +
-      "</ol>"
-    );
-  }
-  // Tuned in and dressed: the show's match goes on the air.
-  function play() {
-    const { tour } = slot(),
+  // Tuned in and dressed: the show's match goes on the air. known: straight
+  // from the last screen, with its firma over the table instead of the cut.
+  function play(known = false) {
+    const c = slot(),
+      { tour } = c,
       m = (state.active = run.encounter(tour).match);
+    jugado(c, m.enc);
     save();
-    live.start(m, { rematch: tour.again === tour.at });
-    corte(m.enc);
+    live.start(m, { rematch: tour.again === tour.at, known });
+    if (!known) return corte(m.enc);
+    franja.pasa(m.enc);
+    sting(looks(m.enc).sting);
+    feel(looks(m.enc).feel, { ui: true });
   }
   // Ganar antes de Tito: la victoria y su regalo (regalo.js). Las dos marcas
   // ya están guardadas desde que se liquidó el programa (settle); elegir se
@@ -324,7 +270,9 @@ export function shell(host) {
       mia: kit.url(
         state.bag.find((d) => d.uid === state.launcher) ?? { id: 0, k: 0 },
       ),
-      blanco: kit.url(TARGET),
+      ...Object.fromEntries(
+        Object.entries(PILE).map(([k, id]) => [k, kit.url({ id, k: 0 })]),
+      ),
       rival: kit.url({ id: rival, k: 0 }),
     },
     reverso: kit.backs[0].src,
@@ -459,7 +407,9 @@ export function shell(host) {
   const pause = (m) => ({
     rule: tv.showing(slot().tour).rule,
     // Fase 69: Tito's three mangas, the one on now marked.
-    extra: tv.boss(m) ? repasoList(m.mods.tito.plan, m.fmt.series.manga) : "",
+    extra: tv.boss(m)
+      ? entrada.repaso(m.mods.tito.plan, m.fmt.series.manga)
+      : "",
     how: tv.format(m.enc),
     exits: [
       [

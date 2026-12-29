@@ -24,7 +24,9 @@ import { girlCue } from "../../fx/haptic-patterns.js";
 import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
+import { PASA } from "./entrada.js";
 import { createPoder } from "./poder.js";
+import { poderes } from "./reglas.js";
 import { falta, ultimo } from "./cuenta.js";
 import { closing } from "./view.js";
 
@@ -141,6 +143,7 @@ export function live(host) {
     if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
     if (next === "go") {
       turnReady();
+      presenta(m);
       const text = told(m, { ...res, banked, worth });
       if (text) notice(text);
       return;
@@ -260,6 +263,7 @@ export function live(host) {
         if (again) return vicky(m, 0);
         // Declining does not spend her: she may offer again this window.
         turnReady();
+        presenta(m);
       },
     );
     status();
@@ -334,7 +338,7 @@ export function live(host) {
   function flash(title, note, ms) {
     const el = $("#flash");
     el.innerHTML = title + "<small>" + note + "</small>";
-    el.classList.remove("manga", "ultimo");
+    el.classList.remove("manga", "ultimo", "chica");
     el.hidden = false;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (el.hidden = true), ms);
@@ -375,6 +379,16 @@ export function live(host) {
       ? "Volado · " + (m.turn ? "abre Tito" : "abres tú")
       : "";
   }
+  // Las Chicas, la primera vez que juegas su programa: cada una dice su poder
+  // cuando empieza su ronda, no las tres de golpe en la cortinilla.
+  let nuevas = null;
+  function presenta(m) {
+    const k = tv.girl(m);
+    if (nuevas?.m !== m || k < 0 || nuevas.vistas.has(k)) return;
+    nuevas.vistas.add(k);
+    flash(tv.girls[k].name, poderes[k], CALL);
+    $("#flash").classList.add("chica");
+  }
   // Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
   // with a card: its number, the show it comes from and its rule, short.
   function announce(m) {
@@ -406,10 +420,10 @@ export function live(host) {
   }
 
   // The show goes on the air (hub.js: its cortinilla and its cut).
-  function start(m, { rematch }) {
+  function start(m, { rematch, known = false }) {
     // Fase 67: when the host opens, the volado is read before his throw
     // wipes the line (it lasted 850 ms and nobody saw it).
-    table(m, VOLADO);
+    table(m, known ? VOLADO + PASA : VOLADO);
     if (tv.boss(m)) announce(m);
     notice(
       tv.boss(m)
@@ -418,7 +432,11 @@ export function live(host) {
           ? "Revancha · abres tú"
           : "Volado · " + (m.turn ? "empieza " + named(m, 1) : "empiezas tú"),
     );
-    say("start");
+    // En la franja ya habló.
+    if (!known) say("start");
+    // Con Tito manda la tarjeta de la manga.
+    nuevas = known || tv.boss(m) ? null : { m, vistas: new Set() };
+    presenta(m);
     feel(girlCue(-1, tv.girl(m)));
   }
   // A show left for later, back as it stood.

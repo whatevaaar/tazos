@@ -570,7 +570,7 @@ try {
   // The name is the same text; its lettering is the show's (fase 70).
   assert.equal(await page.locator("section h1").textContent(), "Súper Pancho");
   // The account's first cortinilla says how a show is won, once (fase 68).
-  assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
+  assert.match(await page.locator(".regla").innerText(), /más chapas que/);
   assert.equal((await onAir()).flags.told, true);
   // Fase 70: Pancho's own cortinilla, still in the channel's frame, with
   // its one haptic (impact-jumbo, a menu haptic).
@@ -711,30 +711,22 @@ try {
     await page.locator("section").innerText(),
     /tiene revancha/,
   );
-  // Without motion the cortinilla keeps its dress but nothing moves, and the
-  // cut is a plain fade (fase 70).
+  // La regla ya se conoce: la revancha va directo a la mesa y la franja del
+  // anfitrión pasa encima sin quitarle el toque.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Revancha");
-  assert.equal(
-    await page
-      .locator("section h1")
-      .evaluate((el) => getComputedStyle(el).animationName),
-    "none",
-  );
-  // Fase 68: the format was told once; this cortinilla only has the rule.
-  assert.doesNotMatch(
-    await page.locator(".regla").innerText(),
-    /tiros por lado/,
-  );
-  assert.match(await page.locator(".regla").innerText(), /con todo/);
-  await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  assert.equal(
+  assert.match(await page.locator("#franja").innerText(), /Yo me encargo/);
+  assert.deepEqual(
     await page
-      .locator("#corte")
-      .evaluate((el) => getComputedStyle(el).animationName),
-    "c-funde",
+      .locator("#franja")
+      .evaluate((el) => [
+        el.getAnimations().length,
+        getComputedStyle(el).pointerEvents,
+      ]),
+    [0, "none"],
   );
+  await page.locator("#franja").waitFor({ state: "hidden", timeout: 4000 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // Fase 73: the revancha is a new pile (its own seed, not a rerun of the
   // one that beat you), and you open it.
@@ -1097,7 +1089,7 @@ try {
         .evaluateAll((li) => li.map((e) => e.firstChild.textContent)),
       rules.map((r) => repaso[r].name),
     );
-    assert.match(await page.locator("section").innerText(), /EN VIVO/i);
+    assert.equal(await page.locator(".trio i").count(), 3);
     await page.screenshot({ path: capture("tito-show.png") });
     await tap("¡Que empiece el show!");
     await page.waitForSelector("#flash.manga:not([hidden])");
