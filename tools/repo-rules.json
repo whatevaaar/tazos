@@ -1,9 +1,10 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md; ci: docs/adr/0011-main-siempre-en-verde.md).",
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md; ci: docs/adr/0011-main-siempre-en-verde.md; capas: docs/adr/0013-capas-y-estado.md).",
     "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
-    "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune."
+    "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune.",
+    "capas.baseline baja con --update-baseline; capas.puros.baseline la cuenta ESLint y se baja a mano."
   ],
   "markdown": {
     "adr": "0003",
@@ -250,5 +251,148 @@
     "required": "regression",
     "parts": "tools/ci-partes.json",
     "e2e": "test/e2e/"
+  },
+  "capas": {
+    "adr": "0013",
+    "files": "^(src/.*|game|art|install)\\.js$",
+    "registro": "registro",
+    "mapa": [
+      {
+        "id": "juego",
+        "match": "^game\\.js$",
+        "usa": [
+          "registro",
+          "modos",
+          "interfaz",
+          "plataforma",
+          "dibujo",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "registro",
+        "match": "^src/modes/index\\.js$",
+        "usa": [
+          "modos",
+          "interfaz",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "modos",
+        "match": "^src/modes/[^/]+/",
+        "usa": [
+          "interfaz",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "interfaz",
+        "match": "^src/(ui|present)/|^src/(ui|ui-css|hud|hud-css|ayuda|aqua-gift)\\.js$",
+        "usa": [
+          "registro",
+          "plataforma",
+          "dibujo",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "dibujo",
+        "match": "^src/render/|^art\\.js$",
+        "usa": [
+          "plataforma",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "plataforma",
+        "match": "^src/nativo/|^src/(activos|cargador)\\.js$|^install\\.js$",
+        "usa": [
+          "registro",
+          "efectos",
+          "cuenta",
+          "base"
+        ]
+      },
+      {
+        "id": "base",
+        "match": "^src/base/|^src/(artkeys|cuadro|medidor|privacidad|rng|suma)\\.js$|^src/fx/haptic-patterns\\.js$",
+        "usa": []
+      },
+      {
+        "id": "efectos",
+        "match": "^src/fx/",
+        "usa": [
+          "base"
+        ]
+      },
+      {
+        "id": "cuenta",
+        "match": "^src/(cuenta|progress)/|^src/(collection|dungeon|mastery|pase|save|welcome)\\.js$",
+        "usa": [
+          "registro",
+          "base"
+        ]
+      },
+      {
+        "id": "partida",
+        "match": "^src/match/",
+        "usa": [
+          "base"
+        ]
+      }
+    ],
+    "estado": {
+      "duena": "cuenta"
+    },
+    "puros": {
+      "files": [
+        "^src/(base|cuenta|match|progress|modes)/",
+        "^src/(artkeys|collection|dungeon|mastery|medidor|pase|privacidad|rng|save|suma|welcome)\\.js$",
+        "^src/fx/haptic-patterns\\.js$"
+      ],
+      "salvo": [
+        "^src/modes/index\\.js$",
+        "^src/modes/[^/]+/(index|hub|live)\\.js$",
+        "^src/modes/canal99/(entrada|fin|instantes|poder|regalo)\\.js$",
+        "^src/modes/club/(ficha|mostrador)\\.js$"
+      ],
+      "baseline": {
+        "src/match/camera.js": 2,
+        "src/pase.js": 1,
+        "src/progress/conditions.js": 1
+      }
+    },
+    "baseline": {
+      "imports": {
+        "src/render/finishes.js": [
+          "src/modes/index.js"
+        ],
+        "src/render/sparks.js": [
+          "src/fx/effects.js"
+        ]
+      },
+      "estado": {
+        "game.js": 2,
+        "src/aqua-gift.js": 1,
+        "src/modes/calle/hub.js": 6,
+        "src/modes/canal99/hub.js": 4,
+        "src/modes/canal99/live.js": 1,
+        "src/ui/album.js": 2
+      }
+    }
   }
 }

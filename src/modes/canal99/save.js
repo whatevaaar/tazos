@@ -16,49 +16,14 @@
 //                 comercial; vistos, los programas que ya jugaste (reglas.js)
 // }
 //
-// El slot nace la primera vez que se sintoniza (canal.js canalOf), o en el
+// El slot (slot.js) nace la primera vez que se sintoniza (canalOf), o en el
 // paso 5→6 de src/save.js desde el state.canal de antes (adopt). Los pasos
 // del slot (steps) llevan sus versiones; fill completa y repara lo que la
 // carga encuentra, incluida la partida de Tito sin plan (upgradeTito).
 import { boss, own, plan } from "./canal.js";
+import { VERSION, init } from "./slot.js";
 
-export const VERSION = 1;
-
-/** @import { Match, ModeSave } from "../../contratos.d.ts" */
-/** @typedef {{ id: number, seed: number, eps: string[], at: number, again?: number, ad?: string | null }} Tour */
-/**
- * @typedef {{
- *   v: number,
- *   tours: number,
- *   wins: number,
- *   found: number[],
- *   tour: Tour | null,
- *   prize: { tour: number, uid: number, opened: boolean, eps: string[] } | null,
- *   parked?: Match | null,
- *   last?: string[],
- *   next?: number,
- *   aired?: number,
- *   memento?: { uid: number, shown: boolean },
- *   flags: { told?: boolean, usado?: boolean, vistos?: string[] },
- * }} CanalSlot
- */
-/** @type {() => CanalSlot} */
-export const init = () => ({
-  v: VERSION,
-  tours: 0,
-  wins: 0,
-  found: [],
-  tour: null,
-  prize: null,
-  flags: {},
-});
-
-// La cuenta del canal: slotOf solo lee; canalOf crea el slot la primera
-// vez que hace falta (canal.js tune y lo demás de la programación).
-/** @type {(s: any) => CanalSlot | null} */
-export const slotOf = (s) => s?.progress?.canal99 ?? null;
-/** @type {(s: any) => CanalSlot} */
-export const canalOf = (s) => ((s.progress ??= {}).canal99 ??= init());
+/** @import { ModeSave } from "../../contratos.d.ts" */
 
 // steps[v] lleva el slot de v a v + 1. Hoy no hay pasos.
 /** @type {ModeSave["steps"]} */
