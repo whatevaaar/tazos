@@ -8,7 +8,7 @@ export const rivals = {
     name: "Lola",
     tag: "La presumida de quinto",
     launcher: { id: 9, k: 1 },
-    style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.46, 1] },
+    style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.43, 1.025] },
     restack: "behind",
     lines: {
       start: ["Va, pero no llores.", { real: "Ese tazo ya es mío." }],
