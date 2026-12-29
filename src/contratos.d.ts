@@ -253,6 +253,15 @@ export interface Encounter {
   theme: string | null;
 }
 
+/** Con qué sale un tiro: lo juntan los `onThrow` y lo lleva "throw". */
+export interface Armed {
+  blast?: boolean;
+  sponsor?: string;
+  spent?: unknown;
+  /** Un modificador lo llevó a su marca: va exacto. */
+  fijo?: boolean;
+}
+
 /** Una acción de un modificador (`engine.block` y `engine.act`). */
 export interface ModifierAction {
   /** Por qué no se puede, o nada si se puede. */
@@ -273,11 +282,7 @@ export interface Modifier {
   setup?(table: Tazo[], ctx: any): void;
   world?(m: Match): { gravity?: number; walls?: boolean; spots?: Spot[] };
   onTurn?(m: Match, who: Side, emit?: Emit): void;
-  onThrow?(
-    m: Match,
-    who: Side,
-    intent?: Intent,
-  ): { blast?: boolean; sponsor?: string; spent?: unknown } | void;
+  onThrow?(m: Match, who: Side, intent?: Intent): Armed | void;
   onContact?(
     m: Match,
     ev: { event: string; i?: number; at?: Vec },
@@ -304,7 +309,8 @@ export interface Modifier {
   hud?(m: Match): { text: string; tone: string };
   onWall?(m: Match, emit?: Emit): boolean;
   pull?(m: Match, x: number, z: number): Vec | null;
-  onAim?(m: Match, intent: Intent, who: Side): void;
+  /** Puede afinar `intent`; `pieces()` dice dónde está cada una. */
+  onAim?(m: Match, intent: Intent, who: Side, pieces?: () => Seen[]): void;
   steady?(m: Match, who: Side): boolean;
   launcher?(m: Match, who: Side): number;
   offers?(m: Match, who: Side, n: number): string[];
@@ -374,13 +380,7 @@ type Flip = {
 /** Los eventos del motor (`EVENTS`) y lo que trae cada uno. */
 export interface EngineEvents {
   turn: { who: Side };
-  throw: {
-    who: Side;
-    params: Throw;
-    blast?: boolean;
-    sponsor?: string;
-    spent?: unknown;
-  };
+  throw: { who: Side; params: Throw } & Armed;
   /** `i` en "strike" (la primera pieza); `at` y `target` en "hit". */
   contact: {
     event: string;

@@ -709,9 +709,8 @@ test("M8d · Canal 99: los cinco comerciales son extraMods", () => {
   assert.deepEqual(dyn.onThrow(m, 0), { blast: true, spent: "dinamita" });
   assert.equal(m.mods.canal99.ad, null);
   m.mods.canal99.ad = "rayos";
-  assert.equal(c.modifiers.rayos.steady(m, 0), true);
-  assert.deepEqual(c.modifiers.rayos.onThrow(m, 0), { spent: "rayos" });
-  assert.equal(c.modifiers.rayos.steady(m, 0), false);
+  assert.equal(c.modifiers.rayos.steady(m, 0), false, "en canal-marca");
+  assert.equal(c.modifiers.rayos.onThrow(m, 0).spent, "rayos");
 });
 
 // ADR 0005 §5, M8e: Tito (las mangas y el plan) y las líneas (lines).

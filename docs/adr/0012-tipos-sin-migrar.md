@@ -32,7 +32,7 @@ Sin paso de compilación: los tipos van en JSDoc y TypeScript solo revisa (`noEm
 No se migra a TypeScript porque:
 
 - **El beneficio está en los contratos, y JSDoc los expresa.** `src/contratos.d.ts` se escribe en TypeScript; el resto solo lo cita.
-- **El costo es alto y no se ve en el juego.** Renombrar 176 archivos rompe el `git blame`, choca con toda rama abierta y obliga a que las pruebas, `tools/` y Sonar entiendan `.ts`. Hoy `node --test` y las herramientas de balance importan `src/` tal cual.
+- **El costo es alto y no se ve en el juego.** Renombrar casi 180 archivos rompe el `git blame`, choca con toda rama abierta y obliga a que las pruebas, `tools/` y Sonar entiendan `.ts`. Hoy `node --test` y las herramientas de balance importan `src/` tal cual.
 - **Los 112 errores no escondían bugs.** No hay una deuda de tipos que pague esa migración. El golden, los e2e y el balance cubren el comportamiento.
 - **Es reversible.** Un archivo anotado se puede pasar a `.ts` más adelante casi sin trabajo. El camino contrario cuesta más.
 
@@ -84,8 +84,8 @@ Medido hoy, con los mismos archivos:
 |---|---|
 | Sin `strict` (lo que se adopta) | 94 |
 | `strictNullChecks` | 332 |
-| `noImplicitAny` | 3527 |
-| `strict` | 3603 |
+| `noImplicitAny` | 3566 |
+| `strict` | 3641 |
 
 TypeScript no permite encenderlo por archivo, así que se sube por opción, cada una en su PR, con la línea base regenerada y explicada:
 
