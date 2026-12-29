@@ -1,0 +1,22 @@
+# Lo que rehacen Gradle, Android Studio y `cap sync` (ADR 0015).
+.gradle/
+build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+*.hprof
+
+# Las llaves de firma viven en Codemagic, nunca aquí.
+*.jks
+*.keystore
+key.properties
+google-services.json
+
+# `cap sync`: el juego copiado y su configuración
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

@@ -12,11 +12,12 @@ process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // las pruebas) los lleva; dist/ (producción) no: esbuild cambia cada uno por
 // undefined y el minificador borra la línea entera.
 const TEST_HOOKS = { "globalThis.__discs": "undefined" };
-// `--ios` (npm run build:ios, ADR 0010): el sitio que va dentro de la app, con
+// `--ios` y `--android` (npm run build:ios y build:android, ADR 0010 y 0015):
+// el mismo sitio, el que va dentro de la app, con
 // src/nativo/arranque.js y sin service worker, manifiesto ni íconos. Sin él,
 // `globalThis.__nativo` se borra igual que los ganchos y la web no lo lleva.
-const IOS = process.argv.includes("--ios");
-const NATIVO = IOS ? {} : { "globalThis.__nativo": "undefined" };
+const APP = ["--ios", "--android"].some((a) => process.argv.includes(a));
+const NATIVO = APP ? {} : { "globalThis.__nativo": "undefined" };
 const hash = (buf) =>
   createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
@@ -260,11 +261,12 @@ const index = html(
   "",
 );
 const version = hash(index);
-if (IOS) {
+if (APP) {
   const css = fs.readFileSync("src/nativo/ios.css", "utf8"),
     nativo = await enHead("src/nativo/arranque.js"),
     una = (s, a, b) => {
-      if (s.split(a).length !== 2) throw new Error("build --ios: falta " + a);
+      if (s.split(a).length !== 2)
+        throw new Error("build de la app: falta " + a);
       return s.replace(a, () => b);
     };
   let app = una(index, cargador, `arrancaNativo(()=>{${cargador}});`);

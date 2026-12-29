@@ -84,7 +84,7 @@ test("Codemagic: a mano o por etiqueta, nunca en cada push, y sin secretos", () 
   const yaml = lee("codemagic.yaml").replace(/^\s*#.*$/gm, "");
   const eventos = /events:\n((?:\s+- \w+\n)+)/.exec(yaml)[1];
   assert.deepEqual(eventos.match(/\w+/g), ["tag"]);
-  assert.match(yaml, /pattern: "ios-\*"/);
+  assert.match(yaml, /pattern: "\{ios,release\}-\*"/);
   assert.match(yaml, /auth: integration/);
   assert.match(yaml, /submit_to_app_store: false/);
   assert.ok(yaml.includes(ID));
@@ -95,11 +95,13 @@ test("ninguna llave ni perfil en el repo", () => {
     .split("\0")
     .filter((f) => f && fs.existsSync(f));
   assert.deepEqual(
-    files.filter((f) => /\.(p8|p12|pem|cer|key|mobileprovision)$/i.test(f)),
+    files.filter((f) =>
+      /\.(p8|p12|pem|cer|key|mobileprovision|jks|keystore)$/i.test(f),
+    ),
     [],
   );
   const texto = files.filter(
-    (f) => /^(ios|tools)\//.test(f) || /\.(ya?ml|json)$/.test(f),
+    (f) => /^(ios|android|tools)\//.test(f) || /\.(ya?ml|json)$/.test(f),
   );
   for (const f of texto)
     assert.ok(!/-----BEGIN [A-Z ]*PRIVATE KEY/.test(lee(f)), f);

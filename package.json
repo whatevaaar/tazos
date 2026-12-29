@@ -9,7 +9,9 @@
     "check:repo": "node tools/check-repo.js",
     "build": "node tools/build.js",
     "build:ios": "node tools/build.js --ios",
+    "build:android": "node tools/build.js --android",
     "ios": "npm run build:ios && cap sync ios",
+    "android": "npm run build:android && cap sync android",
     "masks": "python3 tools/masks.py",
     "icons": "node tools/icons.js",
     "balance": "node tools/balance.js",
@@ -27,6 +29,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "9.2.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
     "@capacitor/haptics": "9.0.0",

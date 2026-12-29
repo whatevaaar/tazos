@@ -1,4 +1,4 @@
-// El motor nativo de vibración (ADR 0002 y 0009): traduce los mismos pulsos
+// El motor de vibración de iOS (ADR 0002 y 0009): traduce los mismos pulsos
 // del catálogo (duración en ms, ya con la intensidad de Ajustes) a golpes del
 // Taptic Engine. Los pares son golpes; los nones, la pausa entre ellos. Si la
 // vibración está apagada en el teléfono, iOS los ignora.

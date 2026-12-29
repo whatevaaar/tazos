@@ -104,7 +104,14 @@ function equipo({ mesa, chapas }) {
         ? "sí · " + (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?")
         : "no (respaldo 2D)",
     ],
-    ["App", globalThis.__nativo ? "iPhone (TestFlight o tienda)" : "web"],
+    [
+      "App",
+      globalThis.__nativo
+        ? globalThis.__nativo.plataforma === "android"
+          ? "Android (Google Play)"
+          : "iPhone (TestFlight o tienda)"
+        : "web",
+    ],
     ["Navegador", navigator.userAgent],
   ];
 }

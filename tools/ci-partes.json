@@ -4,7 +4,7 @@
     "e2e: scripts de test/e2e (tools/e2e.js). balance: bloques de tools/balance-bloques.js. Uno nuevo sin parte pone el CI en rojo."
   ],
   "e2e": {
-    "a": ["mobile", "canal99", "invitacion", "privacidad"],
+    "a": ["mobile", "canal99", "invitacion", "privacidad", "android"],
     "b": [
       "pausa-turno",
       "caracterizacion",

@@ -185,4 +185,6 @@ for (const [density, size] of Object.entries(DENSITIES)) {
   await save(to + "foreground.png", rgba, "front", size);
   await save(to + "monochrome.png", rgba, "mono", size);
 }
+// El proyecto de Android lleva su copia: la compila Gradle (ADR 0015).
+fs.cpSync(DIR + "res", "android/app/src/main/res", { recursive: true });
 await browser.close();
