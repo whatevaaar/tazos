@@ -16,28 +16,12 @@
 //                 comercial; vistos, los programas que ya jugaste (reglas.js)
 // }
 //
-// El slot nace la primera vez que se sintoniza (canal.js canalOf), o en el
+// El slot (slot.js) nace la primera vez que se sintoniza (canalOf), o en el
 // paso 5→6 de src/save.js desde el state.canal de antes (adopt). Los pasos
 // del slot (steps) llevan sus versiones; fill completa y repara lo que la
 // carga encuentra, incluida la partida de Tito sin plan (upgradeTito).
 import { boss, own, plan } from "./canal.js";
-
-export const VERSION = 1;
-
-export const init = () => ({
-  v: VERSION,
-  tours: 0,
-  wins: 0,
-  found: [],
-  tour: null,
-  prize: null,
-  flags: {},
-});
-
-// La cuenta del canal: slotOf solo lee; canalOf crea el slot la primera
-// vez que hace falta (canal.js tune y lo demás de la programación).
-export const slotOf = (s) => s?.progress?.canal99 ?? null;
-export const canalOf = (s) => ((s.progress ??= {}).canal99 ??= init());
+import { VERSION, init } from "./slot.js";
 
 // steps[v] lleva el slot de v a v + 1. Hoy no hay pasos.
 export const steps = {};

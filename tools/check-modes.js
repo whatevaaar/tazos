@@ -204,7 +204,7 @@ export function importsIn(conf, file, text) {
   return out;
 }
 
-function resolve(from, spec) {
+export function resolve(from, spec) {
   const parts = from.split("/").slice(0, -1);
   for (const p of spec.split("/")) {
     if (p === "..") parts.pop();

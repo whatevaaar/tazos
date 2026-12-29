@@ -3,6 +3,7 @@
 import js from "@eslint/js";
 import globals from "globals";
 import numeros from "./tools/eslint-numeros.js";
+import { pureza } from "./tools/eslint-pureza.js";
 
 // Herramientas y pruebas: corren en Node, y las de Playwright además pasan
 // funciones al navegador (page.evaluate), así que ven ambos mundos.
@@ -69,4 +70,6 @@ export default [
       ],
     },
   },
+  // ADR 0013: los módulos puros reciben el azar, el reloj y el DOM.
+  ...pureza(),
 ];

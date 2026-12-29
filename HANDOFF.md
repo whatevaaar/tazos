@@ -331,6 +331,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | sw.js | Service worker: precache de `./` y de todo `a/` (Canal 99 incluido), juego offline |
 | tools/check-repo.js / tools/repo-rules.json | Reglas del repo (ADR 0003/0004/0005): `.md` permitidos, raíz, tamaños con línea base, tope del build, forma de los ADR e ids de modo (`npm run check:repo`) |
 | tools/check-modes.js | Regla `modes` (ADR 0005, M2): ids de modo y de encuentro solo en su `src/modes/<id>/`, imports de un modo solo por el registro, línea base de tokens |
+| tools/check-capas.js / tools/eslint-pureza.js | Regla `capas` ([ADR 0013](docs/adr/0013-capas-y-estado.md)): qué capa importa de cuál, cero ciclos, quién escribe `state` y qué módulos son puros |
 | src/modes/index.js | Registro de modos (ADR 0005 §3.1): el único módulo fuera de `src/modes/<id>/` que importa de un modo. `modes` (desde M12) lleva lo que cada modo declara; se importa también en Node (`tools/build.js`, pruebas) |
 | src/modes/<id>/index.js | La declaración del modo: sus assets (M12: `grupos`, `usa`, `espera` y `llaves`), encuentros y reglas (M7), `themes` y, si quiere, `css` (M9) |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512, adaptable) y la imagen al compartir; también el de la App Store y los de Android (`assets/marca/android/`, fuera del sitio) |
