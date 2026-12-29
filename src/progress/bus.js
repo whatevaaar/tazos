@@ -17,10 +17,19 @@
 // o una prueba con `fresh()` a secas) el bus no cuenta ni anota, y todo lo
 // demás funciona igual.
 
+/** @import { Progress, ProgressEvent, ProgressType, Tazo } from "../contratos.d.ts" */
+
+/** @type {Map<ProgressType, ((s: any, event: any) => void)[]>} */
 const subs = new Map();
 
 // Se suscribe a un tipo de evento. `fn(s, event)` corre en el orden de
 // suscripción. Devuelve la función que lo da de baja.
+/**
+ * @template {ProgressType} T
+ * @param {T} type
+ * @param {(s: any, event: Extract<ProgressEvent, { type: T }>) => void} fn
+ * @returns {() => void}
+ */
 export function on(type, fn) {
   if (!subs.has(type)) subs.set(type, []);
   subs.get(type).push(fn);
@@ -34,6 +43,7 @@ export function on(type, fn) {
 // Lo que el bus cuenta por su cuenta, antes de los suscriptores.
 // "Rondas ganadas": la partida ganada más las rondas que trae dentro (las
 // mangas de Tito). "Tazos nuevos": diseños que entran por primera vez.
+/** @type {{ [T in ProgressType]: (e: Extract<ProgressEvent, { type: T }>) => Record<string, number> }} */
 const counters = {
   "match:end": (e) => ({ "matches.won": (e.won ? 1 : 0) + (e.rounds ?? 0) }),
   "run:complete": (e) => ({ ["runs." + e.mode]: 1 }),
@@ -44,10 +54,19 @@ const counters = {
 
 // Avisa un evento: cuenta, llama a los suscriptores y lo devuelve (un
 // suscriptor puede anotar en él lo que el que avisó quiera leer después).
+/**
+ * @template {ProgressEvent} E
+ * @param {Progress} s
+ * @param {E} event
+ * @returns {E}
+ */
 export function emit(s, event) {
   const a = s.stats;
   if (a) {
-    const add = counters[event.type]?.(event) ?? {};
+    const add =
+      /** @type {(e: ProgressEvent) => Record<string, number>} */ (
+        counters[event.type]
+      )?.(event) ?? {};
     for (const [k, n] of Object.entries(add)) if (n) a[k] = (a[k] ?? 0) + n;
   }
   for (const fn of [...(subs.get(event.type) ?? [])]) fn(s, event);
@@ -55,8 +74,10 @@ export function emit(s, event) {
 }
 
 // Un contador, 0 si nunca se contó.
+/** @type {(s: Pick<Progress, "stats">, key: string) => number} */
 export const stat = (s, key) => s.stats?.[key] ?? 0;
 // El buzón (§3.9): vacío hasta C2, que encola la invitación del Club.
+/** @param {Pick<Progress, "inbox">} s */
 export const inbox = (s) => s.inbox ?? [];
 
 // Mete piezas al álbum: les da uid, las agrega a `s.bag` y avisa
@@ -71,6 +92,13 @@ export const inbox = (s) => s.inbox ?? [];
 //
 // `counts: false` (los sobres de bienvenida): sus diseños quedan vistos en
 // `s.designs`, pero no suman a "designs.new", ni ahora ni al repetirse.
+/**
+ * @param {Progress} s
+ * @param {Tazo[]} pieces
+ * @param {string | null} [key]
+ * @param {{ counts?: boolean }} [options]
+ * @returns {Tazo[]}
+ */
 export function grant(s, pieces, key = null, { counts = true } = {}) {
   const ledger = s.granted;
   if (key != null && ledger?.includes(key)) return [];

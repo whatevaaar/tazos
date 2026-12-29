@@ -37,6 +37,7 @@
       "README.md",
       "sonar-project.properties",
       "sw.js",
+      "tsconfig.json",
       "vercel.json"
     ],
     "dirs": [

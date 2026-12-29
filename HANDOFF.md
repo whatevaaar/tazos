@@ -362,7 +362,7 @@ npx playwright install chromium
 npm test            # check:repo + test:unit + build + test:e2e
 npm run check:repo  # reglas del repo (ADR 0003/0005): .md, raíz, tamaños e ids de modo, <1 s
 npm run build
-npm run lint        # ESLint
+npm run lint        # tipos (ADR 0012) y ESLint
 npm run format:check  # Prettier (npm run format para aplicarlo)
 npm run balance:quick # ~1 min; npm run balance es la corrida completa
 ```

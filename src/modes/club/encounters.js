@@ -67,6 +67,8 @@ const lines = {
   },
 };
 
+/** @import { BudgetConfig, Encounter } from "../../contratos.d.ts" */
+/** @type {(id: string) => Encounter & { format: BudgetConfig }} */
 const encounter = (id) => ({
   id,
   opponent: {

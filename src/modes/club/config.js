@@ -18,6 +18,8 @@
 export const ORDER = ["coleccionista", "fortuna", "quebranto", "cero"];
 
 // El formato de todas las pruebas (src/match/format.js, budget).
+/** @import { BudgetConfig } from "../../contratos.d.ts" */
+/** @type {BudgetConfig} */
 export const FORMAT = {
   kind: "budget",
   side: 6,

@@ -19,6 +19,36 @@
 // pisa uno del futuro.
 export const VERSION = 1;
 
+/** @import { Match, ModeSave, Tazo } from "../../contratos.d.ts" */
+/**
+ * El intento en curso (run.js).
+ * @typedef {{
+ *   revision?: number,
+ *   folio: string,
+ *   seed: number,
+ *   started: number,
+ *   at: number,
+ *   pool: Tazo[],
+ *   next: number,
+ *   match: Match | null,
+ *   log: { enc: string, start: number, end: number, winner: number | null }[],
+ *   done: boolean,
+ *   [field: string]: any,
+ * }} Run
+ */
+/**
+ * @typedef {{
+ *   v: number,
+ *   member: { number: string, since: number, rank: string, eclipse: { from: string, finish: string, paid: boolean } } | null,
+ *   attempts: number,
+ *   passed: number,
+ *   best: number,
+ *   run: Run | null,
+ *   last: { folio: string, outcome: "fail" | "complete", enc: string, start: number, end: number, quit: boolean, at: number, vidas?: boolean } | null,
+ *   once: string[],
+ * }} ClubSlot
+ */
+/** @type {() => ClubSlot} */
 export const init = () => ({
   v: VERSION,
   member: null,
@@ -31,6 +61,7 @@ export const init = () => ({
 });
 
 // steps[v] lleva el slot de v a v + 1. Hoy no hay pasos.
+/** @type {ModeSave["steps"]} */
 export const steps = {};
 
 const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -48,4 +79,5 @@ export function fill(p) {
   return p;
 }
 
+/** @type {ModeSave} */
 export const save = { version: VERSION, init, steps, fill };

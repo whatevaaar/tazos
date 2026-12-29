@@ -23,8 +23,8 @@ export const MEMENTO = 56;
 // half the match with one streak before the other side threw.
 export const SIDE = 6;
 export const RUN = 3;
-// How a show counts (src/match/format.js, M7): the budget of every show
-// but Tito's, and his mangas (BOSS, below), bound to the match's mods.
+/** @import { BudgetConfig, MangasConfig } from "../../contratos.d.ts" */
+/** @type {BudgetConfig} How a show counts (match/format.js, M7): all but Tito's, which is BOSS. */
 export const PLAY = {
   kind: "budget",
   side: SIDE,
@@ -46,9 +46,9 @@ export function lens({ x, y, z, w }) {
     k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
   return Math.max(0, Math.min(1, k));
 }
-// Tito: best of three mangas, three shots a side each.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
+/** @type {MangasConfig} Tito: best of three mangas, three shots a side each. */
 export const BOSS = {
   kind: "mangas",
   mangas: MANGAS,
