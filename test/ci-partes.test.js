@@ -1,0 +1,217 @@
+// El CI repartido (ADR 0011): que nada quede fuera de todas las partes, y que
+// repartir no cambie lo que dice el balance.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { BLOQUES } from "../tools/balance-bloques.js";
+import { elige, juzga, mide, pasa, semilla } from "../tools/balance-partes.js";
+import { GATES, stream } from "../tools/duels.js";
+import { elige as eligeE2e, main as e2e } from "../tools/e2e.js";
+import { checkCi, jobs, list } from "../tools/check-ci.js";
+
+const lee = (f) =>
+    fs
+      .readFileSync(new URL("../" + f, import.meta.url), "utf8")
+      .replaceAll("\r\n", "\n"),
+  PARTES = JSON.parse(lee("tools/ci-partes.json")),
+  todos = Object.entries(BLOQUES).flatMap(([id, b]) =>
+    b.controles.map((c) => ({ id, ...c })),
+  );
+
+test("cada bloque de balance corre en una parte del CI, y solo en una", () => {
+  assert.deepEqual(
+    Object.values(PARTES.balance).flat().sort(),
+    Object.keys(BLOQUES).sort(),
+  );
+});
+
+test("cada control de duels.js está en un bloque y alguien lo juzga", () => {
+  const ids = Object.values(BLOQUES).flatMap((b) => b.duelos ?? []);
+  assert.deepEqual([...ids].sort(), Object.keys(GATES).sort());
+  for (const [bloque, b] of Object.entries(BLOQUES))
+    for (const id of b.duelos ?? []) {
+      // Con ese control muy por encima de su límite, su bloque sale en rojo.
+      const datos = Object.fromEntries(
+        b.duelos.map((d) => [
+          d,
+          { rate: d === id ? 99 : GATES[d].now, text: "" },
+        ]),
+      );
+      assert.equal(juzga(b, datos).fallos, 1, `${bloque} · ${id}`);
+    }
+});
+
+test("cada control tiene nombre propio y un solo límite", () => {
+  const nombres = todos.map((c) => c.nombre);
+  assert.equal(new Set(nombres).size, nombres.length);
+  for (const c of todos)
+    assert.equal(
+      ["min", "max", "sobre", "bajo"].filter((k) => c[k] != null).length,
+      1,
+      c.nombre,
+    );
+});
+
+test("cada bloque tiene su propio azar, lejos del de los demás", () => {
+  const ids = Object.keys(BLOQUES),
+    semillas = ids.flatMap((id) => [0, 1, 2].map((v) => semilla(id, v)));
+  assert.equal(new Set(semillas).size, semillas.length);
+  // Ningún trabajo de los controles de duels.js empieza donde un bloque.
+  for (const g of Object.values(GATES))
+    for (let k = 0; k < g.looks[1] / 50; k++)
+      assert.ok(!semillas.includes(stream(g.slot * 1000 + k)));
+});
+
+test("un bloque da lo mismo solo que después de otro", async () => {
+  const solo = await mide("rocco");
+  await mide("fisica");
+  assert.deepEqual(await mide("rocco"), solo);
+});
+
+test("los límites: ≥, ≤, > y <; sin datos no pasa ninguno", () => {
+  assert.ok(pasa({ min: 1 }, 1) && !pasa({ min: 1 }, 0.9));
+  assert.ok(pasa({ max: 1 }, 1) && !pasa({ max: 1 }, 1.1));
+  assert.ok(pasa({ sobre: 1 }, 1.1) && !pasa({ sobre: 1 }, 1));
+  assert.ok(pasa({ bajo: 1 }, 0.9) && !pasa({ bajo: 1 }, 1));
+  for (const k of ["min", "max", "sobre", "bajo"])
+    assert.ok(!pasa({ [k]: 1 }, NaN));
+});
+
+test("--parte: una parte, bloques sueltos, o todos sin ella", () => {
+  assert.deepEqual(elige([], PARTES.balance), Object.keys(BLOQUES));
+  assert.deepEqual(
+    elige(["--parte", "mesa"], PARTES.balance),
+    PARTES.balance.mesa,
+  );
+  assert.deepEqual(elige(["--parte", "aire,rocco"], PARTES.balance), [
+    "aire",
+    "rocco",
+  ]);
+  assert.throws(() => elige(["--parte", "nada"], PARTES.balance), /«nada»/);
+  assert.throws(() => elige(["--parte"], PARTES.balance), /no hay parte/);
+});
+
+test("e2e: un script en rojo no tapa a los demás, y la corrida falla", () => {
+  const partes = { a: ["uno", "dos"], b: ["tres"] },
+    corridos = [],
+    corre = (id) => corridos.push(id) && (id === "uno" ? 1 : 0),
+    log = () => {};
+  assert.equal(e2e([], partes, corre, log), 1);
+  assert.deepEqual(corridos, ["uno", "dos", "tres"]);
+  assert.equal(e2e(["--parte", "b"], partes, corre, log), 0);
+  assert.deepEqual(eligeE2e(["--parte", "dos"], partes), ["dos"]);
+  assert.throws(() => eligeE2e(["--parte", "z"], partes), /«z»/);
+});
+
+// --- La regla `ci` de check:repo ---------------------------------------------
+
+const CI = {
+  adr: "0011",
+  workflow: "ci.yml",
+  required: "regression",
+  parts: "partes.json",
+  e2e: "test/e2e/",
+};
+const YAML = `on: push
+jobs:
+  unit:
+    runs-on: x
+  # Los recorridos.
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [a, b]
+    steps:
+      - if: \${{ !cancelled() }}
+        run: x
+  regression:
+    if: always()
+    needs:
+      [
+        unit,
+        e2e,
+      ]
+    runs-on: x
+`;
+const revisa = ({
+  yaml = YAML,
+  partes = { e2e: { a: ["uno"], b: ["dos"] } },
+  mas = [],
+} = {}) =>
+  checkCi({ ci: CI }, [
+    { path: "ci.yml", text: yaml },
+    { path: "partes.json", text: JSON.stringify({ $comment: [], ...partes }) },
+    { path: "test/e2e/uno.js", text: 'import { a } from "./modulo.js";' },
+    { path: "test/e2e/dos.js", text: "" },
+    { path: "test/e2e/modulo.js", text: "" },
+    ...mas,
+  ]).map((p) => p.message);
+const falla = (caso, dice) => {
+  const todo = revisa(caso);
+  assert.equal(todo.length, 1, todo.join("\n"));
+  assert.match(todo[0], dice);
+};
+
+test("regla ci: el workflow del repo se lee y uno sano no da problemas", () => {
+  assert.deepEqual(revisa(), []);
+  assert.deepEqual(checkCi({}, []), []);
+  const reales = jobs(lee(".github/workflows/ci.yml"));
+  assert.ok(reales.length > 5);
+  assert.deepEqual(
+    list(reales.at(-1).text, "needs"),
+    reales.slice(0, -1).map((j) => j.id),
+  );
+});
+
+test("regla ci: `regression` existe, corre siempre y espera a todos", () => {
+  falla(
+    { yaml: YAML.slice(0, YAML.indexOf("  regression:")) },
+    /no hay un trabajo «regression»/,
+  );
+  falla({ yaml: YAML.replace("    if: always()\n", "") }, /no corre siempre/);
+  falla({ yaml: YAML.replace("        unit,\n", "") }, /no espera a: unit/);
+  falla(
+    { yaml: YAML.replace("  regression:\n", "  regression:\n    name: Fin\n") },
+    /se llamaría distinto/,
+  );
+  assert.equal(revisa({ yaml: "on: push\n" }).length, 3);
+});
+
+test("regla ci: nada tapa un fallo", () => {
+  falla(
+    { yaml: YAML.replace("  unit:\n", "  unit:\n    if: github.actor\n") },
+    /puede omitirse/,
+  );
+  falla(
+    {
+      yaml: YAML.replace("  unit:\n", "  unit:\n    continue-on-error: true\n"),
+    },
+    /tapa el fallo/,
+  );
+  falla({ yaml: YAML.replace("      fail-fast: false\n", "") }, /primer fallo/);
+});
+
+test("regla ci: la matriz y las partes dicen lo mismo", () => {
+  falla(
+    { yaml: YAML.replace("[a, b]", "[a]") },
+    /la parte «b» de e2e no corre/,
+  );
+  falla({ yaml: YAML.replace("[a, b]", "[a, b, c]") }, /pide «c»/);
+});
+
+test("regla ci: un script nuevo sin parte, repetido o borrado sale en rojo", () => {
+  falla(
+    { mas: [{ path: "test/e2e/nuevo.js", text: "" }] },
+    /ningún trabajo del CI lo corre/,
+  );
+  falla({ partes: { e2e: { a: ["uno", "dos"], b: ["dos"] } } }, /en 2 partes/);
+  falla(
+    { partes: { e2e: { a: ["uno", "ido"], b: ["dos"] } } },
+    /«ido» no existe/,
+  );
+  assert.match(
+    checkCi({ ci: CI }, [{ path: "ci.yml", text: YAML }])[0].message,
+    /no está versionado/,
+  );
+});

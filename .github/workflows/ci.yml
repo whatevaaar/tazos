@@ -1,54 +1,146 @@
 name: Tazos
 # push solo a main: en un PR, el pull_request ya corre lo mismo (antes cada
 # push a una rama con PR corría el CI dos veces).
+#
+# PR y main corren los mismos controles (ADR 0011): nada puede fallar por
+# primera vez después de integrar. Cada trabajo va por su lado y un fallo no
+# tapa a los demás; al final `regression` los junta. La regla `ci` de
+# `npm run check:repo` cuida esta forma.
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
-# Un push nuevo al mismo PR cancela la corrida anterior.
+# Un push nuevo al mismo PR cancela la corrida anterior. En main cada corrida
+# es su propio grupo: ninguna cancela a otra, y todo merge tiene su resultado.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
-  regression:
+  estatico:
     runs-on: ubuntu-latest
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      # Reglas del repo (ADR 0003): .md, raíz y tamaños con ratchet. Menos de
-      # un segundo, antes que todo lo demás.
+      # Un paso en rojo no tapa a los siguientes.
+      # Reglas del repo (ADR 0003): .md, raíz, tamaños con ratchet y CI.
       - run: npm run check:repo
-      - run: npm run lint
-      - run: npm run format:check
-      # Unit tests, una sola vez y con cobertura (lcov.info para Sonar).
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm run format:check
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Una sola vez y con cobertura (lcov.info para Sonar).
       - run: node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info test/*.test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-js
+          path: lcov.info
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm run build
       # Topes del build (ADR 0003 y 0006): HTML, primera descarga y sitio completo.
       - run: npm run check:repo -- --bundle
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tazos
+          path: Tazos.html
+
+  # Los recorridos en navegador. Qué script va en cada parte: tools/ci-partes.json.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [a, b, c]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Compilar toma un segundo: menos que esperar al trabajo `build` y
+      # bajar su artefacto.
+      - run: npm run build
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Con el navegador en caché solo instala lo que falte del sistema.
       - run: npx playwright install --with-deps chromium
-      # Los recorridos en navegador (la parte de Playwright de npm test).
-      - run: npm run test:e2e
-      # En un PR, la muestra corta y determinista (~1 min); la corrida completa
-      # (20+ min) solo en push a main.
-      - if: github.event_name == 'pull_request'
-        run: npm run balance:quick
-      - if: github.event_name != 'pull_request'
-        run: npm run balance
-      # El gate del Club (C1, ADR 0005): intentos completos en la física
-      # real, lento (las mesas crecen), así que solo en push a main. En un PR
-      # lo cuidan el golden y los invariantes de test/club.test.js.
-      - if: github.event_name != 'pull_request'
-        run: npm run club
+      - run: npm run test:e2e -- --parte ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-${{ matrix.parte }}
+          path: artifacts/
+          if-no-files-found: ignore
+
+  # El balance completo en la física real. Qué bloque va en cada parte:
+  # tools/ci-partes.json. El tope deja lugar a las muestras largas de
+  # tools/duels.js, que solo se juegan si la primera pasa de su límite.
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [mesa, racha, recto, retas, sabados]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run balance -- --parte ${{ matrix.parte }}
+
+  # El gate del Club (C1, ADR 0005): intentos completos en la física real.
+  club:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run club
+
+  mascaras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -61,15 +153,51 @@ jobs:
           python -m coverage run tools/masks.py --check --preview --export
           python -m coverage xml
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: tazos
+          name: cobertura-python
+          path: coverage.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mascaras
           path: |
-            Tazos.html
             artifacts/
             revision.png
+          if-no-files-found: ignore
+
+  sonar:
+    needs: [unit, mascaras]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cobertura-*
+          merge-multiple: true
+      # Sin el secreto (un fork) no hay análisis: se omite el paso, no el trabajo.
       - name: SonarCloud y quality gate
-        if: ${{ env.SONAR_TOKEN != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+        if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5
         env:
           SONAR_HOST_URL: https://sonarcloud.io
+
+  # El check que exige la protección de main: no cambies su nombre. Corre
+  # siempre, porque GitHub cuenta un trabajo omitido como aprobado, y solo pasa
+  # si todos terminaron bien.
+  regression:
+    if: always()
+    needs: [estatico, unit, build, e2e, balance, club, mascaras, sonar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RESULTADOS: ${{ toJSON(needs) }}
+    steps:
+      - name: Todos los trabajos terminaron bien
+        run: |
+          echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$RESULTADOS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null

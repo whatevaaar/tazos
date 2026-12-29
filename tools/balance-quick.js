@@ -1,5 +1,6 @@
-// `npm run balance:quick`: the balance harness on a small, seeded sample, as
-// a PR gate (about a minute). It reuses balance.js and campaign.js as they
+// `npm run balance:quick`: the balance harness on a small, seeded sample,
+// for your own machine (about a minute): the CI runs the full one, in PRs too
+// (ADR 0011). It reuses balance.js and campaign.js as they
 // are, with the same seeds, only with fewer games; `npm run balance` stays
 // the full run.
 //
@@ -21,7 +22,8 @@ import {
   onAir,
   bank,
 } from "./balance.js";
-import { slice, PROFILES } from "./campaign.js";
+import { PROFILES } from "./campaign.js";
+import { slice } from "./sabados.js";
 import { duel } from "./duels.js";
 import { weight, against, opener } from "./pulse.js";
 import { shows } from "../src/modes/canal99/canal.js";

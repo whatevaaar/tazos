@@ -1,5 +1,6 @@
 // Reglas del repo (ADR 0003), forma de los ADR (ADR 0004), modos (ADR 0005,
-// en tools/check-modes.js) y números mágicos (ADR 0007, tools/check-numeros.js).
+// en tools/check-modes.js), números mágicos (ADR 0007, tools/check-numeros.js)
+// y forma del CI (ADR 0011, tools/check-ci.js).
 //
 //   npm run check:repo                       revisa los archivos versionados
 //   npm run check:repo -- --update-baseline  baja la línea base (nunca la sube)
@@ -12,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkCi } from "./check-ci.js";
 import { checkModes, ratchetModes } from "./check-modes.js";
 import { checkNumeros } from "./check-numeros.js";
 
@@ -369,6 +371,7 @@ export function check(rules, entries) {
     ...checkAdrs(rules, entries),
     ...checkModes(rules, entries),
     ...checkNumeros(rules, entries),
+    ...checkCi(rules, entries),
   ];
 }
 
@@ -487,6 +490,7 @@ const git = (args, cwd) => execFileSync("git", args, { ...GIT, cwd }); // NOSONA
 
 export function load(root, rules = {}) {
   const scan = rules.modes?.files ? new RegExp(rules.modes.files) : null;
+  const ci = rules.ci ?? {};
   const list = git(["ls-files", "-z"], root);
   const entries = [];
   for (const file of list.split("\0")) {
@@ -497,8 +501,10 @@ export function load(root, rules = {}) {
     const buf = fs.readFileSync(full);
     const entry = { path: file, ...measure(buf) };
     const doc = file.endsWith(".md") && file.startsWith("docs/");
-    const numeros = file === rules.numeros?.suppressions;
-    if (doc || numeros || (scan?.test(file) && entry.lines != null))
+    const datos =
+      [rules.numeros?.suppressions, ci.workflow, ci.parts].includes(file) ||
+      (ci.e2e && file.startsWith(ci.e2e));
+    if (doc || datos || (scan?.test(file) && entry.lines != null))
       entry.text = buf.toString("utf8").replace(/\r\n/g, "\n");
     entries.push(entry);
   }

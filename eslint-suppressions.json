@@ -246,7 +246,7 @@
   },
   "tools/balance.js": {
     "tazos/no-magic-numbers": {
-      "count": 126
+      "count": 104
     }
   },
   "tools/build.js": {
@@ -256,7 +256,7 @@
   },
   "tools/campaign.js": {
     "tazos/no-magic-numbers": {
-      "count": 62
+      "count": 58
     }
   },
   "tools/check-repo.js": {

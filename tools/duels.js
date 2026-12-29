@@ -96,31 +96,44 @@ export function duel(a, b, games = 40, regroup = DRY, of = null) {
 // a hundred at what the game gives now (`now`, thousands of matches).
 // Lola's two limits are what main gave before ADR 0009, measured with
 // independent streams (27.7% and 39.4%), plus the error of 600 matches.
+// slot: its stretch of the stream, whichever other gates run beside it.
 export const GATES = {
   streak: {
+    slot: 0,
     ...{ a: "novato", b: "lola", of: "streak" },
     ...{ limit: 0.31, now: 0.3, looks: [4000, 12000] },
   },
   blind: {
+    slot: 1,
     ...{ a: "recto", b: "lola", of: "win" },
     ...{ limit: 0.43, now: 0.422, looks: [4000, 21000] },
   },
   // Above it Lola is a formality for the aprendiz, or Chuy for the experto.
   lola: {
+    slot: 2,
     ...{ a: "aprendiz", b: "lola", of: "win" },
     ...{ limit: 0.6, now: 0.55, looks: [600, 3000] },
   },
   chuy: {
+    slot: 3,
     ...{ a: "experto", b: "chuy", of: "win" },
     ...{ limit: 0.6, now: 0.55, looks: [600, 6000] },
   },
   // Shots a match lasts at the bottom of the ladder, where it used to stall.
   long: {
+    slot: 4,
     ...{ a: "novato", b: "memo", of: "shots" },
     ...{ limit: 26, now: 24.8, looks: [600, 3000] },
   },
   // Throws of a hand that taps anywhere that flip something.
-  tap: { a: "novato", of: "hit", limit: 0.2, now: 0.196, looks: [600, 6000] },
+  tap: {
+    slot: 5,
+    a: "novato",
+    of: "hit",
+    limit: 0.2,
+    now: 0.196,
+    looks: [600, 6000],
+  },
 };
 
 // The stream of balance.js (Park–Miller), JUMP draws ahead per job.
@@ -204,11 +217,11 @@ export async function judge(gates, size, each) {
     each,
   );
   return Promise.all(
-    gates.map(async (g, slot) => {
-      let { hits, n } = first[slot];
+    gates.map(async (g, i) => {
+      let { hits, n } = first[i];
       if (hits > g.limit * n) {
         const [from, games] = g.looks,
-          [more] = await sample([{ ...g, slot, from, games }], size, each);
+          [more] = await sample([{ slot: i, ...g, from, games }], size, each);
         hits += more.hits;
         n += more.n;
       }

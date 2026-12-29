@@ -6,20 +6,18 @@ import { cpu, scatter } from "../src/match/rules.js";
 import { rivals } from "../src/modes/calle/rivals.js";
 import { grip, REST_Y } from "../src/match/gesture.js";
 import { shows, SIDE, RUN } from "../src/modes/canal99/canal.js";
-import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
-import { weight, against, PULSE } from "./pulse.js";
-import { duel, judge, GATES } from "./duels.js";
 import { isMainThread } from "node:worker_threads";
 
 await ready;
-const WIDE = 200; // games, where 40 would flicker
-let seed = 20261223;
+// Where the stream starts (duels.js cuts it in stretches of its own).
+export const START = 20261223;
+let seed = START;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // Its own stretch of the stream for a job of duels.js.
 export const reseed = (s) => (seed = s);
 const mix = ([a, b]) => a + (b - a) * rand();
 // The tilt of a thumb resting on its own tazo, from the game's own gesture.
-const REST = grip(195, REST_Y * 844, 390, 844).tilt;
+export const REST = grip(195, REST_Y * 844, 390, 844).tilt;
 
 // each: looks at the table after every step.
 function settle(g, b, each, limit = 14) {
@@ -333,7 +331,7 @@ export function launcherClip(games = 30) {
 // pile, as the default camera shows it, the finger off by `off` world units
 // (one unit is ~62 px at 390×844). Returns how often it banks, how often a
 // bank flips (each flip counts double) and the points per shot.
-const banker = {
+export const banker = {
   novato: { off: [1, 0.8], power: [0.3, 1], tilt: [0.14, 1.24] },
   aprendiz: { off: [0.5, 0.5], power: [0.4, 0.9], tilt: [0.3, 1.1] },
   experto: { off: [0.25, 0.25], power: [0.58, 0.72], tilt: [0.6, 0.9] },
@@ -418,221 +416,12 @@ export const gates = [
     },
   ],
 ];
+// `npm run balance`: every block and its gates (balance-partes.js, which
+// imports this file: not awaited, or the two would wait for each other).
 if (
   isMainThread &&
   import.meta.url.endsWith(
     (process.argv[1] ?? "").replaceAll("\\", "/").split("/").pop(),
   )
-) {
-  let failed = 0;
-  const check = (name, ok, detail = "") => {
-    console.log(`${ok ? "✔" : "✖"} ${name}${detail ? " · " + detail : ""}`);
-    if (!ok) failed++;
-  };
-  // Thousands of matches on threads of their own, meanwhile (duels.js).
-  const close = judge(Object.values(GATES));
-  for (const [name, fn] of gates) check(name, fn());
-  const tidy = tidiness(WIDE);
-  check(
-    "los tazos en el aire casi nunca se atraviesan",
-    tidy.clip < 0.05,
-    (100 * tidy.clip).toFixed(1) + "% de tiros",
-  );
-  check(
-    "los capturados casi nunca caen encimados",
-    tidy.stacked < 0.01,
-    (100 * tidy.stacked).toFixed(1) + "% de capturas",
-  );
-  const fair = fairness();
-  check(
-    "un golpe limpio voltea siempre, también en mesa dispersa",
-    fair >= 0.98,
-    (100 * fair).toFixed(0) + "%",
-  );
-  const s = {};
-  // Canal 99 hosts have their own gate at the end, off this seed.
-  for (const who of Object.keys(players))
-    if (!who.startsWith("tv:")) s[who] = skill(who);
-  const pct = (v) => (100 * v).toFixed(0) + "%";
-  check("el experto acierta mucho", s.experto.rate >= 0.6, pct(s.experto.rate));
-  // Rivals: each beatable by the player it is meant for, none a wall.
-  const share = (d) => d.wins[0] / (d.wins[0] + d.wins[1] + d.wins[2]);
-  const memo = duel("novato", "memo", WIDE),
-    tono = duel("aprendiz", "tono", WIDE),
-    pro = duel("experto", "lola");
-  check(
-    "el novato le gana a Memo",
-    memo.wins[0] > memo.wins[1],
-    pct(share(memo)),
-  );
-  check("el aprendiz pelea con Toño", share(tono) >= 0.3, pct(share(tono)));
-  check("el experto domina a Lola", share(pro) >= 0.7, pct(share(pro)));
-  // The bottom pairing is where matches used to stall for half a minute.
-  check(
-    "las partidas no se atoran en fallos",
-    memo.dead / WIDE <= 5,
-    (memo.dead / WIDE).toFixed(1) + " secos seguidos como máximo",
-  );
-  // ADR 0009, through the real gesture (pulse.js, its own seeds): one shake
-  // that leaves medium force to the hand, and the first shot never repeats.
-  const luck = ["casual", "bueno", "experto"].map((w) => [w, weight(w)]),
-    good = against("bueno", PULSE.games),
-    best = against("experto", PULSE.games);
-  check(
-    "a fuerza media manda la mano: el temblor explica menos del 40%",
-    luck.every(([, v]) => v < PULSE.luck),
-    luck.map(([w, v]) => w + " " + pct(v)).join(" · "),
-  );
-  check(
-    "el experto queda por encima del bueno, por tiro y contra Chuy",
-    best.hit > good.hit && best.wins > good.wins,
-    `por tiro ${pct(good.hit)} < ${pct(best.hit)} · ganan ${pct(good.wins)} < ${pct(best.wins)}`,
-  );
-  check(
-    "quien va segundo siempre tira",
-    good.unthrown + best.unthrown === 0,
-    good.unthrown + best.unthrown + " partidas sin tirar",
-  );
-  // Last, so its shots do not shift the seed the gates above were tuned on.
-  const sink = launcherClip();
-  check(
-    "el lanzador rebota, no se mete en la torre",
-    sink < 0.05,
-    (100 * sink).toFixed(1) + "% de tiros",
-  );
-  // Canal 99: five episodes in a row, one revancha each. Every host was a
-  // wall for the aprendiz (Tito won 94%); now each one is a fight.
-  // Fase 62: six turns a side, a streak's shots free. Whoever opens must
-  // not take the match with the volado.
-  const tv = Object.keys(shows).map((ep) => [
-      ep,
-      onAir("aprendiz", "tv:" + ep, 60),
-    ]),
-    mean = (f) => tv.reduce((a, [, v]) => a + f(v), 0) / tv.length,
-    avg = mean((v) => v.rate);
-  check(
-    "Canal 99: el aprendiz le pelea a cada programa",
-    tv.every(([, v]) => v.rate >= 0.33) && avg >= 0.45,
-    tv.map(([ep, v]) => ep + " " + pct(v.rate)).join(" · ") +
-      " · promedio " +
-      pct(avg),
-  );
-  check(
-    "Canal 99: el volado no decide el programa",
-    mean((v) => v.opener) <= 0.6,
-    "quien abre gana " +
-      pct(mean((v) => v.opener)) +
-      " · se cierra antes del último tiro en " +
-      pct(mean((v) => v.early)),
-  );
-  // Fase 65: Rocco's bank shot could not be made (0 flips: the read looked
-  // for a tazo under the aim point, on the wall). It must be within a
-  // player's reach, pay off with skill and not be the blind default.
-  const banks = Object.fromEntries(
-      Object.keys(banker).map((who) => [who, bank(who)]),
-    ),
-    straight = bank("novato", 80, true);
-  check(
-    "Canal 99: el rebote de Rocco se logra desde la cámara por defecto",
-    banks.aprendiz.hit >= 0.15 &&
-      banks.experto.hit >= 0.5 &&
-      banks.novato.pts <= straight.pts * 1.3 + 0.05,
-    Object.entries(banks)
-      .map(
-        ([who, v]) =>
-          who +
-          " rebota " +
-          pct(v.bank) +
-          ", voltea " +
-          pct(v.hit) +
-          " (" +
-          v.pts.toFixed(2) +
-          " pts/tiro)",
-      )
-      .join(" · ") +
-      " · novato directo " +
-      straight.pts.toFixed(2) +
-      " pts/tiro",
-  );
-  // Before the campaign takes the threads.
-  const [rookie, blind, lola, champ, long, tap] = await close;
-  check("el novato acierta poco", tap.ok, tap.text + " tiros");
-  check("las partidas no se alargan (novato–Memo)", long.ok, long.text);
-  // "Pelea": neither side walks it. The top of the range is in GATES.
-  check("el aprendiz pelea con Lola", lola.ok && lola.rate >= 0.3, lola.text);
-  check(
-    "Chuy le pelea parejo al experto",
-    champ.ok && champ.rate >= 0.45,
-    champ.text,
-  );
-  check(
-    "Lola no arrasa al novato con rachas",
-    rookie.ok,
-    rookie.text + " con racha ≥3",
-  );
-  check(
-    "deslizar recto sin mirar pierde con Lola",
-    blind.ok,
-    blind.text + " · inclinación en reposo " + REST.toFixed(2),
-  );
-  // Fase 66: whole Saturdays on the real physics, each show with its rule,
-  // the revancha, the commercials and the prize (campaign.js; the full
-  // report is `npm run campaign`). A small seeded slice, on worker threads.
-  const sat = await slice();
-  check(
-    "Canal 99: el aprendiz termina cerca de la mitad de las programaciones",
-    sat.aprendiz >= CAMPAIGN[0] && sat.aprendiz <= CAMPAIGN[1],
-    PROFILES.map((who) => who + " " + pct(sat[who])).join(" · ") +
-      " · meta " +
-      CAMPAIGN.map(pct).join("–"),
-  );
-  // Fase 69: Tito is the final boss. The aprendiz beat him ~69% at the first
-  // try, as much as any other show; now about half, and less than any other.
-  const others = Object.entries(sat.first).filter(([ep]) => ep !== "tito"),
-    easiest = Math.min(...others.map(([, v]) => v));
-  check(
-    "Canal 99: Tito es el jefe final",
-    sat.first.tito <= 0.6 && sat.first.tito < easiest,
-    "el aprendiz le gana a la primera " +
-      pct(sat.first.tito) +
-      " · al más difícil de los demás " +
-      pct(easiest),
-  );
-  check(
-    "Canal 99: más puntería, más programaciones",
-    sat.novato < sat.aprendiz && sat.aprendiz < sat.experto,
-    "novato " + pct(sat.novato) + " < aprendiz < experto " + pct(sat.experto),
-  );
-  check(
-    "Canal 99: el premio sale de lo que jugaste y los ocho se alcanzan",
-    sat.outside === 0 && sat.eight.reached === 1 && sat.eight.mean <= 30,
-    sat.prizes +
-      " premios, " +
-      sat.outside +
-      " fuera de la programación · los 8 en " +
-      sat.eight.mean.toFixed(1) +
-      " programaciones (aprendiz, media)",
-  );
-  // The camera refits before every shot (fase 66 asked whether that breaks
-  // the muscle memory). Measured: the lip you aim at moves between two shots
-  // of yours as much as with a camera that never moves, counted in tazos on
-  // screen; holding the frame moves it more. Refitting must stay that way.
-  check(
-    "Canal 99: reencuadrar entre tiros no mueve el blanco más que una cámara fija",
-    sat.cam.fit.tazos <= sat.cam.fixed.tazos * 1.15,
-    "el borde se mueve " +
-      sat.cam.fit.tazos.toFixed(2) +
-      " radios de tazo entre tus tiros (cámara fija " +
-      sat.cam.fixed.tazos.toFixed(2) +
-      ", sostener el encuadre " +
-      sat.cam.held.tazos.toFixed(2) +
-      ") · se reencuadra en " +
-      pct(sat.cam.fit.moved) +
-      " de los tiros",
-  );
-  for (const who in rivals)
-    console.log(
-      `  ${who}: ${pct(s[who].rate)} por tiro · ${s[who].flips.toFixed(2)} volteos`,
-    );
-  process.exitCode = failed ? 1 : 0;
-}
+)
+  import("./balance-partes.js").then((m) => m.main(process.argv.slice(2)));

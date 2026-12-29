@@ -1,7 +1,7 @@
 // Canal 99 campaigns on the real physics (fase 66): whole Saturdays, show by
 // show with each show's own rule from canal.js, the revancha, the
 // commercials and the prize. `npm run campaign` prints the full report;
-// balance.js runs a small, seeded slice of it as a gate.
+// sabados.js runs a small, seeded slice of it as a gate.
 //
 // The match is src/match/engine.js with each show's encounter and Canal
 // 99's rules, from the registry (M7): the same engine game.js plays on.
@@ -448,7 +448,7 @@ export async function pool(
 
 // How much the frame moves the lip you aim at between two shots of yours,
 // refitting before every shot (today) or holding the frame while it fits.
-export async function camera(per = 40, who = "aprendiz") {
+export async function camera(per = 40, who = "aprendiz", from = 0) {
   const jobs = Object.keys(tv.shows)
       .filter((ep) => ep !== "tito")
       .flatMap((ep) =>
@@ -456,7 +456,7 @@ export async function camera(per = 40, who = "aprendiz") {
           kind: "camera",
           who,
           ep,
-          seed: 4000 + 17 * k,
+          seed: 4000 + 17 * (from + k),
         })),
       ),
     res = await pool(jobs),
@@ -696,48 +696,3 @@ if (
   )
 )
   await report(process.argv.slice(2));
-
-// The gate in `npm run balance`: a seeded slice of Saturdays per profile
-// (accounts × schedules each), the eight from those show odds, and the
-// camera. Small enough for CI (four cores), wide enough not to flicker.
-export const CAMPAIGN = [0.35, 0.6];
-export async function slice({ accounts = 12, each = 6, frames = 60 } = {}) {
-  const jobs = PROFILES.flatMap((who) =>
-      Array.from(
-        { length: who === "aprendiz" ? accounts : accounts / 2 },
-        (_, k) => ({
-          kind: "saturdays",
-          who,
-          seed: 500 + k,
-          n: each,
-        }),
-      ),
-    ),
-    res = await pool(jobs),
-    out = { prizes: 0, outside: 0 };
-  for (const who of PROFILES) {
-    const runs = res
-      .filter((_, i) => jobs[i].who === who)
-      .flatMap((a) => a.runs);
-    out[who] = runs.filter((r) => r.done).length / runs.length;
-    for (const r of runs.filter((r) => r.done)) {
-      out.prizes++;
-      if (!r.eps.some((ep) => tv.shows[ep].id === r.prize)) out.outside++;
-    }
-    if (who === "aprendiz") {
-      const by = shows(runs),
-        odds = (ep, again) => {
-          const o = by[ep],
-            k = again && o?.again[1] >= 4 ? o.again : o?.first;
-          return k?.[1] ? k[0] / k[1] : 0.5;
-        };
-      out.eight = collect(odds, 400);
-      // Fase 69: how often the aprendiz beats each show at the first try.
-      out.first = Object.fromEntries(
-        Object.entries(by).map(([ep, o]) => [ep, o.first[0] / o.first[1]]),
-      );
-    }
-  }
-  out.cam = await camera(frames);
-  return out;
-}
