@@ -61,7 +61,11 @@ test("cada control tiene nombre propio y un solo límite", () => {
 
 test("cada bloque tiene su propio azar, lejos del de los demás", () => {
   const ids = Object.keys(BLOQUES),
-    semillas = ids.flatMap((id) => [0, 1, 2].map((v) => semilla(id, v)));
+    semillas = ids.flatMap((id) =>
+      [0, 1, 2].flatMap((v) =>
+        (BLOQUES[id].trozos ?? [0]).map((_, t) => semilla(id, v, t)),
+      ),
+    );
   assert.equal(new Set(semillas).size, semillas.length);
   // Ningún trabajo de los controles de duels.js empieza donde un bloque.
   for (const g of Object.values(GATES))

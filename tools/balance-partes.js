@@ -24,21 +24,32 @@ import { stream } from "./duels.js";
 
 const PARTES = new URL("./ci-partes.json", import.meta.url),
   // Dónde empieza el azar de cada bloque: tramos de duels.js que ningún
-  // control de ahí usa. salto: entre bloques. vuelta: entre muestras.
+  // control de ahí usa. salto: entre bloques (y lo más que se parte uno).
+  // vuelta: entre muestras.
   AZAR = { primero: 7000, salto: 10, vuelta: 100 },
   MS = 1000,
   // Decimales de cada cifra en --muestras.
   CIFRAS = 4;
 
-export function semilla(id, vuelta = 0) {
+export function semilla(id, vuelta = 0, trozo = 0) {
   const { azar } = BLOQUES[id];
-  if (azar && !vuelta) return azar;
+  if (azar && !vuelta && !trozo) return azar;
   const i = Object.keys(BLOQUES).indexOf(id);
-  return stream(AZAR.primero + AZAR.salto * i + AZAR.vuelta * vuelta);
+  return stream(AZAR.primero + AZAR.salto * i + AZAR.vuelta * vuelta + trozo);
 }
+// Un bloque con `trozos` se mide uno por uno, cada cual con su azar, y sus
+// datos son la lista de lo que dio cada trozo.
+const mideTrozo = async ({ id, vuelta, trozo }) => {
+  const { trozos, mide } = BLOQUES[id];
+  reseed(semilla(id, vuelta, trozo));
+  return mide(vuelta, trozos?.[trozo]);
+};
 export async function mide(id, vuelta = 0) {
-  reseed(semilla(id, vuelta));
-  return BLOQUES[id].mide(vuelta);
+  const { trozos } = BLOQUES[id],
+    datos = [];
+  for (let trozo = 0; trozo < (trozos?.length ?? 1); trozo++)
+    datos.push(await mideTrozo({ id, vuelta, trozo }));
+  return trozos ? datos : datos[0];
 }
 
 export function pasa({ min, max, sobre, bajo }, v) {
@@ -60,13 +71,13 @@ export function juzga({ controles, notas }, datos) {
   return { fallos, lineas: lineas.concat(notas?.(datos) ?? []) };
 }
 
-// Un bloque de un hilo se mide en el suyo, para que corran a la vez.
-if (!isMainThread && workerData?.bloque)
-  parentPort.postMessage(await mide(workerData.bloque, workerData.vuelta));
-const enHilo = (bloque, vuelta) =>
+// Un bloque de un hilo, o cada trozo suyo, se mide en el suyo.
+if (!isMainThread && workerData?.medida)
+  parentPort.postMessage(await mideTrozo(workerData.medida));
+const enHilo = (medida) =>
   new Promise((ok, ko) => {
     new Worker(fileURLToPath(import.meta.url), {
-      workerData: { bloque, vuelta },
+      workerData: { medida },
     })
       .once("message", ok)
       .once("error", ko);
@@ -77,32 +88,41 @@ const enHilo = (bloque, vuelta) =>
 // Los demás, a la vez, un hilo por núcleo.
 async function corre(tareas, entrega) {
   const reloj = Date.now(),
-    hechas = new Map(tareas.map((t) => [t, Promise.withResolvers()])),
+    medidas = tareas.flatMap((t) =>
+      (BLOQUES[t.id].trozos ?? [0]).map((_, trozo) => ({ ...t, trozo, t })),
+    ),
+    hechas = new Map(medidas.map((m) => [m, Promise.withResolvers()])),
     // Un obrero toma la siguiente de su fila hasta vaciarla. Nunca falla: lo
     // que revienta es el resultado de su tarea.
     obrero = async (fila, haz) => {
-      for (let t = fila.shift(); t; t = fila.shift())
-        hechas.get(t).resolve(
-          await haz(t.id, t.vuelta).then(
+      for (let m = fila.shift(); m; m = fila.shift())
+        hechas.get(m).resolve(
+          await haz({ id: m.id, vuelta: m.vuelta, trozo: m.trozo }).then(
             (datos) => ({ datos }),
             (error) => ({ error }),
           ),
         );
     },
-    es = (juntos) => tareas.filter((t) => !!BLOQUES[t.id].juntos === juntos),
+    es = (juntos) => medidas.filter((m) => !!BLOQUES[m.id].juntos === juntos),
     sueltos = es(false),
     obreros = [
-      obrero(es(true), mide),
+      obrero(es(true), mideTrozo),
       ...Array.from({ length: availableParallelism() }, () =>
         obrero(sueltos, enHilo),
       ),
     ];
-  for (const t of tareas)
+  for (const t of tareas) {
+    const suyas = await Promise.all(
+        medidas.filter((m) => m.t === t).map((m) => hechas.get(m).promise),
+      ),
+      { error } = suyas.find((r) => r.error) ?? {},
+      datos = suyas.map((r) => r.datos);
     entrega(
       t,
-      await hechas.get(t).promise,
+      { error, datos: BLOQUES[t.id].trozos ? datos : datos[0] },
       ((Date.now() - reloj) / MS).toFixed(0),
     );
+  }
   await Promise.all(obreros);
 }
 

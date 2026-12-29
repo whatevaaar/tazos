@@ -8,7 +8,10 @@
 // el límite es `min` (≥), `max` (≤), `sobre` (>) o `bajo` (<). `margen` dice
 // qué da el juego hoy (`hoy`) y cuánto se mueve la cifra solo por el azar
 // (`error`, una desviación); sin él, el control es exacto: no depende del
-// azar o no admite ni un caso.
+// azar o no admite ni un caso. `filo` marca, con su motivo, al que aún no
+// guarda 2.33 errores hasta su límite.
+//
+// Un bloque largo va en `trozos`: cada uno en su hilo, y `mide` recibe el suyo.
 import {
   bank,
   banker,
@@ -30,7 +33,15 @@ import { rivals } from "../src/modes/calle/rivals.js";
 import { shows } from "../src/modes/canal99/canal.js";
 
 // Partidas o tiros de cada medida.
-const MUESTRA = { mesa: 200, aire: 60, rebote: 80 },
+const MUESTRA = {
+    mesa: 200,
+    orden: 600,
+    lanzador: 60,
+    aire: 240,
+    rebote: 200,
+    // Mesas en que se separa el temblor de la mano (pulse.js weight).
+    temblor: { tables: 160 },
+  },
   // Lo que se salta cada muestra en las semillas de pulse.js y sabados.js.
   OTRA = 1000,
   // «hit» cuenta tiros, no partidas: al menos los que hace esa mano en una.
@@ -101,9 +112,9 @@ export const BLOQUES = {
     azar: START,
     mide: () => ({
       fijos: gates.map(([, fn]) => fn()),
-      orden: tidiness(MUESTRA.mesa),
+      orden: tidiness(MUESTRA.orden),
       limpio: fairness(),
-      hundido: launcherClip(),
+      hundido: launcherClip(MUESTRA.lanzador),
     }),
     controles: [
       ...gates.map(([nombre], i) => ({
@@ -199,41 +210,46 @@ export const BLOQUES = {
   // ADR 0009, through the real gesture (pulse.js, its own seeds): one shake
   // that leaves medium force to the hand, and the first shot never repeats.
   pulso: {
-    mide: (vuelta) => ({
-      azar: ["casual", "bueno", "experto"].map((w) => [
-        w,
-        weight(w, undefined, vuelta * OTRA),
-      ]),
-      bueno: against("bueno", PULSE.games, vuelta * OTRA),
-      experto: against("experto", PULSE.games, vuelta * OTRA),
-    }),
+    trozos: [
+      ["casual", "temblor"],
+      ["bueno", "temblor"],
+      ["experto", "temblor"],
+      ["bueno", "chuy"],
+      ["experto", "chuy"],
+    ],
+    mide: (vuelta, [who, que]) =>
+      que === "temblor"
+        ? weight(who, MUESTRA.temblor, vuelta * OTRA)
+        : against(who, PULSE.games, vuelta * OTRA),
     controles: [
       {
         nombre:
           "a fuerza media manda la mano: el temblor explica menos del 40%",
-        cifra: (d) => Math.max(...d.azar.map(([, v]) => v)),
+        cifra: ([casual, bueno, experto]) => Math.max(casual, bueno, experto),
         bajo: PULSE.luck,
-        detalle: (d) => d.azar.map(([w, v]) => w + " " + pct(v)).join(" · "),
+        detalle: ([casual, bueno, experto]) =>
+          `casual ${pct(casual)} · bueno ${pct(bueno)} · experto ${pct(experto)}`,
       },
       {
         nombre: "el experto queda por encima del bueno, por tiro",
-        cifra: (d) => d.experto.hit - d.bueno.hit,
+        cifra: ([, , , bueno, experto]) => experto.hit - bueno.hit,
         sobre: 0,
-        detalle: (d) => pct(d.bueno.hit) + " < " + pct(d.experto.hit),
+        detalle: ([, , , bueno, experto]) =>
+          pct(bueno.hit) + " < " + pct(experto.hit),
       },
       {
         nombre: "el experto queda por encima del bueno, contra Chuy",
-        cifra: (d) => d.experto.wins - d.bueno.wins,
+        cifra: ([, , , bueno, experto]) => experto.wins - bueno.wins,
         sobre: 0,
-        detalle: (d) =>
-          "ganan " + pct(d.bueno.wins) + " < " + pct(d.experto.wins),
+        detalle: ([, , , bueno, experto]) =>
+          "ganan " + pct(bueno.wins) + " < " + pct(experto.wins),
       },
       {
         nombre: "quien va segundo siempre tira",
-        cifra: (d) => d.bueno.unthrown + d.experto.unthrown,
+        cifra: ([, , , bueno, experto]) => bueno.unthrown + experto.unthrown,
         max: 0,
-        detalle: (d) =>
-          d.bueno.unthrown + d.experto.unthrown + " partidas sin tirar",
+        detalle: ([, , , bueno, experto]) =>
+          bueno.unthrown + experto.unthrown + " partidas sin tirar",
       },
     ],
   },
@@ -242,11 +258,8 @@ export const BLOQUES = {
   // Fase 62: six turns a side, a streak's shots free. Whoever opens must
   // not take the match with the volado.
   aire: {
-    mide: () =>
-      Object.keys(shows).map((ep) => [
-        ep,
-        onAir("aprendiz", "tv:" + ep, MUESTRA.aire),
-      ]),
+    trozos: Object.keys(shows),
+    mide: (_, ep) => [ep, onAir("aprendiz", "tv:" + ep, MUESTRA.aire)],
     controles: [
       {
         nombre: "Canal 99: el aprendiz le pelea a cada programa",
