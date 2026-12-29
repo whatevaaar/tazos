@@ -7,6 +7,7 @@ import * as tv from "../src/modes/canal99/canal.js";
 import * as entrada from "../src/modes/canal99/entrada.js";
 import { css } from "../src/modes/canal99/entrada-css.js";
 import { minis } from "../src/modes/canal99/minis.js";
+import { wireRegla } from "../src/ui/regla.js";
 import * as reglas from "../src/modes/canal99/reglas.js";
 
 const palabras = (s) => s.split(/\s+/).filter(Boolean).length;
@@ -30,7 +31,7 @@ test("la cortinilla: a la vista lo corto, lo completo tras «?»", () => {
     const { panel, screen, kit } = stage(),
       p = entrada.page(ep, { teach: ep === "pancho" }, kit);
     screen(p.title, p.body, [["¡A jugar!", () => {}, "gold"]]);
-    entrada.wire(panel);
+    wireRegla(panel);
     const vista = panel.querySelector(".vista"),
       completa = panel.querySelector(".completa"),
       duda = panel.querySelector(".duda");

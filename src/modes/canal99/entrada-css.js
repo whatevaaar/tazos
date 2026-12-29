@@ -1,49 +1,8 @@
-// Estilos de la entrada a un programa (entrada.js): la tarjeta corta de la
-// cortinilla y la franja que pasa sobre la mesa. El vestuario de cada
+// Estilos de la entrada a un programa (entrada.js): lo que rodea a la
+// tarjeta de la regla (src/ui/regla.js) y la franja que pasa sobre la mesa. El vestuario de cada
 // cortinilla sigue en index.html.
 export const css = `
 section.cortinilla h1:has(~ .corta), section.envivo h1:has(~ .corta) { margin-block: 2vh 1.5vh; }
-.regla.corta {
-  position: relative;
-  max-width: 360px;
-  padding: 8px 8px 12px;
-}
-.corta [hidden] { display: none; }
-.corta .duda {
-  position: absolute;
-  z-index: 1;
-  right: -8px;
-  top: -16px;
-  width: 44px;
-  min-height: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
-  font: 21px/1 Anton, sans-serif;
-}
-.corta .duda[aria-expanded="true"] { background: var(--sun); }
-.corta .frase {
-  display: block;
-  margin: 10px 4px 0 !important;
-  font: clamp(21px, 6.4vw, 27px)/1.12 Anton, sans-serif;
-  text-wrap: balance;
-}
-.corta .meta {
-  display: block;
-  margin-top: 9px !important;
-  padding-top: 7px;
-  border-top: 2px dashed #16130f55;
-  font-size: 17px;
-  font-weight: 800;
-}
-.corta .completa { padding: 14px 8px 4px; }
-.corta .completa small { display: block; font-size: 17px; line-height: 1.3; }
-.corta .completa small:last-child { margin-top: 10px !important; }
 /* Leyendo la regla completa, la chapa le deja su lugar. */
 section.leyendo :is(.lenti, .foco, .quote) { display: none; }
 .trio { display: flex; justify-content: center; gap: 12px; padding: 14px 0 4px; }
@@ -60,7 +19,6 @@ section.leyendo :is(.lenti, .foco, .quote) { display: none; }
   section:has(.corta) .quote { margin-block: 4px; }
   .corta:has(.meta) .mini { width: 84%; margin: auto; }
   .regla.corta { margin-block: 14px 6px; }
-  .corta .completa small { font-size: 16px; }
 }
 #franja {
   --fondo: #1b2c6b;

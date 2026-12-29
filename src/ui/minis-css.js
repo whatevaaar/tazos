@@ -98,5 +98,48 @@ const css = `
   background: repeating-linear-gradient(-45deg, #ffc21a 0 5cqw, #16130f 5cqw 10cqw);
 }
 .mini .cinta { background: repeating-linear-gradient(#fff3 0 2px, #0005 2px 6px); }
+/* La tarjeta de una regla (regla.js). */
+.regla.corta {
+  position: relative;
+  max-width: 360px;
+  padding: 8px 8px 12px;
+}
+.corta [hidden] { display: none; }
+.corta .duda {
+  position: absolute;
+  z-index: 1;
+  right: -8px;
+  top: -16px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font: 21px/1 Anton, sans-serif;
+}
+.corta .duda[aria-expanded="true"] { background: var(--sun); }
+.corta .frase {
+  display: block;
+  margin: 10px 4px 0 !important;
+  font: clamp(21px, 6.4vw, 27px)/1.12 Anton, sans-serif;
+  text-wrap: balance;
+}
+.corta .meta {
+  display: block;
+  margin-top: 9px !important;
+  padding-top: 7px;
+  border-top: 2px dashed #16130f55;
+  font-size: 17px;
+  font-weight: 800;
+}
+.corta .completa { padding: 14px 8px 4px; }
+.corta .completa small { display: block; font-size: 17px; line-height: 1.3; }
+.corta .completa small:last-child { margin-top: 10px !important; }
+@media (max-height: 640px) { .corta .completa small { font-size: 16px; } }
 `;
 if (globalThis.document) addStyles(globalThis.document, css, "minis");

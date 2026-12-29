@@ -5,17 +5,18 @@ import assert from "node:assert/strict";
 import { element } from "./dom.js";
 import { anima, cuadros, lugar, quieta, VUELTA } from "../src/ui/minis.js";
 import { DIBUJOS } from "../src/ui/minis-dibujos.js";
+import { minis as club } from "../src/modes/club/minis.js";
 import { minis as canal } from "../src/modes/canal99/minis.js";
 import { ads, RETIRED } from "../src/modes/canal99/canal.js";
 
 const arte = {
   caras: {
-    ...{ mia: "u-mia", rival: "u-rival" },
+    ...{ mia: "u-mia", rival: "u-rival", suya: "u-suya" },
     ...{ blanco: "u-blanco", otra: "u-otra", tercera: "u-tercera" },
   },
   reverso: "u-reverso",
 };
-const TODAS = { ...canal };
+const TODAS = { ...canal, ...club };
 
 test("cada miniatura: pasos en orden, formas y papeles que existen", () => {
   for (const [id, { clave, piezas }] of Object.entries(TODAS)) {

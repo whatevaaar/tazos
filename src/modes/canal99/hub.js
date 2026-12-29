@@ -29,6 +29,7 @@ import {
   tear,
 } from "../../ui/screens.js";
 import { anima } from "../../ui/minis.js";
+import { wireRegla } from "../../ui/regla.js";
 import * as tv from "./canal.js";
 import { run } from "./run.js";
 import * as entrada from "./entrada.js";
@@ -172,7 +173,7 @@ export function shell(host) {
     paint(entrada.page(ep, { teach }, kit), { play: () => play() });
     lentis();
     dress(ep);
-    entrada.wire(panel);
+    wireRegla(panel);
     anima(panel, minis, faces(tv.shows[ep].id), reduced());
   }
   // Fase 70: each show dresses its cortinilla (its theme, themes.js, and the
@@ -198,7 +199,7 @@ export function shell(host) {
     paint(entrada.show(tv.plan(slot().tour), kit), { play: () => play() });
     panel.classList.add("envivo");
     lentis();
-    entrada.wire(panel);
+    wireRegla(panel);
     feel("reveal");
     applause(...WELCOME);
   }

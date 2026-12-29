@@ -194,13 +194,11 @@ test("La quinta huella requiere tres victorias, no solo tres pases", () => {
 });
 
 import { examen } from "../src/modes/club/examen.js";
-import { intro, between } from "../src/modes/club/view.js";
+import { instrucciones } from "../src/modes/club/vidas.js";
 test("Las cuatro mesas nuevas proyectan sus vidas y describen su apuesta real", () => {
   for (const at of [0, 1, 2, 3]) {
-    const s = papel(at, 3),
-      r = s.progress.club.run;
-    assert.ok(intro(r).rule);
-    assert.ok(between(run.between(s), s.progress.club).next.note);
+    const s = papel(at, 3);
+    assert.ok(instrucciones[ORDER[at]]);
     const m = run.match(s);
     const l = pintar(m);
     // Sólo quedan los tres trazos del vacío y su próximo límite.

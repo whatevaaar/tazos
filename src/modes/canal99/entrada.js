@@ -3,6 +3,7 @@
 // ya jugaste no pide nada: una franja con el anfitrión pasa sobre la mesa y
 // se quita sola, o al tocar. Páginas puras (datos y HTML) y su DOM aparte.
 import { lugar } from "../../ui/minis.js";
+import { tarjeta } from "../../ui/regla.js";
 import * as tv from "./canal.js";
 import { cortas, meta } from "./reglas.js";
 
@@ -23,12 +24,11 @@ export const repaso = (review, now = -1) =>
   "</ol>";
 
 const dicho = (who, quote) => `<small class="quote">${who}: “${quote}”</small>`;
-// La tarjeta: lo que se ve, la frase y, tras «?», todo lo demás.
-const tarjeta = (ep, vista, extra = "", mas = "") =>
-  '<div class="regla corta">' +
-  '<button type="button" class="duda" aria-expanded="false" aria-label="La regla completa">?</button>' +
-  `<div class="vista">${vista}<small class="frase">${cortas[ep]}</small>${extra}</div>` +
-  `<div class="completa" hidden><small>${tv.shows[ep].rule}</small>${mas}<small>${tv.format(ep)}</small></div></div>`;
+const regla = (ep, vista, extra = "", mas = "") =>
+  tarjeta({
+    ...{ vista, frase: cortas[ep], extra },
+    completa: `<small>${tv.shows[ep].rule}</small>${mas}<small>${tv.format(ep)}</small>`,
+  });
 
 // teach: el primer programa de la cuenta; solo ahí se dice cómo se gana.
 export function page(ep, { teach = false }, kit) {
@@ -38,7 +38,7 @@ export function page(ep, { teach = false }, kit) {
     body:
       kit.lenti(show.id, "spin") +
       dicho(show.host, show.quote) +
-      tarjeta(
+      regla(
         ep,
         lugar(ep),
         teach ? `<small class="meta">${meta(ep)}</small>` : "",
@@ -60,7 +60,7 @@ export function show(review, kit) {
     body:
       `<div class="foco">${kit.lenti(id, "spin")}</div>` +
       dicho("Tito", "¡Bienvenidos a lo mejor del sábado!") +
-      tarjeta(
+      regla(
         "tito",
         `<span class="trio" aria-hidden="true">${review.map(cara).join("")}</span>`,
         "",
@@ -69,18 +69,6 @@ export function show(review, kit) {
     actions: [["¡Que empiece el show!", "play", "gold"]],
   };
 }
-// «?» cambia lo que se ve por la regla completa, y de regreso.
-export function wire(panel) {
-  const duda = panel.querySelector(".duda");
-  duda.onclick = () => {
-    const abre = duda.getAttribute("aria-expanded") !== "true";
-    duda.setAttribute("aria-expanded", String(abre));
-    panel.querySelector(".vista").hidden = abre;
-    panel.querySelector(".completa").hidden = !abre;
-    panel.classList.toggle("leyendo", abre);
-  };
-}
-
 // Lo que tarda en pasar la franja (ms): lo mismo que entrada-css.js.
 export const PASA = 2000;
 // La franja de un programa conocido. No recibe toques: el que la quita es el

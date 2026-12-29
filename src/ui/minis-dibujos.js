@@ -14,5 +14,9 @@ export const DIBUJOS = {
     '<svg viewBox="0 0 24 24"><path fill="#c9b8ff" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="M9 22h6V12h5L12 2 4 12h5Z"/></svg>',
   repite:
     '<svg viewBox="0 0 24 24"><path fill="none" stroke="#07091d" stroke-width="6" stroke-linecap="round" d="M19 12a7 7 0 1 1-3-5.7"/><path fill="none" stroke="#ff8fc8" stroke-width="3" stroke-linecap="round" d="M19 12a7 7 0 1 1-3-5.7"/><path fill="#ff8fc8" stroke="#07091d" stroke-width="1.6" stroke-linejoin="round" d="m13 2 7 3-5 5Z"/></svg>',
+  grietas:
+    '<svg viewBox="0 0 100 100"><path d="m50 50-9-22 8-6-6-18M50 50l24-12 4 8 18-6M50 50l10 24-8 6 5 16M50 50 22 58l-4-8L2 58" fill="none" stroke="#10131f" stroke-width="5"/></svg>',
+  moneda:
+    '<svg viewBox="0 0 40 40"><path d="M38 20a18 18 0 1 1-36 0 18 18 0 0 1 36 0" fill="#ffd21a" stroke="#191722" stroke-width="3"/><path d="M12 28Q14 13 29 11 27 26 12 28Z" fill="#ed2883" stroke="#191722" stroke-width="2"/></svg>',
   iman: '<svg viewBox="0 0 24 24"><path fill="#ed6743" stroke="#07091d" stroke-width="2" stroke-linejoin="round" d="M3 3h6v9a3 3 0 0 0 6 0V3h6v9a9 9 0 0 1-18 0Z"/><path fill="#e8edf0" stroke="#07091d" stroke-width="2" d="M3 3h6v4H3ZM15 3h6v4h-6Z"/></svg>',
 };

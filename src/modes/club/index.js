@@ -56,6 +56,7 @@ import * as run from "./run.js";
 import { save } from "./save.js";
 import { themes } from "./themes.js";
 import { css as papel } from "./css.js";
+import { css as ficha } from "./ficha-css.js";
 import { css as coleccionista } from "./temas/coleccionista.js";
 import * as socio from "./socio.js";
 import { css as fortuna } from "./temas/fortuna.js";
@@ -89,6 +90,7 @@ export default {
     fortuna +
     quebranto +
     cero +
+    ficha +
     socio.css +
     carta.css +
     portada.css +
