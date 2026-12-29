@@ -50,9 +50,9 @@ const champion = (s) => {
   s.mastery = { stats: { perfect: 3 }, earned: {}, packs: [], news: [] };
   return s;
 };
-const CANAL = /^canal 99 · teletazos/i,
+const CANAL = /^canal 99 · telechapas/i,
   AIR = /^canal 99 · programa 1 de 5/i,
-  CLUB = /^el club del último tazo/i,
+  CLUB = /^el club de la última chapa/i,
   CARTA = /^una carta para ti/i;
 // nombre → [guardado, tarjetas en orden]
 const cases = {
@@ -66,7 +66,7 @@ const cases = {
   ],
   "Canal 99 ganado": [
     champion(veteran()),
-    [/^canal 99 · teletazos\s+12 programaciones ganadas\s· 3 sin revancha/i],
+    [/^canal 99 · telechapas\s+12 programaciones ganadas\s· 3 sin revancha/i],
   ],
   "nuevo con carta": [
     invited(base(), "delivered"),
@@ -85,7 +85,7 @@ const cases = {
   ],
   socio: [
     member(open()),
-    [CANAL, /^el club · socio nº 0001\s+socio de honor\s· récord: 12 tazos/i],
+    [CANAL, /^el club · socio nº 0001\s+socio de honor\s· récord: 12 chapas/i],
   ],
 };
 
@@ -165,9 +165,12 @@ try {
       const text = () => page.locator("section").innerText();
       const secret = want.length === 1 || want.includes(CARTA);
       if (secret) assert.doesNotMatch(await text(), /club|examen/i, what);
+      assert.doesNotMatch(await text(), /tazo/i, what);
+      await page.locator("h1").getByRole("img", { name: "Volteazo" }).waitFor();
       await page.getByText("Jugar", { exact: true }).click();
       fits(await layout(page), size[1], what + " · A jugar");
       if (secret) assert.doesNotMatch(await text(), /club|examen/i, what);
+      assert.doesNotMatch(await text(), /tazo/i, what);
       assert.equal(await page.locator(".modo").count(), 4 + want.length, what);
       assert.deepEqual(errors, [], what);
       await context.close();
@@ -177,7 +180,7 @@ try {
 
   // Con teclado: cada tarjeta lleva a su lugar, y el foco se ve.
   for (const [save, how, at, name, lands] of [
-    [open(), {}, 1, "El Club del Último Tazo", ".expediente-hub"],
+    [open(), {}, 1, "El Club de la Última Chapa", ".expediente-hub"],
     [
       invited(veteran(), "delivered"),
       { later: true },
