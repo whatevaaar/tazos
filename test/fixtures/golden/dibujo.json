@@ -75,19 +75,19 @@
     },
     "rayos": {
       "reposo": {
-        "mesa": "1844:ed6069cd",
+        "mesa": "1934:9e25518d",
         "encima": "4:855fb56f",
         "aparte": "24172:310fe3e8"
       },
       "apunta": {
-        "mesa": "2022:34a8bee8",
+        "mesa": "2104:b3c4039c",
         "encima": "4:855fb56f",
         "aparte": ""
       },
       "tiro": {
-        "mesa": "158662:cf93e2ac",
-        "encima": "322:74d2357c",
-        "aparte": "10:9903015c"
+        "mesa": "129121:b99b4aac",
+        "encima": "276:9181f007",
+        "aparte": "4:7949194a"
       }
     },
     "pegatodo": {

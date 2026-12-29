@@ -759,6 +759,10 @@ La decisión no cambia; `shell.menu()` pasa a `shell.entry()`, igual en los tres
 
 Verificación: `test/home-screen.test.js` (con un tercer modo de prueba), `test/e2e/inicio.js` y `test/e2e/carga.js` (4d).
 
+### 2026-12-29 · `onAim` puede corregir el tiro
+
+La decisión no cambia. `onAim(m, intent, who, pieces)` recibe también las chapas como están en la mesa y puede cambiar el `intent` (`x`, `z`, `tilt`, en el marco de la cámara) antes del temblor. Lo usa Rayos X (`mods/rayos.js`): si el tiro va cerca de la marca lo lleva a ella, y solo entonces `steady` quita el temblor. Lo que se guarda en `pending` ya va corregido, así que un tiro repetido al recargar cae igual. La mesa y el tiro piden la marca a la misma función pura (`marca.js`).
+
 ## Enmienda · Examen del Club v2 (27 dic 2026)
 
 La liquidación en `run.commit` exige saldo positivo y al menos un volteo del aspirante por mesa. Se suman marcador y desempate. En las primeras tres mesas se admite perder por puntos. Ante Cero solo se admite la victoria. El saldo de un intento reprobado puede ser positivo y queda en el historial. La colección permanente permanece intacta.

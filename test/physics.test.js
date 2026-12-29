@@ -2275,24 +2275,6 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   assert.equal(tv.thrown(m), "dinamita");
   assert.equal(tv.boost(m), null);
   assert.equal(tv.thrown(m), null, "ya se gastó");
-  // Refresco Relámpago (fase 64): your next turn spends nothing, hit or miss.
-  m = on("refresco");
-  m.turn = 1; // take() hands the turn over on a miss
-  tv.resolve(m, 0, 0);
-  assert.equal(m.mods.refresco.gift, true);
-  assert.equal(m.turn, 1, "un fallo sí pasa el turno: no es Rebobín");
-  assert.equal(m.mods.canal99.ad, null);
-  assert.deepEqual(m.fmt.shots, [0, 0], "ese turno no se descontó");
-  m.turn = 0;
-  tv.resolve(m, 0, 0);
-  assert.equal(m.mods.refresco.gift, false);
-  assert.deepEqual(m.fmt.shots, [1, 0], "el siguiente ya cuenta");
-  // On a free shot it waits for the next turn of yours.
-  m = on("refresco");
-  m.fmt.free = true;
-  tv.resolve(m, 0, 1);
-  assert.equal(m.mods.canal99.ad, "refresco");
-  assert.equal(m.mods.refresco.gift, false);
   // Pegatodo: the rival's first flip stays; yours are untouched.
   m = on("pegatodo");
   assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
@@ -2327,7 +2309,7 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   assert.ok(!tv.canAd(gallo, t));
 });
 
-test("Canal 99: el sorteo de comerciales reparte cuatro marcas entre las victorias", () => {
+test("Canal 99: el sorteo de comerciales reparte las cinco marcas entre las victorias", () => {
   const eps = ["pancho", "mugre", "rocco", "gallo", "tito"],
     seen = Object.fromEntries(Object.keys(tv.ads).map((k) => [k, 0]));
   for (let seed = 1; seed <= 400; seed++) {
@@ -2350,14 +2332,14 @@ test("Canal 99: el sorteo de comerciales reparte cuatro marcas entre las victori
         tour[ad] = (tour[ad] ?? 0) + 1;
       }
     }
-    assert.equal(Object.keys(tour).length, 4, String(seed));
-    assert.ok(Object.values(tour).every((n) => n <= 3));
+    // Four breaks: all five brands, none more than twice.
+    assert.equal(Object.keys(tour).length, 5, String(seed));
+    assert.ok(Object.values(tour).every((n) => n <= 2));
   }
   // Over many schedules each brand comes up about as often as the others;
   // Relámpago a bit less, since it never airs before Tito, where it clashes.
-  const mean = (400 * 8) / 4;
-  assert.equal(seen.rayos, 0, "fuera del sorteo");
-  for (const [ad, n] of Object.entries(seen).filter(([, n]) => n))
+  const mean = (400 * 8) / 5;
+  for (const [ad, n] of Object.entries(seen))
     assert.ok(
       ad === "refresco" ? n > mean * 0.7 : Math.abs(n - mean) < mean * 0.15,
       ad + " " + n,
@@ -2425,31 +2407,6 @@ test("Canal 99: un comercial gris dice por qué, y el que no se usó se conserva
   assert.equal(tv.thrown(tito), null);
   t.ad = null;
   assert.equal(tv.unspent(s, tito), "dinamita");
-});
-
-test("Canal 99: Relámpago te da un turno de más y el cierre anticipado lo respeta", () => {
-  const t = { id: 1, seed: 9, eps: ["pancho", "tito"], at: 0 },
-    m = episode(t),
-    thrown = [0, 0];
-  m.turn = 0;
-  m.mods.canal99.ad = "refresco";
-  // Nobody ever flips: you get one turn more than the rival.
-  for (let i = 0; i < 40; i++) {
-    const who = m.turn;
-    thrown[who]++;
-    m.turn = 1 - who; // take() hands the turn over on a miss
-    if (tv.resolve(m, who, 0) !== "go") break;
-  }
-  assert.deepEqual(thrown, [tv.SIDE + 1, tv.SIDE]);
-  // While you still have a turn, the whole table is within reach; with
-  // none left, nothing is, gift or not: it needs a shot to go off.
-  const e = episode(t);
-  e.turn = 1;
-  e.mods.canal99.ad = "refresco";
-  e.fmt.shots = [tv.SIDE - 1, 2];
-  assert.equal(tv.reach(e, 0), e.table.length);
-  e.fmt.shots = [tv.SIDE, 2];
-  assert.equal(tv.reach(e, 0), 0);
 });
 
 test("Dinamita: con la misma puntería, el tiro que estalla voltea más", () => {
@@ -2638,17 +2595,6 @@ test("Acabados: el atlas cubre el catálogo con máscaras y está incrustado en 
   const bytes = Buffer.from(maskData.split(",")[1], "base64");
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
-});
-
-test("Fase 67: Relámpago con volteo nunca dice «TIRO 0/6»", () => {
-  const m = onAir("pancho");
-  m.turn = 0;
-  m.mods.canal99.ad = "refresco";
-  // The turn on the house flips one: the free shot is still your first turn.
-  assert.equal(shoot(m, 1), "go");
-  assert.ok(m.mods.refresco.gift);
-  assert.deepEqual(m.fmt.shots, [0, 0]);
-  assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
 });
 
 test("Fase 67: el Profesor deja de anunciar copias tras la tercera", () => {

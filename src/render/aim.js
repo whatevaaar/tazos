@@ -71,7 +71,25 @@ const GUIDE = {
   room: 1.35,
   air: 6,
 };
-// Lentes Rayos X: no shake, so the ring is where it lands. Gold, doubled.
+// Lentes Rayos X: the edge to hit, seen through the lens (radii of the tazo,
+// radians: this side of it is always the bottom of the picture), and the gold
+// ring of a throw that will land on it.
+const MARK = {
+  lens: "#16ff7c2e",
+  rim: "#58ffae",
+  hot: "#ffc400",
+  ink: "#04331f",
+  glow: "#16ff7c",
+  blur: 16,
+  arc: [0.24, 0.76],
+  width: 8,
+  outline: 13,
+  thin: 2,
+  // The chevrons below it (px): half their width, their height, where.
+  tip: 10,
+  rise: 7,
+  steps: [22, 38],
+};
 const EXACT = {
   color: "#ffc400",
   shadow: "#ffe680",
@@ -79,9 +97,6 @@ const EXACT = {
   width: 3,
   rx: 1.3,
   ry: 1.05,
-  size: 0.42,
-  ink: "#17211e",
-  outline: 4,
 };
 // Rocco (fase 65): how near the wall counts as aiming at it, where the tazo
 // meets its face, and how far and how high the way back is drawn (units).
@@ -254,20 +269,69 @@ export function createAim(view, clearOf) {
     c.beginPath();
     c.ellipse(x, y, r * EXACT.rx, r * EXACT.ry, 0, 0, ROUND);
     c.stroke();
-    c.shadowBlur = 0;
-    c.font = Math.round(view.S * EXACT.size) + "px Anton, sans-serif";
-    c.textAlign = "center";
-    c.lineWidth = EXACT.outline;
-    c.strokeStyle = EXACT.ink;
-    c.strokeText("EXACTO", x, y - r * EXACT.rx);
-    c.fillStyle = EXACT.color;
-    c.fillText("EXACTO", x, y - r * EXACT.rx);
     c.strokeStyle = GUIDE.color;
     c.shadowColor = GUIDE.shadow;
     c.shadowBlur = GUIDE.blur;
   }
+  // Rayos X on the table: draws the mark and returns the target taken to it
+  // when it is near, or null. look(at) → { i, x, z, fijo } | null: the mark,
+  // for a throw at that point of the table (canal99/live.js marca).
+  function lens(c, target, pieces, look) {
+    const seen = look(
+      target && {
+        ...{ x: view.floorX(target.x), z: view.floorZ(target.y) },
+        tilt: target.tilt,
+      },
+    );
+    if (!seen) return null;
+    marca(c, pieces[seen.i], !!seen.fijo);
+    if (!seen.fijo) return null;
+    const [x, y] = project({ x: seen.x, y: 0, z: seen.z });
+    return { ...target, x, y, tilt: seen.fijo.tilt };
+  }
+  // Rayos X: the lens over the tazo to hit, its near edge lit and two chevrons
+  // that say from where. b: its body; hot: the throw you aim will land on it.
+  function marca(c, b, hot) {
+    const [x, y] = project(b.translation()),
+      r = view.S * types[b.kind][0],
+      edge = y + DEPTH * r,
+      [from, to] = MARK.arc.map((k) => k * Math.PI),
+      half = (rx, ry, a, z) => {
+        c.beginPath();
+        c.ellipse(x, y, rx, ry, 0, a, z);
+      };
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    half(r, DEPTH * r, 0, ROUND);
+    c.fillStyle = MARK.lens;
+    c.fill();
+    c.strokeStyle = MARK.rim;
+    c.lineWidth = MARK.thin;
+    c.stroke();
+    for (const [color, width, blur] of [
+      [MARK.ink, MARK.outline, 0],
+      [hot ? MARK.hot : MARK.rim, MARK.width, MARK.blur],
+    ]) {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.shadowColor = hot ? MARK.hot : MARK.glow;
+      c.shadowBlur = blur;
+      half(r, DEPTH * r, from, to);
+      c.stroke();
+      for (const d of MARK.steps) {
+        c.beginPath();
+        c.moveTo(x - MARK.tip, edge + d + MARK.rise);
+        c.lineTo(x, edge + d);
+        c.lineTo(x + MARK.tip, edge + d + MARK.rise);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
   // From your tazo (from: its x) to the ring where the shot lands, on top of
-  // whatever is there. exact: Rayos X; walled: Rocco's walls are up.
+  // whatever is there. exact: Rayos X takes it to its mark;
+  // walled: Rocco's walls are up.
   function guide(c, target, from, kind, pieces, exact, walled) {
     const { W, H, S, yaw } = view,
       { x, y, power, angle: a, tilt } = target;
@@ -404,5 +468,5 @@ export function createAim(view, clearOf) {
     c.restore();
     return true;
   }
-  return { gauge, guide, pin, ring, face };
+  return { gauge, guide, lens, pin, ring, face };
 }

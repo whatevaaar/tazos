@@ -28,6 +28,7 @@ import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
 import { PASA } from "./entrada.js";
 import { createInstantes, ring, RINGS } from "./instantes.js";
+import { corrige, marca } from "./marca.js";
 import { createPoder } from "./poder.js";
 import { poderes } from "./reglas.js";
 import { falta, ultimo } from "./cuenta.js";
@@ -303,10 +304,14 @@ export function live(host) {
   let radio = 0;
   function sponsor(m) {
     const t = tour(),
-      on = owns(m) ? tv.own(m).ad : null,
+      puesto = owns(m) ? tv.own(m).ad : null,
+      // El segundo turno de Relámpago ya no se quita: el primero se usó.
+      sigue = owns(m) && m.mods.refresco?.left > 0 ? "refresco" : null,
+      on = puesto ?? sigue,
       mine = owns(m) && !m.turn;
     poder({
       ...{ id: mine ? on || t?.ad : null, on: !!on, r: radio },
+      fijo: !!sigue,
       block: on || !mine ? null : tv.adBlock(m, t),
       nuevo: !tv.slotOf(state)?.flags.usado,
     });
@@ -316,22 +321,25 @@ export function live(host) {
   function offerAd(m) {
     const t = tour();
     if (!owns(m) || airing || m.turn || m.pending) return;
+    if (m.mods.refresco?.left > 0) return;
     if (tv.own(m).ad) {
       act("quita", t);
       save();
-      turnReady();
+      // La marca de Rayos X sale y se va con él.
+      turnReady(true);
       return feel("select");
     }
     const block = tv.adBlock(m, t);
     if (block) return notice(block);
-    const { note } = tv.ads[t.ad];
+    const { ad } = t;
     act("ad", t);
     tv.canalOf(state).flags.usado = true;
     save();
     ring(RINGS.ad);
-    turnReady();
+    turnReady(true);
     feel("ad-ready");
-    notice(note);
+    // Rayos X se explica solo: su marca ya está en la mesa.
+    if (ad !== "rayos") notice(tv.ads[ad].note);
   }
 
   // One big card over the table for a moment: a manga that closes.
@@ -471,7 +479,13 @@ export function live(host) {
     // What game.js draws for the show.
     studio: (m) => tv.boss(m),
     walled: (m) => owns(m) && tv.walled(m),
-    exact: (m) => owns(m) && tv.boost(m) === "rayos",
+    // Rayos X, en tu turno: dónde pegarle (marca.js) y, si lo que apuntas cae
+    // cerca, `fijo`. pts(): las chapas; at: a dónde apuntas, en la mesa.
+    marca(m, pts, yaw, at) {
+      if (!owns(m) || m.turn || tv.boost(m) !== "rayos") return null;
+      const seen = marca(pts(), m.table, yaw);
+      return seen && { ...seen, fijo: !!at && corrige(at, seen, yaw) };
+    },
     // Profesor's target and the turns left before it copies; `copying`: after
     // the third copy there is nothing left to wait for (fase 67).
     pin: (m) =>

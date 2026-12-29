@@ -1,6 +1,6 @@
 # ADR 0014 · CSS por componente y colores con nombre
 
-Estado: propuesta.
+Estado: aceptada (2026-12-29).
 
 ## Contexto
 
@@ -82,7 +82,7 @@ El nombre dice para qué sirve o qué es en el dibujo, no su valor. Una variante
 
 ### 6. Ratchet
 
-La regla `colores` de `tools/repo-rules.json` congela los literales sin nombre por archivo (`colores.baseline`). Un archivo nuevo empieza en cero, uno viejo no sube, y si baja hay que fijar la marca con `npm run check:repo -- --update-baseline`. Línea base al adoptarla: 915 literales en 48 archivos, 287 en `index.html`.
+La regla `colores` de `tools/repo-rules.json` congela los literales sin nombre por archivo (`colores.baseline`). Un archivo nuevo empieza en cero, uno viejo no sube, y si baja hay que fijar la marca con `npm run check:repo -- --update-baseline`. Línea base al adoptarla: 919 literales en 48 archivos, 287 en `index.html` (915 de esta adopción, más cuatro que trajo el #211 a `src/ui/minis-css.js`).
 
 - `index.html` solo encoge: ya lo garantiza `size.baseline` (ADR 0003), que baja de 4313 a 3340 líneas. Con esta regla tampoco suma colores.
 - No nacen más hojas en cadenas de JS: las trece que hay están en `colores.cadenas`, y la lista solo se achica. Se reconocen por el nombre (`css.js`, `*-css.js`); una con otro nombre se ve en la revisión.
