@@ -88,7 +88,7 @@ function socio(bag, p) {
 function eclipse(bag, member, lost) {
   if (!member) return;
   if (!isObject(member.eclipse)) {
-    lost.push("club eclipse");
+    pierde(lost, member.eclipse, "club eclipse");
     member.eclipse = premio(!!chapaSocio(bag));
   }
   const e = member.eclipse;
