@@ -110,7 +110,7 @@ Amplía las reglas 1 y 3 sin cambiarlas.
   - **se queda** el estado, el roadmap, las reglas de diseño, la arquitectura de hoy, cómo desarrollar, cómo pedir arte, los pendientes reales y el porqué de lo que alguien podría querer revertir;
   - **sale** lo que se cumplió, lo que dejó de ser cierto y lo que cuenta cómo se hizo: eso va en el PR y git lo guarda;
   - una decisión de arquitectura va en su ADR, y el HANDOFF la enlaza.
-- **Su tope** es de 60 KB (61 440 bytes), en `size.bytes` de `tools/repo-rules.json`. Quedó en unos 51 KB, así que caben unas cuantas fases antes de tener que podar. No es ratchet: puede crecer hasta ahí.
+- **Su tope** es de 60 KB (61 440 bytes), en `size.bytes` de `tools/repo-rules.json`. Quedó en unos 53 KB, así que caben unas cuantas fases antes de tener que podar. No es ratchet: puede crecer hasta ahí.
 - **Esperas fijas en los recorridos.** `waitForTimeout` espera un tiempo y no una condición: falla en una máquina lenta y sobra en una rápida. Había 50 en diez archivos de `test/e2e/`. Quedan en `size.baseline` como una medida más, `waits`, con el ratchet de siempre: por archivo solo bajan, y un recorrido nuevo empieza en cero. Quitar las que hay no corre prisa; se hace al tocar cada recorrido.
 - **Cómo pedir una excepción:** igual que las demás. El tope del HANDOFF se sube en `size.bytes`; una espera fija imprescindible, en `size.baseline`, con el motivo en el PR.
 

@@ -123,7 +123,9 @@ export const GATES = {
   long: {
     slot: 4,
     ...{ a: "novato", b: "memo", of: "shots" },
-    ...{ limit: 26, now: 24.8, looks: [600, 3000] },
+    ...{ limit: 26, now: 25.3, looks: [600, 3000] },
+    // No es una proporción: su error está medido, con las 3000.
+    error: 0.22,
   },
   // Throws of a hand that taps anywhere that flip something.
   tap: {

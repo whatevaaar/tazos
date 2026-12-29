@@ -48,7 +48,7 @@ Por lo último, dos PRs verdes pueden dar un `main` rojo al juntarse. Se acepta 
 
 ### Cómo declara su muestra un control estadístico
 
-Las semillas son fijas: con el mismo código, un control da siempre lo mismo. Pero cualquier cambio en la física o en el orden del azar equivale a otra muestra, y entonces la cifra se mueve sola. Por eso cada control que depende del azar dice, junto a su límite (`tools/balance-bloques.js`, `tools/duels.js`):
+Las semillas son fijas: con el mismo código, un control da siempre lo mismo. Pero cualquier cambio en la física o en el orden del azar equivale a otra muestra, y entonces la cifra se mueve sola. Por eso cada control que depende del azar dice, junto a su límite (`tools/balance-bloques.js`, `tools/duels.js`, `tools/club.js`):
 
 - **cuánto mide**: partidas, tiros o cuentas;
 - **`hoy`**: la cifra media del juego actual, sacada de muchas muestras y no de una;
@@ -79,12 +79,12 @@ Las partidas largas de `tools/duels.js` quedan fuera del presupuesto: solo se ju
 - El resultado de un PR es el de `main`, salvo por lo que otro PR haya integrado en medio.
 - Se gastan más minutos de máquina por PR (el balance completo y el Club) a cambio de menos reloj.
 - Con más de un PR a la vez, los trabajos hacen fila por el tope de 20.
-- Las cifras de varios controles de balance cambiaron al darle a cada bloque su propio azar. Los límites y las muestras son los de antes.
+- Las cifras de varios controles de balance cambiaron al darle a cada bloque su propio azar. Los límites son los de antes. Las muestras que dejaban a un control cerca del rojo crecieron; ninguna bajó.
 - Agregar un trabajo, un script de `test/e2e/` o un bloque de balance pide asignarlo; el error dice dónde.
 
 ## Verificación
 
 - `tools/check-repo.js` (`npm run check:repo`), regla `ci`, en `tools/check-ci.js`: existe `regression`, corre siempre y espera a todos los trabajos; no hay `continue-on-error`, trabajos que se omitan ni matrices que se corten; las partes de la matriz son las de `tools/ci-partes.json`; cada script de `test/e2e/` está en una parte y solo en una.
-- `test/ci-partes.test.js`: cada bloque de balance está en una parte y solo en una; un bloque da lo mismo solo que acompañado; todo control que no es exacto declara su margen, y el que no llega a 2.33 errores está marcado `filo`; un bloque que revienta no tapa a los demás.
+- `test/ci-partes.test.js`: cada bloque de balance está en una parte y solo en una; un bloque da lo mismo solo que acompañado; todo control que no es exacto declara su margen, y el que no llega a 2.33 errores está marcado `filo`, también en el Club; un bloque que revienta no tapa a los demás.
 - `test/duels.test.js`: la muestra y el margen de los controles de `tools/duels.js`.
 - La protección de `main` y el tiempo total se revisan a mano: están en GitHub, no en el repo.

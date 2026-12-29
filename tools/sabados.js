@@ -10,16 +10,18 @@ export const CAMPAIGN = [0.35, 0.6];
 // own odds. blind: the odds of a show nobody reached. runs: of collect().
 const SLICE = { first: 500, enough: 4, blind: 0.5, runs: 400 };
 
-// from: skips that many accounts and camera matches, for another sample.
+// accounts: of the aprendiz, whom most of the gate is about; others: of the
+// novato and of the experto. from: skips that many accounts and camera matches, for another sample.
 export async function slice({
-  accounts = 12,
+  accounts = 36,
+  others = 6,
   each = 6,
   frames = 60,
   from = 0,
 } = {}) {
   const jobs = PROFILES.flatMap((who) =>
       Array.from(
-        { length: who === "aprendiz" ? accounts : accounts / 2 },
+        { length: who === "aprendiz" ? accounts : others },
         (_, k) => ({
           kind: "saturdays",
           who,

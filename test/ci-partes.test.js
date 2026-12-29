@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { gates } from "../tools/balance.js";
+import { FILO, GATE, HOY, RUNS } from "../tools/club.js";
 import { BLOQUES } from "../tools/balance-bloques.js";
 import {
   elige,
@@ -57,6 +59,44 @@ test("cada control tiene nombre propio y un solo límite", () => {
       1,
       c.nombre,
     );
+});
+
+// Controles sin margen: exactos (dan lo mismo con cualquier azar) o que no
+// admiten ni un caso.
+const EXACTOS = [
+  ...BLOQUES.fisica.controles.slice(0, gates.length).map((c) => c.nombre),
+  "un golpe limpio voltea siempre, también en mesa dispersa",
+  "quien va segundo siempre tira",
+  "Canal 99: el premio sale de lo que jugaste",
+  "Canal 99: los ocho diseños se alcanzan",
+];
+
+test("cada control que depende del azar guarda su margen, o dice que está en el filo", () => {
+  const Z = 2.33; // cola de 1 % de la normal
+  assert.deepEqual(
+    todos
+      .filter((c) => !c.margen)
+      .map((c) => c.nombre)
+      .sort(),
+    [...EXACTOS].sort(),
+  );
+  for (const { nombre, margen, filo, min, max, sobre, bajo } of todos) {
+    if (!margen) continue;
+    const { hoy, error } = margen,
+      piso = min ?? sobre,
+      lejos = piso != null ? hoy - piso : (max ?? bajo) - hoy;
+    // Al revés también: quien ya guarda su margen deja de estar en el filo.
+    assert.equal(lejos >= Z * error, !filo, nombre);
+  }
+});
+
+test("el Club guarda su margen, o dice que está en el filo", () => {
+  const Z = 2.33;
+  for (const [who, [lo, hi]] of Object.entries(GATE)) {
+    const hoy = HOY[who],
+      error = Math.sqrt((hoy * (1 - hoy)) / RUNS);
+    assert.equal(Math.min(hoy - lo, hi - hoy) >= Z * error, !FILO[who], who);
+  }
 });
 
 test("cada bloque tiene su propio azar, lejos del de los demás", () => {

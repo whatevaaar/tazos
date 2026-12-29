@@ -16,47 +16,14 @@
 // hosts from -z, as in balance.js.
 import { ready, WALL, RING, BLAST } from "../src/match/physics.js";
 import * as tv from "../src/modes/canal99/canal.js";
+import { marca } from "../src/modes/canal99/marca.js";
 import { open } from "../src/match/engine.js";
 import { modes, play as setup } from "../src/modes/index.js";
 import { seeded as rng } from "../src/rng.js";
+import { hands, mix, PROFILES } from "./hands.js";
+export { hands, PROFILES };
 
 await ready;
-
-// The player's hands, as in balance.js (players.*), but returning what the
-// player meant before the shake: Lentes Rayos X takes only the shake out.
-// off/power/tilt for Rocco's bank are balance.js's banker.
-const mix = ([a, b], r) => a + (b - a) * r();
-export const hands = {
-  novato: {
-    aim(t, r) {
-      const ang = r() * 2 * Math.PI,
-        d = Math.sqrt(r()) * 1.25 * t.r;
-      return [t.x + Math.cos(ang) * d, t.z + Math.sin(ang) * d];
-    },
-    power: [0.3, 1],
-    tilt: [0.14, 1.24],
-    bank: { off: [1, 0.8], power: [0.3, 1], tilt: [0.14, 1.24] },
-  },
-  aprendiz: {
-    aim: (t, r) => [
-      t.x + (r() - 0.5) * 0.7,
-      t.z + 0.86 * t.r + (r() - 0.5) * 0.7,
-    ],
-    power: [0.4, 0.9],
-    tilt: [0.3, 1.1],
-    bank: { off: [0.5, 0.5], power: [0.4, 0.9], tilt: [0.3, 1.1] },
-  },
-  experto: {
-    aim: (t, r) => [
-      t.x + (r() - 0.5) * 0.2,
-      t.z + 0.86 * t.r + (r() - 0.5) * 0.2,
-    ],
-    power: [0.58, 0.72],
-    tilt: [0.6, 0.9],
-    bank: { off: [0.25, 0.25], power: [0.58, 0.72], tilt: [0.6, 0.9] },
-  },
-};
-export const PROFILES = Object.keys(hands);
 
 // Commercials, best first for the pick at a break. The order comes out of
 // the measured impact (`npm run campaign`, «impacto de cada comercial»).
@@ -69,6 +36,7 @@ export const RANK = ["dinamita", "pegatodo", "rayos", "rebobin", "refresco"];
 // - Profesor: the marked tazo when it has nothing on top, else the top one.
 // - Gallo: charge once while the tower stands tall and nothing is held.
 // - Vicky: take back a miss of yours.
+// - Rayos X: aim, with the same hand, at the edge it marks.
 export const choices = {
   novato: { bank: false, mark: false, charge: false },
   aprendiz: { bank: true, mark: true, charge: false },
@@ -141,7 +109,11 @@ export function play(t, opts) {
         const i = m.table.findIndex((d) => d.mark);
         if (i >= 0 && e.uncovered().includes(i)) target = pts[i];
       }
-      const bank = policy.bank && tv.rule(m) === "rocco" && !m.fmt.duel,
+      // Rayos X shows where to hit: you go for it, off the wall or not.
+      const seen = tv.boost(m) === "rayos" ? marca(pts, m.table) : null;
+      if (seen) target = pts[seen.i];
+      const bank =
+          policy.bank && tv.rule(m) === "rocco" && !m.fmt.duel && !seen,
         st = bank ? hand.bank : hand,
         p = mix(st.power, r),
         [x, z] = bank

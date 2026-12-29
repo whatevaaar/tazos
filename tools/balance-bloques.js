@@ -35,7 +35,7 @@ import { shows } from "../src/modes/canal99/canal.js";
 // Partidas o tiros de cada medida.
 const MUESTRA = {
     mesa: 200,
-    orden: 600,
+    orden: 1000,
     lanzador: 60,
     aire: 240,
     rebote: 200,
@@ -126,12 +126,15 @@ export const BLOQUES = {
         nombre: "los tazos en el aire casi nunca se atraviesan",
         cifra: (d) => d.orden.clip,
         bajo: 0.05,
+        margen: { hoy: 0.042, error: 0.0043 },
+        filo: "da 4.2 % y el límite es 5 %: guarda 1.9 errores",
         detalle: (d) => pct1(d.orden.clip) + " de tiros",
       },
       {
         nombre: "los capturados casi nunca caen encimados",
         cifra: (d) => d.orden.stacked,
         bajo: 0.01,
+        margen: { hoy: 0.001, error: 0.0004 },
         detalle: (d) => pct1(d.orden.stacked) + " de capturas",
       },
       {
@@ -144,6 +147,7 @@ export const BLOQUES = {
         nombre: "el lanzador rebota, no se mete en la torre",
         cifra: (d) => d.hundido,
         bajo: 0.05,
+        margen: { hoy: 0.022, error: 0.0094 },
         detalle: (d) => pct1(d.hundido) + " de tiros",
       },
     ],
@@ -161,6 +165,7 @@ export const BLOQUES = {
         nombre: "el experto acierta mucho",
         cifra: (d) => d.experto.rate,
         min: 0.6,
+        margen: { hoy: 0.993, error: 0.0092 },
         detalle: (d) => pct(d.experto.rate),
       },
     ],
@@ -182,18 +187,21 @@ export const BLOQUES = {
         nombre: "el novato le gana a Memo",
         cifra: (d) => (d.memo.wins[0] - d.memo.wins[1]) / MUESTRA.mesa,
         sobre: 0,
+        margen: { hoy: 0.416, error: 0.068 },
         detalle: (d) => pct(share(d.memo)),
       },
       {
         nombre: "el aprendiz pelea con Toño",
         cifra: (d) => share(d.tono),
         min: 0.3,
+        margen: { hoy: 0.475, error: 0.034 },
         detalle: (d) => pct(share(d.tono)),
       },
       {
         nombre: "el experto domina a Lola",
         cifra: (d) => share(d.pro),
         min: 0.7,
+        margen: { hoy: 0.952, error: 0.041 },
         detalle: (d) => pct(share(d.pro)),
       },
       // The bottom pairing is where matches used to stall for half a minute.
@@ -201,6 +209,7 @@ export const BLOQUES = {
         nombre: "las partidas no se atoran en fallos",
         cifra: (d) => d.memo.dead / MUESTRA.mesa,
         max: 5,
+        margen: { hoy: 4.243, error: 0.044 },
         detalle: (d) =>
           (d.memo.dead / MUESTRA.mesa).toFixed(1) +
           " secos seguidos como máximo",
@@ -227,6 +236,7 @@ export const BLOQUES = {
           "a fuerza media manda la mano: el temblor explica menos del 40%",
         cifra: ([casual, bueno, experto]) => Math.max(casual, bueno, experto),
         bajo: PULSE.luck,
+        margen: { hoy: 0.296, error: 0.038 },
         detalle: ([casual, bueno, experto]) =>
           `casual ${pct(casual)} · bueno ${pct(bueno)} · experto ${pct(experto)}`,
       },
@@ -234,6 +244,7 @@ export const BLOQUES = {
         nombre: "el experto queda por encima del bueno, por tiro",
         cifra: ([, , , bueno, experto]) => experto.hit - bueno.hit,
         sobre: 0,
+        margen: { hoy: 0.122, error: 0.013 },
         detalle: ([, , , bueno, experto]) =>
           pct(bueno.hit) + " < " + pct(experto.hit),
       },
@@ -241,6 +252,7 @@ export const BLOQUES = {
         nombre: "el experto queda por encima del bueno, contra Chuy",
         cifra: ([, , , bueno, experto]) => experto.wins - bueno.wins,
         sobre: 0,
+        margen: { hoy: 0.129, error: 0.015 },
         detalle: ([, , , bueno, experto]) =>
           "ganan " + pct(bueno.wins) + " < " + pct(experto.wins),
       },
@@ -265,18 +277,21 @@ export const BLOQUES = {
         nombre: "Canal 99: el aprendiz le pelea a cada programa",
         cifra: (d) => Math.min(...d.map(([, v]) => v.rate)),
         min: 0.33,
+        margen: { hoy: 0.397, error: 0.025 },
         detalle: (d) => d.map(([ep, v]) => ep + " " + pct(v.rate)).join(" · "),
       },
       {
         nombre: "Canal 99: el aprendiz le pelea al programa promedio",
         cifra: (d) => mean(d.map(([, v]) => v.rate)),
         min: 0.45,
+        margen: { hoy: 0.669, error: 0.013 },
         detalle: (d) => pct(mean(d.map(([, v]) => v.rate))),
       },
       {
         nombre: "Canal 99: el volado no decide el programa",
         cifra: (d) => mean(d.map(([, v]) => v.opener)),
         max: 0.6,
+        margen: { hoy: 0.497, error: 0.009 },
         detalle: (d) =>
           "quien abre gana " +
           pct(mean(d.map(([, v]) => v.opener))) +
@@ -296,19 +311,21 @@ export const BLOQUES = {
       directo: bank("novato", MUESTRA.rebote, true),
     }),
     controles: [
-      ["aprendiz", REBOTE.aprendiz],
-      ["experto", REBOTE.experto],
+      ["aprendiz", REBOTE.aprendiz, { hoy: 0.252, error: 0.037 }],
+      ["experto", REBOTE.experto, { hoy: 0.901, error: 0.022 }],
     ]
-      .map(([who, min]) => ({
+      .map(([who, min, margen]) => ({
         nombre: `Canal 99: el ${who} logra el rebote de Rocco desde la cámara por defecto`,
         cifra: (d) => d[who].hit,
         min,
+        margen,
         detalle: (d) => rebote(who, d[who]),
       }))
       .concat({
         nombre: "Canal 99: rebotar a ciegas no le rinde más al novato",
         cifra: (d) => d.novato.pts - CIEGAS * d.directo.pts,
         max: 0.05,
+        margen: { hoy: -0.126, error: 0.071 },
         detalle: (d) =>
           rebote("novato", d.novato) +
           " · directo " +
@@ -362,6 +379,7 @@ export const BLOQUES = {
         nombre: `Canal 99: el aprendiz ${nombre} en las programaciones`,
         cifra: (d) => d.aprendiz,
         ...limite,
+        margen: { hoy: 0.506, error: 0.024 },
         detalle: (d) =>
           PROFILES.map((who) => who + " " + pct(d[who])).join(" · ") +
           " · meta " +
@@ -374,12 +392,15 @@ export const BLOQUES = {
         nombre: "Canal 99: Tito es el jefe final",
         cifra: (d) => d.first.tito,
         max: 0.6,
+        margen: { hoy: 0.459, error: 0.031 },
         detalle: (d) => "el aprendiz le gana a la primera " + pct(d.first.tito),
       },
       {
         nombre: "Canal 99: nadie es más difícil que Tito",
         cifra: (d) => dificil(d) - d.first.tito,
         sobre: 0,
+        margen: { hoy: 0.171, error: 0.08 },
+        filo: "Tito va 17 puntos abajo del siguiente: guarda 2.1 errores",
         detalle: (d) =>
           pct(d.first.tito) +
           " · el más difícil de los demás " +
@@ -389,12 +410,14 @@ export const BLOQUES = {
         nombre: "Canal 99: más puntería, más programaciones (aprendiz)",
         cifra: (d) => d.aprendiz - d.novato,
         sobre: 0,
+        margen: { hoy: 0.433, error: 0.032 },
         detalle: (d) => pct(d.novato) + " < " + pct(d.aprendiz),
       },
       {
         nombre: "Canal 99: más puntería, más programaciones (experto)",
         cifra: (d) => d.experto - d.aprendiz,
         sobre: 0,
+        margen: { hoy: 0.49, error: 0.024 },
         detalle: (d) => pct(d.aprendiz) + " < " + pct(d.experto),
       },
       {
@@ -414,6 +437,7 @@ export const BLOQUES = {
         nombre: "Canal 99: los ocho diseños no tardan de más",
         cifra: (d) => d.eight.mean,
         max: 30,
+        margen: { hoy: 17.771, error: 0.97 },
         detalle: (d) =>
           d.eight.mean.toFixed(1) + " programaciones (aprendiz, media)",
       },
@@ -427,6 +451,7 @@ export const BLOQUES = {
           "Canal 99: reencuadrar entre tiros no mueve el blanco más que una cámara fija",
         cifra: (d) => d.cam.fit.tazos / d.cam.fixed.tazos,
         max: 1.15,
+        margen: { hoy: 0.993, error: 0.022 },
         detalle: (d) =>
           "el borde se mueve " +
           d.cam.fit.tazos.toFixed(2) +

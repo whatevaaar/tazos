@@ -141,10 +141,10 @@
         "waits": 2
       },
       "test/physics.test.js": {
-        "lines": 2763
+        "lines": 2709
       },
       "tools/campaign.js": {
-        "lines": 698
+        "lines": 670
       }
     }
   },

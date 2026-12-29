@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [mesa, pulso, racha, recto, retas, sabados]
+        parte: [mesa, aire, pulso, racha, recto, retas, sabados]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

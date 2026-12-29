@@ -256,7 +256,7 @@
   },
   "tools/campaign.js": {
     "tazos/no-magic-numbers": {
-      "count": 58
+      "count": 47
     }
   },
   "tools/check-repo.js": {

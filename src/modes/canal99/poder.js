@@ -33,9 +33,9 @@ export function createPoder({ kit }) {
     return traje;
   }
   // id: el comercial, o null si no hay; on: lo traes puesto; block: por qué
-  // no se puede usar ahora, o null; nuevo: nunca has usado uno; r: el radio
-  // de tu chapa (px).
-  return function pinta({ id, on, block, nuevo, r }) {
+  // no se puede usar ahora, o null; fijo: ya no se puede quitar; nuevo: nunca
+  // has usado uno; r: el radio de tu chapa (px).
+  return function pinta({ id, on, block, fijo = false, nuevo, r }) {
     const el = $("#ad"),
       ropa = vestuario();
     el.hidden = !id;
@@ -49,7 +49,7 @@ export function createPoder({ kit }) {
     }
     if (r) ropa.style.setProperty("--r", Math.round(r) + "px");
     for (const [name, yes] of Object.entries({
-      on,
+      ...{ on, fijo },
       ready: !on && !block,
       off: !on && !!block,
       nuevo: nuevo && !on && !block,
@@ -57,6 +57,6 @@ export function createPoder({ kit }) {
       el.classList.toggle(name, !!yes);
     el.setAttribute("aria-label", name + ". " + note);
     el.setAttribute("aria-pressed", String(!!on));
-    el.setAttribute("aria-disabled", String(!on && !!block));
+    el.setAttribute("aria-disabled", String(fijo || (!on && !!block)));
   };
 }

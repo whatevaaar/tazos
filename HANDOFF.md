@@ -38,7 +38,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí; si deja al
 
 - **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. La presentación ya está aprobada: dos tratos con miniatura, lo que recibes y las chapas que pierdes a la vista, y «No, gracias» con el mismo peso; faltan tratos y precios. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
 - **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
-- Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
+- Propuesta: filtro propio para el Eclipse en el álbum y bajar su paquete también con la carta abierta: hoy, sin intento ni membresía, se espera en «Abriendo el expediente…» (2.2 MB).
 
 ### Más adelante
 
@@ -50,8 +50,6 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí; si deja al
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
-- Propuesta: **Rayos X, «Te marca dónde pegarle»**. Al ponértelo brilla el mejor borde de una chapa de arriba; si tu tiro cae cerca, se corrige hasta ahí, y si cae lejos no ayuda. Hoy quita un temblor que casi no pesa (−4 puntos al novato, −2 al aprendiz, 0 al experto; los otros suman hasta 11), así que no se regala. Se ajusta solo qué tan cerca cuenta como cerca. Meta: de +5 a +10 puntos para novato y aprendiz y casi nada para el experto, medida con `npm run campaign` antes de quitarlo de `RETIRED` (`src/modes/canal99/comerciales.js`).
-- Propuesta: **Relámpago, dos turnos gratis** en vez de uno. Hoy es el regalo más flojo: +3 puntos al novato y nada a los demás.
 - Al pausar con la pregunta de Vicky abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
@@ -217,7 +215,7 @@ npm run format:check  # npm run format para aplicarlo
 npm run test:e2e -- --parte a   # una parte del CI, o scripts por nombre; sin --parte, todo
 npm run balance:quick # ~1 min, solo local
 npm run balance       # la corrida completa, la del CI; -- --parte aire corre un bloque
-npm run club          # el gate del Club; -- --runs 300 para la tabla fina
+npm run club          # el gate del Club, 400 intentos por perfil; -- --runs N
 npm run campaign      # el informe de programaciones de Canal 99, ~20 min
 ```
 
@@ -264,7 +262,7 @@ Las reglas verificables están en `tools/repo-rules.json` y las revisa `npm run 
 Un pulso para todo el juego y sin doble turno en el primer tiro de la partida; casos y porqué, en el [ADR 0009](docs/adr/0009-un-pulso-y-primer-tiro.md).
 
 - `PULSE` (`src/match/rules.js`) lo comparten el jugador y los rivales. **No se toca para ajustar un modo:** se mueve la puntería, la fuerza o la apuesta de sus rivales (`rivals.js`, `canal.js`, `src/modes/club/config.js`).
-- **Lola vive entre dos controles que se oponen:** con menos rachas contra el novato, pierde más contra quien desliza recto sin mirar. Su inclinación (0.43 a 1.025) está a medio camino. Mover además su fuerza no abrió más margen.
+- **Lola vive entre dos controles que se oponen:** con menos rachas contra el novato, pierde más contra quien desliza recto sin mirar. Su inclinación (0.43 a 1.025) está a medio camino. Mover además su fuerza no abrió más margen. Los límites (31 % y 43 %) son lo que daba el juego antes del ADR 0009 más el error de 600 partidas.
 - **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 
 ### Llaves de arte (M3)
@@ -325,6 +323,7 @@ Salen de playtests y son del dueño. Valen para cualquier pantalla nueva.
 
 - **Un dato, un lugar.** Durante el tiro solo es permanente lo esencial: de quién es el turno, el marcador, los tiros que quedan, el poder activo y los botones que se tocan. Lo demás está en la pausa o es efímero (2.6 s).
 - **Si el momento ya lo dice, el texto sobra.** Una regla o un poder se ve en una miniatura y se dice en 8 palabras o menos.
+- **El juego no narra cada tiro** (zona, inclinación, fuerza y consejo). Se quitó por decisión de producto: volver a ponerlo cambia el juego.
 - **Reglas y frases sin tácticas.** La regla dice qué pasa, no qué te conviene. Los anfitriones tienen personalidad, no consejos.
 - **Los avisos no estorban el tiro:** no reciben toques, no alargan una espera y duran poco. Una entrada de pantalla dura a lo más 800 ms y un corte 450; se saltan con un toque.
 - Movimiento reducido: nada se mueve y todo se entiende. Solo se animan `transform` y `opacity`. El texto chico sobre papel usa `--chili-text`, no `--chili`.
@@ -352,11 +351,12 @@ Sale del primer tester: soltaba la chapa en vez de lanzarla y no sabía del cant
 
 ### Inicio, sobres y álbum
 
-- **El inicio** (`src/ui/home.js`) no conoce modos: cada shell da su `entry()` (tarjeta, renglones y grupo) y `game.js` las junta. Primero la carta sin abrir, luego lo que está a medias; si no, Canal 99 y después el Club, el orden en que se descubren.
+- **El inicio** (`src/ui/home.js`) no conoce modos: cada shell da su `entry()` (tarjeta, renglones y grupo) y `game.js` las junta. Primero la carta sin abrir, luego lo que está a medias; si no, Canal 99 y después el Club, el orden en que se descubren. Con las dos a medias tampoco se sabe cuál fue la última: el guardado no lleva esa fecha.
 - **Jugador nuevo** (`ui.novato`): Calentar es el único llamado dorado; después Canal 99, atenuada, y Jugar (orden decidido por el PO).
 - **Sobre gratis:** tres chapas cada 24 h, no se acumulan. Se confirma y se guarda al abrirlo, antes de rasgarlo. Si el reloj retrocede, la espera nunca pasa de 24 h. Los sobres de logros y los de bienvenida son aparte. Un guardado viejo sin `timer` respeta su última apertura.
 - **Bienvenida** (`src/welcome.js`): solo una cuenta nueva recibe tres sobres; si en los dos primeros no salió algo especial, el tercero lo asegura. No adelantan la invitación del Club (decisión del PO): sus diseños no suman a `designs.new`.
 - **Repetidos en De a devis** (`src/modes/calle/repes.js`): el filtro abre en lo que te sobra y siempre conservas una de cada chapa. Una edición de maestría no cuenta como copia.
+- **El total del álbum crece con cada pieza nueva:** ninguna meta, sobre de logro ni invitación se mide contra él.
 - El álbum esconde la chapa del Club hasta que la tienes: ni hueco, ni cuenta, ni filtro.
 
 ### Maestrías, logros y ediciones
@@ -371,16 +371,19 @@ Sale del primer tester: soltaba la chapa en vez de lanzarla y no sabía del cant
 
 Una programación de sábado de 1999: dos programas sorteados de cada bloque y Tito al cierre. Ganarla completa da un lenticular exclusivo. Se juega con chapas prestadas: el inventario nunca cambia. Diseño original en la rama `design/canal-99-teletazos`.
 
-- **Formato** (decisión del dueño): seis turnos por lado, alternados. Si volteas, el tiro siguiente es libre; la racha topa en tres tiros seguidos. Así cada lado tira sus seis turnos y quien abre no se lleva medio partido con una racha.
-- **Cierre anticipado:** termina en cuanto el resultado ya no puede cambiar. Es conservador a propósito: si ni así alcanza para empatar. En Tito casi nunca se da, porque cada tiro cuenta una pila entera; acotarlo más dejaría de ser seguro.
+- **Formato** (decisión del dueño): seis turnos por lado, alternados. Si volteas, el tiro siguiente es libre; la racha topa en tres tiros seguidos (con tres libres, una de Pancho era de cuatro sin que tocaras la mesa). Así cada lado tira sus seis turnos y quien abre no se lleva medio partido con una racha.
+- **Cierre anticipado:** termina en cuanto el resultado ya no puede cambiar. Es conservador a propósito: si ni así alcanza para empatar. Mientras manda Vicky no cierra: su repetición puede quitar volteos. En Tito casi nunca se da, porque cada tiro cuenta una pila entera; acotarlo más dejaría de ser seguro.
 - **Revancha:** una por programa, la abres tú, con pila y azar nuevos de una semilla propia. La segunda derrota corta la señal; rendirse cuenta como derrota.
 - **Premio:** uno de los cinco programas de esa programación, y siempre antes uno que no tengas. Los exclusivos nunca salen en sobres ni con rivales. Al juntar los ocho llega, una sola vez, «Elenco de Canal 99», que no se arriesga.
 - **Salir y seguir después** guarda el programa aparte de la partida de la calle y no gasta la revancha.
 - **Los programas:** Súper Pancho tira con todo; Mugre y Pelusa se turnan sobre dos torres; las Chicas cambian de poder cada ronda (Itzel, gravedad; Vicky, repetir; Nina, imán); Capitán Mandíbula trae tres chapas con escudo; en Rocco, el rebote en la pared del fondo vale doble; el Profesor copia la marcada que sobrevive; con Gallo cargas un tiro a cambio de otro. La chica de la gravedad es **Itzel** y no Lola: Lola es la rival de la calle.
 - **Tito, jefe final** (`mods/tito.js`): al mejor de tres mangas de tres tiros por lado. Las dos primeras repasan reglas de tu sábado y la tercera es Fin de transmisión. Vicky y el Profesor quedan fuera del repaso: su regla no cabe en una manga de uno y uno. Lanzador metálico y la mejor puntería del canal.
 - **Rocco** (la CPU) no rebota. A ciegas, rebotar no conviene; con puntería, sí: hay un control de balance para las dos cosas.
-- **Dificultad:** se mueve la puntería de cada anfitrión (`style.aim`), no su fuerza ni las reglas. Meta: el aprendiz completa entre 35 % y 60 % de las programaciones, y ningún programa es más difícil que Tito. Con #203 a #207 integrados, `npm run campaign` da 8 % el novato, 51 % el aprendiz y 100 % el experto; el aprendiz junta los ocho en 17.3 programaciones.
-- **El regalo al ganar** (`regalo.js`, `comerciales.js`): dos productos caen sobre el piso, un toque y es tuyo. Hay un lugar por programación. El par se decide y se guarda en la misma escritura que la victoria. Lo que suma cada uno (novato · aprendiz · experto): Dinamita +10 · +7 · 0, Pegatodo +11 · +7 · +2, Rebobín +5 · +4 · +1, Relámpago +3 · 0 · 0, Rayos X −4 · −2 · 0. **Rayos X no se regala** (`RETIRED`) hasta rediseñarlo. Uno sin usar al cerrar la programación se pierde, y se dice.
+- **Dificultad:** se mueve la puntería de cada anfitrión (`style.aim`), no su fuerza ni las reglas. Meta: el aprendiz completa entre 35 % y 60 % de las programaciones, y ningún programa es más difícil que Tito. Hoy `npm run campaign` da 7 % el novato, 52 % el aprendiz y 100 % el experto; el aprendiz junta los ocho en 17.1 programaciones.
+- **El regalo al ganar** (`regalo.js`, `comerciales.js`): dos productos caen sobre el piso, un toque y es tuyo. Hay un lugar por programación. El par se decide y se guarda en la misma escritura que la victoria. Se ofrecen los cinco; el par nunca incluye uno que choca con el programa que sigue. Lo que suma cada uno, en puntos de victoria (novato · aprendiz · experto): Pegatodo +13.0 · +11.7 · +0.7, Dinamita +10.7 · +7.5 · +0.3, Rebobín +7.2 · +6.7 · +0.4, Relámpago +5.9 · +5.7 · +0.2, Rayos X +5.8 · +8.1 · +0.6 (margen de 95 %: hasta ±2.9 con novato y aprendiz, ±1.2 con el experto). No valen en desempates ni en la última manga de Tito.
+- **Un regalo sin usar al cerrar la programación se pierde**, y se dice. No pasa a la siguiente: cambiaría el sorteo de sus marcas y el balance.
+- **Refresco Relámpago:** dos turnos gratis (`TURNS`, `mods/refresco.js`): el primer tiro de tus dos próximos turnos no se descuenta. Un fallo sí pasa el turno; por eso no se confunde con Rebobín. No sale con Tito.
+- **Lentes Rayos X:** te marca dónde pegarle (`marca.js`). Si apuntas cerca de la marca, el tiro va a ella, con buena inclinación y sin temblor; si apuntas lejos, sale como cualquier otro y el poder se gasta igual. La fuerza siempre es tuya. Lo que fija cuánto ayuda es `MARCA.holgura`: con 0.3 el novato no gana nada.
 - **El poder en la mesa** (`poder.js`, `instantes.js`): vive junto a tu mano; un toque lo pone y otro lo quita mientras no tires.
 - **La entrada** (`entrada.js`, `reglas.js`): una regla nueva se detiene en su cortinilla; una que ya jugaste pasa como franja de dos segundos. Cada programa tiene su look, sting, háptico y corte, sin repetirse (`themes.js`). Tito es un show en vivo: su tema solo trae el piso; darle sting y corte pide completar `tito` en `themes.js` y llamarlo desde `live()`.
 - **La cámara se reencuadra antes de cada tiro** y así se queda: se midió, y el blanco se mueve menos que sosteniendo el encuadre. Es un control de balance.
@@ -395,7 +398,7 @@ Cuatro examinadores en orden fijo: El Coleccionista, Madame Fortuna, Don Quebran
 - **El premio:** al aprobar, la chapa 57 con acabado Eclipse, una vez, y una pieza del saldo. Quien la debía de antes la cobra al entrar.
 - **La torre más grande es de 16 chapas** (`STAKE.rivalMax`): con más, baja de 60 fps y ya no se lee en un teléfono. Si algo sube la apuesta, volver a medir con `node tools/medir-club.mjs` (`GPU=1`).
 - **Temas** (`themes.js`, `temas/`): cada examinador trae mesa, ficha, corte, motivo y remate; `test/club-themes.test.js` dice qué debe cumplir uno.
-- **Gate** (`npm run club`): aprueban 5–15 % los novatos, 30–50 % los aprendices y 75–90 % los expertos.
+- **Gate** (`npm run club`): aprueban 5–15 % los novatos, 30–50 % los aprendices y 75–90 % los expertos. Hoy, 12, 32 y 82 % (600 intentos).
 - El aviso de su puerta, «Abriendo el expediente…», está aprobado por el PO.
 - **Límites conocidos:** con la carta pendiente y sin red ni caché, no aparece hasta tener señal. Sin WebGL, el Eclipse se pinta con franjas. Al cerrar una prueba se puede perder un cuadro (p95 33 ms). El barrido del Coleccionista pasa por debajo de la pila del rival.
 
@@ -438,7 +441,7 @@ El roadmap está en §2.1. Aquí, lo que falta confirmar o decidir de lo ya hech
 ### Probar en teléfonos reales
 
 - **Instalación de la PWA** en un iPhone y un Android.
-- **Audio en iPhone:** llamada entrante, bloqueo, Siri, otra app con música, audífonos Bluetooth, y volver: el sonido debe regresar al primer toque. Volumen de los stings, los aplausos y los sonidos de los comerciales.
+- **Audio en iPhone:** llamada entrante, bloqueo, Siri, otra app con música, audífonos Bluetooth, y volver: el sonido debe regresar al primer toque. Volumen de los stings, los aplausos y los sonidos de los comerciales, que son clips existentes a otro tono: unos jingles propios habría que grabarlos.
 - **Hápticos:** calibración.
 - **Safari:** confirmar qué dispara el recorte que en Chromium se reprodujo al restablecer la transformación 2D con DPR 2 y 3. Contorno del título de las Chicas, onda del subrayado del Profesor y máscaras de Pancho.
 - **Rendimiento:** Tito en un teléfono con el perfilador remoto (la referencia es `tools/perf.mjs`). Si se nota la composición de la GPU, la palanca es apagar los haces durante el vuelo.
@@ -451,12 +454,13 @@ Los perfiles novato, aprendiz y experto son modelos de mano.
 - La meta de Canal 99, sobre todo con Profesor, Rocco y Tito; el rebote de Rocco; el uso real de los comerciales. La simulación nunca carga con Gallo ni guarda comerciales para Tito.
 - Si la revancha de Tito se siente un partido nuevo. Si se quiere más rampa, el lugar es la puntería de Tito por perfil de cuenta.
 - Las metas de las maestrías, con jugadores que tengan los cuatro acabados.
-- El aprendiz y el experto del Club están cerca del borde de su rango.
+- **Club:** el aprendiz aprueba 32 % y su piso es 30 %; el novato, 12 % y su techo es 15 %. Tan cerca del borde, el gate puede salir en rojo por azar.
 
 ### Decide el dueño
 
 - **Audio:** tras recargar a medio tiro, un sonido puede quedar agendado hasta el primer toque, porque `wake()` abre su ventana de gracia también sin gesto. Arreglo sugerido: abrirla solo con `e.isTrusted` y endurecer `nothingAsleep` en `test/e2e/audio.js`.
 - **El sobre de los guardados sin `timer`:** hoy respeta la última apertura. Para dárselo listo, `d.last = null` en el paso 2→3 de `src/save.js`.
+- **El aprendiz del Club:** ayudarle o mover su rango (arriba). Más muestra no lo saca del filo.
 - Si Rocco debe rebotar a veces, y una palanca propia para Pancho, más allá de que se lea.
 - Repetir el Club ya siendo socio solo da la pieza elegida (ADR 0005, §6 B8).
 - Ya no hay forma de apagar la ayuda antes de aprender: solo tirar bien tres veces.
