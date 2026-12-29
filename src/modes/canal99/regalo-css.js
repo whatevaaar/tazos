@@ -9,6 +9,8 @@ export const css = `
 section.regalo {
   --g: min(100vw / 390, 100dvh / 720);
   isolation: isolate;
+  overflow: clip;
+  justify-content: center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -25,7 +27,7 @@ section.regalo:has(.logro) { --g: min(100vw / 390, 100dvh / 755); }
 section.regalo::before {
   content: "";
   position: absolute;
-  inset: -30%;
+  inset: 0;
   z-index: -1;
   background: repeating-conic-gradient(#ffd34d2b 0 8deg, #0000 8deg 18deg);
   pointer-events: none;
@@ -95,7 +97,7 @@ section.regalo .pide {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  width: min(100%, 460px);
+  width: min(100%, 460px, 60dvh);
 }
 .regalo button.ad {
   position: relative;
@@ -114,7 +116,7 @@ section.regalo .pide {
 }
 .regalo .marca {
   /* En pantallas altas la marca se queda con parte del espacio que sobra. */
-  height: calc(136 * var(--g) + max(0px, 100dvh - 720 * var(--g)) * 0.4);
+  height: min(180px, 42vw, 20dvh);
   border-bottom: 3px solid #10092b;
   border-radius: 10px 10px 0 0;
   background: var(--print);
@@ -128,6 +130,7 @@ section.regalo .pide {
   filter: drop-shadow(2px 4px 0 #12052b66);
 }
 .regalo .demo {
+  max-height: 15dvh;
   overflow: hidden;
   border-bottom: 3px solid #10092b;
 }
@@ -173,10 +176,17 @@ section.regalo .pide {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 12px;
-  width: min(100%, 460px);
+  width: min(100%, 460px, 60dvh);
   margin-top: auto;
 }
 .regalo .pie button { margin: 0; }
+@media (max-height: 680px) {
+  section.regalo { gap: 5px; }
+  section.regalo h1 { font-size: 7dvh; }
+  .regalo .marca { height: 17dvh; }
+  .regalo .demo { max-height: 12dvh; }
+  .regalo .ad small { font-size: 16px; }
+}
 .regalo .pie .gold {
   flex: 1 0 100%;
   min-height: 50px;

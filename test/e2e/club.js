@@ -300,7 +300,7 @@ try {
     );
     assert.deepEqual(reload.errors, []);
 
-    // Salir y seguir después: el intento queda, fuera de la mesa.
+    // Guardar y salir: el intento queda, fuera de la mesa.
     const { page, read, tap } = reload;
     await myTurn(page);
     await page.locator("#home").click();
@@ -311,7 +311,7 @@ try {
         .evaluate((el) => getComputedStyle(el).backgroundImage),
       "none",
     );
-    await tap("Salir y seguir después");
+    await tap("Guardar y salir");
     await page.locator(".dock").waitFor();
     const parked = await read();
     assert.equal(club_(parked).run.live, false);
@@ -336,7 +336,7 @@ try {
     const bag = (await read()).bag;
     await page.locator("#home").click();
     await page.locator("section.pausa").waitFor();
-    await tap("Rendirse · REPROBADO");
+    await tap("Rendirse");
     await page.locator('.sello[aria-label="REPROBADO"]').waitFor();
     const sheet = await page.locator(".hoja").innerText();
     assert.match(sheet, /FOLIO 0001/i);

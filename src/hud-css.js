@@ -238,8 +238,6 @@ main.mesa output .poder svg {
     display: none;
   }
 }
-/* El tablero de Canal 99: una caja por lado, como el marcador de la tele.
-   Primero los puntos; debajo, los tiros como fichas que se gastan. */
 main.mesa output.tablero {
   overflow: visible;
   text-shadow: none;
@@ -251,8 +249,6 @@ main.mesa output.tablero .marca {
   display: flex;
   gap: 5px;
 }
-/* --f: una ficha. En dos filas de tres se cuentan de un vistazo, como en un
-   dado, y caben grandes. */
 output.tablero .lado {
   --f: 18px;
   display: grid;
@@ -262,7 +258,7 @@ output.tablero .lado {
   flex-shrink: 0;
   box-sizing: border-box;
   width: 93px;
-  height: 62px;
+  height: 48px;
   padding: 2px 5px 3px;
   border: 3px solid var(--ink);
   border-radius: 8px;
@@ -291,36 +287,12 @@ output.tablero .nombre {
 }
 output.tablero .puntos {
   grid-area: 2 / 2;
-  font: 27px/1 Anton, sans-serif;
+  font: 23px/1 Anton, sans-serif;
   text-align: right;
 }
 output.tablero .fichas {
   grid-area: 2 / 1;
-  display: grid;
-  grid-template-columns: repeat(3, var(--f));
-  gap: 2px;
 }
-output.tablero .fichas i {
-  box-sizing: border-box;
-  width: var(--f);
-  height: var(--f);
-  border: 2.5px solid var(--ink);
-  border-radius: 50%;
-  background: var(--chili);
-}
-/* Gastada: se vuelve un punto. Cambia el tamaño y no solo el color. */
-output.tablero .fichas .ya {
-  border-color: #0000;
-  background: var(--ink) content-box;
-  opacity: 0.45;
-  transform: scale(0.4);
-}
-/* Mientras se gasta sigue roja: se ve cuál se va. */
-output.tablero .fichas .gasta {
-  border-color: var(--ink);
-  background: var(--chili);
-}
-/* Las mangas de Tito van en la segunda fila, bajo sus tres tiros. */
 output.tablero .mangas {
   grid-column: 1 / -1;
   height: var(--f);
@@ -416,23 +388,8 @@ section small.porque {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  output.tablero .fichas .gasta {
-    animation: gasta 0.7s ease-in both;
-  }
   #turno.ultimo {
     animation: ultimo 0.45s ease-out;
-  }
-}
-/* Entera, salta, y se apaga hasta quedar en punto. */
-@keyframes gasta {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  35%,
-  50% {
-    opacity: 1;
-    transform: scale(1.5);
   }
 }
 @keyframes ultimo {
@@ -456,7 +413,7 @@ section small.porque {
     --f: 15px;
     column-gap: 1px;
     width: 77px;
-    height: 54px;
+    height: 44px;
     padding: 1px 3px 2px;
     row-gap: 1px;
   }

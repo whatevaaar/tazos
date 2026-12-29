@@ -224,7 +224,8 @@ test("la pausa: seguir después guarda el programa como estaba", () => {
 test("la pausa: rendirse es perder, y se guarda antes de decirlo", () => {
   const t = onAir(),
     [text, quit] = t.channel.pause(t.match()).exits[1];
-  assert.equal(text, "Rendirse · vas a tu revancha");
+  assert.equal(text, "Rendirse");
+  assert.match(t.channel.pause(t.match()).warning, /revancha/);
   quit();
   assert.deepEqual(t.log.slice(0, 3), ["sin mesa", "fin rematch", "save"]);
   assert.equal(t.slot().tour.again, 0);

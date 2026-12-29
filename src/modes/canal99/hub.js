@@ -412,9 +412,10 @@ export function shell(host) {
       ? entrada.repaso(m.mods.tito.plan, m.fmt.series.manga)
       : "",
     how: tv.format(m.enc),
+    warning: surrender(tv.retry(slot().tour)),
     exits: [
       [
-        "Salir y seguir después",
+        "Guardar y salir",
         () => {
           slot().parked = m;
           state.active = null;
@@ -424,7 +425,7 @@ export function shell(host) {
         },
       ],
       [
-        surrender(tv.retry(slot().tour)),
+        "Rendirse",
         () => {
           state.active = null;
           live.leave();

@@ -93,8 +93,8 @@ test("novato: ningún guardado viejo con juego ve el inicio atenuado", () => {
 });
 
 test("textos: rendirse, deslizar y copias numeradas", () => {
-  assert.equal(surrender(true), "Rendirse · vas a tu revancha");
-  assert.equal(surrender(false), "Rendirse · se corta la señal");
+  assert.equal(surrender(true), "Si te rindes, vas a la revancha.");
+  assert.equal(surrender(false), "Si te rindes, se corta la señal.");
   assert.equal(ui.swipe(true), "Arrastra");
   assert.equal(ui.swipe(false), "Desliza");
   assert.equal(ui.verb, "Desliza");

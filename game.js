@@ -1561,7 +1561,7 @@ function pause() {
     settings.soundRow(pause),
     ...how.exits,
   ]);
-  panel.classList.add("pausa");
+  ui.wirePause(panel, how);
   $(".ensena").onclick = () => ayuda.pagina(pause);
 }
 function propose() {

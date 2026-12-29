@@ -92,8 +92,15 @@ section.pausa .actions button.sound {
 }
 section.pausa .actions:has(button:nth-child(4)) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, calc(50% - 63px)) 48px;
-  gap: 12px 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(50% - 72px)) 48px;
+  gap: 18px 16px;
+  max-width: 410px;
+  margin-inline: auto;
+}
+section.pausa .actions small {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 16px;
 }
 section.pausa .actions:has(button:nth-child(4)) .gold {
   grid-column: span 2;

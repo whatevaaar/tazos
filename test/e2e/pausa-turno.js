@@ -322,7 +322,7 @@ try {
     await t.page.locator("#ask").waitFor({ timeout: 20000 });
     assert.deepEqual((await card()).slice(1), ["Repetir", "Así se queda"]);
     await t.page.evaluate(() => document.querySelector("#home").click());
-    await t.press("Salir y seguir después");
+    await t.press("Guardar y salir");
     await t.press("Jugar");
     await t.press("Reta con un amigo");
     await t.press("¡A jugar!");
