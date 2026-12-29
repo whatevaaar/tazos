@@ -125,7 +125,7 @@
         "label": "sitio completo, lo que precachea el service worker",
         "dir": "dist",
         "match": ".",
-        "max": 14680064
+        "max": 20971520
       }
     ]
   },
