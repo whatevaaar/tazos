@@ -1,7 +1,7 @@
 // La iniciación y la credencial del socio (C5, ADR 0005 §3.8). Vistas puras
 // como las de view.js (el shell, hub.js, las pinta) y el CSS de la escena.
 //
-// La escena (la spec de preproducción, «Iniciación»; HANDOFF, C5):
+// La escena (la spec de preproducción, «Iniciación»; ADR 0005, C5):
 // 1. La misma hoja de resultado recibe APROBADO (view.approved): se perfora
 //    la credencial, se imprime el número de socio y la credencial entra a
 //    la carpeta. Es CSS sobre la hoja de C3 (abajo), sin escena aparte.

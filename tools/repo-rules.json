@@ -1,7 +1,7 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md).",
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md; ci: docs/adr/0011-main-siempre-en-verde.md).",
     "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
     "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune."
   ],
@@ -72,6 +72,12 @@
     ],
     "bytes": [
       {
+        "label": "el HANDOFF, solo lo vigente",
+        "match": "^HANDOFF\\.md$",
+        "max": 61440,
+        "fix": "Quita lo que ya no es cierto o ya se cumplió: git guarda la historia. Una decisión de arquitectura va en su ADR; lo de un PR, en el PR."
+      },
+      {
         "label": "ícono de la App Store, 1024 RGB sin alfa (ADR 0010)",
         "match": "^ios/App/App/Assets\\.xcassets/AppIcon\\.appiconset/.*\\.png$",
         "max": 2097152
@@ -80,6 +86,14 @@
         "label": "cualquier archivo versionado",
         "match": ".",
         "max": 614400
+      }
+    ],
+    "waits": [
+      {
+        "label": "los recorridos e2e",
+        "match": "^test/e2e/",
+        "max": 0,
+        "fix": "Espera una condición (waitForFunction, waitForSelector o un expect), no un tiempo: el tiempo fijo falla en una máquina lenta y sobra en una rápida."
       }
     ],
     "baseline": {
@@ -95,17 +109,42 @@
       "src/modes/canal99/canal.js": {
         "lines": 937
       },
+      "test/e2e/ayuda.js": {
+        "waits": 1
+      },
+      "test/e2e/bienvenida.js": {
+        "waits": 1
+      },
+      "test/e2e/club.js": {
+        "waits": 3
+      },
+      "test/e2e/cuadros.js": {
+        "waits": 3
+      },
+      "test/e2e/devis.js": {
+        "waits": 2
+      },
+      "test/e2e/invitacion.js": {
+        "waits": 11
+      },
+      "test/e2e/ios.js": {
+        "waits": 4
+      },
       "test/e2e/mobile.js": {
-        "lines": 1482
+        "lines": 1482,
+        "waits": 16
+      },
+      "test/e2e/pausa-turno.js": {
+        "waits": 7
+      },
+      "test/e2e/pausa.js": {
+        "waits": 2
       },
       "test/physics.test.js": {
         "lines": 2709
       },
-      "tools/balance.js": {
-        "lines": 638
-      },
       "tools/campaign.js": {
-        "lines": 715
+        "lines": 670
       }
     }
   },
@@ -203,5 +242,12 @@
     "adr": "0007",
     "suppressions": "eslint-suppressions.json",
     "rule": "tazos/no-magic-numbers"
+  },
+  "ci": {
+    "adr": "0011",
+    "workflow": ".github/workflows/ci.yml",
+    "required": "regression",
+    "parts": "tools/ci-partes.json",
+    "e2e": "test/e2e/"
   }
 }
