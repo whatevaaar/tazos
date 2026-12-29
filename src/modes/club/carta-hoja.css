@@ -44,7 +44,9 @@
   border-radius: 2px 2px 0 0;
 }
 .carta .pie {
-  top: 50%;
+  /* Un pixel por debajo del pliego: el doblez es una sombra, no una rendija. */
+  top: calc(50% - 1px);
+  height: calc(50% + 1px);
   /* En su propia capa, como el pliego: si no, se redondean distinto y las dos
      mitades quedan a un pixel. */
   transform: translateZ(0);
@@ -85,9 +87,6 @@
   pointer-events: none;
   background: var(--carta-papel-sombra);
   opacity: 0;
-}
-.carta .pie {
-  border-top: 1px solid var(--carta-filo);
 }
 .carta .hoja p {
   position: relative;
