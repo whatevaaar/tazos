@@ -295,6 +295,53 @@ test("Club · recupera victorias y solo repite tras completar la familia", () =>
   assert.deepEqual(run.pay(t, q), []);
 });
 
+test("Club · una cuenta de victorias dañada no regala ni bloquea Eclipse", () => {
+  const limite = club.config.REWARD.atrasadas,
+    socio = (passed, attempts, eclipse) => {
+      const s = debtor(),
+        p = s.progress.club;
+      Object.assign(p, { passed, attempts });
+      run.pay(s, p);
+      Object.assign(p.member.eclipse, eclipse);
+      return s;
+    };
+  // No se puede aprobar más de lo que se intentó.
+  const s = debtor();
+  s.progress.club.passed = 100000;
+  const lost = [],
+    t = migrate(clone(s), seeded(1), lost);
+  assert.deepEqual(lost, ["club passed"]);
+  assert.equal(t.progress.club.passed, 1);
+  assert.deepEqual(run.pay(t, t.progress.club).length, 1);
+  // Con las dos cuentas dañadas, unas cuantas por entrada.
+  const u = debtor();
+  Object.assign(u.progress.club, { passed: 100000, attempts: 100000 });
+  assert.equal(run.pay(u, u.progress.club).length, 1 + limite);
+  // Un socio con muchas victorias las cobra todas, en varias entradas.
+  const v = debtor(),
+    p = v.progress.club;
+  p.passed = p.attempts = 2 * limite + 5;
+  const cobra = [1, 2, 3, 4].map(() => run.pay(v, p).length);
+  assert.deepEqual(cobra, [1 + limite, limite, 4, 0]);
+  assert.equal(p.member.eclipse.through, p.passed);
+  // `through` o `latest` dañados: ni repite ni deja de pagar la siguiente.
+  for (const mal of [
+    ...[{ through: 999 }, { through: "x" }, { through: 2.5 }, { through: 0 }],
+    ...[{ through: null }, { latest: 7 }, { latest: "x" }],
+  ]) {
+    const w = migrate(clone(socio(3, 3, mal)), seeded(1)),
+      q = w.progress.club;
+    assert.ok(eclipses.includes(q.member.eclipse.latest ?? MEMBER));
+    assert.deepEqual(run.pay(w, q), [], JSON.stringify(mal));
+    (q.attempts++, q.passed++);
+    assert.equal(run.pay(w, q).length, 1, JSON.stringify(mal));
+  }
+  // La cuenta perdida vuelve de las llaves entregadas.
+  const x = socio(3, 3, {});
+  x.progress.club.passed = "x";
+  assert.equal(migrate(clone(x), seeded(1)).progress.club.passed, 3);
+});
+
 // C5: un socio de antes (C1 dejó el Eclipse como deuda, `paid: false`).
 function debtor() {
   const s = account();

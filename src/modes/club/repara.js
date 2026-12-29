@@ -1,7 +1,7 @@
 // El slot del Club (save.js) por dentro, campo por campo. Un intento se
 // conserva mientras le quede una chapa legible; una prueba en la mesa que no
 // se puede jugar se quita y se vuelve a empezar, con las mismas chapas.
-import { MEMBER } from "../../collection.js";
+import { eclipses, MEMBER } from "../../collection.js";
 import {
   chapa,
   isCount,
@@ -10,7 +10,7 @@ import {
   rescata,
 } from "../../cuenta/repara.js";
 import { ORDER } from "./config.js";
-import { rankOf } from "./run.js";
+import { cobradas, rankOf } from "./run.js";
 import { VERSION_VIDAS } from "./vidas.js";
 import * as view from "./view.js";
 
@@ -42,10 +42,12 @@ export function repara(p, { d, lost, juega }) {
     lost.push("club " + k);
     p[k] = value;
   };
-  for (const k of ["attempts", "passed", "best"]) cambia(k, isCount, 0);
+  victorias(d, p, lost);
+  cambia("best", isCount, 0);
   cambia("once", Array.isArray, []);
   cambia("last", isObject, null);
   cambia("member", isObject, socio(d.bag, p));
+  eclipse(d.bag, p.member, lost);
   cambia("run", isObject, null);
   if (p.run && !intento(p, lost)) {
     lost.push("intento del club");
@@ -56,6 +58,19 @@ export function repara(p, { d, lost, juega }) {
     lost.push("prueba en curso");
     r.match = null;
   }
+}
+// Cada victoria paga una Eclipse (run.js pay), así que su cuenta tiene que
+// cuadrar: no más que los intentos ni menos que las ya entregadas.
+function victorias(d, p, lost) {
+  const dadas = cobradas(d),
+    { attempts, passed } = p;
+  if (!isCount(passed)) p.passed = dadas;
+  else if (isCount(attempts) && passed > attempts)
+    p.passed = Math.max(attempts, dadas);
+  else p.passed = Math.max(passed, dadas);
+  if (!isCount(attempts)) p.attempts = p.passed;
+  if (passed !== p.passed) pierde(lost, passed, "club passed");
+  if (attempts !== p.attempts) pierde(lost, attempts, "club attempts");
 }
 // La membresía, desde su chapa: lleva el número y la fecha.
 const chapaSocio = (bag) => bag.find((t) => t.id === MEMBER)?.got;
@@ -68,6 +83,23 @@ function socio(bag, p) {
         eclipse: premio(true),
       }
     : null;
+}
+// Lo que lleva cobrado. Sin `through`, pay lo saca de las llaves.
+function eclipse(bag, member, lost) {
+  if (!member) return;
+  if (!isObject(member.eclipse)) {
+    lost.push("club eclipse");
+    member.eclipse = premio(!!chapaSocio(bag));
+  }
+  const e = member.eclipse;
+  for (const [k, ok] of Object.entries({
+    through: (n) => isCount(n) && n > 0,
+    latest: (id) => eclipses.includes(id),
+  }))
+    if (e[k] !== undefined && !ok(e[k])) {
+      lost.push("club eclipse " + k);
+      delete e[k];
+    }
 }
 // El intento, o false si no queda con qué seguirlo.
 function intento(p, lost) {
