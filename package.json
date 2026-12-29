@@ -5,9 +5,11 @@
   "scripts": {
     "test": "npm run check:repo && npm run test:unit && npm run build && npm run test:e2e",
     "test:unit": "node --test test/*.test.js",
-    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/pausa-turno.js && node test/e2e/devis.js && node test/e2e/canal99.js && node test/e2e/dibujo.js && node test/e2e/carga.js && node test/e2e/club.js && node test/e2e/invitacion.js && node test/e2e/inicio.js && node test/e2e/bienvenida.js && node test/e2e/repetidos.js && node test/e2e/logros.js && node test/e2e/audio.js",
+    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/pausa-turno.js && node test/e2e/devis.js && node test/e2e/canal99.js && node test/e2e/dibujo.js && node test/e2e/carga.js && node test/e2e/club.js && node test/e2e/invitacion.js && node test/e2e/inicio.js && node test/e2e/bienvenida.js && node test/e2e/repetidos.js && node test/e2e/logros.js && node test/e2e/audio.js && node test/e2e/pase.js && node test/e2e/ios.js",
     "check:repo": "node tools/check-repo.js",
     "build": "node tools/build.js",
+    "build:ios": "node tools/build.js --ios",
+    "ios": "npm run build:ios && cap sync ios",
     "masks": "python3 tools/masks.py",
     "icons": "node tools/icons.js",
     "balance": "node tools/balance.js",
@@ -24,12 +26,18 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.1",
     "@eslint/js": "^10.0.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",

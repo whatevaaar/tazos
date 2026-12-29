@@ -102,6 +102,8 @@ export function arranque(lista) {
 }
 
 function registrar() {
+  // La app de iOS ya trae todo dentro (ADR 0009).
+  if (globalThis.__nativo) return;
   if (
     "serviceWorker" in navigator &&
     (location.protocol === "https:" || location.hostname === "localhost")

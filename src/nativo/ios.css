@@ -1,0 +1,21 @@
+/* Solo en la app: nada se selecciona, rebota ni abre menús al mantener el
+   dedo. El zoom y el rebote de la página los apaga capacitor.config.json. */
+html {
+  background: #0d1818;
+}
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}

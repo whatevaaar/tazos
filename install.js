@@ -29,6 +29,8 @@ if (typeof window !== "undefined") {
 }
 
 export function offer() {
+  // La app de iOS (ADR 0009): no hay nada que instalar.
+  if (globalThis.__nativo) return "app";
   return platform({
     ua: navigator.userAgent,
     touch: navigator.maxTouchPoints,

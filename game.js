@@ -48,7 +48,7 @@ import { impact, cue, sound, listen, sting } from "./src/fx/effects.js";
 import * as registro from "./src/modes/index.js";
 import { createStage, styles } from "./src/present/stage.js";
 import { createHaptics } from "./src/fx/haptics.js";
-import { webDriver } from "./src/fx/haptic-drivers.js";
+import { atento, cargar, motor } from "./src/nativo/juego.js";
 import { contactCue, captureCue } from "./src/fx/haptic-patterns.js";
 import {
   departed,
@@ -65,7 +65,6 @@ import { flick, aim, grip, release } from "./src/match/gesture.js";
 import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import { names, finish, PACKED } from "./src/collection.js";
-import { loadSave } from "./src/save.js";
 import * as ui from "./src/ui.js";
 import * as screens from "./src/ui/screens.js";
 import * as hud from "./src/hud.js";
@@ -81,7 +80,7 @@ const { artwork, reverse } = createFaces({
   atlas: document.querySelector("#atlas"),
   editions: imagen(editionSheet),
 });
-const haptics = createHaptics(webDriver(navigator));
+const haptics = createHaptics(motor());
 function feel(event, options) {
   return !quiet && !document.hidden && haptics.play(event, options);
 }
@@ -115,6 +114,7 @@ function themeOf(m) {
 }
 // Sound wakes at every gesture; vibration stops when the page goes away.
 listen(() => haptics.stop());
+atento(haptics, () => match && panel.hidden && !ending && menu());
 let sinceImpact = Infinity,
   freeze = 0,
   kick = 0,
@@ -1123,7 +1123,7 @@ const club = modos.club.shell({
 });
 // save.js reads, migrates, repairs and backs up the save, and never throws:
 // store is null when this session must not write (HANDOFF, refactor F4).
-let { state, store, warning } = loadSave(() => localStorage);
+let { state, store, warning } = cargar();
 haptics.configure(state.haptics);
 function save() {
   const kept = new Set(state.bag.map((d) => d.uid));
