@@ -259,8 +259,9 @@ test/             *.test.js (node --test) y test/fixtures/ (guardados, golden)
 test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js;
                   carga.js sirve dist/ por HTTP (carga, offline, service worker)
 tools/            herramientas de desarrollo, nunca van al bundle: build.js,
-                  balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
-                  cuadros.mjs, medir-carga.mjs, masks.py
+                  balance*.js, sabados.js, duels.js, campaign.js, e2e.js,
+                  ci-partes.json, check-*.js, icons.js, perf.mjs, cuadros.mjs,
+                  medir-carga.mjs, masks.py
 docs/adr/         decisiones de arquitectura
 docs/estetica/    guías estéticas, una por campaña (canal99.md, club.md)
 ```
@@ -333,6 +334,8 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/modes/<id>/index.js | La declaración del modo: sus assets (M12: `grupos`, `usa`, `espera` y `llaves`), encuentros y reglas (M7), `themes` y, si quiere, `css` (M9) |
 | tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512, adaptable) y la imagen al compartir; también el de la App Store y los de Android (`assets/marca/android/`, fuera del sitio) |
 | tools/balance.js, tools/campaign.js, tools/hands.js | Arnés de balance, simulación de campañas (`npm run balance`, `npm run campaign`) y las manos con que juega |
+| tools/balance-bloques.js, tools/balance-partes.js, tools/sabados.js | Los controles de balance por bloques, con su límite y su margen; quien los corre, enteros o por `--parte`; los sábados de Canal 99 que miden |
+| tools/ci-partes.json, tools/check-ci.js, tools/e2e.js | Qué corre en cada parte del CI (ADR 0011), la regla que lo cuida y `npm run test:e2e` |
 | src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, sonido (`effects.test.js`), hápticos, maestrías, sobres, temas y escenario (`themes.test.js`, `stage.test.js`), rng |
 | test/e2e/mobile.js | Pruebas de interacción móvil |
@@ -362,7 +365,8 @@ npm run check:repo  # reglas del repo (ADR 0003/0005): .md, raíz, tamaños e id
 npm run build
 npm run lint        # ESLint
 npm run format:check  # Prettier (npm run format para aplicarlo)
-npm run balance:quick # ~1 min; npm run balance es la corrida completa
+npm run test:e2e -- --parte a # una parte del CI (tools/ci-partes.json); sin --parte, todo
+npm run balance:quick # ~1 min, solo local; npm run balance es la corrida completa, la del CI
 ```
 
 `npm run build` (`tools/build.js`) genera `Tazos.html` (lo usan las pruebas; todo en línea, se abre sin servidor) y `dist/`, el sitio que publica Vercel: `index.html` (cascarón de ~230 KB, sin los ganchos de prueba, ver F2), `a/` (`juego`, `rapier`, `inicio`, `calle` y `canal`, con hash en el nombre), `sw.js`, `manifest.webmanifest` e `icons/`. `npm run icons` regenera los íconos a partir del tazo de Nessie.
@@ -388,7 +392,7 @@ npm run balance:quick # ~1 min; npm run balance es la corrida completa
 - **Scripts:** `test` (= `test:unit` + build + `test:e2e`), `test:unit`, `test:e2e` (`mobile.js`, `caracterizacion.js`, `pausa.js` desde UX-4, `pausa-turno.js`, `primer-tiro.js`, `devis.js`, `canal99.js`, `ayuda.js`, `dibujo.js`, `carga.js`, `club.js`, `invitacion.js`, `inicio.js`, `bienvenida.js`, `repetidos.js`, `logros.js` y `audio.js`), `lint`, `format`, `format:check`, `balance:quick`.
 - **`npm run balance:quick`** (`tools/balance-quick.js`): el mismo arnés de `balance.js` y `campaign.js`, mismas semillas, menos partidas (~1 min en local contra 20+ de la completa). La salida es determinista: compararla antes y después de un refactor dice si cambió algún número. Falla con los seis invariantes físicos y con chequeos de margen amplio (golpe limpio, lanzador, experto > novato, novato < aprendiz < experto en campaña, premio dentro de la programación); los umbrales afinados siguen en `npm run balance`.
 - **Memoria de `npm run balance`:** no se acumula nada en la simulación de un hilo (`skill`/`duel` repetidos se quedan en ~120 MB de RSS). El pico (~0.8–1.1 GB) es el pool de workers de `campaign.js` (`availableParallelism() - 1`: 15 en una máquina de 16 hilos, cada uno con su Rapier WASM y su isolate de V8, ~45–50 MB cada uno). En CI (4 núcleos) son 3. Si molesta, limitar el pool (no cambia los números: cada job lleva su semilla y los resultados van en orden).
-- **CI:** `push` solo a `main` y `pull_request` (antes, cada push a una rama con PR corría dos veces), `concurrency` por PR, caché de npm y pip, `lint` y `format:check` primero, unit tests una sola vez (con cobertura para Sonar), build, recorrido móvil, `npm run balance` completo (desde F2: solo en push a `main`; en un PR, `balance:quick`), máscaras y quality gate de Sonar. El artefacto sube `Tazos.html`, `artifacts/` y `revision.png`.
+- **CI ([ADR 0011](docs/adr/0011-main-siempre-en-verde.md)):** PR y `main` corren lo mismo, en trabajos paralelos: `estatico` (reglas, lint y formato), `unit` (con cobertura), `build`, `e2e` y `balance` en partes (`tools/ci-partes.json`), `club`, `mascaras` y `sonar`. `regression` los junta y es el check que exige la protección de `main`. Un script nuevo de `test/e2e/` o un bloque nuevo de balance se asigna a una parte, o el CI falla. Artefactos: `Tazos.html`, las capturas de cada parte de e2e y las máscaras.
 - **Vercel:** `esbuild`, `playwright`, `prettier` y `eslint` están en `devDependencies`. Vercel instala `devDependencies` por defecto (solo las omite si el proyecto define `NODE_ENV=production`), así que `npm run build` sigue teniendo esbuild.
 
 ### Un solo pulso y el primer tiro (ADR 0009)
@@ -436,7 +440,7 @@ Sin cambios de juego: el golden de campaña, los guardados, las llaves de arte y
 - **`rng.js`:** mulberry32 tenía copias en `canal.js` (`draw`/`stream`), `campaign.js`, `golden.test.js`, `saves.test.js`, `mobile.js` y `e2e/caracterizacion.js`. Ahora hay una: `draw(box)`, `stream(box)` y `seeded(seed)`. `canal.js` reexporta `draw` y `stream` (`tv.draw` sigue igual). Playwright no puede importar dentro de la página, así que `mobile.js` y `caracterizacion.js` le pasan `draw.toString()` y la página lo reconstruye con `new Function`. `test/rng.test.js` compara la secuencia con la copia vieja en ocho semillas.
 - **Borrados:** `read.js` (la lectura del tiro: zona, inclinación, fuerza y consejo). `game.js` lo dejó de importar en 12b9d5e, «Muestra una sola pista entre tiros y elimina la narración de fuerza e inclinación», una decisión de producto: reconectarlo cambiaría el juego. Se fue con sus cuatro pruebas de `physics.test.js`. `probe.js` (14 líneas de laboratorio sin referencias). Ambos siguen en la historia.
 - **Ganchos de prueba fuera de producción:** `globalThis.__discs` (`discs.js`, lo lee `test/e2e/mobile.js`) lo quita `tools/build.js` del sitio con `define: { "globalThis.__discs": "undefined" }`: el minificador borra la línea completa. `Tazos.html` (lo que abren las pruebas) lo conserva; `dist/index.html` (producción) no. Para agregar otro gancho solo de pruebas: escribirlo como `globalThis.__algo?.…` y sumarlo a `TEST_HOOKS` en `tools/build.js`. **Se quedan en producción a propósito:** `?prueba` (saltar la espera del sobre: lo usa el playtesting sobre el sitio publicado, §4) y `#acabados` (la página de revisión de acabados del README). Quitarlos cambiaría lo que el dueño puede hacer en producción.
-- **CI:** en un PR corre `npm run balance:quick` (~1 min); `npm run balance` completo solo en push a `main`. Los unit tests son `test/*.test.js` (cualquier `*.test.js` nuevo en `test/` entra solo, en `npm test` y en la cobertura).
+- **CI:** los unit tests son `test/*.test.js` (cualquier `*.test.js` nuevo en `test/` entra solo, en `npm test` y en la cobertura).
 - **Vercel** usa `git.deploymentEnabled` en `vercel.json`. `**` desactiva todas las ramas, incluidas las que llevan diagonales, y `main` habilita producción. Los builds cancelados con `ignoreCommand` también consumen cuota.
 - La marca `[preview]` ya no activa despliegues. Para probar localmente, ejecuta `npm run build` y sirve `dist/` por HTTP.
 - **Bundle:** `Tazos.html` contra F1, sin minificar, cambia solo en dónde queda `draw`/`stream` (ahora en el módulo `rng.js`, antes dentro de `canal.js`; son declaraciones, así que da igual). `dist/index.html` además pierde la línea de `__discs`.
@@ -645,7 +649,7 @@ El Club se juega entero en Node (motor, reglas, intento, recompensas y guardado)
 - **La partida del Club no va en `state.active`:** va en `state.progress.club.run.match` y lleva `m.mode` y `m.enc`. El `of` de la calle descarta las partidas con `mode`. Para C3: el shell guarda el estado con la mesa lista para el turno (después de `ready()`, como `turnReady`), porque `m.positions` es la foto del turno.
 - **Recompensas:** al aprobar, la membresía una vez (número = folio, fecha), el rango por el récord del saldo final (`REWARD.ranks`: suplente 1, titular 5, vitalicio 10, de honor 12; recalibrados en C3), `run:complete` al bus y `REWARD.pick` (1) tazo del saldo por `grant` (llave `club:pick:<folio>`). El Eclipse queda como deuda en `member.eclipse` hasta C5, porque el catálogo no tiene diseños del Club (un id fuera de `names` lo borra `normalize()`).
 - **Guardado:** `state.progress.club` (v1) nace al entrar al Club, no en la carga; `src/save.js` migra y completa los slots que existen, conserva uno del futuro y quita uno ilegible. La versión global sigue en v4.
-- **Gate** (`npm run club`, `tools/club.js`, en CI solo en push a `main`, 100 intentos por perfil; `--runs 300` para la tabla fina, ~12 min en 16 núcleos). Con 300 por perfil:
+- **Gate** (`npm run club`, `tools/club.js`, en el CI de cada PR, 400 intentos por perfil; `--runs N` cambia la muestra, ~12 min en 16 núcleos). Con 300 por perfil:
 
 | perfil | aprueba el Club | 1. Coleccionista | 2. Fortuna | 3. Quebranto | 4. Cero | saldo final (mediana · máx) |
 |---|---|---|---|---|---|---|
@@ -1417,7 +1421,7 @@ Cuando se autorice una implementación:
 - Agregar pruebas de regresión para cada funcionalidad.
 - Hacer playtesting y revisión visual móvil después de cada fase.
 - Verificar que cada cambio realmente consiga su objetivo.
-- Fusionar únicamente con CI verde.
+- Fusionar únicamente con CI verde. Si `main` está en rojo, eso se arregla primero ([ADR 0011](docs/adr/0011-main-siempre-en-verde.md)).
 - Verificar el despliegue de producción.
 - Evitar consumir builds innecesarios de Vercel.
 - Mantener las decisiones artísticas aprobadas.
