@@ -280,7 +280,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/render/discs.js | Renderizado Three.js |
 | src/render/view.js | La cámara sobre la mesa: tamaño, escala, centro y giro; `project`, `floorX`/`floorZ`, `fit` y `follow`. Un solo objeto que cambia en su lugar |
 | src/render/table.js / src/render/flat.js | Bajo los tazos: banqueta, pisos, círculo, muros, luz y sombras; y el tazo en Canvas 2D cuando no hay WebGL |
-| src/cuadro.js | El trabajo de cada cuadro: `adelanta` (el mundo del próximo tiro, por partes), `firma` (no redibujar lo que no cambió) y `reparte` (pausa y cámara lenta del golpe). Ver «Rendimiento en iPhone» |
+| src/cuadro.js | El trabajo de cada cuadro: `adelanta` (el mundo del próximo tiro, por partes), `firma` (no redibujar lo que no cambió) `reparte` (pausa y cámara lenta del golpe) y `compas` (lo que avanza por cuadros). Ver «Rendimiento en iPhone» |
 | src/render/hand.js | Dónde espera la chapa que se va a tirar, la tuya y la del rival |
 | src/medidor.js / src/ui/medidor.js | El medidor oculto: las cuentas y el informe, y su cuadro en pantalla |
 | src/render/aim.js / src/render/sparks.js | Encima: la guía, los medidores, el rebote, el pin y el blanco; y el polvo, los «+1» y las marcas, con su bucle |
@@ -772,6 +772,8 @@ Reporte del dueño en TestFlight: «se siente como 20 fps» en una partida norma
   4. La mesa y las chapas se rehacían aunque nada cambiara. `firma` compara lo que entra al dibujo; si es igual, esa capa se queda. Con Aqua, imágenes por cargar o sin WebGL se dibuja siempre.
   5. De cada chapa se mandaban las dos caras a la GPU; va solo la que mira a la cámara.
   6. La pausa y la cámara lenta del golpe se redondeaban al cuadro: a 30 duraban más. Ahora duran lo que a 60, y un cuadro perdido se recupera hasta 0.1 s (0.05 si apuras al rival, que ya lleva el triple de pasos).
+  7. El sobre avanzaba cuatro pasos por cuadro: a 30 caía en cámara lenta, el doble de tiempo. Ahora cae a su velocidad (`compas`), con los mismos pasos en el mismo orden.
+  8. La transformación de los Malditos (sobre y vitrina) se pintaba en un lienzo por software y perdía cuadros con la CPU a 6x; ahora va acelerado. Se pinta unas 30 veces por segundo también con el tope; antes, unas 15.
 - **Nada cambia a la vista.** Sin bajar resolución ni efectos. De 113 capturas de siete mesas con WebGL y reloj fijo, 106 son iguales al píxel; las otras difieren en 1 a 3 niveles de 255, salvo el aro punteado de Calentar, que se dibuja un cuadro después. El golden de dibujo bajó porque hay menos dibujos, no otros: el del tiro es el mismo sin el dibujo que soltar hacía de más.
 - **WebKit de Playwright en Windows** dibuja sin GPU y no representa a un iPhone. Sirve para comparar: apuntando pasó de 336 a 136 ms por cuadro.
 - **El medidor.** Ajustes, cinco toques al título. Deja la mesa quieta dos segundos (así sabe el tope), juega unos tiros y toca «Copiar informe». «Tope 30» es el ahorro de batería o el calor. «El juego tarda de más» señala código, y el reparto dice qué etapa; «no es el código del juego» señala la GPU o el sistema. No se guarda ni sale del teléfono; apagado, cada marca es una comparación con `null`.

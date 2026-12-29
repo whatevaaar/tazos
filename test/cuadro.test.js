@@ -2,7 +2,7 @@
 // repite y el tiempo del tiro a 30 y a 60 cuadros por segundo.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { adelanta, enCuadros, firma, reparte } from "../src/cuadro.js";
+import { adelanta, compas, enCuadros, firma, reparte } from "../src/cuadro.js";
 
 // Juega `total` segundos a `fps` desde el golpe: cuánto tiró la física.
 function corre(fps, total, freeze, slow) {
@@ -64,4 +64,19 @@ test("adelanta: por partes, y uno nuevo cancela el anterior", () => {
   } finally {
     mock.timers.reset();
   }
+});
+test("compás: lo que avanza por cuadros dura igual a 30 que a 60", () => {
+  const corre = (tiempos) => {
+    const pasa = compas();
+    return tiempos.map((t) => pasa(t));
+  };
+  const cada = (ms, n) => Array.from({ length: n }, (_, i) => 500 + i * ms);
+  assert.deepEqual([...new Set(corre(cada(1000 / 60, 60)))], [1]);
+  assert.deepEqual(corre(cada(1000 / 30, 5)), [1, 2, 2, 2, 2]);
+  const suma = (v) => v.reduce((a, b) => a + b, 0);
+  assert.equal(suma(corre(cada(1000 / 120, 121))), 61);
+  // La marca de cada cuadro baila un poco: ninguno se salta.
+  const baila = cada(1000 / 60, 60).map((t, i) => t + (i % 2 ? 1.5 : -1.5));
+  assert.deepEqual([...new Set(corre(baila))], [1]);
+  assert.deepEqual(corre([0, 9000, 9017]), [1, 6, 1]);
 });

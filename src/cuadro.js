@@ -2,6 +2,9 @@
 // adelanta, qué se junta y cuánto tiempo del tiro cabe. Con el ahorro de
 // batería, iOS da 30 cuadros por segundo: lo que no cabe en uno se nota.
 
+const HZ = 60,
+  SEGUNDO = 1000;
+
 // El mundo del próximo tiro se asienta de a poco (engine.prepare): estos
 // pasos por turno del hilo, a partir de este rato (ms) tras quedar la mesa.
 const PARTE = { pasos: 8, espera: 60 };
@@ -12,6 +15,23 @@ export function adelanta(prepare) {
     if (!prepare(PARTE.pasos)) turno = setTimeout(sigue, 0);
   };
   turno = setTimeout(sigue, PARTE.espera);
+}
+
+// Cuántos cuadros de 60 por segundo pasaron desde la vuelta anterior: lo que
+// avanza por cuadros (la caída del sobre) dura igual a 30. Un cuadro que llega
+// un poco antes también cuenta; un hueco largo no se recupera.
+const HOLGURA = 0.2,
+  MUCHOS = 6;
+export function compas() {
+  let antes = null,
+    debe = 0;
+  return (ahora) => {
+    debe += antes == null ? 1 : ((ahora - antes) * HZ) / SEGUNDO;
+    antes = ahora;
+    const n = Math.floor(debe + HOLGURA);
+    debe -= n;
+    return Math.min(n, MUCHOS);
+  };
 }
 
 // Lo que se dibujó la última vez, en valores sueltos: si no cambió ninguno, la
@@ -40,9 +60,7 @@ const LENTO = 0.3,
   // Un cuadro más largo que esto (s) no se recupera: el tiro no da un salto.
   // Con prisa caben el triple de pasos: recuperar más haría largo también el
   // cuadro siguiente.
-  ATRASO = { normal: 0.1, prisa: 0.05 },
-  HZ = 60,
-  SEGUNDO = 1000;
+  ATRASO = { normal: 0.1, prisa: 0.05 };
 // Los tiempos se afinaron a 60 cuadros por segundo, que los redondeaban.
 export const enCuadros = (s) => Math.ceil(s * HZ) / HZ;
 export function reparte(ms, freeze, slow, prisa) {
