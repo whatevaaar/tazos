@@ -1,4 +1,4 @@
-import { cursed } from "../dungeon.js";
+import { cursed, transformHint } from "../dungeon.js";
 // The pack screen and its clock (out of game.js): one free pack every 24 h,
 // the tear, the tazos poured on the floor and the reveal of each one. What
 // comes in a pack is src/collection.js; the fall, src/render/pack.js.
@@ -182,6 +182,7 @@ export function createPack(host) {
         families[family(d.id)] +
         "</span>" +
         (fresh[i] ? "<strong>¡Nueva!</strong>" : "<small>Repe</small>") +
+        (cursed(d.id) ? transformHint : "") +
         "<em>Toca para seguir</em>";
       panel.append(o);
       el.style.visibility = "hidden";
@@ -193,8 +194,10 @@ export function createPack(host) {
         feel("flip");
       }
       const disc = o.querySelector(".disc");
-      if ((d.aqua || cursed(d.id)) && !reduce.matches)
-        kit.light(d, disc, true)(0, 0);
+      if (cursed(d.id)) {
+        const light = kit.light(d, disc, true);
+        if (light.press) bindTransformation(disc, light, feel);
+      } else if (d.aqua && !reduce.matches) kit.light(d, disc, true)(0, 0);
       const to = disc.getBoundingClientRect(),
         start =
           "translate(" +
@@ -373,4 +376,25 @@ export function createPack(host) {
   // The gift of Gen III, on the menu's dock until it is claimed.
   const gift = (dock) => giftButton(dock, state, store, load, openPack);
   return { open: openPack, wait, countdown, gift };
+}
+
+// A long press also synthesizes a click on touchscreens.
+export function bindTransformation(disc, light, feel) {
+  let held = false;
+  disc.oncontextmenu = (e) => e.preventDefault();
+  disc.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    held = false;
+    disc.setPointerCapture(e.pointerId);
+    light.press(e, () => feel("reveal", { ui: true }));
+  };
+  disc.onlostpointercapture =
+    disc.onpointercancel =
+    disc.onpointerup =
+      (e) => {
+        if (e.isPrimary) held = light.release() || held;
+      };
+  disc.onclick = (e) => {
+    if (held) e.stopPropagation();
+  };
 }

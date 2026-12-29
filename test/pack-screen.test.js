@@ -4,7 +4,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { stage, element } from "./dom.js";
-import { createPack } from "../src/ui/pack.js";
+import { bindTransformation, createPack } from "../src/ui/pack.js";
 import { ready } from "../src/match/physics.js";
 import { pour } from "../src/render/pack.js";
 import { DAY, fresh } from "../src/collection.js";
@@ -256,4 +256,42 @@ test("sobre: el regalo pendiente se ofrece en el muelle solo con guardado", () =
   assert.equal(dock.children.length, 0);
   rig({ store: { read: () => ({}) } }).packs.gift(dock);
   assert.equal(dock.children.length, 1);
+});
+
+test("La transformación del sobre no consume el siguiente toque corto", () => {
+  const disc = { setPointerCapture: mock.fn() };
+  const event = {
+    button: 0,
+    isPrimary: true,
+    pointerId: 3,
+    stopPropagation: mock.fn(),
+    preventDefault: mock.fn(),
+  };
+  const feel = mock.fn();
+  let held = true;
+  bindTransformation(
+    disc,
+    {
+      press: (_, done) => {
+        if (held) done();
+      },
+      release: () => held,
+    },
+    feel,
+  );
+  disc.oncontextmenu(event);
+  assert.equal(event.preventDefault.mock.callCount(), 1);
+  disc.onpointerdown({ ...event, isPrimary: false });
+  disc.onpointerdown(event);
+  assert.equal(disc.setPointerCapture.mock.callCount(), 1);
+  assert.equal(feel.mock.callCount(), 1);
+  disc.onpointerup(event);
+  held = false;
+  disc.onlostpointercapture(event);
+  disc.onclick(event);
+  assert.equal(event.stopPropagation.mock.callCount(), 1);
+  disc.onpointerdown(event);
+  disc.onpointerup(event);
+  disc.onclick(event);
+  assert.equal(event.stopPropagation.mock.callCount(), 1);
 });
