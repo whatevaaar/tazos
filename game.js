@@ -1,5 +1,4 @@
 import { impactCurse, stains } from "./src/render/curse-match.js";
-
 import { createAlbum } from "./src/ui/album.js";
 import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
@@ -7,6 +6,7 @@ import { createSettings } from "./src/ui/settings.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
+import { adelanta } from "./src/cuadro.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -1318,7 +1318,6 @@ function masteryPage() {
     ),
   );
 }
-
 function home() {
   if (location.hash === "#practica") location.hash = "";
   $("#stack").hidden = $("#ad").hidden = $("#tv").hidden = true;
@@ -1376,6 +1375,7 @@ function turnReady(resume = false, wait = hurry ? 120 : 850) {
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready(resume);
+  adelanta((pasos) => eng.prepare(pasos));
   match.pending = null;
   aire.turn(match, tableView());
   save();

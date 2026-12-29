@@ -86,7 +86,7 @@
   },
   "src/match/physics.js": {
     "tazos/no-magic-numbers": {
-      "count": 135
+      "count": 134
     }
   },
   "src/match/rules.js": {

@@ -134,16 +134,36 @@ export function open(
     emit("blast", { at, ...blast });
   }
   // The world from m.positions (game.js rebuild), or a fresh pile.
-  function rebuild() {
-    g?.w.free();
+  function build(later) {
     const { spots, walls = false } = world();
-    g = physics(
+    return physics(
       m.table.length,
       m.table.map((d) => d.k),
       feedback,
       m.positions ? undefined : spots,
       walls,
+      later,
     );
+  }
+  // The world the next throw starts from, settling a little at a time while
+  // the player aims (prepare): at once it froze the frame of the release
+  // (HANDOFF §5, «Rendimiento en iPhone»). `key`: what it was built for.
+  let spare = null;
+  const key = () => JSON.stringify([m.table.map((d) => d.k), world().walls]);
+  function drop() {
+    spare?.g.w.free();
+    spare = null;
+  }
+  function rebuild() {
+    g?.w.free();
+    if (m.positions && spare?.key === key()) {
+      ({ g } = spare);
+      spare = null;
+      g.settle();
+    } else {
+      drop();
+      g = build();
+    }
     m.positions?.forEach(({ p, q }, i) => {
       const b = g.pieces[i];
       b.setTranslation(p, true);
@@ -192,6 +212,16 @@ export function open(
       if (a.apply(m, arg, emit) === "rebuild") rebuild();
       emit("act", { name });
       return true;
+    },
+    // Takes up to `most` settling steps of the next throw's world; true once
+    // there is nothing left to do. The shot is the same with or without it.
+    prepare(most) {
+      if (!m.positions || shot) return true;
+      if (spare?.key !== key()) {
+        drop();
+        spare = { key: key(), g: build(true) };
+      }
+      return spare.g.settle(most);
     },
     // The rival's throw as an intent, or null when it spent the turn on an
     // action instead (Gallo's charge). A mod throws for it (a host's own
@@ -420,6 +450,7 @@ export function open(
       ...first("result"),
     }),
     close() {
+      drop();
       g?.w.free();
       g = null;
     },
