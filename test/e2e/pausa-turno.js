@@ -250,7 +250,7 @@ try {
         "tiró al continuar",
       );
       await t.press("Reintentar");
-      await t.page.locator("section .hoja").waitFor();
+      await t.page.locator("section .duelo").waitFor();
     },
     { windup: true, luck: GANA },
   );

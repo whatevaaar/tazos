@@ -5,7 +5,7 @@
 // la copia vieja de tools/campaign.js la fija golden.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ready, types } from "../src/match/physics.js";
+import { lab, ready, types, SETTLE } from "../src/match/physics.js";
 import * as tv from "../src/modes/canal99/canal.js";
 import { seeded as rng } from "../src/rng.js";
 import {
@@ -371,5 +371,72 @@ test("M5 · capture trae dónde estaban las piezas; refill(false) no reconstruye
   assert.equal(m.positions, null);
   e.rebuild();
   assert.equal(e.world.pieces.length, m.table.length);
+  e.close();
+});
+
+// Rendimiento en iPhone: el mundo del tiro se asienta por partes mientras se
+// apunta. Tiene que dar el mismo tiro, bit por bit, entero, a medias o sin
+// preparar, y al soltar no puede quedar trabajo pendiente.
+test("preparar el mundo del tiro no cambia el tiro", () => {
+  const shot = (seed, parts) => {
+    const r = rng(seed),
+      m = {
+        table: Array.from({ length: 6 }, () => ({ k: Math.floor(r() * 3) })),
+        won: [[], []],
+        turn: 0,
+      },
+      trace = [];
+    const e = open(m, { on: (type, d) => trace.push([type, d]) });
+    for (let turn = 0; turn < 3 && m.table.length; turn++) {
+      e.ready();
+      for (let i = 0; i < parts; i++) e.prepare(16);
+      const g = top(e.pieces());
+      e.fire({
+        ...{ kind: 0, x: g.x + (r() - 0.5) * 0.4, z: g.z + 0.86 * g.r },
+        ...{ p: 0.5 + 0.5 * r(), angle: 0, tilt: 0.7, blast: false },
+      });
+      do trace.push(e.snap(), e.shot.translation());
+      while (!e.step());
+      e.settle();
+      trace.push(e.snap());
+    }
+    e.close();
+    return JSON.stringify(trace);
+  };
+  for (let seed = 1; seed <= 12; seed++) {
+    const plain = shot(seed, 0);
+    assert.equal(shot(seed, 4), plain, "a medias, semilla " + seed);
+    assert.equal(shot(seed, 20), plain, "entero, semilla " + seed);
+  }
+});
+test("al soltar no queda nada que asentar", () => {
+  const taken = [];
+  const physics = (...args) => {
+    const g = lab(...args),
+      { settle } = g;
+    // Los pasos que faltaban cuando rebuild() lo pidió completo.
+    g.settle = (most) => {
+      if (most == null) taken.push(settle(0));
+      return settle(most);
+    };
+    return g;
+  };
+  const m = { table: [{ k: 0 }, { k: 0 }], won: [[], []], turn: 0 },
+    e = open(m, { physics });
+  assert.equal(e.prepare(1), true, "sin posiciones no hay nada que preparar");
+  e.ready();
+  let parts = 1;
+  while (!e.prepare(10)) parts++;
+  assert.equal(parts, SETTLE / 10);
+  e.fire({ kind: 0, x: 0, z: 1, p: 0.6, angle: 0, tilt: 0.7 });
+  assert.deepEqual(taken, [true]);
+  // Con otra mesa, lo preparado no sirve y se vuelve a hacer.
+  while (!e.step());
+  e.settle();
+  m.table = [{ k: 1 }];
+  m.positions = [{ p: { x: 0, y: 0.1, z: 0 }, q: { x: 0, y: 0, z: 0, w: 1 } }];
+  assert.equal(e.prepare(10), false);
+  e.rebuild();
+  assert.equal(e.world.pieces[0].kind, 1);
   e.close();
 });

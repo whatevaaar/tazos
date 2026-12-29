@@ -7,13 +7,13 @@
 //   state, save()  el guardado
 //   main           el <main> de la mesa: ahí van la tarjeta y la figura
 //   cara()         la URL de la cara de tu lanzador
-//   mesa()         { W, H, r, torre: [x, y], alto }: el ancho y alto de la
-//                  mesa, el radio de tu chapa, dónde pega un buen tiro y el
-//                  borde de arriba de la torre
+//   mesa()         { W, H, r, torre, punto, alto }: el ancho y alto de la
+//                  mesa, el radio de tu chapa y a dónde le tira (meta, en
+//                  src/ayuda.js)
 //   screen(...)    pinta una pantalla
 // }
 import * as saber from "../ayuda.js";
-import { REST_Y } from "../match/gesture.js";
+import { REST_Y, toward } from "../match/gesture.js";
 import { seat } from "../ui.js";
 import "./ayuda-css.js";
 
@@ -22,15 +22,44 @@ const QUIETO = 2600;
 // Lo que dura un aviso sin demostración (ms).
 const AVISO = 2800;
 // El gesto, en partes del alto: dónde se posa el dedo (la inclinación buena)
-// y cuánto sube: lo justo para caer en el borde de la torre que da a ti. Más
-// arriba pega en el centro y no voltea.
+// y cuánto sube a paso normal. Lo que sube de verdad, y hacia qué lado, sale de
+// la chapa a la que le tira (toward): si sube más, tarda más, y la fuerza es
+// la misma.
 export const DEDO = 0.768,
   SUBE = 0.135;
+// Lo que dura el ciclo del tiro a paso normal (s).
+export const CICLO = 2.8;
+// El recorrido del dedo: a un lado, hacia arriba, el largo y el giro de su
+// flecha y cuánto tarda (1: a paso normal).
+function recorre(dx, dy, ritmo = 1) {
+  return {
+    ...{ lado: dx, sube: dy, largo: Math.hypot(dx, dy) },
+    giro: Math.atan2(dx, dy) + "rad",
+    ciclo: CICLO * ritmo + "s",
+  };
+}
+const ABAJO = { junto: 0.4, lejos: 1.7 };
+// Dónde cae la volteada: a un lado, si la torre está en el centro; si no, hacia
+// adentro y abajo, para no taparle la de junto.
+const cae = (lejos, r) =>
+  Math.abs(lejos) < r / 2
+    ? { salto: r, baja: r * ABAJO.junto }
+    : { salto: (-Math.sign(lejos) * r) / 2, baja: r * ABAJO.lejos };
 // La mesita de Ajustes (px).
-const ENSAYO = {
-  tiro: { x: 140, y: 212, dedo: 224, sube: 96, r: 38, tx: 140, ty: 84 },
-  canto: { x: 140, y: 100, r: 48 },
-};
+const RADIO = 38,
+  ALZA = 96,
+  ENSAYO = {
+    tiro: {
+      x: 140,
+      y: 212,
+      dedo: 224,
+      r: RADIO,
+      tx: 140,
+      ty: 84,
+      ...cae(0, RADIO),
+    },
+    canto: { x: 140, y: 100, r: 48 },
+  };
 
 const MANO =
   '<svg class="mano" viewBox="0 0 60 76"><path d="M18 42V11a6 6 0 0 1 12 0v20a5.5 5.5 0 0 1 11 1v3a5 5 0 0 1 10 1v3a4 4 0 0 1 7 2v11c0 13-8 21-20 21h-5c-8 0-12-4-16-10L6 47c-3-6 3-10 8-6Z"/></svg>';
@@ -56,7 +85,7 @@ const FIGURA = {
 };
 const px = (o) =>
   Object.entries(o)
-    .map(([k, v]) => "--" + k + ":" + Math.round(v) + "px")
+    .map(([k, v]) => "--" + k + ":" + (+v === v ? Math.round(v) + "px" : v))
     .join(";");
 
 export function createAyuda(host) {
@@ -76,13 +105,15 @@ export function createAyuda(host) {
     tarjeta.hidden = figura.hidden = true;
   }
   function coloca() {
-    const { W, H, r, torre, alto } = mesa();
+    const { W, H, r, torre, punto, alto } = mesa(),
+      { dx, dy } = toward(punto, W, H);
     figura.style.cssText = px({
       x: W / 2,
       y: H * REST_Y,
       dedo: H * DEDO,
-      sube: H * SUBE,
+      ...recorre(dx, dy, dy / (H * SUBE)),
       ...{ r, tx: torre[0], ty: torre[1] },
+      ...cae(torre[0] - W / 2, r),
     });
     seat(tarjeta, alto);
   }
@@ -125,7 +156,7 @@ export function createAyuda(host) {
         '" role="img" aria-label="' +
         saber.textos[que] +
         '" style="' +
-        px(ENSAYO[que]) +
+        px({ ...ENSAYO[que], ...recorre(0, ALZA) }) +
         '">' +
         (que === "tiro" ? torre + propia : "") +
         '<div class="figura ' +

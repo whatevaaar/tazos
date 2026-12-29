@@ -716,7 +716,8 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Revancha");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  assert.match(await page.locator("#franja").innerText(), /Yo me encargo/);
+  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
+  assert.match(await page.locator("#franja").textContent(), /Yo me encargo/);
   assert.deepEqual(
     await page
       .locator("#franja")
@@ -735,7 +736,6 @@ try {
   assert.notEqual(seedOf(rematch), seedOf(ep));
   assert.deepEqual(rematch.table, episode((await onAir()).tour).table);
   assert.equal((await read()).active.turn, 0);
-  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   // Leaving for later keeps the show as it stood, apart from state.active,
   // and spends nothing; Canal 99 picks it up again.
   await page.locator("#home").tap();
