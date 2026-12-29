@@ -33,6 +33,7 @@ import { themes } from "./themes.js";
 import * as progress from "./progress.js";
 import * as view from "./view.js";
 import { reshape } from "./reshape.js";
+import { partida, repara } from "./repara.js";
 import { save } from "./save.js";
 import { run } from "./run.js";
 import { shell } from "./hub.js";
@@ -61,6 +62,8 @@ export default {
   view,
   reshape,
   save,
+  partida,
+  repara,
   run,
   shell,
   live,

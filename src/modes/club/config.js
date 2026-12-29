@@ -112,6 +112,9 @@ export const REWARD = {
   ],
   // El tazo con acabado Eclipse: el del último examinador que aprobaste.
   eclipse: { finish: "eclipse" },
+  // Cuántas Eclipse atrasadas se cobran al entrar; las demás, a la siguiente.
+  // Un guardado con un contador dañado no congela la puerta.
+  atrasadas: 12,
 };
 
 // La invitación (C2): llega con la PRIMERA de estas condiciones, un
