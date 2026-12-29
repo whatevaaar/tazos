@@ -436,7 +436,7 @@ test("un tiro comprometido se repite idéntico desde la foto guardada", () => {
 });
 test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   const s = migrate(fresh());
-  s.active = round(s.bag.slice(1, 4), [{}, {}, {}]);
+  s.active = round(s.bag.slice(1, 4), s.rivals.lola.bag.slice(0, 3));
   assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))), s);
   finish(s, true);
   assert.equal(s.bag.length, 8);

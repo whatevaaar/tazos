@@ -56,18 +56,34 @@ export function pay(s, p, now = 0) {
     added.push(...grant(s, [card], ECLIPSE));
     e.paid = true;
   }
-  const start = e.through ?? 1;
-  for (let win = start + 1; win <= p.passed; win++) {
+  // Hasta cuál victoria está cobrada: `through`, o lo que digan las llaves.
+  const start =
+      e.through >= 1 && e.through <= p.passed && Number.isInteger(e.through)
+        ? e.through
+        : Math.max(1, cobradas(s)),
+    hasta = Math.min(p.passed, start + REWARD.atrasadas);
+  for (let win = start + 1; win <= hasta; win++) {
     const missing = eclipses.find((id) => !s.bag.some((d) => d.id === id));
     const id = missing ?? eclipses[(win - 1) % eclipses.length];
     const got = { how: "eclipse", at };
     const card = { id, k: 0, safe: missing != null, got };
-    added.push(...grant(s, [card], ECLIPSE + ":" + win));
+    const nueva = grant(s, [card], ECLIPSE + ":" + win);
+    added.push(...nueva);
     e.through = win;
-    e.latest = id;
+    if (nueva.length) e.latest = id;
   }
   return added;
 }
+// La última victoria con su Eclipse entregada, según las llaves de grant: 0
+// si ninguna.
+export const cobradas = (s) =>
+  (Array.isArray(s.granted) ? s.granted : []).reduce((top, k) => {
+    if (k === ECLIPSE) return Math.max(top, 1);
+    const n = String(k).startsWith(ECLIPSE + ":")
+      ? Number(k.slice(ECLIPSE.length + 1))
+      : 0;
+    return Number.isInteger(n) ? Math.max(top, n) : top;
+  }, 0);
 
 // Una pieza del pool: solo lo que la define (sin `owner`, `funda`…).
 const piece = (d) => ({

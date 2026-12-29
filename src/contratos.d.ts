@@ -569,6 +569,16 @@ export interface Mode {
   /** Lleva una partida guardada en la v4 a la forma de hoy. */
   reshape?(m: any): boolean;
   unlock?: Condition;
+  /**
+   * ¿Se puede seguir esta partida guardada con lo que hay en el slot? Puede
+   * lanzar: es que no (src/cuenta/repara.js jugable).
+   */
+  partida(m: any, p?: any): boolean;
+  /** Repara el slot por dentro; lo perdido va a `lost` (src/save.js). */
+  repara?(
+    p: any,
+    ctx: { d: Save; lost: string[]; juega(m: any): boolean },
+  ): void;
   progress?: {
     ended(m: any, outcome?: any): ProgressEvent[];
     logros: {
