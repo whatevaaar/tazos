@@ -1,3 +1,4 @@
+import { cursed } from "../dungeon.js";
 import { floating } from "./aqua.js";
 import {
   AQUA,
@@ -62,12 +63,20 @@ function tint(css) {
   if (!tints.has(css)) tints.set(css, new T.Color(css));
   return tints.get(css);
 }
+export function releasePrint(image) {
+  cache.get(image)?.dispose();
+  cache.delete(image);
+}
 function texture(image) {
   if (!cache.has(image)) {
     const map = new T.Texture(image);
     map.colorSpace = T.SRGBColorSpace;
     map.needsUpdate = true;
     cache.set(image, map);
+  }
+  if (image.dirty) {
+    cache.get(image).needsUpdate = true;
+    image.dirty = false;
   }
   return cache.get(image);
 }
@@ -201,7 +210,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     for (const item of list)
       projectLiquid(item, turn(item.b.translation(), yaw));
   }
-  list.forEach(({ b, i, r, slide, outline }, n) => {
+  list.forEach(({ b, i, r, slide, outline, print }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
@@ -212,12 +221,16 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));
     face(
       disc.material[1],
-      artwork(key),
+      print ?? artwork(key),
       slide ? artwork(second) : null,
       slide,
       style,
       maskId(i),
     );
+    if (cursed(maskId(i))) {
+      disc.material[1].userData.optics.rimWidth.value = 0;
+      disc.material[0].color.set("#211631");
+    }
     if (style === AQUA) {
       if (!baths.has(b)) baths.set(b, liquid(drink(maskId(i))));
       const axis = Math.atan2(
@@ -256,3 +269,11 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   return true;
 }
 geo.rotateY(Math.PI / 2);
+
+export const inHand = (b, copy, i, r) => ({
+  b,
+  copy,
+  i,
+  r,
+  hand: true,
+});

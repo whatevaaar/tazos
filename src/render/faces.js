@@ -1,3 +1,5 @@
+import { cursed } from "../dungeon.js";
+import { rim } from "./curse.js";
 // The face of each tazo, painted once per art key (src/artkeys.js) and kept:
 // its art, the second take of the two-take finishes and Canal 99's marks. The
 // WebGL faces, the prints and the menus all start from these canvases.
@@ -9,7 +11,7 @@
 //   drawFront      paints one front (art.js)
 //   backs, statik  each family's back, and the lenticulars' second one
 // }
-import { parseArtKey } from "../artkeys.js";
+import { parseArtKey, variant } from "../artkeys.js";
 import { family, PACKED, twoTake } from "../collection.js";
 import { editions } from "../mastery.js";
 
@@ -265,8 +267,17 @@ export function createFaces(art) {
       ...[EDITION.at, EDITION.at, EDITION.side, EDITION.side],
     );
   }
+  function pending(key) {
+    const { id, take } = parseArtKey(key);
+    return (
+      take === "b" && cursed(id) && !(art.flips[id - PACKED].naturalWidth > 0)
+    );
+  }
   function artwork(key) {
     if (faces.has(key)) return faces.get(key);
+    // A Maldito's other face comes in a later package (calle/index.js): until
+    // then it is the first one, and it is not kept.
+    if (pending(key)) return artwork(variant(key, { take: "a" }));
     const v = document.createElement("canvas");
     v.width = v.height = SIZE;
     // Fase 72: kept in memory, not on the GPU. These faces are painted once
@@ -283,6 +294,7 @@ export function createFaces(art) {
     else if (id >= ATLAS.first) cut(c, art.atlas, ATLAS, id);
     else cut(c, art.img, SHEET, id);
     if (take === "b") c.drawImage(art.flips[id - PACKED], 0, 0, SIZE, SIZE);
+    if (cursed(id)) rim(c, id);
     if (mark) stamp(c, mark);
     faces.set(key, v);
     return v;

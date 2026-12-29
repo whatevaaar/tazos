@@ -398,7 +398,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         if (kicks[i].at <= age) launchKick(kicks.splice(i, 1)[0]);
       if (hitAt && !struck) {
         struck = true;
-        feedback?.("hit", total, type, hitAt);
+        feedback?.("hit", total, type, hitAt, touched);
         // The launcher bounces off instead of plowing through: up and back
         // over the pile, solid again only once it comes down clear of it.
         const k = back ?? { x: 0, z: 0 };

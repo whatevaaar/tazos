@@ -10,6 +10,8 @@
 //                cumple gana; lo que no cumple ninguna va a `inicio`).
 // assets.llaves  (opcional) los WebP de assets/ que el modo nombra por su
 //                ruta sin importarlos; entran a su paquete igual.
+// assets.tarde   (opcional) los paquetes que no espera el arranque con
+//                guardado, aunque el modo sí: llegan en segundo plano.
 // assets.usa     los paquetes que esta pantalla necesita antes de abrir:
 //                la puerta (src/activos.js) los espera con avance.
 // assets.espera  el texto de la puerta.
@@ -38,8 +40,13 @@ export default {
     // rivales y la reta.
     grupos: {
       calle:
-        /^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+        /^assets\/mazmorra-infinita\/(?!.*-maldito\.webp$)|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+      // La segunda cara de los Malditos: solo se ve al revelar uno.
+      malditos: /^assets\/mazmorra-infinita\/.*-maldito\.webp$/,
     },
+    // Ni el arranque ni la puerta la esperan: llega tras el primer cuadro.
+    tarde: ["malditos"],
+    llaves: /^assets\/mazmorra-infinita\/[a-z-]+\.webp$/,
     usa: ["calle"],
     espera: "Juntando los tazos…",
   },

@@ -34,4 +34,32 @@ export async function checkVitrina(page, tap, finishIds) {
     prints.push(before);
   }
   assert.equal(new Set(prints).size, 2, "Cristal y Cromo son distintos");
+  await tap("Volver al álbum");
+  await page.locator('#grid [data-id="70"]').tap();
+  const front = page.locator(".vitrina .front canvas");
+  await front.scrollIntoViewIfNeeded();
+  const rect = await front.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 3, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.locator('.vitrina canvas[data-revealed="true"]').waitFor();
+  const revealed = await front.evaluate((c) => c.toDataURL());
+  await page.mouse.up();
+  const disc = page.locator(".vitrina .disc");
+  await page.locator(".vitrina .disc:not(.held)").waitFor();
+  assert.match(
+    await disc.evaluate((el) => el.style.transform),
+    /rotateY\(0deg\)/,
+  );
+  await page.locator('.vitrina canvas[data-revealed="false"]').waitFor();
+  await page.waitForFunction(
+    (before) =>
+      document.querySelector(".vitrina canvas").toDataURL() !== before,
+    revealed,
+  );
+  await disc.tap();
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".vitrina .disc")
+      .style.transform.includes("rotateY(180deg)"),
+  );
 }

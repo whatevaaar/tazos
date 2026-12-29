@@ -1,3 +1,6 @@
+import { cast, dungeon, keyFor } from "./src/dungeon.js";
+import { PACKED } from "./src/collection.js";
+import { seal } from "./src/render/curse.js";
 import g58 from "./assets/gen3/58.webp";
 import g59 from "./assets/gen3/59.webp";
 import g60 from "./assets/gen3/60.webp";
@@ -188,6 +191,15 @@ export const flips = [
   c9bcanal99,
   k0eclipse,
 ].map(load);
+// Malditos use two complete prints, outside the metal and foil atlas.
+fronts.push(...cast.map((name) => load(keyFor(name))));
+for (const [i, id] of dungeon.entries())
+  flips[id - PACKED] = load(keyFor(cast[i], true));
+let dungeonBack;
+Object.defineProperty(backs, backs.length, {
+  enumerable: true,
+  get: () => (dungeonBack ??= seal()),
+});
 export const statik = load(c9estatica);
 export const floating = load(gfloat);
 export { loaded };

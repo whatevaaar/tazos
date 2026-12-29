@@ -1,3 +1,5 @@
+import { cursed } from "../dungeon.js";
+import { maskId } from "../artkeys.js";
 // The tazos without WebGL: a disc in Canvas 2D, turned and squashed as the
 // camera sees it, with its thickness, its print and its rim. With WebGL they
 // are src/render/discs.js's.
@@ -43,7 +45,17 @@ export function createFlat(view, faces, outlineWidth) {
   }
   // The outline goes under the print, in the same local transform. Every
   // entry, including the held launcher, supplies its rigid body.
-  return function disc(c, x, y, r, key, body, slide = 0, outline = null) {
+  return function disc(
+    c,
+    x,
+    y,
+    r,
+    key,
+    body,
+    slide = 0,
+    outline = null,
+    custom = null,
+  ) {
     const { x: a, y: h, z: j, w: k } = rotateFace(body.rotation(), view.yaw),
       style = finish(key, body.kind),
       material = finishes[style];
@@ -73,7 +85,7 @@ export function createFlat(view, faces, outlineWidth) {
           rim = front ? material : finishes[0];
         if (!front) c.scale(1, -1);
         c.drawImage(
-          front ? printed(key, style) : image(key),
+          front ? (custom ?? printed(key, style)) : image(key),
           ...[-r, -r, 2 * r, 2 * r],
         );
         if (slide) takeB(c, image(variant(key, { take: "b" })), r, slide);
@@ -81,7 +93,7 @@ export function createFlat(view, faces, outlineWidth) {
         c.arc(0, 0, r, 0, ROUND);
         c.strokeStyle = rim.rim;
         c.lineWidth = r * 2 * rim.width;
-        c.stroke();
+        if (!front || !cursed(maskId(key))) c.stroke();
       }
       c.restore();
     }

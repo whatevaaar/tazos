@@ -1,3 +1,4 @@
+import { cast, dungeon, cursed, malditoFilter, packPiece } from "./dungeon.js";
 import { grant } from "./progress/bus.js";
 
 export const names = [
@@ -74,6 +75,7 @@ export const names = [
   "Mango Mambo",
   "Hielo Loco",
   "Tamarindo TNT",
+  ...cast,
 ];
 // Legacy campaign pool and offset for alternate artwork.
 export const PACKED = 48;
@@ -96,6 +98,7 @@ export const families = [
   "Canal 99",
   "El Club",
   "Refrescos Radioactivos",
+  "Mazmorra Infinita",
 ];
 // The Club stays a secret until its tazo is yours: its design and family
 // are out of the album (slots, totals and the family filter) until then.
@@ -123,10 +126,11 @@ export const roster = [
   [48, 49, 50, 51, 52, 53, 54, 55, 56],
   [MEMBER],
   sodas,
+  dungeon,
 ];
 const eligible = roster
   .flat()
-  .filter((id) => !exclusive(id))
+  .filter((id) => !exclusive(id) && !cursed(id))
   .sort((a, b) => a - b);
 const drawId = (rand) => eligible[Math.floor(rand() * eligible.length)];
 const home = roster.flatMap((ids, f) => ids.map((id) => [id, f]));
@@ -136,7 +140,15 @@ export const members = (f) => roster[f];
 // Finishes in album order: plástico, holográfico, jumbo, metálico.
 export const AQUA_FILTER = 6;
 export const finish4 = (d) =>
-  d.aqua ? AQUA_FILTER : d.holo ? 1 : d.k === 0 ? 0 : d.k + 1;
+  cursed(d.id)
+    ? malditoFilter
+    : d.aqua
+      ? AQUA_FILTER
+      : d.holo
+        ? 1
+        : d.k === 0
+          ? 0
+          : d.k + 1;
 // A repe has a twin of the same character and finish; an único is the only copy of its character.
 export function label(bag, d) {
   const twins = bag.filter((o) => o.id === d.id);
@@ -265,14 +277,18 @@ export function pack(s, now, instant = false) {
     discover(
       s,
       Array.from({ length: 3 }, () => ({
-        ...roll(),
+        ...packPiece(roll),
         got: { how: "sobre", at: now },
       })),
     ),
   );
 }
+// A category without id (a plain finish) is never a cursed one.
 const same = (a, b) =>
-  a.k === b.k && !!a.holo === !!b.holo && !!a.aqua === !!b.aqua;
+  a.k === b.k &&
+  !!a.holo === !!b.holo &&
+  !!a.aqua === !!b.aqua &&
+  cursed(a.id) === cursed(b.id);
 // The rival always holds at least three of every category she may have to match.
 export function stock(s, who = "lola", rand = Math.random) {
   const r = s.rivals[who];
@@ -292,15 +308,24 @@ export function stock(s, who = "lola", rand = Math.random) {
     for (; n < required; n++)
       r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
   }
+  // Malditos, like Aqua, are matched only by their own. Last, so the draws of
+  // the others stay as they were.
+  for (let i = r.bag.filter((d) => cursed(d.id)).length; i < required; i++)
+    r.bag.push({
+      ...{ id: dungeon[Math.floor(rand() * dungeon.length)], k: 0 },
+      ...{ holo: false, rid: r.next++ },
+    });
 }
 // Each tazo at risk is matched by one of the same material, preferring pieces
 // you lack. A protected tazo is matched by a piece that never changes owner.
 export function offer(s, stake, who = "lola") {
   const r = s.rivals[who],
     owned = new Set(s.bag.map((d) => d.id)),
-    used = new Set();
+    used = new Set(),
+    // What stands against a protected tazo is a plain one, never a Maldito.
+    plain = r.bag.filter((d) => !cursed(d.id));
   return stake.map((mine, i) => {
-    if (mine.safe) return { id: r.bag[i % r.bag.length].id, k: 0, play: true };
+    if (mine.safe) return { id: plain[i % plain.length].id, k: 0, play: true };
     const pick = r.bag
       .filter((d) => !used.has(d.rid) && same(d, mine))
       .sort(
@@ -393,6 +418,7 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
   const slots = new Map();
   for (const id of group < 0 ? names.keys() : members(group)) {
     if (secret(bag, id)) continue;
+    if (kind >= 0 && cursed(id) !== (kind === malditoFilter)) continue;
     if (kind === AQUA_FILTER && !sodas.includes(id)) continue;
     if (kind === 5 && ![0, 1, 9, 48].includes(id)) continue;
     if (kind >= 0 && kind !== 5 && exclusive(id) !== (kind === 4)) continue;
@@ -405,7 +431,12 @@ export function albumSlots(bag, { group = -1, kind = -1, order = 0 } = {}) {
     slot.latest = Math.max(slot.latest, d.uid);
   }
   const aquaRank = -2;
-  const rank = (d) => (d.aqua ? aquaRank : [1, 3, 2, 0, 4, -1][albumFinish(d)]);
+  const rank = (d) =>
+    cursed(d.id)
+      ? aquaRank - 1
+      : d.aqua
+        ? aquaRank
+        : [1, 3, 2, 0, 4, -1][albumFinish(d)];
   for (const slot of slots.values()) {
     slot.copies.sort((a, b) => rank(a) - rank(b) || b.uid - a.uid);
   }

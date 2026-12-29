@@ -1374,9 +1374,9 @@ try {
       d = s.bag.find((o) => o.uid === s.progress.canal99.prize.uid);
     assert.ok([48, 55].includes(d.id), "premio de lo jugado: " + d.id);
   }
-  // A prize decided but never opened waits in its bag, even after a reload.
   const finishIds = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.bag.push({ id: 70, k: 0, uid: s.next++, got: { how: "pack", at: 0 } });
     const ids = [s.next, s.next + 1];
     for (const copy of [{ k: 2 }, { k: 0, holo: true }]) {
       s.bag.push({
