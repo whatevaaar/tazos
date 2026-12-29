@@ -31,15 +31,21 @@ await ready;
 
 const { run } = club,
   ORDER = club.config.ORDER;
-// La muestra del gate (intentos por perfil): determinista, así que no
-// parpadea; con 300 la tabla es más fina (`--runs 300`, ~15 min en 16
-// núcleos).
-export const RUNS = 100;
+// La muestra del gate (intentos por perfil): con las mismas semillas da
+// siempre lo mismo. Con 100, el azar movía la cifra casi 5 puntos.
+export const RUNS = 400;
 // La aprobación del Club completo que pide el PO, por perfil.
 export const GATE = {
   novato: [0.05, 0.15],
   aprendiz: [0.3, 0.5],
   experto: [0.75, 0.9],
+};
+// Lo que aprueba hoy cada perfil (600 intentos) y, si su margen no llega a
+// 2.33 errores con RUNS, por qué (ADR 0011).
+export const HOY = { novato: 0.12, aprendiz: 0.32, experto: 0.82 };
+export const FILO = {
+  novato: "aprueba 12 % y el techo es 15 %: guarda 1.8 errores",
+  aprendiz: "aprueba 32 % y el piso es 30 %: más muestra no lo saca del filo",
 };
 
 const mix = ([a, b], r) => a + (b - a) * r();

@@ -651,7 +651,7 @@ El Club se juega entero en Node (motor, reglas, intento, recompensas y guardado)
 - **La partida del Club no va en `state.active`:** va en `state.progress.club.run.match` y lleva `m.mode` y `m.enc`. El `of` de la calle descarta las partidas con `mode`. Para C3: el shell guarda el estado con la mesa lista para el turno (después de `ready()`, como `turnReady`), porque `m.positions` es la foto del turno.
 - **Recompensas:** al aprobar, la membresía una vez (número = folio, fecha), el rango por el récord del saldo final (`REWARD.ranks`: suplente 1, titular 5, vitalicio 10, de honor 12; recalibrados en C3), `run:complete` al bus y `REWARD.pick` (1) tazo del saldo por `grant` (llave `club:pick:<folio>`). El Eclipse queda como deuda en `member.eclipse` hasta C5, porque el catálogo no tiene diseños del Club (un id fuera de `names` lo borra `normalize()`).
 - **Guardado:** `state.progress.club` (v1) nace al entrar al Club, no en la carga; `src/save.js` migra y completa los slots que existen, conserva uno del futuro y quita uno ilegible. La versión global sigue en v4.
-- **Gate** (`npm run club`, `tools/club.js`, en el CI de cada PR, 100 intentos por perfil; `--runs 300` para la tabla fina, ~12 min en 16 núcleos). Con 300 por perfil:
+- **Gate** (`npm run club`, `tools/club.js`, en el CI de cada PR, 400 intentos por perfil; `--runs N` cambia la muestra, ~12 min en 16 núcleos). Con 300 por perfil:
 
 | perfil | aprueba el Club | 1. Coleccionista | 2. Fortuna | 3. Quebranto | 4. Cero | saldo final (mediana · máx) |
 |---|---|---|---|---|---|---|
