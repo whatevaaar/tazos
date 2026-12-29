@@ -8,7 +8,7 @@ import { grip, REST_Y } from "../src/match/gesture.js";
 import { shows, SIDE, RUN } from "../src/modes/canal99/canal.js";
 import { slice, PROFILES, CAMPAIGN } from "./campaign.js";
 import { weight, against, PULSE } from "./pulse.js";
-import { duel, sample, GATES } from "./duels.js";
+import { duel, judge, GATES } from "./duels.js";
 import { isMainThread } from "node:worker_threads";
 
 await ready;
@@ -430,7 +430,7 @@ if (
     if (!ok) failed++;
   };
   // Thousands of matches on threads of their own, meanwhile (duels.js).
-  const close = sample([GATES.streak, GATES.blind]);
+  const close = judge([GATES.streak, GATES.blind]);
   for (const [name, fn] of gates) check(name, fn());
   const tidy = tidiness(WIDE);
   check(
@@ -576,12 +576,12 @@ if (
   const [rookie, blind] = await close;
   check(
     "Lola no arrasa al novato con rachas",
-    rookie.rate <= GATES.streak.limit,
-    rookie.text + " de las partidas con racha ≥3",
+    rookie.ok,
+    rookie.text + " con racha ≥3",
   );
   check(
     "deslizar recto sin mirar pierde con Lola",
-    blind.rate <= GATES.blind.limit,
+    blind.ok,
     blind.text + " · inclinación en reposo " + REST.toFixed(2),
   );
   // Fase 66: whole Saturdays on the real physics, each show with its rule,

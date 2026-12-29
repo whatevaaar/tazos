@@ -39,10 +39,14 @@ test("el resultado no depende de cuántos hilos haya, y no pierde partidas", asy
     one.map((r) => r.n),
     [8, 8],
   );
+  // Seguir desde donde se quedó da lo mismo que jugarlas todas.
+  const [half] = await sample([{ ...gates[0], games: 4 }], 1, 4),
+    [rest] = await sample([{ ...gates[0], from: 4 }], 1, 4);
+  assert.equal(half.hits + rest.hits, one[0].hits);
   // Cada trabajo por su cuenta suma lo mismo.
   const own = [0, 1].map((k) => {
     reseed(stream(k));
     return duel("novato", "lola", 4, undefined, "streak").chain3[1];
   });
-  assert.equal(one[0].rate * 8, own[0] + own[1]);
+  assert.equal(one[0].hits, own[0] + own[1]);
 });

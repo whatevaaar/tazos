@@ -92,11 +92,19 @@ export function duel(a, b, games = 40, regroup = DRY, of = null) {
 
 // The gates: who plays whom, what is counted (`of`), its limit and how many
 // matches. limit: what main gave before ADR 0009, measured with independent
-// streams (27.7% and 39.4%), plus the error of 600 matches. games: enough
-// for less than 1% of false reds at the rates Lola has now (29.9% and 41.8%).
+// streams (27.7% and 39.4%), plus the error of 600 matches. looks: a first
+// sample, and the size it grows to when that one lands over the limit. Lola
+// gives 30.0% and 42.2% now (13,700 matches): one look small enough to be
+// quick would be red by chance one time in ten; with the second, under 1%.
 export const GATES = {
-  streak: { a: "novato", b: "lola", of: "streak", limit: 0.31, games: 9500 },
-  blind: { a: "recto", b: "lola", of: "win", limit: 0.43, games: 9500 },
+  streak: {
+    ...{ a: "novato", b: "lola", of: "streak" },
+    ...{ limit: 0.31, looks: [4000, 12000] },
+  },
+  blind: {
+    ...{ a: "recto", b: "lola", of: "win" },
+    ...{ limit: 0.43, looks: [4000, 21000] },
+  },
 };
 
 // The stream of balance.js (Park–Miller), JUMP draws ahead per job.
@@ -104,7 +112,9 @@ const LCG = { start: 20261223n, by: 16807n, mod: 2147483647n },
   // Draws between two jobs.
   JUMP = 1000000n,
   // Matches per job: some tens of thousands of draws.
-  EACH = 50;
+  EACH = 50,
+  // Jobs set aside for each gate.
+  SHARE = 1000;
 // by ** steps, by squaring.
 function ahead(steps) {
   const { start, by, mod } = LCG;
@@ -126,30 +136,27 @@ function job({ a, b, of, k, each }) {
 if (!isMainThread && workerData?.duels)
   parentPort.postMessage(workerData.duels.map((j) => [j.i, job(j)]));
 
-// Plays gates on worker threads → [{ rate, text, n }], in order. Each worker
-// takes its whole share at the start, so they go on while the caller is busy
-// with matches of its own.
+// Plays gates on worker threads → [{ hits, n }], in order: each one's
+// matches `from` … `games`. Each worker takes its whole share at the start,
+// so they go on while the caller is busy with matches of its own.
 export async function sample(
   gates,
   size = Math.max(1, availableParallelism() - 1),
   each = EACH,
 ) {
-  const jobs = gates
-      .flatMap((g, i) =>
-        Array.from({ length: Math.ceil(g.games / each) }, () => ({
-          ...g,
-          i,
-          each,
-        })),
-      )
-      .map((j, k) => ({ ...j, k })),
+  const jobs = gates.flatMap((g, i) =>
+      Array.from({ length: (g.games - (g.from ?? 0)) / each }, (_, k) => ({
+        ...{ a: g.a, b: g.b, of: g.of, i, each },
+        k: (g.slot ?? i) * SHARE + (g.from ?? 0) / each + k,
+      })),
+    ),
     file = fileURLToPath(import.meta.url),
     done = await Promise.all(
       Array.from(
         { length: Math.min(size, jobs.length) },
         (_, w) =>
           new Promise((ok, ko) => {
-            const duels = jobs.filter((j) => j.k % size === w);
+            const duels = jobs.filter((_, k) => k % size === w);
             new Worker(file, { workerData: { duels } })
               .once("message", ok)
               .once("error", ko);
@@ -157,9 +164,30 @@ export async function sample(
       ),
     );
   return gates.map((_, i) => {
-    const mine = done.flat().filter((d) => d[0] === i),
-      n = mine.length * each,
-      rate = mine.reduce((a, d) => a + d[1], 0) / n;
-    return { rate, n, text: (100 * rate).toFixed(1) + "%" };
+    const mine = done.flat().filter((d) => d[0] === i);
+    return {
+      hits: mine.reduce((a, d) => a + d[1], 0),
+      n: mine.length * each,
+    };
   });
+}
+// The verdict on each gate → [{ ok, rate, n, text }].
+export async function judge(gates) {
+  const first = await sample(gates.map((g) => ({ ...g, games: g.looks[0] })));
+  return Promise.all(
+    gates.map(async (g, slot) => {
+      let { hits, n } = first[slot];
+      if (hits > g.limit * n) {
+        const [from, games] = g.looks,
+          [more] = await sample([{ ...g, slot, from, games }]);
+        hits += more.hits;
+        n += more.n;
+      }
+      const rate = hits / n;
+      return {
+        ...{ ok: rate <= g.limit, rate, n },
+        text: `${(100 * rate).toFixed(1)}% de ${n} partidas`,
+      };
+    }),
+  );
 }
