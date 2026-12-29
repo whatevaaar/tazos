@@ -1,6 +1,8 @@
-# HANDOFF — TAZOS
+# HANDOFF — VOLTEAZO (antes TAZOS)
 
 > **Para cualquier asistente (Claude, ChatGPT u otro) que lea esto:** es la referencia viva del proyecto. Lee primero §1 (estado), §6 (Canal 99) y, si vas a generar o pedir imágenes, §4.1 y la guía estética de la campaña en [`docs/estetica/`](docs/estetica/) ([Canal 99](docs/estetica/canal99.md), [Club del Último Tazo](docs/estetica/club.md)). Las secciones 7, 8 y 10 son el brief histórico de la primera auditoría: sirven como contexto, pero ya no son el plan actual.
+
+> **El nombre (28 dic 2026).** El juego se llama **Volteazo** y la pieza, **chapa**; TeleTazos es TeleChapas y el Club, El Club de la Última Chapa. Lo escrito antes de esa fecha dice «tazo» y se queda así: es la misma pieza. Por dentro tampoco cambia nada (`tazos.v1`, `tazo:added`, `Tazos.html`, el repo, la dirección web). Ver «Volteazo» en §6.
 
 ## 1. Proyecto
 
@@ -76,9 +78,8 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 ### Ahora, hacia el release
 
 1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
-2. **Volteazo**: nombre nuevo del juego; los tazos pasan a ser chapas y TeleTazos, TeleChapas (#198). Logo A1 e ícono del Yeti en petróleo. La llave del guardado y la dirección web no cambian.
-3. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
-4. **Release en la App Store**: privacidad, clasificación por edad y capturas.
+2. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
+3. **Release en la App Store**: privacidad, clasificación por edad y capturas.
 
 ### Después: pulir el Club
 
@@ -91,7 +92,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
 - **App de Android.**
-- **Espacio para arte**: el sitio queda a unos 104 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+- **Espacio para arte**: el sitio queda a unos 134 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
 
@@ -326,7 +327,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | tools/check-modes.js | Regla `modes` (ADR 0005, M2): ids de modo y de encuentro solo en su `src/modes/<id>/`, imports de un modo solo por el registro, línea base de tokens |
 | src/modes/index.js | Registro de modos (ADR 0005 §3.1): el único módulo fuera de `src/modes/<id>/` que importa de un modo. `modes` (desde M12) lleva lo que cada modo declara; se importa también en Node (`tools/build.js`, pruebas) |
 | src/modes/<id>/index.js | La declaración del modo: sus assets (M12: `grupos`, `usa`, `espera` y `llaves`), encuentros y reglas (M7), `themes` y, si quiere, `css` (M9) |
-| tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512) |
+| tools/icons.js / icons/ | Generador y PNGs de íconos (180, 192, 512, adaptable) y la imagen al compartir |
 | tools/balance.js, tools/campaign.js | Arnés de balance y simulación de campañas (`npm run balance`, `npm run campaign`) |
 | src/render/compare.js | Página de revisión de acabados (`Tazos.html#acabados`, ver README) |
 | test/*.test.js | Regresiones de lógica y físicas, acabados, sonido (`effects.test.js`), hápticos, maestrías, sobres, temas y escenario (`themes.test.js`, `stage.test.js`), rng |
@@ -1173,6 +1174,20 @@ La lista ya iba con los repes primero, pero sin agrupar ni decirlo, y el dueño 
 | 6x | ahora | 27.1 ms | 52 ms | 58 ms | 25 % |
 
 - **Pruebas:** `test/dungeon.test.js` (reparto, De a devis, recuperar, repetidos, logros), `test/curse.test.js`, `test/prints.test.js`, `test/faces.test.js`, `test/welcome.test.js`, `test/modes-assets.test.js` y `test/e2e/carga.js`.
+
+### Volteazo: nombre, logo e ícono (feat/volteazo)
+
+El juego deja de llamarse Tazos. Solo cambia lo que se ve; ni reglas, ni balance, ni guardado.
+
+- **Las palabras.** La pieza es «chapa», en femenino («Trae una sola chapa»). Los acabados siguen en masculino («Metálico», «Maldito»): son el nombre del acabado, no de la pieza. Las de la Mazmorra son Chapas Malditas. El doble sentido con la cerradura del Club se queda sin explicar.
+- **Lo que no cambia:** `tazos.v1`, `tazos.backup.*`, la caché `tazos-<hash>`, los eventos, los ids, las rutas y la dirección web. Con guardados de la versión anterior, `tazos.v1` queda idéntico byte a byte al abrir esta.
+- **El control** (`test/marca.test.js`). Lee las cadenas de todo el código, la página y el manifiesto, y falla si alguna dice «tazo». Las excepciones internas van una por una, con su razón, y deben seguir en uso.
+- **El logo** (`src/ui/logo.js`): SVG en trazos, con nombre accesible «Volteazo». Lo usan el inicio, el sobre y, por `tools/build.js` (`<!--LOGO:id-->`), la moneda de carga y la esquina de Calentar. Cada lugar pide su id.
+- **Los íconos** (`npm run icons`, de `assets/marca/yeti.webp`): 180, 192, 512, el adaptable con el Yeti dentro de la zona segura, y `artifacts/icon-ios-1024.png`, RGB sin canal alfa, para la App Store (no se versiona). `tools/png.js` los escribe con paleta, para que quepan en el sitio.
+- **La app instalada** conserva su identidad: el manifiesto no declara `id` y `start_url` no se movió. El nombre y el ícono del teléfono los cambia el sistema cuando quiere; en iOS, solo al volver a agregarla.
+- **Al compartir** (`src/compartir.html`): título, descripción e imagen de 1200×630 (`icons/compartir.jpg`). Lleva la dirección completa: si cambia el dominio, se cambia ahí.
+- **Reversos** TELECHAPAS (#198), recomprimidos a WebP 0.95: 38 y 49 KB.
+- **Pruebas de ausencia.** «El Club no se ve antes de la invitación» buscaba el título exacto y se habría vaciado con el cambio de nombre; ahora busca «Club» en toda la pantalla.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

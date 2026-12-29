@@ -1,4 +1,4 @@
-# Dirección de arte · Tazos de Canal 99
+# Dirección de arte · Chapas de Canal 99
 
 Elige un par de esta tabla antes de dibujar. Mira primero la silueta, después la expresión y al final el fondo. Si el personaje pierde su identidad al tapar el título, revisa la silueta.
 

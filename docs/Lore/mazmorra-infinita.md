@@ -32,7 +32,7 @@ Hace siglos que el sol no sale sobre este continente. Lo gobiernan seis generale
 - **Nekros** construye criaturas con huesos de distintas especies.
 - **Vesper** es una tigresa blanca de seis brazos y colmillos de sable. Hermana mayor de Kael, le enseñó a combatir cuando aún pertenecía a la Cofradía.
 
-## Tazos Malditos
+## Chapas Malditas
 
 Al mantener el dedo sobre la pieza, grietas luminosas se extienden desde el punto de contacto y revelan otra ilustración. En los héroes vemos lo que ocurriría si Malgrath los corrompiera. Aldren se convierte en caballero infernal, Brond se fusiona con su maquinaria y Kael se transforma en una bestia de nueve cabezas.
 
