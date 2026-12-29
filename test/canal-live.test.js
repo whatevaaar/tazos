@@ -183,6 +183,28 @@ on(
 );
 
 on(
+  "Pegatodo en el primer tiro de la partida: el rival no repite",
+  () =>
+    mesa("rocco", {
+      turn: 1,
+      down: [0, 1],
+      opening: true,
+      set: (m) => {
+        m.first = 1;
+        m.mods.canal99.ad = "pegatodo";
+      },
+    }),
+  (t) => {
+    t.shoot();
+    assert.match(
+      t.line(),
+      /^Chicles Pegatodo: .+ se quedó pegad[ao] · El primer tiro no repite · \+1$/,
+    );
+    assert.equal(t.m.turn, 0);
+  },
+);
+
+on(
   "Tito: la manga cierra, y el cambio de pila tiene su propio reloj",
   mesas.manga,
   (t) => {

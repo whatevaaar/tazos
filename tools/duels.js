@@ -196,14 +196,19 @@ export async function sample(
   });
 }
 // The verdict on each gate → [{ ok, rate, n, text }].
-export async function judge(gates) {
-  const first = await sample(gates.map((g) => ({ ...g, games: g.looks[0] })));
+// size, each: as in sample().
+export async function judge(gates, size, each) {
+  const first = await sample(
+    gates.map((g) => ({ ...g, games: g.looks[0] })),
+    size,
+    each,
+  );
   return Promise.all(
     gates.map(async (g, slot) => {
       let { hits, n } = first[slot];
       if (hits > g.limit * n) {
         const [from, games] = g.looks,
-          [more] = await sample([{ ...g, slot, from, games }]);
+          [more] = await sample([{ ...g, slot, from, games }], size, each);
         hits += more.hits;
         n += more.n;
       }

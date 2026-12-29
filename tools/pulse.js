@@ -113,9 +113,10 @@ function flicked({ x, y, dx, dy, speed }, phase) {
   return target && { ...target, origin: hand.origin };
 }
 // What a hand means to throw at the table `pts`, as game.js hands it to the
-// engine: the near lip of the top tazo, with the hand's own error.
+// engine: the near lip of the top tazo, with the hand's own error. who: one
+// of `hands`, or a hand like them.
 export function meant(who, pts, r) {
-  const h = hands[who],
+  const h = hands[who] ?? who,
     { X, Z, S } = frame(pts),
     t = pts.reduce((a, b) => (b.y > a.y ? b : a)),
     ring = H * CY + (t.z + GOAL.lip * t.r - Z) * TILTED * S,
@@ -188,6 +189,20 @@ export function match(who, k, { mirror = false, each } = {}) {
   return { first, shots, hits, won: m.won.map((w) => w.length) };
 }
 
+// Where the spread of what shots flip comes from, as shares of the whole:
+// rows[table][stroke][shake] → { luck, hand, table }. A stroke's mean still
+// carries some luck, and a table's some of both: it is taken off.
+export function shares(rows) {
+  const strokes = rows[0].length,
+    shakes = rows[0][0].length,
+    cells = rows.map((t) => t.map(mean)),
+    luck = mean(rows.flat().map(spread)),
+    inTable = mean(cells.map(spread)),
+    hand = Math.max(0, inTable - luck / shakes),
+    table = Math.max(0, spread(cells.map(mean)) - inTable / strokes),
+    all = luck + hand + table || 1;
+  return { luck: luck / all, hand: hand / all, table: table / all };
+}
 // The share of what a shot flips that comes from the shake, and not from the
 // hand or the table: the same table, `strokes` tries of the hand and
 // `shakes` of luck for each. Tables as they come up in real matches.
@@ -203,11 +218,11 @@ export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
   }
   // A stream of its own: SEED is the hand's of the first match above.
   const r = seeded(SEED - 1),
-    all = seen.map((t) => {
+    rows = seen.map((t) => {
       const m = { ...t, won: [[], []], turn: 0 },
         e = open(m),
         pts = e.pieces(),
-        rows = Array.from({ length: strokes }, () => {
+        tries = Array.from({ length: strokes }, () => {
           const intent = meant(who, pts, r);
           return Array.from({ length: shakes }, () => {
             e.fire(e.throw(intent, r));
@@ -216,14 +231,9 @@ export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
           });
         });
       e.close();
-      return rows;
-    }),
-    cells = all.map((t) => t.map(mean)),
-    luck = mean(all.flat().map(spread)),
-    inTable = mean(cells.map(spread)),
-    hand = Math.max(0, inTable - luck / shakes),
-    table = Math.max(0, spread(cells.map(mean)) - inTable / strokes);
-  return luck / (luck + hand + table);
+      return tries;
+    });
+  return shares(rows).luck;
 }
 // How a hand does against Chuy, and how often the side that throws second
 // ends a match without a throw (the opener never repeats: it must be never).
