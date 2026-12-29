@@ -1,5 +1,6 @@
 // A torn pack pours its tazos onto the floor. Real physics (the table's own
 // gravity and discs) drives DOM discs drawn in 3D, so the art stays large.
+import { compas } from "../cuadro.js";
 import { tumble, normal } from "../match/physics.js";
 import { still } from "../match/flight.js";
 
@@ -114,8 +115,8 @@ export function pour(plane, list, { onImpact, onFace, instant, rand }) {
       els[i].shade.style.opacity = Math.max(0.15, 0.55 - q.y * 0.05);
     });
   }
-  function tick() {
-    if (!plane.isConnected) return stop();
+  // A sixtieth of a second of the fall; true once it is over.
+  function advance() {
     for (let k = 0; k < 4; k++) {
       world.step();
       world.pieces.forEach((b, i) => {
@@ -129,7 +130,14 @@ export function pour(plane, list, { onImpact, onFace, instant, rand }) {
     look();
     const flat = world.pieces.every((b) => Math.abs(normal(b)) >= 0.8);
     rest = flat && world.pieces.every(still) ? rest + 1 : 0;
-    if (rest > 12 || clock > 240 * 12) {
+    return rest > 12 || clock > 240 * 12;
+  }
+  let beat;
+  function tick(now) {
+    if (!plane.isConnected) return stop();
+    let done = false;
+    for (let n = beat(now); n > 0 && !done; n--) done = advance();
+    if (done) {
       raf = 0;
       return;
     }
@@ -146,7 +154,10 @@ export function pour(plane, list, { onImpact, onFace, instant, rand }) {
       }
       draw();
       look();
-    } else if (!raf) raf = requestAnimationFrame(tick);
+    } else if (!raf) {
+      beat = compas();
+      raf = requestAnimationFrame(tick);
+    }
   }
   function stop() {
     cancelAnimationFrame(raf);

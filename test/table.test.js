@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { pen } from "./dom.js";
 import { concrete, createTable } from "../src/render/table.js";
 import { createFlat } from "../src/render/flat.js";
+import { handSpot, handTurn } from "../src/render/hand.js";
 import { createView } from "../src/render/view.js";
 
 function rig(roof = 0) {
@@ -107,6 +108,51 @@ test("la luz del estudio va sobre el círculo, y la sombra no depende del DPR", 
   };
   assert.equal(soft(1), 28);
   assert.equal(soft(2), 24, "el desenfoque se contaba en píxeles del equipo");
+});
+
+test("mesa: quieta no se repinta; con cualquier cambio, sí", () => {
+  const { table, view } = rig(),
+    c = pen({ width: 780, height: 1688 }),
+    p = { x: 1, y: 0.1, z: 0 },
+    r = 1,
+    b = { translation: () => ({ ...p }) },
+    how = { list: [{ b, r }], alone: true, walled: false, studio: false };
+  let extra = {};
+  const pinta = () => {
+    const antes = c.count("clearRect");
+    table.paint(c, { ...how, ...extra });
+    return c.count("clearRect") - antes;
+  };
+  assert.equal(pinta(), 1);
+  assert.equal(pinta(), 0);
+  p.y += 0.001;
+  assert.deepEqual([pinta(), pinta()], [1, 0], "se movió una chapa");
+  view.yaw += 0.01;
+  assert.deepEqual([pinta(), pinta()], [1, 0], "giró la vista");
+  table.resize();
+  assert.deepEqual([pinta(), pinta()], [1, 0], "el lienzo se borró");
+  table.forget();
+  assert.deepEqual([pinta(), pinta()], [1, 0], "el contexto volvió");
+  extra = { walled: true };
+  assert.deepEqual([pinta(), pinta()], [1, 0], "llegaron los muros");
+  // Sin WebGL las chapas van en este lienzo, y el paño del Club es suyo.
+  let cloth = 0;
+  extra = { cloth: () => cloth++ };
+  assert.deepEqual([pinta(), pinta(), cloth], [1, 1, 2]);
+  extra = { alone: false };
+  assert.deepEqual([pinta(), pinta()], [1, 1]);
+  extra = {};
+  assert.equal(pinta(), 1, "después de otro, siempre");
+});
+
+test("la mano: la tuya bajo el pulgar; la del rival, al otro lado", () => {
+  const view = Object.assign(createView(), { W: 390, H: 844, yaw: 0.7 });
+  view.fit([]);
+  const [x, y] = view.project({ ...handSpot(view, false, 0), y: 0 });
+  assert.ok(Math.abs(x - 195) < 1e-9 && y > 844 / 2);
+  assert.ok(view.project({ ...handSpot(view, true, 0), y: 0 })[1] < 844 / 2);
+  const q = handTurn(view, 0.4, 0.9);
+  assert.ok(Math.abs(Math.hypot(q.x, q.y, q.z, q.w) - 1) < 1e-9);
 });
 
 function flat() {
