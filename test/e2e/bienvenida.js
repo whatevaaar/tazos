@@ -6,6 +6,7 @@
 // node test/e2e/bienvenida.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { special } from "../../src/welcome.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href;
 const browser = await chromium.launch({
@@ -74,7 +75,7 @@ try {
     s = await read();
     assert.equal(s.welcome.left, 0);
     assert.equal(s.bag.length, 17);
-    assert.ok(s.bag.some((d) => d.holo || d.aqua || d.k === 2));
+    assert.ok(s.bag.some(special), "uno especial, aunque sea Maldito");
     assert.equal(s.last, undefined);
     assert.equal(s.stats["designs.new"], 0, "no acercan la carta del Club");
     await tap("Menú principal");
