@@ -446,7 +446,8 @@ async function escena(name, [make, { gira, gesto, tira, hash: at }]) {
   }
   await page.evaluate(
     ([g, tira]) => {
-      if (tira) window.dedo.mueve([g[2], g[3], tira[2], tira[3]]);
+      // Suelta subiendo: bajar y soltar no es un tiro (gesture.js, slip).
+      if (tira) window.dedo.mueve([g[2], tira[3] + 100, tira[2], tira[3]]);
       if (g) window.dedo.sube(tira ?? g);
       // En su turno, un toque apura al rival.
       else window.dedo.baja([195, 625]);

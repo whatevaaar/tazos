@@ -14,6 +14,7 @@
 // node test/e2e/pausa-turno.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import fs from "node:fs";
 import http from "node:http";
 import { episode } from "../../src/modes/canal99/encounters.js";
@@ -130,11 +131,7 @@ async function open(save, { windup = false, luck = FALLA } = {}) {
   await page.goto(url);
   await page.waitForSelector("#boot", { state: "detached", timeout: 60000 });
   const session = await context.newCDPSession(page),
-    touch = (type, x, y) =>
-      session.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      });
+    touch = dedo(session);
   return {
     context,
     page,

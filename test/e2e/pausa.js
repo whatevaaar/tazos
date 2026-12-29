@@ -11,6 +11,7 @@
 // node test/e2e/pausa.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { fresh } from "../../src/collection.js";
 
@@ -40,11 +41,7 @@ async function open(save) {
   }, JSON.stringify(save));
   await page.goto(url);
   const session = await context.newCDPSession(page);
-  const touch = (type, x, y) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-    });
+  const touch = dedo(session);
   const swipe = async () => {
     const x = W / 2,
       y = H * 0.74;

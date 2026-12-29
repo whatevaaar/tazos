@@ -111,7 +111,10 @@ async function open(save) {
     // Tu tiro, hacia un lado y con el reloj fijo: el mismo en cada corrida.
     miss: async () => {
       await page.waitForFunction(
-        () => /Tu turno|tú/i.test(document.querySelector("#turno").innerText),
+        () =>
+          /Tu turno|tú|Último/i.test(
+            document.querySelector("#turno").innerText,
+          ),
         null,
         { timeout: 20000 },
       );
