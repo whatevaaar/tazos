@@ -117,7 +117,11 @@ test("Sobre · el sello y el anillo no interceptan el toque", (t) => {
   assert.equal(back.height, 320);
   assert.match(back.src, /^data:image/);
   const { c, light } = display(77, false, true);
-  assert.equal(light.press, undefined);
+  tick(1200);
+  assert.ok(draws(c).includes("c77@b"));
+  light.press(touch, () => {});
+  tick(1500);
+  assert.equal(light.release(), true);
   tick(100);
   rim(c, 77);
   assert.equal(c.count("rotate"), 24);
