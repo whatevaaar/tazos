@@ -15,8 +15,7 @@ import { restaurarMesa } from "./piso.js";
 // node test/e2e/club.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { fresh, MEMBER } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded, draw } from "../../src/rng.js";
@@ -29,16 +28,7 @@ const club = modes.club,
   // C4: el tema de un examinador (el de admisión si todavía no tiene).
   theme = (id) => club.themes[club.encounters[id].theme];
 
-// Por HTTP, no por file:// (la recarga pierde el storage en Linux; ver
-// caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const base = `http://127.0.0.1:${server.address().port}/Tazos.html`;
+const base = sitio;
 const url = base + "?prueba&club";
 const W = 390,
   H = 844;
@@ -780,5 +770,4 @@ try {
   await pruebaCambista({ open, veteran, run, ORDER, club_, done });
 } finally {
   await browser.close();
-  server.close();
 }

@@ -7,8 +7,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { special } from "../../src/welcome.js";
+import { url } from "./sitio.js";
 
-const url = new URL("../../Tazos.html", import.meta.url).href;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],

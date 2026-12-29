@@ -15,8 +15,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { dedo } from "./dedo.js";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import * as run from "../../src/modes/club/run.js";
 import { mesas } from "./canal-mesas.js";
@@ -26,15 +25,7 @@ import { grant } from "../../src/progress/bus.js";
 import { DRY, round } from "../../src/match/rules.js";
 import { seeded } from "../../src/rng.js";
 
-// Por HTTP, no por file:// (ver caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const url = `http://127.0.0.1:${server.address().port}/Tazos.html?prueba&club`;
+const url = sitio + "?prueba&club";
 const W = 390,
   H = 844;
 // La suerte del rival, fija: Math.random da siempre lo mismo. Con una semilla
@@ -357,7 +348,6 @@ try {
   });
 } finally {
   await browser.close();
-  server.close();
 }
 if (failed.length) {
   console.error(`Fallaron ${failed.length}: ${failed.join(" · ")}`);

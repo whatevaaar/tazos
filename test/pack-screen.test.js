@@ -14,13 +14,16 @@ import { newcomer, welcomeLeft } from "../src/welcome.js";
 await ready;
 
 const NOW = Date.UTC(2026, 11, 28, 12);
-function rig({ last, store = null, reduce = false } = {}) {
+// disco: el guardado, en texto; guarda(texto): cada escritura.
+function rig({ last, store = null, reduce = false, disco, guarda } = {}) {
   const s = stage(),
     log = [],
-    state = { ...migrate(fresh(seeded(1)), seeded(1)), last };
+    state = disco
+      ? migrate(JSON.parse(disco))
+      : { ...migrate(fresh(seeded(1)), seeded(1)), last };
   const packs = createPack({
     ...{ state, store, kit: s.kit, panel: s.panel },
-    save: () => log.push("save"),
+    save: () => (log.push("save"), guarda?.(JSON.stringify(state))),
     screen: (...a) => (log.push("screen"), s.screen(...a)),
     feel: (cue) => log.push(cue),
     reduce: { matches: reduce },
@@ -37,6 +40,33 @@ const frames = () => {
   globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
   globalThis.cancelAnimationFrame = clearTimeout;
 };
+
+test("sobre diario: el reloj y sus chapas van en la misma escritura, y no se repite", () => {
+  mock.timers.enable({ apis: ["Date"], now: NOW });
+  const antes = JSON.stringify(rig().state);
+  let disco = antes;
+  const abre = () => {
+    const t = rig({ disco, guarda: (raw) => (disco = raw) });
+    t.packs.open();
+    return t;
+  };
+  const cuantas = (raw) => JSON.parse(raw).bag.length;
+  abre();
+  assert.equal(JSON.parse(disco).last, NOW);
+  assert.equal(cuantas(disco), cuantas(antes) + 3);
+  // Recargar y tocarlo otra vez, o en otra pestaña: al inicio, sin chapas.
+  const despues = disco,
+    otra = abre();
+  assert.deepEqual(otra.log, ["home"]);
+  assert.equal(disco, despues);
+  // Si el teléfono pierde esa escritura, se pierde entera: el sobre vuelve
+  // a estar listo, pero sin las chapas del que no quedó.
+  disco = antes;
+  assert.equal(rig({ disco }).packs.wait(), "");
+  abre();
+  assert.equal(cuantas(disco), cuantas(antes) + 3);
+  mock.timers.reset();
+});
 
 test("sobre: se guarda antes de mostrarlo, y se abre con un toque en la tira", async () => {
   frames();

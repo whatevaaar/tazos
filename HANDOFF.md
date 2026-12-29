@@ -82,7 +82,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 ### Después: pulir el Club
 
-- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
+- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. La presentación ya está aprobada: dos tratos con miniatura, lo que recibes y las chapas que pierdes a la vista, y «No, gracias» con el mismo peso; faltan tratos y precios. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
 - **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
 - Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
 
@@ -91,14 +91,14 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
 - **App de Android.**
-- **Espacio para arte**: el sitio queda a unos 124 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+- **Espacio para arte**: el sitio queda a unos 23 KB de su tope de 14 MiB (main ya estaba a 53): lo siguiente que pese lo rebasa. Decidir antes de cualquier arte nuevo (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
-- **Rayos X**: rediseñar su efecto. Con el pulso nuevo no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11), así que por ahora no se regala (ver «Menos texto, más premio» en §6).
-- Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
+- Propuesta: **Rayos X, «Te marca dónde pegarle»**. Al ponértelo brilla el mejor borde de una chapa de arriba; si tu tiro cae cerca, se corrige hasta ahí, y si cae lejos no ayuda. Hoy quita un temblor que casi no pesa (−4 puntos al novato, −2 al aprendiz, 0 al experto; los otros suman hasta 11), así que no se regala. Se ajusta solo qué tan cerca cuenta como cerca. Meta: de +5 a +10 puntos para novato y aprendiz y casi nada para el experto, medida con `npm run campaign` antes de quitarlo de `RETIRED` (`src/modes/canal99/comerciales.js`).
+- Al pausar con la pregunta de Vicky abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
 
@@ -345,6 +345,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/e2e/canal99.js / canal-mesas.js | Los momentos de Canal 99 (Vicky, Rebobín, copia, manga, desempate, premio, patrocinador), desde mesas a un tiro |
 | test/e2e/dibujo.js | Lo que se pinta sobre la mesa, llamada por llamada al contexto 2D, y los parámetros de tiro de gestos fijos; contra `fixtures/golden/dibujo.json` (`--update` si cambia a propósito) |
 | test/e2e/cuadros.js | Cuánto trabajo hace cada cuadro, contado y no cronometrado: reposo, apuntar, soltar, tiro y «+1»; y el medidor de Ajustes |
+| test/e2e/sitio.js | `Tazos.html` por HTTP para las pruebas que recargan: por `file://` y con carga, Chromium pierde el `localStorage` al recargar en los contextos de prueba (18 de 83; por HTTP, ninguna). `test/e2e-paginas.test.js` no deja volver atrás |
 | test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`, `canal-hub`, `canal-live`) y un contexto 2D que anota (`faces`, `table`, `aim`, `sparks`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/e2e/inicio.js | El inicio y «A jugar» en 320×568 y 390×844: tarjetas, orden, tamaño, que quepan, el Club callado antes de la invitación y el teclado |

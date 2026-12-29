@@ -16,6 +16,7 @@ import {
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { draw } from "../../src/rng.js";
 import { migrate } from "../../src/save.js";
+import { url } from "./sitio.js";
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
@@ -82,9 +83,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(
-    new URL("../../Tazos.html", import.meta.url).href + "?prueba#practica",
-  );
+  await page.goto(url + "?prueba#practica");
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
   const touch = dedo(session);
@@ -1404,8 +1403,7 @@ try {
   assert.deepEqual(errors, []);
   await page.close();
   const finger = { hasTouch: true, isMobile: true };
-  // The free pack's 24 h wait, without ?prueba, on a fake clock so the
-  // countdown can be run forward.
+  // The free pack's 24 h wait, without ?prueba, on a clock we run forward.
   const start = Date.UTC(2026, 11, 26, 18),
     tall = { width: 390, height: 844 },
     timed = await browser.newPage({ viewport: tall, ...finger });
@@ -1414,7 +1412,7 @@ try {
   // Una cuenta de antes: la nueva abre con los de bienvenida (bienvenida.js).
   const veteran = JSON.stringify(migrate(newAccount()));
   await timed.addInitScript((s) => (localStorage["tazos.v1"] ??= s), veteran);
-  await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
+  await timed.goto(url);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
     // Rewrites the save against the page's (fake) clock, then reloads.
@@ -1434,10 +1432,12 @@ try {
   assert.match(await free.innerText(), /¡Gratis!/);
   await free.tap();
   await timed.locator(".packet").waitFor();
-  assert.ok((await saved()).last - start < 60000);
+  const opened = await saved();
+  assert.ok(opened.last >= start && opened.last - start < 60000);
   // Reloading while the pack is still sealed does not give it back.
   await timed.reload();
   await timed.locator(".dock").waitFor();
+  assert.deepEqual(await saved(), opened, "el sobre abierto quedó guardado");
   assert.equal(await free.getAttribute("class"), "later");
   assert.match(await free.innerText(), /en 24 h/);
   assert.equal(
