@@ -206,9 +206,14 @@ export function shares(rows) {
 // The share of what a shot flips that comes from the shake, and not from the
 // hand or the table: the same table, `strokes` tries of the hand and
 // `shakes` of luck for each. Tables as they come up in real matches.
-export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
+// from: the first match, for another sample.
+export function weight(
+  who,
+  { tables = 24, strokes = 8, shakes = 6 } = {},
+  from = 0,
+) {
   const seen = [];
-  for (let k = 0; seen.length < tables; k++) {
+  for (let k = from; seen.length < tables; k++) {
     const mine = [];
     match(who, k, {
       each: (m) =>
@@ -217,7 +222,7 @@ export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
     if (mine.length) seen.push(mine[k % mine.length]);
   }
   // A stream of its own: SEED is the hand's of the first match above.
-  const r = seeded(SEED - 1),
+  const r = seeded(SEED - 1 + STEP * from),
     rows = seen.map((t) => {
       const m = { ...t, won: [[], []], turn: 0 },
         e = open(m),
@@ -237,8 +242,8 @@ export function weight(who, { tables = 24, strokes = 8, shakes = 6 } = {}) {
 }
 // How a hand does against Chuy, and how often the side that throws second
 // ends a match without a throw (the opener never repeats: it must be never).
-export function against(who, games) {
-  const all = Array.from({ length: games }, (_, k) => match(who, k)),
+export function against(who, games, from = 0) {
+  const all = Array.from({ length: games }, (_, k) => match(who, from + k)),
     sum = (f) => all.reduce((a, g) => a + f(g), 0);
   return {
     hit: sum((g) => g.hits[0]) / sum((g) => g.shots[0]),
