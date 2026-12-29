@@ -35,6 +35,12 @@ Restricciones: offline completo tras la primera visita, instalable como PWA, `Ta
 - Riesgo aceptado: una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados; el aviso recarga a la versión nueva.
 - `Tazos.html` pesa lo mismo que antes (sigue en base64); no es lo que baja un jugador.
 
+## Enmiendas
+
+### 2026-12-28 · Un paquete puede llegar tarde
+
+Un modo puede declarar en `assets.tarde` paquetes que el arranque con guardado no espera, aunque espere los demás del modo. Tampoco van en `usa`, así que ninguna puerta los espera: se bajan tras el primer cuadro y el service worker los precachea. Es para arte que tiene un sustituto digno mientras llega. El primero es `malditos`, la segunda cara de los Malditos (901 KB).
+
 ## Verificación
 
 - `npm run check:repo -- --bundle` (`tools/check-repo.js`, en CI después del build): los tres topes.

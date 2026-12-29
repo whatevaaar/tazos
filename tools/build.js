@@ -131,11 +131,15 @@ for (const g of ["inicio", ...Object.keys(GRUPOS)]) {
 // Los de los modos, en el orden en que se bajan tras el primer cuadro.
 const diferidos = Object.keys(paquetes).filter((g) => g !== "inicio");
 // Los que el arranque con guardado espera (C3): todos menos los de un modo
-// que declara `assets.arranque: false` (el Club: solo lo espera su puerta).
+// que declara `assets.arranque: false` (el Club: solo lo espera su puerta) y
+// los que un modo deja para después (`assets.tarde`: la segunda cara de los
+// Malditos).
 const tarde = new Set(
-  Object.values(modes)
-    .filter((m) => m.assets.arranque === false)
-    .flatMap((m) => Object.keys(m.assets.grupos)),
+  Object.values(modes).flatMap((m) =>
+    m.assets.arranque === false
+      ? Object.keys(m.assets.grupos)
+      : (m.assets.tarde ?? []),
+  ),
 );
 const arranque = diferidos.filter((g) => !tarde.has(g));
 // Los que no se precargan para todos (C2): los de un modo que declara

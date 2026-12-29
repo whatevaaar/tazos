@@ -48,11 +48,13 @@ test("la calle y Canal 99 bajan lo mismo que con UX-1", () => {
   const antes = (k) =>
     /^assets\/canal99\/|^editions\.webp$/.test(k)
       ? "canal"
-      : /^assets\/mazmorra-infinita\/|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//.test(
-            k,
-          )
-        ? "calle"
-        : "inicio";
+      : /-maldito\.webp$/.test(k)
+        ? "malditos"
+        : /^assets\/mazmorra-infinita\/|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//.test(
+              k,
+            )
+          ? "calle"
+          : "inicio";
   for (const key of webp.filter((k) => !k.startsWith("assets/club/")))
     assert.equal(grupoDe(key), antes(key), key);
   // Y las puertas esperan lo mismo que conResto y conCanal.
@@ -97,6 +99,16 @@ test("el arte del Club va a su paquete, fuera de inicio (salvo el tazo del socio
   );
 });
 
+test("la segunda cara de los Malditos no la espera ni el arranque ni una puerta", () => {
+  assert.deepEqual(modes.calle.assets.tarde, ["malditos"]);
+  for (const m of Object.values(modes))
+    assert.ok(!m.assets.usa.includes("malditos"), m.id);
+  const caras = webp.filter((k) => k.startsWith("assets/mazmorra-infinita/")),
+    de = (g) => caras.filter((k) => grupoDe(k) === g).length;
+  assert.deepEqual([de("calle"), de("malditos"), caras.length], [32, 32, 64]);
+  assert.ok(caras.every((k) => modes.calle.assets.llaves.test(k)));
+});
+
 test("C3: el arranque con guardado no espera el paquete del Club", () => {
   const tarde = Object.values(modes)
     .filter((m) => m.assets.arranque === false)
@@ -104,9 +116,9 @@ test("C3: el arranque con guardado no espera el paquete del Club", () => {
   assert.deepEqual(tarde, ["club"]);
 });
 
-test("el orden del registro es el de la precarga: calle, canal, club", () => {
+test("el orden del registro es el de la precarga: calle, malditos, canal, club", () => {
   assert.deepEqual(
     grupos.map(([g]) => g),
-    ["calle", "canal", "club"],
+    ["calle", "malditos", "canal", "club"],
   );
 });

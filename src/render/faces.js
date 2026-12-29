@@ -11,7 +11,7 @@ import { rim } from "./curse.js";
 //   drawFront      paints one front (art.js)
 //   backs, statik  each family's back, and the lenticulars' second one
 // }
-import { parseArtKey } from "../artkeys.js";
+import { parseArtKey, variant } from "../artkeys.js";
 import { family, PACKED, twoTake } from "../collection.js";
 import { editions } from "../mastery.js";
 
@@ -267,8 +267,17 @@ export function createFaces(art) {
       ...[EDITION.at, EDITION.at, EDITION.side, EDITION.side],
     );
   }
+  function pending(key) {
+    const { id, take } = parseArtKey(key);
+    return (
+      take === "b" && cursed(id) && !(art.flips[id - PACKED].naturalWidth > 0)
+    );
+  }
   function artwork(key) {
     if (faces.has(key)) return faces.get(key);
+    // A Maldito's other face comes in a later package (calle/index.js): until
+    // then it is the first one, and it is not kept.
+    if (pending(key)) return artwork(variant(key, { take: "a" }));
     const v = document.createElement("canvas");
     v.width = v.height = SIZE;
     // Fase 72: kept in memory, not on the GPU. These faces are painted once

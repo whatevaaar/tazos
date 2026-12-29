@@ -65,6 +65,38 @@ test("caras: la toma B va encima, y su reverso es la estática", () => {
   assert.equal(faces.reverse("e2"), "reverso2");
 });
 
+test("caras: un Maldito sin su segunda cara muestra la primera, y no se guarda", () => {
+  const made = [];
+  globalThis.document = {
+    createElement: () => {
+      const c = pen({ width: 384 });
+      made.push(c);
+      return { getContext: () => c };
+    },
+  };
+  globalThis.Path2D = class {
+    arc() {}
+  };
+  const other = { naturalWidth: 0, toString: () => "otra" },
+    faces = createFaces({
+      fronts: Array(90).fill("frente"),
+      flips: Array(60).fill(other),
+      drawFront: (c, image) => c.drawImage(image),
+    }),
+    b = artKey({ id: 70, take: "b" });
+  try {
+    assert.equal(faces.artwork(b), faces.artwork("c70"));
+    // Llega el paquete: ahora sí, la otra.
+    other.naturalWidth = 320;
+    assert.notEqual(faces.artwork(b), faces.artwork("c70"));
+    const drawn = made.at(-1).log.filter(([op]) => op === "drawImage");
+    assert.equal(drawn.at(-1)[1], other);
+    assert.equal(faces.artwork(b), faces.artwork(b));
+  } finally {
+    delete globalThis.Path2D;
+  }
+});
+
 test("caras: se pintan una vez por llave, y la marca es otra llave", () => {
   const { faces, made } = rig(),
     plain = faces.artwork("c0");
