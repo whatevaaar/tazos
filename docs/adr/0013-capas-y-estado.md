@@ -1,6 +1,6 @@
 # ADR 0013 · Capas y dueño del estado
 
-Estado: propuesta
+Estado: aceptada (2026-12-29)
 
 ## Contexto
 
