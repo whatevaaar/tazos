@@ -42,11 +42,13 @@ globalThis.arrancaNativo = async (sigue) => {
   // Un sistema sin estos avisos no deja al juego sin arrancar.
   const oye = (evento, fn) =>
     Promise.resolve(App.addListener(evento, fn)).catch(() => {});
-  oye("appStateChange", ({ isActive }) => {
+  void oye("appStateChange", ({ isActive }) => {
     if (!isActive) void guardado.vacia();
     for (const fn of oyentes) fn(isActive);
   });
   if (android)
-    oye("backButton", () => atras(() => App.minimizeApp().catch(() => {})));
+    void oye("backButton", () =>
+      atras(() => App.minimizeApp().catch(() => {})),
+    );
   sigue();
 };
