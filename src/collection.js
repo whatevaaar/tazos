@@ -330,9 +330,11 @@ export function offer(s, stake, who = "lola") {
     plain = r.bag.filter((d) => !cursed(d.id));
   return stake.map((mine, i) => {
     if (mine.safe) return { id: plain[i % plain.length].id, k: 0, play: true };
-    const pick = r.bag
-      .filter((d) => !used.has(d.rid) && same(d, mine))
-      .sort(
+    // stock() leaves her enough to match any real piece. A damaged save can
+    // hold one of no category: any plain one stands against it.
+    const free = r.bag.filter((d) => !used.has(d.rid)),
+      alike = free.filter((d) => same(d, mine)),
+      pick = (alike.length ? alike : free.filter((d) => !cursed(d.id))).sort(
         (a, b) =>
           owned.has(a.id) - owned.has(b.id) ||
           (b.from === "you") - (a.from === "you") ||

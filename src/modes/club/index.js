@@ -53,6 +53,7 @@ import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
 import { ID, rules, of, trial } from "./match.js";
 import * as run from "./run.js";
+import { partida, repara } from "./repara.js";
 import { save } from "./save.js";
 import { themes } from "./themes.js";
 import { css as papel } from "./css.js";
@@ -80,6 +81,8 @@ export default {
   trial,
   run,
   save,
+  partida,
+  repara,
   config,
   themes,
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la

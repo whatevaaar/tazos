@@ -527,6 +527,10 @@ export function open(
       g = null;
     },
   };
+  // Saved between a shot that flipped and the next turn (the pause while
+  // Vicky asks), the poses still count the pieces that left: which is whose is
+  // gone, so what is left on the table stands as a pile again.
+  if (m.positions?.length > m.table.length) m.positions = null;
   rebuild();
   return e;
 }
