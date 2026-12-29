@@ -105,7 +105,7 @@ try {
       page
         .locator("#grid button")
         .filter({ hasText: names[d.id] })
-        .filter({ hasText: d.safe ? "Protegido" : "riesgo" })
+        .filter({ hasText: d.safe ? "Protegida" : "riesgo" })
         .first()
         .evaluate((b) => b.click()),
     chosen = page.locator("#grid button.selected"),
@@ -126,7 +126,7 @@ try {
   assert.equal(await play.isDisabled(), true, "puros protegidos: no se juega");
   assert.match(
     await page.locator(".offer small").innerText(),
-    /Arriesga al menos uno/,
+    /Arriesga al menos una/,
   );
   for (const d of safe.slice(0, 3)) await pick(d);
   assert.equal(await chosen.count(), 0, "otro toque lo saca");

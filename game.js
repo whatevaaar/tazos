@@ -1465,7 +1465,7 @@ function settle() {
   if (back)
     $("p").textContent +=
       " · " +
-      (back > 1 ? back + " tazos regresaron" : "un tazo regresó") +
+      (back > 1 ? back + " chapas regresaron" : "una chapa regresó") +
       " al círculo";
 }
 // The engine's capture or miss: the pieces are off the table and the show's

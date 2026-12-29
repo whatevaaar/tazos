@@ -128,7 +128,7 @@ test("inicio: el botón Sobre anuncia los de bienvenida, sin mover a Calentar", 
 test("Canal 99 aporta su tarjeta: campaña, programa al aire y a medias", () => {
   const { card } = modes.canal99.view,
     s = account();
-  assert.equal(card(s).title, "Canal 99 · TeleTazos");
+  assert.equal(card(s).title, "Canal 99 · TeleChapas");
   assert.equal(card(s).ongoing, false);
   assert.equal(card(s).tazo, null);
   assert.equal(s.progress?.canal99, undefined, "verla no abre la cuenta");
@@ -191,8 +191,8 @@ const cards = (state) => {
   t.front.menu("");
   return titles(t);
 };
-const CANAL = "Canal 99 · TeleTazos",
-  CLUB = "El Club del Último Tazo";
+const CANAL = "Canal 99 · TeleChapas",
+  CLUB = "El Club de la Última Chapa";
 
 test("antes de la invitación, nada delata al Club", () => {
   const pending = invited(veteran(), "pending");
@@ -300,7 +300,7 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
     const c = card(p, kit),
       all = Object.values(c).join(" ");
     assert.equal(c.title, "El Club · Prueba " + (at + 1) + " de 4");
-    assert.equal(c.note, "Sigue: " + name + "\u00a0· te queda 1 tazo");
+    assert.equal(c.note, "Sigue: " + name + "\u00a0· te queda 1 chapa");
     for (const other of names)
       if (other !== name) assert.ok(!all.includes(other));
     // Sin el paquete: la marca, y una <img> sin src que espera su retrato.
@@ -310,7 +310,7 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
   }
   assert.match(card(p, { art: (k) => "blob:" + k }).art, / src="blob:/);
   p.run.match = {};
-  assert.match(card(p, kit).note, /^A media prueba: .*\s· 1 tazo$/);
+  assert.match(card(p, kit).note, /^A media prueba: .*\s· 1 chapa$/);
   p.run = null;
   p.last = { enc: "fortuna", outcome: "fail" };
   assert.match(card(p, kit).note, /llegaste a la 2 de 4/);
@@ -319,7 +319,7 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
   assert.equal(card(p, kit).title, "El Club · Socio Nº 0003");
   assert.equal(
     card(p, kit).note,
-    "&lt;b&gt;Socio titular\u00a0· récord: 6 tazos",
+    "&lt;b&gt;Socio titular\u00a0· récord: 6 chapas",
   );
   p.run = { at: 4, done: true, pool: [] };
   assert.match(card(p, kit).title, /Aprobado/);

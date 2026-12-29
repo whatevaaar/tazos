@@ -92,9 +92,9 @@ export function resolver(m, { n, who }) {
 
 export const instrucciones = {
   coleccionista:
-    "El dorado es su objetivo. Si te lo roba, recupéralo de su pila.",
+    "La dorada es su objetivo. Si te la roba, recupérala de su pila.",
   fortuna:
-    "Encadena capturas por holográficos. Cobra con la moneda o arriesga el bote y una vida.",
+    "Encadena capturas por holográficas. Cobra con la moneda o arriesga el bote y una vida.",
   quebranto: "Al tercer impacto se hunde la zona. Nadie cobra lo que cae.",
   cero: "Empuja las rojas al vacío. El círculo punteado anuncia el próximo cierre.",
 };
@@ -116,7 +116,7 @@ function fortuna(m, { n, who, snap }) {
     a.aviso =
       "Bote " +
       (a.bote + (a.extra ?? 0)) +
-      " · otro acierto suma un holográfico";
+      " · otro acierto suma una holográfica";
   } else if (a.bote) {
     m.won[1].push(...m.won[0].splice(-a.bote));
     const i = m.table.findIndex((d) => !d.owner);
@@ -137,7 +137,7 @@ function robo(m, { who, n }) {
   const [d] = m.won[1].splice(i, 1);
   m.table.push({ ...d, owner: 1 });
   a.robado = true;
-  a.aviso = "Recupera el dorado";
+  a.aviso = "Recupera la dorada";
   pilas(m);
   a.rearmar = true;
 }

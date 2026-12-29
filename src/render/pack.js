@@ -66,7 +66,7 @@ export function pour(plane, list, { onImpact, onFace, instant, rand }) {
     shade.style.cssText = `width:${size}px;height:${size}px;margin:${-size / 2}px`;
     el.className = "tz" + (d.metal ? " metal" : "");
     el.dataset.i = i;
-    el.setAttribute("aria-label", "Tazo " + (i + 1));
+    el.setAttribute("aria-label", "Chapa " + (i + 1));
     el.style.cssText = `width:${size}px;height:${size}px;margin:${-size / 2}px`;
     el.innerHTML =
       [-t, -t / 3, t / 3, t]

@@ -42,7 +42,7 @@ test("álbum: Mis tazos junta copias; Álbum enseña los huecos y Me faltan, sol
   const mine = new Set(t.state.bag.map((d) => d.id)).size;
   assert.equal(t.cells().length, mine);
   assert.match(has(t, 24).textContent, /×2/);
-  assert.match(has(t, 24).textContent, /Nuevo/);
+  assert.match(has(t, 24).textContent, /Nueva/);
   assert.match(has(t, 0).textContent, /Lanzador/);
   assert.match(
     t.panel.querySelector(".totals").textContent,
@@ -54,7 +54,7 @@ test("álbum: Mis tazos junta copias; Álbum enseña los huecos y Me faltan, sol
   assert.ok(gap.disabled);
   assert.match(gap.textContent, /#31Por conseguir/);
   assert.match(has(t, 48).textContent, /Solo en Canal 99/);
-  assert.match(has(t, 56).textContent, /Descubre los ocho/);
+  assert.match(has(t, 56).textContent, /Descubre las ocho/);
   t.press("Me faltan");
   assert.equal(t.cells().length, catalog(t.state.bag) - mine);
   assert.deepEqual(t.log, ["select", "select"], "filtrar no guarda");
@@ -103,7 +103,7 @@ test("vitrina: ver un tazo lo marca visto una vez y Volver regresa al mismo luga
   assert.ok(t.state.albumSeen.includes(d.uid));
   t.press("Volver al álbum");
   assert.equal(t.panel.querySelector("#grid").scrollTop, 40);
-  assert.doesNotMatch(has(t, 24).textContent, /Nuevo/);
+  assert.doesNotMatch(has(t, 24).textContent, /Nueva/);
   has(t, 24).click();
   assert.equal(t.log.filter((x) => x === "save").length, 1);
 });
@@ -127,14 +127,14 @@ test("vitrina: las flechas dan la vuelta al estante y las copias se eligen", () 
   assert.notEqual(t.title(), names[24]);
 });
 
-test("vitrina: Lanzar con este cambia el lanzador, lo guarda y ya no se ofrece", () => {
+test("vitrina: Lanzar con esta cambia el lanzador, lo guarda y ya no se ofrece", () => {
   const t = rig([{ id: 24, k: 0 }]),
     d = t.state.bag.at(-1);
   t.album.inspect(d, false, { back: ["Menú principal", () => {}] });
-  t.press("Lanzar con este");
+  t.press("Lanzar con esta");
   assert.equal(t.state.launcher, d.uid);
   assert.deepEqual(t.log, ["save", "save", "select"]);
-  assert.equal(t.button("Lanzar con este"), undefined);
+  assert.equal(t.button("Lanzar con esta"), undefined);
   assert.ok(t.button("Menú principal"));
 });
 

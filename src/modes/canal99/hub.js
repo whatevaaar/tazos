@@ -121,12 +121,12 @@ export function shell(host) {
        <div class="channel-title"><span>Hoy en</span></div>
        ${kit.lenti(null)}
        <img class="promo" src="${kit.flip(show.id)}" alt="" data-show="${ep}">
-       <div class="airdate">TeleTazos · Sábado 1999</div>
+       <div class="airdate">TeleChapas · Sábado 1999</div>
      </div>` +
           guideList(run.view(c, listing).guide) +
           // Fase 68: the revancha is offered when it happens, on the result.
           (!t
-            ? "<small>Aquí no pierdes tus tazos: se juega con prestados. Gana toda la programación y llévate un tazo que no sale en sobres.</small>"
+            ? "<small>Aquí no pierdes tus chapas: se juega con prestadas. Gana toda la programación y llévate una chapa que no sale en sobres.</small>"
             : ""),
         actions: [
           [t ? "Seguir viendo" : "Sintonizar", "watch", "gold"],

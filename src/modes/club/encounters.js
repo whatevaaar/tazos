@@ -18,10 +18,10 @@ const names = {
 // La regla en una frase, para la hoja de la prueba (C3).
 export const rules = {
   coleccionista:
-    "Sus tazos raros vienen en funda: el primer golpe directo solo rompe la funda.",
+    "Sus chapas raras vienen en funda: el primer golpe directo solo rompe la funda.",
   fortuna: "Cada turno se echa a la suerte: si sale ala, no se gasta.",
   quebranto:
-    "Cada tiro tuyo en blanco quiebra uno de tus tazos de la mesa, y se lo queda él.",
+    "Cada tiro tuyo en blanco quiebra una de tus chapas de la mesa, y se la queda él.",
   cero: "Debes vencer a Cero. Un empate te elimina.",
 };
 // La regla en corto, para el HUD de la mesa (C3): cabe en una línea de un
@@ -35,11 +35,11 @@ export const brief = {
 const lines = {
   coleccionista: {
     start: ["Puedes mirar. Tocar es otra cosa."],
-    capture: ["A la funda.", "Catalogado.", "Éste me faltaba."],
+    capture: ["A la funda.", "Catalogada.", "Ésta me faltaba."],
     miss: ["Mm. Mal pulso.", "Se me fue de la pinza."],
     yours: ["Interesante.", "Anotado."],
     win: ["Tu expediente sigue abierto."],
-    lose: ["Lo devolveremos a su estante."],
+    lose: ["La devolveremos a su estante."],
   },
   fortuna: {
     start: ["¿Te sientes afortunado?"],

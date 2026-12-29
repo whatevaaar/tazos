@@ -1,4 +1,4 @@
-# El Club del Último Tazo · Dirección de arte
+# El Club de la Última Chapa · Dirección de arte
 
 Referencia aprobada en conversación, tercera lámina de cuatro discos sin marco. Adjuntarla al encargo de ilustración. Esta guía describe el objetivo, la lámina es referencia de estilo y no un atlas de producción.
 

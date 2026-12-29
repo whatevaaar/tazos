@@ -1,6 +1,7 @@
 import { KEY } from "./save.js";
 import { grant } from "./progress/bus.js";
 import { sodas, aquaCopy } from "./collection.js";
+import { logo } from "./ui/logo.js";
 
 const key = "gen3:regalo-aqua";
 export const pendingGift = (s) => !s.granted?.includes(key);
@@ -57,7 +58,7 @@ export function packArt(gift, pieces, backs, family) {
     '"><div class="strip"><span class="rip"></span></div><div class="body"><span class="logos">' +
     logos +
     "</span><b>" +
-    (gift ? "AQUA" : "TAZOS") +
+    (gift ? "AQUA" : logo("logo-sobre")) +
     "</b><small>" +
     (gift ? "3 Refrescos · Aqua garantizado" : "3 piezas · Gen I · II · III") +
     '</small></div></div><div class="tags"></div></div><small class=hint>Desliza el dedo sobre la tira para romperlo</small>'

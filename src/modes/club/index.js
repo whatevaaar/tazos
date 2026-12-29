@@ -71,7 +71,7 @@ const PAQUETE = /^assets\/club\/(?!fronts\/|eclipse\/|papel\/forro\.webp$)/;
 
 export default {
   id: ID,
-  title: "El Club del Último Tazo",
+  title: "El Club de la Última Chapa",
   encounters,
   rules,
   modifiers,

@@ -1,16 +1,18 @@
-# Tazos
+# Volteazo
 
-Juego web de tazos en vertical, como en la banqueta y el recreo de los noventa.
+Chapas de banqueta: lanza, voltea y colecciona. Juego web en vertical, como en la banqueta y el recreo de los noventa.
+
+Antes se llamaba Tazos. El repo, `Tazos.html`, la llave del guardado (`tazos.v1`) y la dirección web conservan ese nombre a propósito; en pantalla la pieza es siempre «chapa» (`test/marca.test.js`).
 
 Con Node 22+: `npm ci`, `npx playwright install chromium` y `npm test`. `npm run build` genera `Tazos.html`, que se abre sin servidor.
 
 ## Cómo se juega
 
 - **De a mentís:** nada cambia en tu colección.
-- **De a devis:** lo que volteas es tuyo. El rival (Lola, Toño o Memo) iguala cada tazo en riesgo con uno del mismo material; contra un protegido pone uno de a mentís. Los cinco iniciales y tu lanzador nunca se pierden.
-- Un volado decide quién abre. Si volteas, repites. Los tazos se quedan donde caen y solo se reapila si el rival acepta, según su carácter.
+- **De a devis:** lo que volteas es tuyo. El rival (Lola, Toño o Memo) iguala cada chapa en riesgo con una del mismo material; contra una protegida pone una de a mentís. Las cinco iniciales y tu lanzador nunca se pierden.
+- Un volado decide quién abre. Si volteas, repites. Las chapas se quedan donde caen y solo se reapila si el rival acepta, según su carácter.
 - El tiro se guarda antes de soltarlo: recargar la página lo resuelve, no lo deshace.
-- **Calentar:** torre de práctica con tazo objetivo y racha.
+- **Calentar:** torre de práctica con chapa objetivo y racha.
 - **Álbum:** 7 familias de sobre × 8 personajes, con plástico, holográfico, jumbo y metálico. Refrescos Radioactivos también incluye Aqua. Un sobre gratis cada 24 h; si no hay, el inicio y el álbum dicen cuánto falta.
 
 ## Control

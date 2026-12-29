@@ -43,8 +43,8 @@ function rig() {
       .querySelectorAll("#grid button")
       .find(
         (b) =>
-          b.textContent.startsWith("tazo " + d.id) &&
-          b.textContent.includes("Protegido") === !!d.safe,
+          b.textContent.startsWith("chapa " + d.id) &&
+          b.textContent.includes("Protegida") === !!d.safe,
       );
   return { ...s, log, state, mine, street, cell, match: () => match };
 }
@@ -82,7 +82,7 @@ test("de a devis: empieza vacía, tres a lo más y algo en riesgo", () => {
   assert.equal(t.button("Jugar con Lola").disabled, true);
   assert.match(
     t.panel.querySelector(".offer small").textContent,
-    /Arriesga al menos uno/,
+    /Arriesga al menos una/,
   );
   // El cuarto no entra; sacar uno hace lugar.
   t.log.length = 0;
@@ -124,8 +124,8 @@ test("de a devis: abre en Repetidos, una ficha por personaje y acabado", () => {
   );
   t.street.prepare(true);
   assert.equal(tab(t, "repes").getAttribute("aria-pressed"), "true");
-  assert.equal(tab(t, "repes").textContent, "Repetidos (7)");
-  assert.equal(tab(t, "todos").textContent, "Todos (15)");
+  assert.equal(tab(t, "repes").textContent, "Repetidas (7)");
+  assert.equal(tab(t, "todos").textContent, "Todas (15)");
   // Más copias primero; a igualdad, el plástico antes que el metálico.
   assert.deepEqual(
     fichas(t).map((f) => [f.id, f.times, f.says]),
@@ -191,7 +191,7 @@ test("de a devis: sin repetidos abre en Todos; con pocos, lo dice", () => {
   t.state.bag = t.state.bag.filter((d) => d.safe || d.id >= 24);
   t.street.prepare(true);
   assert.equal(tab(t, "todos").getAttribute("aria-pressed"), "true");
-  assert.match(t.cell(t.mine[0]).textContent, /¡Único! · en riesgo/);
+  assert.match(t.cell(t.mine[0]).textContent, /¡Única! · en riesgo/);
   tab(t, "repes").click();
   assert.match(t.panel.querySelector(".aviso").textContent, /No tienes/);
   add(t, { id: 24 });
@@ -301,8 +301,8 @@ test("abandonar de a devis cede lo que quedaba y lo dice", () => {
   const t = playing(true),
     { exits, how } = t.street.pause(),
     had = t.state.bag.length;
-  assert.match(how, /En juego: tus 3 tazos/);
-  assert.equal(exits[0][0], "Abandonar y ceder los restantes");
+  assert.match(how, /En juego: tus 3 chapas/);
+  assert.equal(exits[0][0], "Abandonar y ceder las restantes");
   exits[0][1]();
   assert.equal(t.state.active, null);
   assert.equal(t.state.bag.length, had - 3);

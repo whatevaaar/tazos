@@ -168,7 +168,7 @@ on(
     t.shoot();
     assert.match(
       t.line(),
-      /^Chicles Pegatodo: un tazo se quedó pegado · Rocco repite/,
+      /^Chicles Pegatodo: una chapa se quedó pegada · Rocco repite/,
     );
     assert.equal(t.aire.stuck(), false, "se dice una vez");
   },

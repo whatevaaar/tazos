@@ -22,9 +22,9 @@ const paid = (p) => !!p.member?.eclipse?.paid;
 // Paso 2: el tazo del Club, con su segunda lectura (rewardReveal sin
 // empaque). Se toca o se arrastra para ver la otra toma (wire).
 export const tazo = () => ({
-  title: "El tazo del Club",
+  title: "La chapa del Club",
   quote: {
-    text: "Tu membresía es permanente. Este tazo no se apuesta nunca.",
+    text: "Tu membresía es permanente. Esta chapa no se apuesta nunca.",
   },
   container: null,
   items: [
@@ -35,11 +35,11 @@ export const tazo = () => ({
         esc(names[MEMBER]) +
         " · " +
         takeNames[twoTake(MEMBER)] +
-        " · tócalo o arrástralo",
+        " · tócala o arrástrala",
     },
   ],
   pick: null,
-  actions: [["Elegir tu tazo del saldo", "pick", "gold"]],
+  actions: [["Elegir tu chapa del saldo", "pick", "gold"]],
   cue: "reveal",
   tone: TONE,
 });
@@ -57,7 +57,7 @@ export function credencial(p, kit) {
       '<div class="credencial-grande">' +
       '<span class="perforacion" aria-hidden="true"></span>' +
       svg(cerradura, "cerradura") +
-      '<b class="club">El Club del Último Tazo</b>' +
+      '<b class="club">El Club de la Última Chapa</b>' +
       '<dl class="filas">' +
       row("Socio Nº", esc(m.number)) +
       row("Rango", esc(m.rank ?? "")) +

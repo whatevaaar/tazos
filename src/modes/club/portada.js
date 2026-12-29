@@ -23,10 +23,10 @@ import { ID } from "./match.js";
 import { opened, status } from "./unlock.js";
 import { esc, ficha, TOTAL } from "./view.js";
 
-const NAME = "El Club del Último Tazo";
+const NAME = "El Club de la Última Chapa";
 // El punto nunca abre el segundo renglón.
 const NB = "\u00a0";
-const tazos = (n) => n + (n === 1 ? " tazo" : " tazos");
+const tazos = (n) => n + (n === 1 ? " chapa" : " chapas");
 
 // Un sobre cerrado con su lacre, sin seña de quién lo manda.
 const SOBRE =
@@ -52,8 +52,8 @@ export function card(p, kit) {
     id = ORDER[run?.at];
   if (run?.done)
     return {
-      ...{ title: "El Club · Aprobado", note: "Elige el tazo que te llevas" },
-      ...{ way: "Aprobado · falta elegir tu tazo", art: emblema },
+      ...{ title: "El Club · Aprobado", note: "Elige la chapa que te llevas" },
+      ...{ way: "Aprobado · falta elegir tu chapa", art: emblema },
     };
   if (id) {
     const n = "Prueba " + (run.at + 1) + " de " + TOTAL,
@@ -91,7 +91,7 @@ export function card(p, kit) {
         " de " +
         TOTAL
       : "Cuatro pruebas por aprobar",
-    way: "Un tazo, cuatro pruebas. Tu álbum queda a salvo",
+    way: "Una chapa, cuatro pruebas. Tu álbum queda a salvo",
     art: emblema,
   };
 }

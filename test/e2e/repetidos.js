@@ -91,7 +91,7 @@ try {
     await tab("todos").tap();
     assert.equal(await page.locator("#grid .selected").count(), 1);
     await fits("Todos");
-    const only = page.locator("#grid button", { hasText: "¡Único!" }).first();
+    const only = page.locator("#grid button", { hasText: "¡Única!" }).first();
     await only.scrollIntoViewIfNeeded();
     await only.tap();
     const far = await top();

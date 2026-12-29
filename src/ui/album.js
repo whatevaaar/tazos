@@ -207,8 +207,8 @@ export function createAlbum(host) {
       "Álbum",
       `
     <div class="album-tools">
-      <div class="totals">${owned(state.bag).size}/${catalog(state.bag)} personajes · ${state.bag.length} tazos</div>
-      <div class="tabs">${["Mis tazos", "Álbum", "Me faltan"]
+      <div class="totals">${owned(state.bag).size}/${catalog(state.bag)} personajes · ${state.bag.length} chapas</div>
+      <div class="tabs">${["Mis chapas", "Álbum", "Me faltan"]
         .map(
           (label, i) =>
             `<button data-view="${i}" aria-pressed="${album.view === i}">${label}</button>`,
@@ -250,7 +250,7 @@ export function createAlbum(host) {
         ? "Esta familia no tiene ese acabado."
         : album.view === 2
           ? "¡Completaste esta selección!"
-          : "Aún no tienes tazos de esta selección.";
+          : "Aún no tienes chapas de esta selección.";
       grid.innerHTML = `<small>${message}</small>`;
     }
     for (const { id, copies } of visible) {
@@ -261,7 +261,7 @@ export function createAlbum(host) {
         b.disabled = true;
         const clue =
           id === tv.MEMENTO
-            ? "Descubre los ocho"
+            ? "Descubre las ocho"
             : album.kind === MASTERY
               ? "Gana su maestría"
               : exclusive(id)
@@ -273,7 +273,7 @@ export function createAlbum(host) {
         b.innerHTML = `<span class="token">${kit.face(best)}${names[id]}</span>
         <span class="finish">${finishName(best)}${best.uid === state.launcher ? " · Lanzador" : ""}</span>
         ${copies.length > 1 ? `<span class="count">×${copies.length}</span>` : ""}
-        ${seen.has(best.uid) ? "" : '<span class="new-copy">Nuevo</span>'}`;
+        ${seen.has(best.uid) ? "" : '<span class="new-copy">Nueva</span>'}`;
         b.onclick = () => {
           inspect(best, false, { items, scroll: grid.scrollTop });
           feel("select", { ui: true });
