@@ -24,6 +24,7 @@ export default [
       "borradores/",
       "assets/",
       "ios/",
+      "android/",
       "Tazos.html",
     ],
   },
