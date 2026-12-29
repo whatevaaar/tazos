@@ -5,10 +5,12 @@ const size = 320,
   tau = Math.PI * 2;
 const dark = ["#1a062b", "#ad38ff", "#ffe5ff"],
   gold = ["#63310b", "#ffbd32", "#fffdf1"];
-function surface() {
+// read: its pixels are read back (the seal's URL). One that is only looked at
+// stays on the GPU: in software, one print at 6x CPU lost frames.
+function surface(read = true) {
   const el = document.createElement("canvas");
   el.width = el.height = size;
-  return el.getContext("2d", { willReadFrequently: true });
+  return el.getContext("2d", { willReadFrequently: read });
 }
 function line(c, path, color, width) {
   c.strokeStyle = color;
@@ -167,7 +169,9 @@ const delay = 190,
   duration = 1150,
   linger = 1900,
   heal = 970,
-  interval = 40,
+  // A print every other frame at 60, and every frame at 30 (iOS saving
+  // battery): at 40 ms it fell to 15 a second there.
+  interval = 30,
   wait = 750,
   sample = 1050,
   fraction = 0.29,
@@ -192,7 +196,7 @@ function motes(c, id, t) {
   c.restore();
 }
 export function inspectCurse(id, disc, art, reduce) {
-  const c = surface(),
+  const c = surface(false),
     el = c.canvas;
   el.style.cssText =
     "display:block;width:100%;height:100%;border-radius:50%;pointer-events:none";

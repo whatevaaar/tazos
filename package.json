@@ -5,7 +5,7 @@
   "scripts": {
     "test": "npm run check:repo && npm run test:unit && npm run build && npm run test:e2e",
     "test:unit": "node --test test/*.test.js",
-    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/pausa-turno.js && node test/e2e/primer-tiro.js && node test/e2e/devis.js && node test/e2e/canal99.js && node test/e2e/ayuda.js && node test/e2e/dibujo.js && node test/e2e/carga.js && node test/e2e/club.js && node test/e2e/invitacion.js && node test/e2e/inicio.js && node test/e2e/bienvenida.js && node test/e2e/repetidos.js && node test/e2e/logros.js && node test/e2e/audio.js && node test/e2e/pase.js && node test/e2e/privacidad.js && node test/e2e/ios.js",
+    "test:e2e": "node test/e2e/mobile.js && node test/e2e/caracterizacion.js && node test/e2e/pausa.js && node test/e2e/pausa-turno.js && node test/e2e/primer-tiro.js && node test/e2e/devis.js && node test/e2e/canal99.js && node test/e2e/ayuda.js && node test/e2e/dibujo.js && node test/e2e/cuadros.js && node test/e2e/carga.js && node test/e2e/club.js && node test/e2e/invitacion.js && node test/e2e/inicio.js && node test/e2e/bienvenida.js && node test/e2e/repetidos.js && node test/e2e/logros.js && node test/e2e/audio.js && node test/e2e/pase.js && node test/e2e/privacidad.js && node test/e2e/ios.js",
     "check:repo": "node tools/check-repo.js",
     "build": "node tools/build.js",
     "build:ios": "node tools/build.js --ios",
