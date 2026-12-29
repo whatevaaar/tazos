@@ -379,6 +379,7 @@ export const BLOQUES = {
         nombre: `Canal 99: el aprendiz ${nombre} en las programaciones`,
         cifra: (d) => d.aprendiz,
         ...limite,
+        margen: { hoy: 0.516, error: 0.02 },
         detalle: (d) =>
           PROFILES.map((who) => who + " " + pct(d[who])).join(" · ") +
           " · meta " +

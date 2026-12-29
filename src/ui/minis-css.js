@@ -93,6 +93,13 @@ const css = `
 }
 .mini .doble b { font-size: 19cqw; }
 .mini .foco { border: 2px solid #fff8; border-radius: 10px; background: #ffffff2e; }
+.mini .lente {
+  border: 2px solid #58ffae;
+  border-bottom: 2.6cqw solid #58ffae;
+  border-radius: 50%;
+  background: #16ff7c44;
+  box-shadow: 0 0 10px 3px #16ff7c99;
+}
 .mini .pared {
   border: 2px solid var(--ink);
   background: repeating-linear-gradient(-45deg, #ffc21a 0 5cqw, #16130f 5cqw 10cqw);

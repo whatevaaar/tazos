@@ -249,7 +249,7 @@ export function open(
     // JSON (game.js saves them as m.pending before firing).
     throw(intent, rand) {
       const who = m.turn;
-      each("onAim", intent, who);
+      each("onAim", intent, who, e.pieces);
       let { x, z } = intent,
         angle = intent.angle ?? 0;
       if (rand && !mods.some((x) => x.steady?.(m, who)))

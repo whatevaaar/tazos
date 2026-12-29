@@ -48,12 +48,12 @@ const POP = {
 const CLINK = { i: 4, v: 0.35, from: 1.5, step: 0.18, top: 5 },
   BIG = { v: 0.52, sweep: [1, 0.74], multi: [0, 1.15] };
 // Canal 99 (fases 64 and 65), short and over the table: Dinamita's blast,
-// Rayos X's gold ring where the shot lands exactly, Pegatodo's gum on the
+// Rayos X's gold ring where the shot lands, Pegatodo's gum on the
 // tazo it holds, Gallo's charge letting go and Rocco's bank. ms: how long.
 // Dinamita and Pegatodo say their word over the table (canal99/instantes.js).
 const MARKS = {
   boom: { ms: 750, text: "", color: "#ff7a1a", draw: boom },
-  gold: { ms: 1100, text: "EXACTO", color: "#ffc400", draw: gold },
+  gold: { ms: 1100, text: "", color: "#ffc400", draw: gold },
   gum: { ms: 1300, text: "", color: "#ff8fc6", draw: gum },
   zap: { ms: 900, text: "¡DESCARGA!", color: "#ffe14d", draw: zap },
   bank: { ms: 900, text: "¡REBOTE!", color: "#ff8a2b", draw: bank },

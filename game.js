@@ -148,8 +148,7 @@ function heard(type, d) {
     thrown = d;
     // The charge leaves the HUD as it goes into the throw.
     if (match?.mods?.charge?.armed) status();
-    // Spent on this throw; Rayos X shows where it lands, exactly.
-    if (d.spent === "rayos") exact(d.params);
+    if (d.fijo) exact(d.params); // Rayos X took it to its mark
   } else if (type === "capture" || type === "miss") scored(d);
   else if (type === "blast") {
     // Gallo's charge lets go where everyone can see it (fase 65).
@@ -372,14 +371,16 @@ function render() {
   practice(c);
   sparks.paint(c, shot);
   if (drag && hand) guides.gauge(c, origin(), kind, hand.tilt, target?.power);
+  const look = (at) => !shot && aire.marca(match, eng.pieces, yaw, at),
+    fijo = guides.lens(c, target, eng.world.pieces, look);
   if (target)
     guides.guide(
       c,
-      target,
+      fijo ?? target,
       origin(),
       kind,
       eng.world.pieces,
-      !cpuTurn() && aire.exact(match),
+      !!fijo,
       !cpuTurn() && aire.walled(match),
     );
   sonda(antes);
@@ -695,7 +696,7 @@ function launch(x, z, p, a, tilt) {
   }
   fire(params);
   if (!rival)
-    feel(thrown.sponsor === "rayos" ? "xray" : "release", {
+    feel(thrown.fijo ? "xray" : "release", {
       strength: Math.min(1, p),
     });
   count++;
@@ -1013,8 +1014,7 @@ function say(event) {
 }
 // The shell that owns the match on the table; undefined in Calentar.
 const here = () => shells.find((s) => s.owns(match));
-// Fase 68: the lower third never runs under the action button on its
-// right (Cargar).
+// Fase 68: the lower third never runs under Cargar, on its right.
 function isCampaign() {
   return !!here()?.campaign;
 }

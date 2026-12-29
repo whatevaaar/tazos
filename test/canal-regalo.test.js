@@ -17,7 +17,7 @@ const tour = (o = {}) => ({
 });
 const reload = (t) => JSON.parse(JSON.stringify(t));
 
-test("siempre hay dos distintas que caben, y nunca Rayos X", () => {
+test("siempre hay dos distintas que caben, nunca la que traes", () => {
   const blocks = [
     ["pancho", "mugre"],
     ["pancho", "chicas"],
@@ -40,7 +40,7 @@ test("siempre hay dos distintas que caben, y nunca Rayos X", () => {
               }),
               two = tv.offer(t);
             assert.equal(new Set(two).size, 2);
-            assert.ok(!two.includes("rayos") && !two.includes(ad));
+            assert.ok(!two.includes(ad));
             assert.ok(two.every((x) => tv.fits(x, t.eps[at])));
           }
 });
