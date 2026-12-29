@@ -17,7 +17,7 @@ Con Node 22+: `npm ci`, `npx playwright install chromium` y `npm test`. `npm run
 
 ## Control
 
-Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclinación (más arriba, plano; más abajo, de canto) y aparece un medidor junto al pulgar. Desliza de lado antes de subir para cambiar el origen. La rapidez final da la fuerza; regresa al inicio para cancelar. Arriba de la torre, arrastra para girar la vista.
+Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclinación (más arriba, plano; más abajo, de canto) y aparece un medidor junto al pulgar. Desliza de lado antes de subir para cambiar el origen. La rapidez final da la fuerza: si te detienes antes de soltar no es un tiro, y no gasta nada. Regresa al inicio para cancelar. Arriba de la torre, arrastra para girar la vista.
 
 ## Pruebas
 

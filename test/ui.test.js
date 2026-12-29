@@ -322,6 +322,7 @@ test("pausa: una para todos los modos; cada uno trae su regla", () => {
   });
   assert.match(calle, /^<div class="regla"><b>La regla<\/b><small>Tres chapas/);
   assert.doesNotMatch(calle, /Cómo se gana/);
+  assert.match(calle, /class="ensena">¿Cómo se lanza\?<\/button><\/div>$/);
   const tele = ui.pausa({ rule: "Con todo", extra: "<ol></ol>", how: "Gana" });
   assert.match(tele, /Con todo<\/small><ol><\/ol><b class="como">Cómo se gana/);
   // Sonido como ícono y las salidas en una fila, sin columnas fijas: la

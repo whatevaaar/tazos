@@ -1,4 +1,4 @@
-// Ajustes (out of game.js): sound, vibration, the tutorial and installing.
+// Ajustes (out of game.js): sound, vibration, how to throw and installing.
 // The sound's row is also in the pause.
 //
 // host = {
@@ -8,7 +8,7 @@
 //   screen(title, body, actions)  paints one
 //   feel(cue, o)   haptics (ADR 0002)
 //   haptics        their service: available, configure()
-//   tutorial       { on(), set(on) }
+//   ayuda(back)    las demostraciones del tiro y del canto (ayuda.js)
 //   install()      the browser's install dialog
 //   home()         the way out
 // }
@@ -23,7 +23,7 @@ const share =
 
 export function createSettings(host) {
   const { state, save, panel, screen, feel } = host,
-    { haptics, tutorial, install, home } = host,
+    { haptics, ayuda, install, home } = host,
     pase = createPase({
       ...{ state, save, panel, screen },
       back: () => open(),
@@ -75,13 +75,10 @@ export function createSettings(host) {
         "Este navegador no ofrece vibración",
       ]);
     rows.push([
-      "Tutorial: " + (tutorial.on() ? "sí" : "no"),
-      () => {
-        tutorial.set(!tutorial.on());
-        open();
-      },
+      "Cómo se lanza",
+      () => ayuda(open),
       "",
-      "Consejos antes del primer tiro en Calentar",
+      "El tiro y el canto, con la mano que los hace",
     ]);
     if (how === "prompt" || how === "ios")
       rows.push([
