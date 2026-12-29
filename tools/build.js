@@ -178,6 +178,30 @@ function manifiesto(url, js) {
     aPedido,
   };
 }
+// El CSS (ADR 0014): esbuild junta los @import de cada hoja, en ese orden, y
+// el resultado va en el HTML, donde estaba. Solo se quitan espacios y
+// comentarios: ningún valor ni regla cambia. Primero los componentes; luego,
+// en el orden del registro, los modos que traen src/modes/<id>/estilos.css.
+const hojas = async (files) =>
+  (
+    await build({
+      stdin: {
+        contents: files.map((f) => `@import "./${f}";`).join("\n"),
+        resolveDir: ".",
+        loader: "css",
+      },
+      bundle: true,
+      write: false,
+      minifyWhitespace: true,
+    })
+  ).outputFiles[0].text.trim();
+const colores = await hojas(["src/ui/colores.css"]);
+const estilos = await hojas([
+  "src/ui/estilos.css",
+  ...Object.keys(modes)
+    .map((id) => `src/modes/${id}/estilos.css`)
+    .filter((f) => fs.existsSync(f)),
+]);
 const fuente = (f) => fs.readFileSync(f, "base64");
 const barlow = (w) =>
   fuente(
@@ -194,6 +218,8 @@ const page = fs
   .replace("<!--COMPARTIR-->", () =>
     fs.readFileSync("src/compartir.html", "utf8"),
   )
+  .replace("/*COLORES_CSS*/", () => colores)
+  .replace("/*ESTILOS_CSS*/", () => estilos)
   .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
 const LOGO = /<!--LOGO:([\w-]+)-->/g;
 const html = (m, js) =>

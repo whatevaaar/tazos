@@ -442,8 +442,8 @@ test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "../src/collection.js";
-test("98 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 98);
+test("101 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 101);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -566,10 +566,10 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
 test("Diez familias, con los índices de Gen I intactos", async () => {
   const { roster, family, members, names, families } =
     await import("../src/collection.js");
-  assert.equal(names.length, 98);
+  assert.equal(names.length, 101);
   assert.equal(families.length, 10);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(98).keys()]); // C5: el Club, [57]
+  assert.deepEqual(all, [...Array(101).keys()]);
   for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
   // Canal 99: the eight prizes and the farewell piece.
   assert.equal(members(6).length, 9);
@@ -578,7 +578,7 @@ test("Diez familias, con los índices de Gen I intactos", async () => {
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 98);
+  assert.equal(new Set(names).size, 101);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });

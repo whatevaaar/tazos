@@ -200,6 +200,7 @@ Un módulo que importa el juego va en `src/`; lo que solo corre un desarrollador
 | Fin de partida, hojas y premios (vistas puras) | `src/ui/screens.js` |
 | Qué cara lleva una chapa | `src/artkeys.js`, `src/render/faces.js` |
 | El trabajo de cada cuadro | `src/cuadro.js` |
+| El CSS por componente y los colores con nombre ([ADR 0014](docs/adr/0014-css-y-colores.md)) | `src/ui/colores.css`, `src/ui/estilos.css`, `src/modes/<id>/estilos.css` |
 | Descarga, loader y puertas de cada modo | `src/cargador.js`, `src/activos.js`, `sw.js`, `tools/build.js` |
 
 ### Desarrollo local

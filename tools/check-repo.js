@@ -1,7 +1,7 @@
 // Reglas del repo (ADR 0003), forma de los ADR (ADR 0004), modos (ADR 0005,
 // en tools/check-modes.js), números mágicos (ADR 0007, tools/check-numeros.js),
-// forma del CI (ADR 0011, tools/check-ci.js) y capas (ADR 0013,
-// tools/check-capas.js).
+// forma del CI (ADR 0011, tools/check-ci.js), capas (ADR 0013,
+// tools/check-capas.js) y colores (ADR 0014, tools/check-colores.js).
 //
 //   npm run check:repo                       revisa los archivos versionados
 //   npm run check:repo -- --update-baseline  baja la línea base (nunca la sube)
@@ -16,6 +16,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkCapas, ratchetCapas } from "./check-capas.js";
 import { checkCi } from "./check-ci.js";
+import { checkColores, ratchetColores } from "./check-colores.js";
 import { checkModes, ratchetModes } from "./check-modes.js";
 import { checkNumeros } from "./check-numeros.js";
 
@@ -387,6 +388,7 @@ export function check(rules, entries) {
     ...checkNumeros(rules, entries),
     ...checkCapas(rules, entries),
     ...checkCi(rules, entries),
+    ...checkColores(rules, entries),
   ];
 }
 
@@ -436,6 +438,7 @@ export function ratchet(rules, entries) {
   }
   ratchetModes(next, entries, changes);
   ratchetCapas(next, entries, changes);
+  ratchetColores(next, entries, changes);
   return { rules: next, changes };
 }
 

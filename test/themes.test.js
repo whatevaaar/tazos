@@ -1,16 +1,24 @@
 // Los temas de Canal 99 (fase 70; desde M9, src/modes/canal99/themes.js con
 // la forma Theme de src/present/stage.js): cada programa con su cortinilla,
-// distinta y dentro de los techos, y el CSS de index.html que la viste.
+// distinta y dentro de los techos, y el CSS que la viste (ADR 0014).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { themes, commercial, spots } from "../src/modes/canal99/themes.js";
 import { look, largo, problems, ENTRADA, CORTE } from "../src/present/stage.js";
 import { ads, shows } from "../src/modes/canal99/canal.js";
 import { css } from "../src/modes/canal99/css.js";
 import { patterns } from "../src/fx/haptic-patterns.js";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const leer = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
+const DIR = "src/modes/canal99/cortinillas/";
+const hojas = [
+  "src/ui/cortinilla.css",
+  ...readdirSync(new URL("../" + DIR, import.meta.url)).map((f) => DIR + f),
+]
+  .map(leer)
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
 const tema = (ep) => look(themes, ep);
 // Tito keeps the plain cortinilla until its show (fase 69) hooks in.
 const eps = Object.keys(shows).filter((ep) => ep !== "tito");
@@ -20,7 +28,7 @@ const rulesOf = (text) =>
     sel: sel.trim(),
     body,
   }));
-const rules = rulesOf(html);
+const rules = rulesOf(hojas);
 // The longest finite animation (duration + delay) in a set of rules, in ms.
 // Infinite loops (the lenticular's) are not part of the entrance.
 const longest = (list) =>
@@ -55,10 +63,10 @@ test("cada programa de Canal 99 tiene su cortinilla", () => {
     assert.equal(t.intro.words, true);
     assert.match(t.intro.frame, /class="tele"/);
     assert.match(t.intro.frame, /En vivo/);
-    // Its own set, lettering and cut, in index.html.
-    assert.match(html, new RegExp(`section\\.c-${ep} \\{`), ep);
-    assert.match(html, new RegExp(`section\\.c-${ep} h1 \\{`), ep);
-    assert.match(html, new RegExp(`#corte\\.c-${ep}`), ep);
+    // Its own set, lettering and cut, in its .css.
+    assert.match(hojas, new RegExp(`section\\.c-${ep} \\{`), ep);
+    assert.match(hojas, new RegExp(`section\\.c-${ep} h1 \\{`), ep);
+    assert.match(hojas, new RegExp(`#corte\\.c-${ep}`), ep);
   }
   // No theme for a show that does not exist.
   for (const ep of Object.keys(themes)) assert.ok(shows[ep], ep);
