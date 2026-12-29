@@ -22,6 +22,7 @@ globalThis.arrancaNativo = async (sigue) => {
   const oyentes = new Set();
   globalThis.__nativo = {
     ...{ storage: guardado.storage, aviso: guardado.aviso },
+    baja: guardado.baja,
     vibra: motorNativo((style) => Haptics.impact({ style })),
     // fn(activa): false al bloquear, contestar una llamada, abrir el centro de
     // control o salir; true al volver.

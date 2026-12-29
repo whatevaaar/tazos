@@ -114,6 +114,29 @@ test("enseña las dos y solo reemplaza al confirmar, con respaldo", () => {
   assert.equal(t.storage.getItem(KEY), raw);
 });
 
+test("en la app espera a que baje al teléfono, sin nada que tocar, y recarga", async () => {
+  const storage = memoria();
+  let listo;
+  globalThis.__nativo = {
+    storage,
+    baja: () => new Promise((ok) => (listo = ok)),
+  };
+  const t = rig(),
+    raw = JSON.stringify(partida(2));
+  storage.setItem(KEY, JSON.stringify(t.state));
+  t.pega(codigo(raw));
+  t.press("Reemplazar mi partida");
+  assert.equal(storage.getItem(KEY), raw);
+  await luego();
+  assert.equal(t.title(), "Cambiando…");
+  assert.equal(t.panel.querySelectorAll("button").length, 0);
+  assert.deepEqual(t.log, []);
+  // Aunque no haya bajado todo, sigue.
+  listo(false);
+  await luego();
+  assert.deepEqual(t.log, ["recarga"]);
+});
+
 test("de un archivo es igual", async () => {
   const t = rig();
   t.press("Traer una partida");

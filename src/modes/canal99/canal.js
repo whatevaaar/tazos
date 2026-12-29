@@ -9,7 +9,7 @@ import { grant } from "../../progress/bus.js";
 import { makeFormat, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { snapshot, restore } from "./tape.js";
-import { canalOf } from "./save.js";
+import { canalOf } from "./slot.js";
 import { ads, fits, why } from "./comerciales.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
@@ -23,8 +23,8 @@ export const MEMENTO = 56;
 // half the match with one streak before the other side threw.
 export const SIDE = 6;
 export const RUN = 3;
-// How a show counts (src/match/format.js, M7): the budget of every show
-// but Tito's, and his mangas (BOSS, below), bound to the match's mods.
+/** @import { BudgetConfig, MangasConfig } from "../../contratos.d.ts" */
+/** @type {BudgetConfig} How a show counts (match/format.js, M7): all but Tito's, which is BOSS. */
 export const PLAY = {
   kind: "budget",
   side: SIDE,
@@ -46,9 +46,9 @@ export function lens({ x, y, z, w }) {
     k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
   return Math.max(0, Math.min(1, k));
 }
-// Tito: best of three mangas, three shots a side each.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
+/** @type {MangasConfig} Tito: best of three mangas, three shots a side each. */
 export const BOSS = {
   kind: "mangas",
   mangas: MANGAS,
@@ -334,7 +334,7 @@ export const worth = (m, n) =>
 // reload replays the same choices (a revancha has its own seed: seedOf).
 export { draw, stream };
 
-export { slotOf, canalOf } from "./save.js";
+export { slotOf, canalOf } from "./slot.js";
 
 // The five shows a seed puts on the air, without tuning in: the guide shows
 // them before you press Sintonizar. Only 12 schedules can open an account

@@ -9,6 +9,7 @@ import {
   check,
   checkBundle,
   countLines,
+  countWaits,
   main,
   measure,
   ratchet,
@@ -244,6 +245,60 @@ test("check-repo: ratchet, si baja exige fijar la marca y --update-baseline la b
   assert.equal(next.size.baseline["game.js"].lines, 4000);
   assert.deepEqual(changes, ["game.js (lines): 5090 → 4000"]);
   assert.deepEqual(check(next, entries), []);
+});
+
+// Las esperas fijas de los recorridos usan el mismo ratchet.
+const esperas = (n) => ({
+  path: "test/e2e/a.js",
+  lines: 9,
+  bytes: 90,
+  waits: n,
+});
+const conEsperas = () => {
+  const r = rules();
+  r.size.waits = [
+    { label: "e2e", match: "^test/e2e/", max: 0, fix: "Espera una condición." },
+  ];
+  r.size.baseline["test/e2e/a.js"] = { waits: 3 };
+  return r;
+};
+
+test("check-repo: las esperas fijas de e2e solo bajan; un recorrido nuevo, cero", () => {
+  assert.equal(
+    countWaits(
+      "await p.waitForTimeout(50); await p.waitForSelector(x);\np.waitForTimeout(1)",
+    ),
+    2,
+  );
+  const r = conEsperas(),
+    ve = (...es) => check(r, [...repo(), ...es]);
+  assert.deepEqual(ve(esperas(3)), []);
+  const [sube] = ve(esperas(4));
+  assert.match(sube.message, /4 esperas fijas; la línea base dice 3 \(\+1\)/);
+  assert.match(sube.fix, /^Espera una condición\. Si es imprescindible/);
+  const [nuevo] = ve(esperas(3), { ...esperas(1), path: "test/e2e/b.js" });
+  assert.equal(nuevo.file, "test/e2e/b.js");
+  assert.match(nuevo.message, /1 esperas fijas; límite 0/);
+  assert.match(ve(esperas(2))[0].fix, /--update-baseline/);
+  const baja = ratchet(r, [...repo(), esperas(2)]).rules;
+  assert.equal(baja.size.baseline["test/e2e/a.js"].waits, 2);
+  const cero = ratchet(r, [...repo(), esperas(0)]).rules;
+  assert.equal(cero.size.baseline["test/e2e/a.js"], undefined);
+  assert.deepEqual(check(cero, [...repo(), esperas(0)]), []);
+});
+
+test("check-repo: el HANDOFF tiene su propio tope", () => {
+  const r = rules();
+  r.size.bytes.unshift({
+    label: "el HANDOFF",
+    match: "^HANDOFF\\.md$",
+    max: 200,
+    fix: "Quita lo que ya se cumplió.",
+  });
+  const con = (bytes) => check(r, swap(repo(), "HANDOFF.md", { bytes }));
+  assert.deepEqual(con(200), []);
+  assert.deepEqual(only(con(201)), ["size HANDOFF.md"]);
+  assert.match(con(201)[0].fix, /^Quita lo que ya se cumplió/);
 });
 
 test("check-repo: lo que ya cumple o ya no existe sale de la línea base", () => {

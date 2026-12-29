@@ -75,6 +75,7 @@ export const questsOf = (id) =>
 // (`progress.logros` en src/modes/<id>/), y después se revisan metas,
 // sobres y ediciones. Un modo sin logros no anota nada. Lo desbloqueado se
 // anota en el evento (`e.unlocks`): es el aviso de los resultados.
+/** @type {(type: "match:end" | "run:complete", hook: string) => () => void} */
 const subscribe = (type, hook) =>
   on(type, (s, e) => {
     const l = modes[e.mode]?.progress?.logros;

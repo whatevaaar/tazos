@@ -22,8 +22,8 @@ Abajo, desliza hacia arriba para tirar. La altura donde empiezas fija la inclina
 ## Pruebas
 
 - `?prueba` en la URL quita la espera de 24 h de los sobres.
-- `npm run balance` juega miles de tiros con el motor real y falla si el juego deja de premiar la habilidad: el centro nunca voltea, el borde sí, la fuerza voltea más de la torre, el mismo tiro da lo mismo, y la curva novato → experto se mantiene abierta. Corre en CI.
-- CI corre las pruebas de lógica y física, el recorrido móvil con Playwright y SonarCloud con quality gate.
+- `npm run balance` juega miles de tiros con el motor real y falla si el juego deja de premiar la habilidad: el centro nunca voltea, el borde sí, la fuerza voltea más de la torre, el mismo tiro da lo mismo, y la curva novato → experto se mantiene abierta. Con `-- --parte <parte>` corre solo una.
+- El CI corre lo mismo en cada PR y en `main`: reglas, lógica y física, recorridos con Playwright, balance, El Club, máscaras y SonarCloud con quality gate ([ADR 0011](docs/adr/0011-main-siempre-en-verde.md)).
 
 ## Arquitectura
 

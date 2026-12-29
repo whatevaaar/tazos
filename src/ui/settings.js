@@ -14,6 +14,7 @@
 //   medidor        what the hidden meter reads (src/ui/medidor.js)
 // }
 import { offer } from "../../install.js";
+import { eligeSonido, eligeVibracion } from "../cuenta/preferencias.js";
 import { setSound } from "../fx/effects.js";
 import { levels, preferences } from "../fx/haptic-patterns.js";
 import { PRIVACIDAD } from "../privacidad.js";
@@ -105,15 +106,14 @@ export function createSettings(host) {
     escucha(panel.querySelector("h1"), () => alterna(host.medidor));
   }
   function setHaptics(value) {
-    state.haptics = preferences(value);
-    haptics.configure(state.haptics);
+    haptics.configure(eligeVibracion(state, value));
     save();
   }
   // Sound on or off, remembered between visits. Fase 68: it lives in the
   // menus (Ajustes and the pause), not as a chip over the table.
   function sfx(on) {
     setSound(on);
-    state.quiet = !on;
+    eligeSonido(state, on);
     save();
   }
   const soundRow = (back) => [

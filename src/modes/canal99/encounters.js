@@ -35,6 +35,8 @@ const own = {
   tito: ["shields", "towers", "charge", "bank", "gravity", "magnet", "tito"],
 };
 
+/** @import { Encounter } from "../../contratos.d.ts" */
+/** @type {(id: string) => Encounter} */
 const encounter = (ep) => ({
   id: ep,
   opponent: opponent(ep),

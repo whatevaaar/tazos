@@ -135,7 +135,7 @@ test("C4 · el arte de cada examinador es el entregado, con su medida", () => {
     // Los WebP entran al paquete del Club (M12, §3.11).
     for (const key of [t.floor, t.portrait, t.border])
       assert.ok(llaves.test(key), key);
-    // La medida de la spec de arte (HANDOFF, «El Club: arte entregado»).
+    // La medida de la spec de arte (HANDOFF §4.1, «El arte entregado»).
     assert.deepEqual(webp(t.floor), { w: 1024, h: 1024, alpha: false });
     assert.deepEqual(webp(t.border), { w: 1024, h: 1024, alpha: true });
     assert.deepEqual(webp(t.portrait), { w: 1024, h: 1280, alpha: true });
