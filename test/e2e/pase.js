@@ -113,6 +113,24 @@ try {
       suya,
       "idéntica, byte por byte",
     );
+    // Y de regreso: la de antes vuelve igual, y la otra queda en su lugar.
+    const suyaDe = () =>
+      dos.page.evaluate(() => localStorage.getItem("tazos.v1"));
+    for (const [vuelve, chapas] of [
+      [guardado(7), /8 chapas/],
+      [suya, /17 chapas/],
+    ]) {
+      await dos.page.getByLabel("Ajustes").click();
+      await dos.toca("Pasar mi partida");
+      await dos.cabe("con-anterior");
+      await dos.toca("Recuperar la anterior");
+      const primera = dos.page.locator(".partidas > div").first();
+      assert.match(await primera.innerText(), chapas);
+      await dos.cabe("recuperar");
+      await dos.toca("Recuperar esta partida");
+      await dos.page.locator(".dock").waitFor({ timeout: 40000 });
+      assert.equal(await suyaDe(), vuelve);
+    }
     assert.deepEqual([...uno.errors, ...dos.errors], []);
     await uno.context.close();
     await dos.context.close();

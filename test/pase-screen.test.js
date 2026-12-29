@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { stage } from "./dom.js";
 import { createPase } from "../src/ui/pase.js";
-import { codigo } from "../src/pase.js";
+import { codigo, reemplaza } from "../src/pase.js";
 import { backups, KEY, migrate } from "../src/save.js";
 import { fresh } from "../src/collection.js";
 import { seeded } from "../src/rng.js";
@@ -122,4 +122,49 @@ test("de un archivo es igual", async () => {
     target: { files: [{ text: async () => texto }] },
   });
   assert.equal(t.title(), "¿Cambiar?");
+});
+
+test("recuperar la anterior: solo si existe, con la misma comparación", () => {
+  const t = rig(),
+    otra = JSON.stringify(partida(2)),
+    mia = JSON.stringify(t.state);
+  assert.equal(t.button("Recuperar la anterior"), undefined);
+  t.storage.setItem(KEY, otra);
+  reemplaza(t.storage, mia, 0);
+  t.press("Traer una partida");
+  t.press("Volver");
+  t.press("Recuperar la anterior");
+  assert.equal(t.title(), "¿Cambiar?");
+  assert.match(t.panel.querySelector(".partidas b").textContent, /vuelve/);
+  t.press("Dejar la mía");
+  assert.equal(t.storage.getItem(KEY), mia);
+  t.press("Recuperar la anterior");
+  t.press("Recuperar esta partida");
+  assert.equal(t.storage.getItem(KEY), otra);
+  assert.deepEqual(t.log, ["recarga"]);
+});
+
+test("si recuperar falla, lo dice y todo sigue igual", () => {
+  const t = rig(),
+    otra = JSON.stringify(partida(2)),
+    mia = JSON.stringify(t.state);
+  t.storage.setItem(KEY, otra);
+  reemplaza(t.storage, mia, 0);
+  t.press("Traer una partida");
+  t.press("Volver");
+  t.press("Recuperar la anterior");
+  const pone = t.storage.setItem;
+  t.storage.setItem = () => {
+    throw new Error("QuotaExceededError");
+  };
+  t.press("Recuperar esta partida");
+  assert.match(t.aviso(), /No se pudo guardar aquí/);
+  assert.equal(t.storage.getItem(KEY), mia);
+  assert.deepEqual(t.log, []);
+  t.storage.setItem = pone;
+  assert.ok(t.button("Recuperar la anterior"));
+  // Se podó mientras se veía la pantalla.
+  for (const k of backups(t.storage)) t.storage.removeItem(k);
+  t.press("Recuperar la anterior");
+  assert.match(t.aviso(), /ya no está/);
 });

@@ -1,4 +1,4 @@
-// La app de iOS sin iPhone (ADR 0009): el paquete de `build:ios` con el puente
+// La app de iOS sin iPhone (ADR 0010): el paquete de `build:ios` con el puente
 // de verdad de Capacitor (native-bridge.js) y un lado nativo simulado, que
 // guarda aparte y se le pueden inyectar fallas. No prueba WebKit ni el
 // teléfono: eso solo se ve en TestFlight.
@@ -31,6 +31,11 @@ try {
 const puente = fs.readFileSync(
   "node_modules/@capacitor/ios/Sources/Capacitor/assets/native-bridge.js",
   "utf8",
+);
+assert.deepEqual(
+  fs.readdirSync(app).sort(),
+  ["a", "index.html"],
+  "ni service worker ni páginas del sitio",
 );
 const pedidos = [];
 const server = http.createServer((q, r) => {
@@ -241,8 +246,20 @@ try {
     1,
     "la de antes, respaldada también en el teléfono",
   );
+  // Aunque iOS borre localStorage, la de antes se puede recuperar.
+  await page.evaluate(() => localStorage.clear());
+  await cuatro.abre();
+  await page.getByLabel("Ajustes").click();
+  await toca(page, "Pasar mi partida");
+  await toca(page, "Recuperar la anterior");
+  await toca(page, "Recuperar esta partida");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(localStorage.getItem("tazos.v1") ?? "{}").bag?.length === 8,
+  );
+  await page.locator(".dock").waitFor({ timeout: 40000 });
   await cuatro.cierra();
-  done("la partida de la web llega a la app, con respaldo de la anterior");
+  done("la partida de la web llega a la app, y la de antes se recupera");
 
   // ── 5. Una llamada a media partida: calla y pausa ────────────────────────
   const s = partida(1),

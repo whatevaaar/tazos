@@ -1,9 +1,16 @@
-// Pasar una partida (src/pase.js, ADR 0009): el código va y vuelve idéntico,
+// Pasar una partida (src/pase.js, ADR 0010): el código va y vuelve idéntico,
 // aguanta lo que le hace un mensaje, y nada se reemplaza sin respaldo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { codigo, descifra, reemplaza, resumen } from "../src/pase.js";
-import { backups, KEY, migrate } from "../src/save.js";
+import {
+  anterior,
+  ANTERIOR,
+  codigo,
+  descifra,
+  reemplaza,
+  resumen,
+} from "../src/pase.js";
+import { backup, backups, KEEP, KEY, migrate } from "../src/save.js";
 import { fresh } from "../src/collection.js";
 import { seeded } from "../src/rng.js";
 import { suma } from "../src/suma.js";
@@ -117,10 +124,62 @@ test("si no se puede respaldar o escribir, la de aquí se queda", () => {
     throw new Error("QuotaExceededError");
   };
   assert.throws(() => reemplaza(lleno, RAW, 0), motivo("escribir"));
+  assert.equal(anterior(lleno), null);
   assert.equal(lleno.getItem(KEY), aqui);
   // Respalda, pero al escribir la nueva queda cortada: vuelve la de aquí.
   const corta = storage({ [KEY]: aqui });
   corta.setItem = (k, v) => corta.m.set(k, v === RAW ? v.slice(9) : v);
   assert.throws(() => reemplaza(corta, RAW, 0), motivo("escribir"));
   assert.equal(corta.getItem(KEY), aqui);
+});
+
+test("la anterior vuelve, y recuperarla deja la otra en su lugar", () => {
+  const aqui = partida(2),
+    s = storage({ [KEY]: aqui });
+  assert.equal(anterior(s), null, "sin reemplazar nada no hay anterior");
+  reemplaza(s, RAW, 0);
+  assert.equal(anterior(s).raw, aqui);
+  const jugada = partida(3);
+  s.setItem(KEY, jugada);
+  reemplaza(s, anterior(s).raw, 1);
+  assert.equal(s.getItem(KEY), aqui);
+  assert.equal(anterior(s).raw, jugada, "con lo que se jugó mientras");
+});
+
+test("solo cuenta la que se quitó: ni migraciones, ni podada, ni dañada", () => {
+  const aqui = partida(2),
+    s = storage({ [KEY]: RAW });
+  backup(s, aqui, 0);
+  assert.equal(anterior(s), null, "un respaldo de migrar no es otra partida");
+  s.setItem(KEY, aqui);
+  reemplaza(s, RAW, 1);
+  const llave = s.getItem(ANTERIOR);
+  s.setItem(llave, aqui.slice(5));
+  assert.equal(anterior(s), null, "dañada");
+  s.setItem(llave, aqui);
+  assert.equal(anterior(s).raw, aqui);
+  for (let i = 0; i < KEEP; i++) backup(s, "otro " + i, 10 + i);
+  assert.equal(anterior(s), null, "podada");
+});
+
+test("si recuperar falla a la mitad, la de aquí y la nota vuelven a su sitio", () => {
+  const vieja = partida(2),
+    s = storage({ [KEY]: vieja });
+  reemplaza(s, RAW, 0);
+  const nota = s.getItem(ANTERIOR);
+  for (const falla of [KEY, ANTERIOR]) {
+    let una = true;
+    s.setItem = (k, v) => {
+      if (k === falla && una) {
+        una = false;
+        s.m.set(k, v.slice(3));
+        throw new Error("a la mitad");
+      }
+      s.m.set(k, v);
+    };
+    assert.throws(() => reemplaza(s, vieja, 1), motivo("escribir"));
+    assert.equal(s.getItem(KEY), RAW);
+    assert.equal(s.getItem(ANTERIOR), nota);
+    assert.equal(anterior(s).raw, vieja, "y se puede volver a intentar");
+  }
 });

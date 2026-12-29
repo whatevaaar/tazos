@@ -1,4 +1,4 @@
-// El guardado en la app de iOS (ADR 0009). iOS puede borrar localStorage si
+// El guardado en la app de iOS (ADR 0010). iOS puede borrar localStorage si
 // falta espacio, y si mata la app puede no haber bajado a disco lo último. Por
 // eso el almacén nativo (UserDefaults, con @capacitor/preferences) lleva la
 // copia duradera. src/save.js no se entera: recibe `storage`, con la forma de
@@ -15,6 +15,8 @@ import { suma } from "../suma.js";
 
 export const KEY = "tazos.v1";
 export const BACKUP = "tazos.backup.";
+// La nota de src/pase.js: cuál respaldo es la partida que se quitó de aquí.
+export const ANTERIOR = "volteazo.anterior";
 export const SELLO = "volteazo.sello";
 export const SLOTS = [KEY + ".a", KEY + ".b"];
 export const AVISO =
@@ -23,6 +25,9 @@ export const AVISO =
 const ESPERA = 3000,
   INTENTOS = 2,
   REINTENTO = 1500;
+
+// Lo que, además de la partida, se copia al almacén nativo tal cual.
+const acompana = (k) => k.startsWith(BACKUP) || k === ANTERIOR;
 
 const parse = (raw) => {
   try {
@@ -200,14 +205,14 @@ export async function abrirGuardado(
         n++;
         sellar(n, raw);
         guarda(raw);
-      } else if (k.startsWith(BACKUP)) copia(k, raw);
+      } else if (acompana(k)) copia(k, raw);
       // Ninguna copia lo tiene: que el juego lo diga.
       if (!quedo && !puede) throw new Error("No hay dónde guardar");
     },
     removeItem(k) {
       datos.delete(k);
       enDisco(k, null);
-      if (k.startsWith(BACKUP)) copia(k, null);
+      if (acompana(k)) copia(k, null);
     },
   };
 
@@ -244,7 +249,7 @@ async function leer(nativo) {
   for (const k of SLOTS) ranuras.push(ranura(await nativo.get(k)));
   const respaldos = {};
   for (const k of (await nativo.keys()) ?? [])
-    if (k.startsWith(BACKUP)) {
+    if (acompana(k)) {
       const v = await nativo.get(k);
       if (v != null) respaldos[k] = v;
     }

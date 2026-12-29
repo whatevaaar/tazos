@@ -1,4 +1,4 @@
-// Pasar una partida de un teléfono a otro, o de la web a la app (ADR 0009):
+// Pasar una partida de un teléfono a otro, o de la web a la app (ADR 0010):
 // el guardado tal cual (tazos.v1), en un código de texto que se copia, se manda
 // o se guarda en un archivo. Sin servidor y sin DOM.
 //
@@ -16,6 +16,9 @@ const VERSION = 1,
   TROZO = 8192,
   // Cuántas palabras de más se perdonan después del código.
   COLA = 40;
+// Dónde quedó la última partida que se quitó de aquí: la llave de su respaldo.
+// Los respaldos de una migración no cuentan; son la misma partida, más vieja.
+export const ANTERIOR = "volteazo.anterior";
 const FORMA = /VOLTEAZO(\d+)\.([0-9a-f]{8})\.([\w-]+)/i;
 
 export const ERRORES = {
@@ -65,6 +68,9 @@ export function descifra(texto) {
     }
   }
   if (raw == null) throw new PaseError("incompleto");
+  return revisa(raw);
+}
+function revisa(raw) {
   const lost = [];
   let data;
   try {
@@ -74,6 +80,16 @@ export function descifra(texto) {
   }
   if (lost.length) throw new PaseError("danado");
   return { raw, data };
+}
+// La partida que estaba aquí antes de la última que se trajo, como en
+// descifra(), o null: no hay, ya se podó, es la misma o no se puede leer.
+export function anterior(storage) {
+  try {
+    const raw = storage.getItem(storage.getItem(ANTERIOR) ?? "");
+    return raw == null || raw === storage.getItem(KEY) ? null : revisa(raw);
+  } catch {
+    return null;
+  }
 }
 // El código entero y luego sin sus últimas palabras, hasta COLA de ellas.
 function* cortes(texto, entero) {
@@ -111,20 +127,26 @@ export function resumen(data) {
     .join(" · ");
 }
 
-// Reemplaza la partida: primero respalda la de aquí; si algo falla, la deja
-// como estaba y lanza.
+// Reemplaza la partida: primero respalda la de aquí y anota dónde, para
+// poder recuperarla. Si algo falla, deja todo como estaba y lanza.
 export function reemplaza(storage, raw, ahora = Date.now()) {
-  const antes = storage.getItem(KEY);
+  const antes = storage.getItem(KEY),
+    nota = storage.getItem(ANTERIOR);
   if (antes === raw) return;
   try {
-    if (antes != null) backup(storage, antes, ahora);
+    if (antes != null) storage.setItem(ANTERIOR, backup(storage, antes, ahora));
     storage.setItem(KEY, raw);
     if (storage.getItem(KEY) !== raw) throw new Error("No quedó");
   } catch {
-    try {
-      if (antes != null && storage.getItem(KEY) !== antes)
-        storage.setItem(KEY, antes);
-    } catch {}
+    for (const [k, v] of [
+      [KEY, antes],
+      [ANTERIOR, nota],
+    ])
+      try {
+        if (storage.getItem(k) === v) continue;
+        if (v == null) storage.removeItem(k);
+        else storage.setItem(k, v);
+      } catch {}
     throw new PaseError("escribir");
   }
 }

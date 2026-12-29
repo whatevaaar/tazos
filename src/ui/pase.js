@@ -1,10 +1,17 @@
-// «Pasar mi partida», en Ajustes (ADR 0009): copiar el código de tu partida, o
-// guardarlo en un archivo, y traer el de otro teléfono. Antes de reemplazar
-// enseña las dos partidas; la de aquí queda respaldada.
+// «Pasar mi partida», en Ajustes (ADR 0010): copiar el código de tu partida, o
+// guardarlo en un archivo, traer el de otro teléfono y recuperar la partida que
+// había antes. Antes de reemplazar enseña las dos; la de aquí queda respaldada.
 //
 // host = { state, save, panel, screen, back() }, como en settings.js.
 import { almacen } from "../nativo/juego.js";
-import { codigo, descifra, PaseError, reemplaza, resumen } from "../pase.js";
+import {
+  anterior,
+  codigo,
+  descifra,
+  PaseError,
+  reemplaza,
+  resumen,
+} from "../pase.js";
 import { KEY } from "../save.js";
 
 const ARCHIVO = "mi-partida-volteazo.txt",
@@ -63,7 +70,14 @@ export function createPase({ state, save, panel, screen, back }) {
     if (raw == null) return aviso("Aquí no hay una partida guardada.");
     return hace(codigo(raw));
   };
-  function open() {
+  const previa = () => {
+    try {
+      return anterior(almacen());
+    } catch {
+      return null;
+    }
+  };
+  function open(error = "") {
     screen(
       "Pasar mi partida",
       "<small>Llévate tu álbum a otro teléfono o a la app. Tu partida se queda también aquí.</small>" +
@@ -84,10 +98,12 @@ export function createPase({ state, save, panel, screen, back }) {
         ...(globalThis.__nativo
           ? []
           : [["Guardar en un archivo", con(descarga)]]),
-        ["Traer una partida", trae],
+        ["Traer una partida", () => trae()],
+        ...(previa() ? [["Recuperar la anterior", recupera]] : []),
         ["Volver", back, "small"],
       ],
     );
+    aviso(error);
   }
   function trae(texto = "", error = "") {
     screen(
@@ -102,41 +118,49 @@ export function createPase({ state, save, panel, screen, back }) {
           "gold",
         ],
         ["Elegir archivo", () => panel.querySelector("input").click()],
-        ["Volver", open, "small"],
+        ["Volver", () => open(), "small"],
       ],
     );
-    panel.querySelector("textarea").value =
-      typeof texto === "string" ? texto : "";
+    panel.querySelector("textarea").value = texto;
     aviso(error);
     panel.querySelector("input").onchange = async (e) => {
       const f = e.target.files[0];
       if (f) revisa(await f.text());
     };
   }
-  const intenta = (texto, f) => {
+  // Lo que falle se dice en la pantalla de donde se vino (`regresa`).
+  const intenta = (regresa, f) => {
     try {
       return f();
     } catch (e) {
       if (!(e instanceof PaseError)) throw e;
-      trae(texto, e.message);
+      regresa(e.message);
     }
   };
   function revisa(texto) {
-    const llega = intenta(texto, () => descifra(texto));
-    if (!llega) return;
+    const regresa = (error) => trae(texto, error),
+      llega = intenta(regresa, () => descifra(texto));
+    if (llega) compara("La que llega", "Reemplazar mi partida", llega, regresa);
+  }
+  function recupera() {
+    const vuelve = previa();
+    if (!vuelve) return open("Esa partida ya no está aquí.");
+    compara("La que vuelve", "Recuperar esta partida", vuelve, open);
+  }
+  function compara(titulo, boton, { raw, data }, regresa) {
     screen(
       "¿Cambiar?",
-      `<style>${css}</style><div class="partidas"><div><b>La que llega</b>${resumen(llega.data)}</div>` +
+      `<style>${css}</style><div class="partidas"><div><b>${titulo}</b>${resumen(data)}</div>` +
         `<div><b>La de aquí, que se quita</b>${resumen(state)}</div></div>` +
-        "<small>Guardamos una copia de la de aquí, por si acaso.</small>",
+        "<small>La de aquí no se pierde: queda en «Recuperar la anterior».</small>",
       [
-        ["Reemplazar mi partida", () => cambia(texto, llega.raw), "gold"],
-        ["Dejar la mía", open],
+        [boton, () => cambia(raw, regresa), "gold"],
+        ["Dejar la mía", () => open()],
       ],
     );
   }
-  function cambia(texto, raw) {
-    intenta(texto, () => {
+  function cambia(raw, regresa) {
+    intenta(regresa, () => {
       reemplaza(almacen(), raw);
       // Lo que quedaba en memoria ya no cuenta: si algo lo guardara al
       // recargar, vuelve a quedar la que llegó.

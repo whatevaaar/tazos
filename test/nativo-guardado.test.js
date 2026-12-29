@@ -1,4 +1,4 @@
-// El guardado en la app de iOS (src/nativo/guardado.js, ADR 0009) contra un
+// El guardado en la app de iOS (src/nativo/guardado.js, ADR 0010) contra un
 // almacén nativo de mentira al que se le inyectan fallas: qué gana al abrir,
 // qué pasa si se corta a media escritura y que una partida buena nunca se
 // pierde.
@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   abrirGuardado,
+  ANTERIOR,
   AVISO,
   BACKUP,
   KEY,
@@ -13,6 +14,7 @@ import {
   SELLO,
   SLOTS,
 } from "../src/nativo/guardado.js";
+import * as pase from "../src/pase.js";
 import * as save from "../src/save.js";
 import { fresh } from "../src/collection.js";
 import { seeded } from "../src/rng.js";
@@ -93,6 +95,7 @@ const ultima = (t) =>
 test("las llaves son las de save.js", () => {
   assert.equal(KEY, save.KEY);
   assert.equal(BACKUP, save.BACKUP);
+  assert.equal(ANTERIOR, pase.ANTERIOR);
 });
 
 test("sin nada en ningún lado, empieza vacío y la primera partida se copia", async () => {
@@ -325,4 +328,19 @@ test("los respaldos van también al teléfono, y se podan en los dos", async () 
   const llaves = [...t.m.keys()].filter((k) => k.startsWith(BACKUP));
   assert.equal(llaves.length, save.KEEP);
   assert.deepEqual(llaves.sort(), save.backups(g.storage));
+});
+
+test("la partida anterior se puede recuperar aunque iOS borre localStorage", async () => {
+  const t = telefono(),
+    g = await abre(disco(), t);
+  g.storage.setItem(KEY, A);
+  pase.reemplaza(g.storage, B, 0);
+  await g.vacia();
+  await new Promise((ok) => setTimeout(ok, 5));
+  const otra = await abre(disco(), t);
+  assert.equal(otra.storage.getItem(KEY), B);
+  assert.equal(pase.anterior(otra.storage).raw, A);
+  pase.reemplaza(otra.storage, A, 1);
+  await otra.vacia();
+  assert.equal(ultima(t), A);
 });
