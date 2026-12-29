@@ -330,13 +330,12 @@ function knobs({ available = true, ua } = {}) {
   const s = stage(),
     log = [],
     state = account();
-  let lesson = true;
   const settings = createSettings({
     ...{ state, panel: s.panel, screen: s.screen },
     save: () => log.push("save"),
     feel: (cue) => log.push(cue),
     haptics: { available, configure: (v) => log.push(v.level + v.ui) },
-    tutorial: { on: () => lesson, set: (on) => (lesson = on) },
+    ayuda: (back) => (log.push("ayuda"), back()),
     install: async () => log.push("instalar"),
     home: () => log.push("home"),
   });
@@ -356,9 +355,8 @@ test("Ajustes: cada cambio se guarda y se ve", () => {
   assert.equal(t.state.haptics.level, "off");
   t.press("Vibración en menús: sí");
   assert.equal(t.state.haptics.ui, false);
-  t.press("Tutorial: sí");
-  assert.ok(t.button("Tutorial: no"));
-  assert.match(t.button("Tutorial").dataset.note, /Calentar/);
+  t.press("Cómo se lanza");
+  assert.match(t.button("Cómo se lanza").dataset.note, /canto/);
   t.press("Volver");
   assert.deepEqual(t.log, [
     "save",
@@ -371,6 +369,7 @@ test("Ajustes: cada cambio se guarda y se ve", () => {
     "impact",
     "offfalse",
     "save",
+    "ayuda",
     "home",
   ]);
 });

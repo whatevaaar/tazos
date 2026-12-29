@@ -24,6 +24,7 @@ import { girlCue } from "../../fx/haptic-patterns.js";
 import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
+import { falta, ultimo } from "./cuenta.js";
 import { closing } from "./view.js";
 
 const $ = (q) => document.querySelector(q);
@@ -34,6 +35,7 @@ const REST = 1200,
 // Cards over the table (ms): a manga's stays a little into the next pile.
 const LINGER = 500,
   ANNOUNCE = 2400,
+  CALL = 1700,
   FX = 900,
   METER = 1800;
 // The host opens: time to read the volado before his throw wipes the line.
@@ -148,7 +150,7 @@ export function live(host) {
       const show = over(m);
       save();
       // Settled before its last shot: say so while the pieces come to rest.
-      if (m.fmt.early != null) notice(closing(m).line);
+      if (m.fmt.early != null) notice(closing(m));
       setTimeout(() => {
         airing = false;
         show(silent);
@@ -205,7 +207,7 @@ export function live(host) {
   function changePile(m, was, wait) {
     save();
     // Tito: a manga nobody could turn around closes before its last shot.
-    if (m.fmt.early != null) notice(closing(m).line);
+    if (m.fmt.early != null) notice(closing(m));
     // Tito: every manga that closes says so, big, before the next one.
     const t = m.fmt.series,
       next = t && t.manga !== was.manga;
@@ -353,10 +355,20 @@ export function live(host) {
   function flash(title, note, ms) {
     const el = $("#flash");
     el.innerHTML = title + "<small>" + note + "</small>";
-    el.classList.remove("manga");
+    el.classList.remove("manga", "ultimo");
     el.hidden = false;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (el.hidden = true), ms);
+  }
+  // Your last shot of the show says so, big, with what it takes. Once a match
+  // (a pause or a reload does not repeat it); on Tito's mangas, with a last
+  // shot every three, the sign is enough.
+  let called = null;
+  function lastCall(m) {
+    if (m.turn || tv.boss(m) || !ultimo(m) || called === m) return;
+    called = m;
+    flash("¡Último tiro!", falta(m), CALL);
+    $("#flash").classList.add("ultimo");
   }
   // A sponsor going off over the whole picture, under a second and never
   // blocking: Rebobín's tape rewinding, Relámpago's lightning.
@@ -448,15 +460,9 @@ export function live(host) {
     // The show's tazo, beside the host's line.
     portrait: (m) => (owns(m) ? { id: tv.shows[m.enc].id, k: 0 } : null),
     // What the header needs to know (src/hud.js onAir); null off the air.
-    hud: (m) => (owns(m) ? { airing, offering } : null),
+    hud: (m) => (owns(m) ? { airing, offering, last: ultimo(m) } : null),
     busy: () => airing,
     stuck: () => glued,
-    // Canal 99 is the campaign, not the classroom: once Calentar was played
-    // or a show was won, it teaches nothing over the table.
-    schooled(m) {
-      const c = tv.slotOf(state);
-      return owns(m) && !!(state.warmed || c?.aired || c?.wins || c?.tour?.at);
-    },
     // The set around the table: Tito's is a studio, with its lights (fase
     // 69) and the static of his last manga.
     dress(m) {
@@ -473,6 +479,7 @@ export function live(host) {
     turn(m, view) {
       offering = false;
       fin.signal(m, view);
+      if (owns(m)) lastCall(m);
     },
     sponsor,
     clearOf: fin.clearOf,

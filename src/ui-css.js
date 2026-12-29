@@ -29,84 +29,28 @@ export const css = `
 /* Tutorial: bajo el HUD de arriba, nunca sobre la torre (src/ui.js, seat). */
 #coach {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   top: 22%;
-  transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 6px 9px;
-  width: min(88%, 330px);
-  padding: 9px 10px 6px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 94%;
+  padding: 8px 14px;
   color: var(--ink);
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 12px;
   box-shadow: 3px 3px var(--ink);
-  font: 700 clamp(15px, 4vw, 18px)/1.12 "Barlow Condensed", sans-serif;
+  font: 800 clamp(17px, 4.9vw, 20px)/1.12 "Barlow Condensed", sans-serif;
+  text-align: center;
+  text-wrap: balance;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
-#coach .tips {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 6px;
-}
-#coach button {
-  pointer-events: auto;
-  flex: 1;
-  padding: 2px;
-  min-height: 44px;
-  background: var(--sun);
-  color: var(--ink);
-  font: 700 15px "Barlow Condensed", sans-serif;
-  border: 2px solid var(--ink);
-}
-#coach #tip-off {
-  background: transparent;
-  border-color: #17211e33;
-}
-#coach svg {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--sun);
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  fill: none;
-}
-#coach path {
-  display: none;
-}
-#coach[data-step="0"] path:nth-child(1),
-#coach[data-step="1"] path:nth-child(2),
-#coach[data-step="2"] path:nth-child(3) {
-  display: block;
-}
-/* Pantallas bajas: una sola fila, para que quepa entre el HUD y la torre. */
+/* Pantallas bajas: más chica, para que quepa entre el HUD y la torre. */
 #coach.compact {
-  grid-template-columns: 1fr auto auto;
-  gap: 6px;
-  padding: 6px 6px 6px 10px;
-  font-size: 14px;
-}
-#coach.compact svg {
-  display: none;
-}
-#coach.compact .tips {
-  display: contents;
-}
-#coach.compact button {
-  padding: 2px 9px;
-}
-#coach.compact #tip-off {
-  font-size: 0;
-}
-#coach.compact #tip-off::after {
-  content: "Apagar";
+  padding: 5px 10px;
   font-size: 15px;
 }
 
@@ -312,10 +256,10 @@ section > button.half + button.half {
 `;
 
 // Se agrega una sola vez, al final del body (en Node no hay document).
-export function addStyles(doc) {
+export function addStyles(doc, text = css, id = "ux3") {
   const s = doc.createElement("style");
-  s.id = "ux3";
-  s.textContent = css;
+  s.id = id;
+  s.textContent = text;
   doc.body.append(s);
   return s;
 }

@@ -2,6 +2,7 @@ import { checkVitrina } from "./vitrina.js";
 import { checkRims, waitForPending } from "./rims.js";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import { mkdirSync } from "node:fs";
 import { family, members, finish4, names } from "../../src/collection.js";
 import { fresh as newAccount } from "../../src/collection.js";
@@ -86,18 +87,11 @@ try {
   );
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
-  // `at` (seconds since the epoch) fixes the event times, and with them the
-  // flick speed, for a throw that has to land the same on any runner.
-  const touch = (type, x, y, at) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      ...(at && { timestamp: at }),
-    });
+  const touch = dedo(session);
   const lesson = page.locator("#coach");
   assert.equal(
     await lesson.locator("span").textContent(),
-    "Desliza hacia arriba para tirar.",
+    "Agárrala, impúlsala y suéltala sin frenar.",
   );
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
@@ -115,7 +109,8 @@ try {
     "cancelar solo puede emitir el agarre, nunca el lanzamiento",
   );
 
-  assert.ok(await lesson.isVisible(), "cancelar recupera la pista");
+  // Cancelar recupera la pista, tras un momento quieto.
+  await lesson.waitFor({ state: "visible" });
   await page.screenshot({ path: capture("start.png") });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   // Fase 68: sound lives in the menus (Ajustes, the pause), not over the
@@ -128,10 +123,11 @@ try {
     await touch("touchMove", 195, 310);
     await touch("touchEnd");
     await touch("touchStart", 195, 620);
-    await touch("touchMove", 195, 451);
+    await touch("touchMove", 195, 480);
     assert.ok(await lesson.isHidden(), "sin pista al apuntar");
     if (label === "Plástico")
       await page.screenshot({ path: capture("aim.png") });
+    await touch("touchMove", 195, 451);
     await touch("touchEnd");
     await page.waitForTimeout(80);
     assert.ok(await lesson.isHidden(), "sin pista durante el vuelo");
@@ -142,7 +138,9 @@ try {
       { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
-    assert.ok(await lesson.isHidden(), "no hay consejos después del tiro");
+    // Al tercer tiro bueno ya sabe lanzar: toca el canto. Antes, nada.
+    if (label === "Metálico") assert.match(await lesson.innerText(), /canto/);
+    else assert.ok(await lesson.isHidden(), "nada recién caído el tiro");
     assert.equal(await page.locator("#read").count(), 0);
     console.log(await page.locator("output").innerText());
     await page.screenshot({ path: capture(label + ".png") });
@@ -608,7 +606,7 @@ try {
   assert.ok(ep.table.every((d) => d.play));
   assert.match(
     await page.locator("output").innerText(),
-    /PANCHO 0\s+TIRO 1\/6/,
+    /PANCHO\s+0\s+TIRO 1\/6/,
   );
   // Whose turn it is has its own place, where the corner logo was.
   assert.ok(await page.locator("header b").isHidden());
@@ -655,7 +653,8 @@ try {
   // You open this one (seeded above): the pause is open right away.
   assert.equal(ep.turn, 0);
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -882,7 +881,7 @@ try {
   await page.getByRole("button", { name: /^Cargar/ }).tap();
   assert.equal((await read()).active.mods.charge.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
-  assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
+  assert.match(await page.locator("output").innerText(), /TÚ\s+1\/2\s+0/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
   assert.equal(await page.locator("#read").count(), 0);
   assert.ok(
@@ -948,7 +947,10 @@ try {
   const resolved = (await read()).active;
   assert.equal(resolved.positions.length, resolved.table.length);
   assert.equal(resolved.table.length + resolved.won[0].length, 7);
-  assert.match(await page.locator("header").innerText(), /TÚ [1-7]/i);
+  assert.match(
+    await page.locator("header").innerText(),
+    /TÚ\s+(\+1\s+)?[1-7]\s/i,
+  );
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {
@@ -965,7 +967,8 @@ try {
   }, tied());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1000,7 +1003,8 @@ try {
   }, settled());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1010,7 +1014,7 @@ try {
   await touch("touchEnd");
   await page.getByText("¡Ya es tuyo!").first().waitFor({ timeout: 30000 });
   await page.waitForFunction(
-    () => document.querySelector("section h1")?.innerText === "¡Ya es tuyo!",
+    () => document.querySelector("section h1")?.innerText === "¡Ganaste!",
     null,
     { timeout: 10000 },
   );
@@ -1033,7 +1037,8 @@ try {
   }, manga());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1051,7 +1056,8 @@ try {
   assert.doesNotMatch(await page.locator("#turno").innerText(), /TU TURNO/i);
   await page.screenshot({ path: capture("manga.png") });
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1112,7 +1118,8 @@ try {
     assert.ok(await page.locator("#tv.tito").isVisible(), "set de estudio");
     assert.deepEqual((await read()).active.mods.tito.plan, rules);
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 15000 },
     );
@@ -1126,7 +1133,8 @@ try {
     await page.screenshot({ path: capture("tito-publico.png") });
     // Salir y seguir después keeps the review as it stood.
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 30000 },
     );
@@ -1192,7 +1200,10 @@ try {
       }, fin(shots));
       await page.reload();
       await page.waitForFunction(
-        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        () =>
+          /Tu turno|¡Último/i.test(
+            document.querySelector("#turno").textContent,
+          ),
         null,
         { timeout: 15000 },
       );
@@ -1234,7 +1245,10 @@ try {
       }, m);
       await page.reload();
       await page.waitForFunction(
-        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        () =>
+          /Tu turno|¡Último/i.test(
+            document.querySelector("#turno").textContent,
+          ),
         null,
         { timeout: 15000 },
       );
@@ -1252,7 +1266,7 @@ try {
       );
       await page.waitForFunction(
         () =>
-          /Tu turno|Desempate · tú/i.test(
+          /Tu turno|¡Último|Desempate · tú/i.test(
             document.querySelector("#turno").textContent,
           ),
         null,
@@ -1303,7 +1317,8 @@ try {
     assert.notDeepEqual(rematch.table, firstTry.table);
     await page.reload();
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 15000 },
     );
@@ -1332,7 +1347,8 @@ try {
   }, finale());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1363,7 +1379,9 @@ try {
   assert.match(await notice.innerText(), /logros? desbloquead/i);
   assert.ok(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: capture("sabado.png") });
-  await tap("Abrir tu premio");
+  // El DOM y no un tap: tras un tiro por CDP, Chromium descarta a veces el
+  // clic sintético (ver club.js).
+  await page.getByText("Abrir tu premio").evaluate((b) => b.click());
   assert.equal(await notice.count(), 0);
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
@@ -1402,34 +1420,7 @@ try {
   await checkVitrina(page, tap, finishIds);
   assert.deepEqual(errors, []);
   await page.close();
-  // A new player can opt out before the very first throw.
-  const finger = { hasTouch: true, isMobile: true },
-    small = { width: 320, height: 568 },
-    intro = await browser.newPage({ viewport: small, ...finger });
-  intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(
-    new URL("../../Tazos.html", import.meta.url).href + "?prueba",
-  );
-  await intro.getByText("Calentar · aprende a tirar").tap();
-  await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
-  assert.ok(await intro.locator("#coach").isHidden());
-  await intro.reload();
-  await intro.getByText("Jugar", { exact: true }).tap();
-  await intro.getByText("Calentar", { exact: true }).tap();
-  await intro.waitForSelector("footer:not([hidden])");
-  assert.ok(
-    await intro.locator("#coach").isHidden(),
-    "se recuerda al recargar",
-  );
-  await intro.reload();
-  await intro.locator(".gear").tap();
-  await intro.getByText("Tutorial: no", { exact: true }).tap();
-  await intro.getByText("Volver", { exact: true }).tap();
-  await intro.getByText("Jugar", { exact: true }).tap();
-  await intro.getByText("Calentar", { exact: true }).tap();
-  await intro.locator("#tip-next").tap();
-  assert.equal(await intro.locator("#coach").getAttribute("data-step"), "1");
-  await intro.close();
+  const finger = { hasTouch: true, isMobile: true };
   // The free pack's 24 h wait, without ?prueba, on a fake clock so the
   // countdown can be run forward.
   const start = Date.UTC(2026, 11, 26, 18),

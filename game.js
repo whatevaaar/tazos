@@ -4,6 +4,7 @@ import { createAlbum } from "./src/ui/album.js";
 import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
+import { createAyuda } from "./src/ui/ayuda.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -61,7 +62,7 @@ import {
 } from "./src/match/camera.js";
 import { ready, dt, types, normal } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
-import { flick, aim, grip, release } from "./src/match/gesture.js";
+import { flick, aim, grip, release, slip } from "./src/match/gesture.js";
 import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
 import { names, finish, PACKED } from "./src/collection.js";
@@ -515,50 +516,39 @@ function fire(o) {
   sparks.snuff();
   if (o.blast && !quiet) sparks.light();
 }
-// Only an explicit tap advances the guide. A real throw retires the
-// whole guide, even on a miss. Keep the saved step used by older games.
-const COACH = [
-  ui.verb + " hacia arriba para tirar.",
-  ui.verb + " más rápido para pegar más fuerte.",
-  "Mueve el dedo de lado antes de tirar.",
-];
-const tutorialOn = () => (state.coach ?? 0) < COACH.length;
-function setLesson(step) {
-  state.coach = step;
-  delete state.seen;
-  save();
-}
+// The hand that teaches the throw (src/ui/ayuda.js): on your turn, with
+// nothing else asking for your eyes.
 function coach() {
-  const el = $("#coach"),
-    step = state.coach ?? 0,
-    lesson = COACH[step];
-  el.hidden =
-    club.owns(match) ||
-    !lesson ||
-    aire.schooled(match) ||
-    !panel.hidden ||
-    !!match?.duo ||
-    cpuTurn() ||
-    !!shot ||
-    !!windup ||
-    !!drag ||
-    !!orbit ||
-    !!match?.pending ||
-    asking ||
-    aire.busy() ||
-    !!reveal ||
-    inflight.some(Boolean) ||
-    (!match && challenge?.target === -1);
-  if (el.hidden) return;
-  el.dataset.step = String(step);
-  el.querySelector("span").textContent = lesson;
-  $("#tip-next").textContent =
-    step === COACH.length - 1 ? "Listo" : "Siguiente";
-  // UX-3: under the top HUD, never over the tower (or Calentar's target).
-  const tops = eng.world.pieces.map(
-    (b) => view.project(b.translation())[1] - view.S * types[b.kind][0],
+  ayuda.mira(
+    panel.hidden &&
+      !cpuTurn() &&
+      !shot &&
+      !windup &&
+      !drag &&
+      !orbit &&
+      !match?.pending &&
+      !resolving &&
+      !asking &&
+      !aire.busy() &&
+      !reveal &&
+      !inflight.some(Boolean) &&
+      eng.world.pieces.length > 0 &&
+      (!!match || challenge?.target !== -1),
   );
-  ui.seat(el, Math.min(...tops));
+}
+// Where the hand goes: your tazo, the tower's near lip and its top edge.
+function stand() {
+  const { W, H, S, project } = view,
+    all = eng.world.pieces.map((b) => {
+      const [x, y] = project(b.translation());
+      return { x, y, r: S * types[b.kind][0] };
+    }),
+    top = all.reduce((a, b) => (b.y < a.y ? b : a));
+  return {
+    ...{ W, H, r: S * types[shooter().k][0] },
+    torre: [top.x, top.y + top.r / 2],
+    alto: Math.min(...all.map((d) => d.y - d.r)),
+  };
 }
 // Notices about turns and powers expire on air.
 const EPHEMERAL = 2600,
@@ -700,8 +690,7 @@ function launch(x, z, p, a, tilt) {
     requestAnimationFrame(tick);
     return;
   }
-  if (!rival && !match?.duo && !aire.schooled(match) && tutorialOn())
-    setLesson(COACH.length);
+  if (!rival) ayuda.tira({ power: p, tilt });
   lastHit = null;
   landedHaptic = false;
   down = new Set(eng.world.pieces.filter((b) => normal(b) < 0));
@@ -807,14 +796,6 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     );
     buttons[0].click();
     if (state.quiet) settings.sfx(false);
-    $("#tip-next").onclick = () => {
-      setLesson((state.coach ?? 0) + 1);
-      coach();
-    };
-    $("#tip-off").onclick = () => {
-      setLesson(COACH.length);
-      coach();
-    };
     $("#reset").onclick = reset;
     $("#home").onclick = menu;
     $("#stack").onclick = () =>
@@ -861,6 +842,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       resize();
       view.fit(eng.world.pieces);
       render();
+      coach();
     };
     cv.onpointerdown = (e) => {
       if (asking || aire.busy() || resolving) return;
@@ -892,6 +874,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
         return;
       }
       drag = anchor = e;
+      armed = false;
+      ayuda.toca();
       feel("grip");
       coach();
       samples = [];
@@ -926,13 +910,19 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       }
       if (e.pointerId !== drag?.pointerId) return;
       update(e);
-      const t = target;
-      if (t) {
-        render();
-        drag = target = null;
-      } else cancel();
-      if (t)
-        launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
+      const t = target,
+        up = drag.clientY - e.clientY,
+        slipped = slip(t, armed, up, view.H);
+      // A finger that stops, or never pushes, is not a throw: it costs
+      // nothing and the game says what was missing.
+      if (!t || slipped) {
+        cancel();
+        if (slipped) ayuda.falla(slipped);
+        return;
+      }
+      render();
+      drag = target = null;
+      launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
     };
     cv.onpointercancel = cv.onlostpointercapture = (e) => {
       if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
@@ -954,6 +944,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
 let hand,
   anchor,
   samples,
+  // This drag has aimed at something: letting go below is a change of mind.
+  armed = false,
   velocity = 0;
 function origin() {
   return (drag || shot) && hand ? hand.origin : view.W / 2;
@@ -978,6 +970,7 @@ function update(e) {
   );
   velocity = flick(samples, e, view.H);
   target = t ? release(t, hand, velocity, view.W, view.H) : null;
+  armed ||= !!t;
   $("p").textContent = target
     ? "Regresa para cancelar"
     : ui.verb + " hacia arriba";
@@ -1070,7 +1063,7 @@ function screen(title, body, actions) {
   }
   panel.hidden = false;
   $("#piles").hidden = true;
-  $("#coach").hidden = true;
+  ayuda.quita();
   $("#ask").hidden = true;
   $("#flash").hidden = true;
   asking = false;
@@ -1222,12 +1215,13 @@ const packs = createPack({
 const album = createAlbum({
   ...{ state, save, panel, screen, kit, feel, home, packs },
 });
+const ayuda = createAyuda({
+  ...{ state, save, screen, mesa: stand, main: $("main") },
+  cara: () => url(launcher() ?? { id: 0, k: 0 }),
+});
 const settings = createSettings({
   ...{ state, save, panel, screen, feel, haptics, install, home },
-  tutorial: {
-    on: tutorialOn,
-    set: (on) => setLesson(on ? 0 : COACH.length),
-  },
+  ayuda: ayuda.pagina,
 });
 const front = createHome({
   ...{ state, panel, screen, kit, packs, album, home, warm },
@@ -1571,6 +1565,7 @@ function pause() {
     ...how.exits,
   ]);
   panel.classList.add("pausa");
+  $(".ensena").onclick = () => ayuda.pagina(pause);
 }
 function propose() {
   if (!match || match.turn || shot) return;

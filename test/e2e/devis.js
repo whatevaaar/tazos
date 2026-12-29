@@ -12,6 +12,7 @@
 // node test/e2e/devis.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import fs from "node:fs";
 import http from "node:http";
 import { fresh, names } from "../../src/collection.js";
@@ -158,11 +159,7 @@ try {
 
   // ── 2. La partida ───────────────────────────────────────────────────────
   const session = await context.newCDPSession(page),
-    touch = (type, x, y) =>
-      session.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      });
+    touch = dedo(session);
   let shots = 0;
   for (;;) {
     const now = await page
