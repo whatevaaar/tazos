@@ -169,11 +169,11 @@ const early = () => {
   return m;
 };
 
-test("Canal 99: ganar un programa dice cómo se cerró y la guía", () => {
+test("Canal 99: ganar el sábado dice cómo se cerró y la guía", () => {
   const m = early();
-  const slot = { tour: { eps: ["pancho", "tito"], at: 1 } };
-  const v = tv.matchEnd(m, "next", { slot, rand: () => 0 });
-  assert.equal(v.title, "¡Ganaste!");
+  const slot = { prize: { eps: ["pancho", "tito"] } };
+  const v = tv.matchEnd(m, "prize", { slot, rand: () => 0 });
+  assert.equal(v.title, "¡Ganaste el sábado!");
   assert.deepEqual(v.score, {
     mine: 4,
     theirs: 0,
@@ -186,11 +186,11 @@ test("Canal 99: ganar un programa dice cómo se cerró y la guía", () => {
   );
   assert.deepEqual(
     v.guide.map((n) => n.state),
-    ["done", "now"],
+    ["done", "done"],
   );
   assert.deepEqual(
     v.actions.map((a) => a[1]),
-    ["next", "home"],
+    ["prize"],
   );
   const p = screens.matchEndScreen(v, kit);
   assert.match(p.body, /aria-label="Tú 4 · Pancho 0"/);

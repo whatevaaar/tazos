@@ -89,6 +89,21 @@ async function open(save) {
         .first()
         .evaluate((b) => b.click()),
     title: () => text("section h1"),
+    // Lo que se toca o se lee de la pantalla y quedó fuera del teléfono.
+    outside: () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("section :is(button, h1, small, .placa)")]
+          .map((b) => [b.textContent, b.getBoundingClientRect()])
+          .filter(
+            ([, r]) =>
+              r.width &&
+              (r.top < 0 ||
+                r.left < 0 ||
+                r.bottom > innerHeight ||
+                r.right > innerWidth),
+          )
+          .map(([text, r]) => text + " " + JSON.stringify(r)),
+      ),
     reload: async () => {
       await page.reload();
       await booted();
@@ -372,18 +387,50 @@ try {
     },
   );
   await test(
-    "ganar: el patrocinador vuelve, y sigue corte, cortinilla y Tito",
+    "ganar: el regalo cae con la victoria, aguanta recargas y sigue Tito",
     mesas.gana(),
     async (t) => {
       await t.miss();
       await t.shown("section");
-      assert.match(await t.page.locator("section").innerText(), /Pegatodo/);
+      assert.equal(await t.title(), "¡Ganaste!");
       let c = await t.canal();
       assert.deepEqual([c.tour.at, c.tour.ad, c.aired], [2, "pegatodo", 2]);
-      await t.click("section button.gold");
-      assert.equal(await t.title(), "Corte comercial");
-      assert.notEqual((await t.canal()).tour.seen, 2, "aún sin elegir");
+      const { gift } = c.tour,
+        marcas = () =>
+          t.page
+            .locator(".ads .ad")
+            .evaluateAll((all) => all.map((b) => b.dataset.ad)),
+        volver = async () => {
+          await t.reload();
+          await t.shown(".campana.canal");
+          await t.click(".campana.canal");
+          await t.press("Seguir viendo");
+        };
+      assert.equal(gift.held, "pegatodo", "el que no se usó lo conservas");
+      assert.deepEqual(await marcas(), gift.pair);
+      assert.ok(await t.page.locator("section button.gold").isHidden());
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        assert.deepEqual(await t.outside(), [], `cabe a ${width}×${height}`);
+      }
+      // Sin elegir: recargar enseña las mismas dos y no se pierde nada.
+      await volver();
+      assert.deepEqual(await marcas(), gift.pair);
       await t.click(".ads .ad");
+      c = await t.canal();
+      assert.equal(c.tour.ad, gift.pair[0], "un toque y ya es tuyo");
+      assert.notEqual(c.tour.seen, 2, "y todavía se puede cambiar");
+      assert.equal(await t.text(".pide"), "Dejas Pegatodo");
+      await t.page.setViewportSize({ width: 320, height: 568 });
+      assert.deepEqual(await t.outside(), [], "con uno elegido también cabe");
+      await t.page.setViewportSize({ width: W, height: H });
+      // Con uno elegido, recargar no lo vuelve a sortear ni lo suelta.
+      await volver();
+      assert.deepEqual(await marcas(), gift.pair);
+      assert.equal(await t.page.locator('.ad[aria-pressed="true"]').count(), 1);
       await t.click("section button.gold");
       c = await t.canal();
       assert.equal(c.tour.seen, 2);

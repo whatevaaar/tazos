@@ -804,39 +804,36 @@ try {
   );
   await page.screenshot({ path: capture("programacion.png") });
   await tap("Seguir viendo");
-  await page.getByText("Corte comercial").waitFor();
+  await page.locator("section.regalo").waitFor();
   assert.equal(
     await page
-      .locator(".comerciales")
+      .locator(".regalo")
       .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
+    "sin movimiento, todo en su lugar",
   );
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Fase 64: the product itself is the button; one button below confirms.
-  assert.equal(await page.locator(".ads button.ad").count(), 2);
-  assert.ok(await page.locator("section button.gold").isDisabled());
-  const card = page.locator(".ads button.ad").first(),
+  // El producto es el botón: un toque y es tuyo, otro lo cambia, y solo
+  // entonces hay con qué seguir.
+  const products = page.locator(".ads button.ad"),
+    card = products.first(),
+    secondAd = products.last(),
     kept = await card.getAttribute("data-ad");
-  const secondAd = page.locator(".ads button.ad").last();
+  assert.equal(await products.count(), 2);
+  assert.ok(await page.locator("section button.gold").isHidden());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await secondAd.tap();
-  const backdrop = page.locator(".spot-set");
   assert.equal(
-    await backdrop.getAttribute("data-ad"),
+    (await onAir()).tour.ad,
     await secondAd.getAttribute("data-ad"),
+    "guardado en el toque",
   );
   await card.tap();
-  assert.equal(await backdrop.getAttribute("data-ad"), kept);
   assert.equal(await secondAd.getAttribute("aria-pressed"), "false");
   assert.equal(await card.getAttribute("aria-pressed"), "true");
   await page.screenshot({ path: capture("patrocinador.png") });
-  assert.match(
-    await page.locator("section button.gold").innerText(),
-    /^Llevarme/i,
-  );
-  assert.equal((await onAir()).tour.seen, undefined, "aún sin confirmar");
+  assert.equal((await onAir()).tour.seen, undefined, "aún se puede cambiar");
   await page.locator("section button.gold").tap();
   assert.equal((await onAir()).tour.seen, 1);
-  assert.equal(await page.locator("#corte").getAttribute("class"), "regreso");
   assert.equal((await onAir()).tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
@@ -1014,12 +1011,12 @@ try {
   await touch("touchEnd");
   await page.getByText("¡Ya es tuyo!").first().waitFor({ timeout: 30000 });
   await page.waitForFunction(
-    () => document.querySelector("section h1")?.innerText === "¡Ganaste!",
+    () => document.querySelector("section h1")?.textContent === "¡Ganaste!",
     null,
     { timeout: 10000 },
   );
   assert.equal(
-    await page.locator(".marcador").getAttribute("aria-label"),
+    await page.locator(".placa").getAttribute("aria-label"),
     "Tú 4 · Pancho 0",
   );
   assert.equal((await onAir()).tour.at, 1);

@@ -96,7 +96,7 @@
   },
   "src/modes/canal99/canal.js": {
     "tazos/no-magic-numbers": {
-      "count": 28
+      "count": 26
     }
   },
   "src/modes/canal99/mods/magnet.js": {

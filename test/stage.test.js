@@ -173,8 +173,8 @@ test("cut: el corte se va solo y uno nuevo reemplaza al anterior", async () => {
   assert.equal(panel.style.vars.size, 0);
   assert.equal(cut.className, "c-examen");
   assert.equal(cut.hidden, false);
-  // Otra capa en el mismo lugar comparte el reloj: el corte la reemplaza.
-  stage.cover(cut, "regreso", 10);
+  // Un corte nuevo antes de que se vaya el anterior: cuenta el nuevo.
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(stage.cut(cut, t), 20);
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(cut.hidden, false);

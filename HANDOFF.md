@@ -97,7 +97,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
-- **Rayos X**: revisar el comercial. Con el pulso nuevo ya no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11): quita un temblor que a fuerza media casi no pesa.
+- **Rayos X**: rediseñar su efecto. Con el pulso nuevo no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11), así que por ahora no se regala (ver «Menos texto, más premio» en §6).
 - Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
@@ -1199,6 +1199,16 @@ La lista ya iba con los repes primero, pero sin agrupar ni decirlo, y el dueño 
 | 6x | ahora | 27.1 ms | 52 ms | 58 ms | 25 % |
 
 - **Pruebas:** `test/dungeon.test.js` (reparto, De a devis, recuperar, repetidos, logros), `test/curse.test.js`, `test/prints.test.js`, `test/faces.test.js`, `test/welcome.test.js`, `test/modes-assets.test.js` y `test/e2e/carga.js`.
+
+### Menos texto, más premio (feat/premio-al-ganar)
+
+Un tester dijo «mucho texto» y casi se salta los comerciales porque «se sienten como intromisión». El dueño eligió la dirección A de las maquetas. Criterio general desde aquí: **si el momento ya lo dice, el texto sobra**. Una regla o un poder se ve en una miniatura y se dice en 8 palabras o menos.
+
+- **El regalo (reemplaza al corte comercial de las fases 61, 64 y 68).** Ganar un programa antes de Tito es una sola pantalla (`src/modes/canal99/regalo.js`, estilos en `regalo-css.js`): «¡Ganaste!», el marcador y, un segundo después, dos productos que caen sobre el piso del programa. Un toque y es tuyo; otro lo cambia, y tocar el que llevas lo suelta. «Ahora no» (o «Me quedo con Pegatodo», si ya traías) no pide confirmación. La parodia sigue en la cinta «Cortesía de nuestros patrocinadores», las marcas y sus jingles. Se fueron «Corte comercial», la programación repetida, «Al volver…», «¡Ya regresamos!» y `stage.cover`.
+- **La causa** (`cuenta.js`) solo sale al ganar si la decidió la regla del programa (`decidio`: «Tus rebotes valieron doble»). Al perder y con Tito sigue completa. La frase de despedida del anfitrión se dice en la mesa (`live.js`, `say("lose")`), mientras caen las chapas.
+- **Cuándo se decide y se guarda.** `src/modes/canal99/comerciales.js` (salió de `canal.js`) arma `tour.gift = { at, pair, held }` dentro de `run.commit`, en la misma escritura que la victoria. Tocar un producto guarda `tour.ad` luego luego (`run.pick`); seguir pone `tour.seen` y borra `gift` (`run.choose`). Recargar o salir a medias enseña las mismas dos y lo que llevabas; salir con uno ya elegido cierra el regalo. Un guardado de antes, a medio corte (`at` sin `seen` ni `gift`), arma el suyo al preguntar. Sin versión nueva del slot: `gift` es opcional.
+- **Rayos X no se regala** (`RETIRED`) hasta rediseñar su efecto; quien lo trae lo conserva y lo usa. Con cuatro marcas siempre hay dos distintas: a lo más una choca con el programa y otra es la que llevas (`test/canal-regalo.test.js` recorre programas, semillas y marcas).
+- **Miniaturas** (`src/ui/minis.js`, `minis-dibujos.js`, `minis-css.js`): cada modo declara las suyas como datos en `src/modes/<id>/minis.js`. Solo `transform` y `opacity`, con la Web Animations API, sin trabajo por cuadro; con movimiento reducido queda quieto su cuadro clave. Decoran (`aria-hidden`): la frase de al lado lo dice todo. Una pieza que se voltea no lleva opacidad: el navegador aplana el 3D y no se vería el reverso.
 
 ### Volteazo: nombre, logo e ícono (feat/volteazo)
 

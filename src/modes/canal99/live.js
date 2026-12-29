@@ -149,6 +149,9 @@ export function live(host) {
       state.active = null;
       const show = over(m);
       save();
+      // El anfitrión se despide en la mesa: la pantalla de la victoria ya no
+      // trae su frase. Tito y las derrotas la llevan en la suya.
+      if (!silent && m.fmt.winner === 0 && !tv.boss(m)) say("lose");
       // Settled before its last shot: say so while the pieces come to rest.
       if (m.fmt.early != null) notice(closing(m));
       setTimeout(() => {

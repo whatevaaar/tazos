@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { themes, commercial, spots } from "../src/modes/canal99/themes.js";
 import { look, largo, problems, ENTRADA, CORTE } from "../src/present/stage.js";
 import { ads, shows } from "../src/modes/canal99/canal.js";
+import { css } from "../src/modes/canal99/css.js";
 import { patterns } from "../src/fx/haptic-patterns.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -14,12 +15,12 @@ const tema = (ep) => look(themes, ep);
 // Tito keeps the plain cortinilla until its show (fase 69) hooks in.
 const eps = Object.keys(shows).filter((ep) => ep !== "tito");
 // Every innermost CSS rule: its selector and its declarations.
-const rules = [...html.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, sel, body]) => ({
+const rulesOf = (text) =>
+  [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({
     sel: sel.trim(),
     body,
-  }),
-);
+  }));
+const rules = rulesOf(html);
 // The longest finite animation (duration + delay) in a set of rules, in ms.
 // Infinite loops (the lenticular's) are not part of the entrance.
 const longest = (list) =>
@@ -137,11 +138,8 @@ test("cada patrocinador tiene arte, sonido y una explicación breve", () => {
   assert.ok(largo(commercial) > 0 && largo(commercial) <= 1);
   for (const id of ids) {
     assert.ok(largo(spots[id]) > 0 && largo(spots[id]) <= 0.3, id);
-    const look = rules.find((r) =>
-      r.sel.includes(`.comerciales [data-ad="${id}"]`),
-    );
+    const look = rulesOf(css).find((r) => r.sel.includes(`[data-ad="${id}"]`));
     assert.ok(look?.body.includes("--print:"), id);
-    assert.ok(look?.body.includes("--move:"), id);
     assert.ok(ads[id].note.length <= 50, id);
   }
 });

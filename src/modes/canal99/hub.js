@@ -1,5 +1,5 @@
 // Canal 99's screens (out of game.js; ADR 0005 §3.1 `hub`, like the Club's):
-// the guide, the commercial break, each show's cortinilla, the result, the
+// the guide, each show's cortinilla, the win with its gift, the result, the
 // prize and the farewell, and what its pause offers. What comes next in the
 // Saturday is the run's (run.js), the same one tools/campaign.js plays. The
 // show on the table is live.js.
@@ -28,9 +28,12 @@ import {
   rewardReveal,
   tear,
 } from "../../ui/screens.js";
+import { anima } from "../../ui/minis.js";
 import * as tv from "./canal.js";
 import { run } from "./run.js";
-import { commercial, spots, themes } from "./themes.js";
+import * as regalo from "./regalo.js";
+import { minis } from "./minis.js";
+import { themes } from "./themes.js";
 import {
   card,
   keepsake as keepsakeView,
@@ -48,11 +51,10 @@ const OUTCOME = {
   fail: "off",
   complete: "prize",
 };
-// The channel's back, among the families'.
-const CHANNEL = 6;
-// Layers and shutdowns (ms).
-const RETURN = 500,
-  TUBE = 1700;
+// La chapa que voltean las miniaturas: Cíclope.
+const TARGET = { id: 10, k: 0 };
+// The shutdown (ms).
+const TUBE = 1700;
 // The audience: how loud, how long (ms).
 const WELCOME = [0.8, 2200],
   OVATION = [1, 2600];
@@ -268,69 +270,66 @@ export function shell(host) {
     live.start(m, { rematch: tour.again === tour.at });
     corte(m.enc);
   }
-  // After a win before Tito: two sponsors, or keep what you have. You pick by
-  // tapping the product itself; one button below confirms it by name.
-  function adBreak() {
-    const t = slot().tour,
-      cut = run.between(t),
-      held = cut.held && tv.ads[cut.held],
-      card = (ad) => `
-      <button class="ad" data-ad="${ad}" aria-pressed="false">
-        <span class="spot-art"><img alt="" src="${kit.brands[ad]}"></span>
-        <b>${tv.ads[ad].name}</b>
-        <small>${tv.ads[ad].note}</small>
-        <i aria-hidden="true">¡Elegido!</i>
-      </button>`;
-    let chosen = null;
-    const keep = () => {
-      run.choose(t, chosen);
-      save();
-      bumper();
-      // Share the channel's non-interactive layer. An immediate tap on Play
-      // cancels this cut and starts the episode's own transition.
-      if (reduced()) return;
-      escena.cover(cutLayer(), "regreso", RETURN);
-    };
-    paint(
-      {
-        title: "Corte comercial",
-        body: `<div class="spot-set" aria-hidden="true"></div>
-     <div class="spot-strip"><img alt="Canal 99" src="${kit.backs[CHANNEL].src}"></div>
-     <div class="ads">${cut.offer.map(card).join("")}</div>
-     <small class="spot-next">Al volver · ${tv.showing(t).name}</small>`,
-        actions: [
-          ["Toca un producto", "keep", "gold"],
-          [
-            held ? "Conservar " + held.short : "Saltar comerciales",
-            "skip",
-            "small",
-          ],
-        ],
+  // Ganar antes de Tito: la victoria y su regalo (regalo.js). Las dos marcas
+  // ya están guardadas desde que se liquidó el programa (settle); elegir se
+  // guarda en el toque. m: el programa ganado, o null si el regalo esperaba.
+  function won(m = null) {
+    const { tour } = slot(),
+      gift = run.between(tour),
+      close = () => {
+        run.choose(tour);
+        save();
       },
-      { keep: () => chosen && keep(), skip: () => ((chosen = null), keep()) },
-    );
-    panel.className = "comerciales";
-    sting(commercial);
-    const go = panel.querySelector("button.gold"),
-      set = panel.querySelector(".spot-set"),
-      cards = [...panel.querySelectorAll(".ads button")];
-    go.disabled = true;
-    cards.forEach((b) => {
-      b.onclick = () => {
-        if (chosen === b.dataset.ad) return;
-        chosen = b.dataset.ad;
-        set.dataset.ad = chosen;
-        cards.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-        go.disabled = false;
-        go.textContent =
-          "Llevarme " +
-          tv.ads[chosen].short +
-          (held ? " · dejo " + held.short : "");
-        sting(spots[chosen]);
-      };
+      next = () => (close(), bumper()),
+      theirs = tv.showing(tour),
+      floor = kit.art(themes[m?.enc ?? tour.eps[tour.at - 1]].floor);
+    // Un regalo armado hasta ahora (un guardado de antes) también se queda.
+    save();
+    const p = regalo.page({ gift, tour, m }, kit);
+    paint(p, {
+      next,
+      skip: () => (run.pick(tour), next()),
+      // Con uno elegido ya no queda nada por escoger; sin elegir, espera.
+      home: () => (run.between(tour).chosen && close(), home()),
     });
+    panel.className = "regalo";
+    if (floor) panel.style.setProperty("--piso", "url(" + floor + ")");
+    const cabeza = document.createElement("div"),
+      pie = document.createElement("div");
+    cabeza.className = "cabeza";
+    cabeza.append(
+      ...[...panel.children].filter((el) => el.matches("h1, .placa")),
+    );
+    pie.className = "pie";
+    pie.append(...[...panel.children].filter((el) => el.matches(".gold, .no")));
+    panel.prepend(cabeza);
+    panel.append(pie);
+    anima(panel, minis, faces(theirs.id), reduced());
+    regalo.wire(panel, {
+      gift,
+      on: {
+        sound: sting,
+        pick(ad) {
+          run.pick(tour, ad);
+          save();
+          if (ad) feel("ad-ready", { ui: true });
+        },
+      },
+    });
+    sting(regalo.entrada);
   }
-  const nextUp = () => (run.between(slot().tour) ? adBreak() : bumper());
+  // Las chapas de las miniaturas: la tuya, una de la torre y la del rival.
+  const faces = (rival) => ({
+    caras: {
+      mia: kit.url(
+        state.bag.find((d) => d.uid === state.launcher) ?? { id: 0, k: 0 },
+      ),
+      blanco: kit.url(TARGET),
+      rival: kit.url({ id: rival, k: 0 }),
+    },
+    reverso: kit.backs[0].src,
+  });
+  const nextUp = () => (run.between(slot().tour) ? won() : bumper());
   // The show is over: the run settles it (won or lost) and the bus hears it.
   // A sponsor on the air that never went off goes back to the slot (fase 64:
   // m.back, «lo conservas»). Fase 67: the slot is the schedule's (`tour.ad`),
@@ -350,6 +349,11 @@ export function shell(host) {
   // The end of a show, already settled in the save (M10: the view is
   // Canal 99's, src/modes/canal99/view.js; the screen is shared).
   function aired(m, outcome, quit = false, silent = false) {
+    if (outcome === "next") {
+      won(m);
+      if (!silent) feel("victory");
+      return;
+    }
     const v = matchEnd(m, outcome, { slot: slot(), quit });
     paint(matchEndScreen({ ...v, unlocks: m.unlocks }, kit), {
       next: nextUp,
