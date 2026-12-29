@@ -379,7 +379,7 @@ export const BLOQUES = {
         nombre: `Canal 99: el aprendiz ${nombre} en las programaciones`,
         cifra: (d) => d.aprendiz,
         ...limite,
-        margen: { hoy: 0.516, error: 0.02 },
+        margen: { hoy: 0.506, error: 0.024 },
         detalle: (d) =>
           PROFILES.map((who) => who + " " + pct(d[who])).join(" · ") +
           " · meta " +
@@ -392,15 +392,15 @@ export const BLOQUES = {
         nombre: "Canal 99: Tito es el jefe final",
         cifra: (d) => d.first.tito,
         max: 0.6,
-        margen: { hoy: 0.477, error: 0.015 },
+        margen: { hoy: 0.459, error: 0.031 },
         detalle: (d) => "el aprendiz le gana a la primera " + pct(d.first.tito),
       },
       {
         nombre: "Canal 99: nadie es más difícil que Tito",
         cifra: (d) => dificil(d) - d.first.tito,
         sobre: 0,
-        margen: { hoy: 0.125, error: 0.055 },
-        filo: "Tito va 12 puntos abajo del siguiente: guarda 2.3 errores",
+        margen: { hoy: 0.171, error: 0.08 },
+        filo: "Tito va 17 puntos abajo del siguiente: guarda 2.1 errores",
         detalle: (d) =>
           pct(d.first.tito) +
           " · el más difícil de los demás " +
@@ -410,14 +410,14 @@ export const BLOQUES = {
         nombre: "Canal 99: más puntería, más programaciones (aprendiz)",
         cifra: (d) => d.aprendiz - d.novato,
         sobre: 0,
-        margen: { hoy: 0.446, error: 0.053 },
+        margen: { hoy: 0.433, error: 0.032 },
         detalle: (d) => pct(d.novato) + " < " + pct(d.aprendiz),
       },
       {
         nombre: "Canal 99: más puntería, más programaciones (experto)",
         cifra: (d) => d.experto - d.aprendiz,
         sobre: 0,
-        margen: { hoy: 0.481, error: 0.023 },
+        margen: { hoy: 0.49, error: 0.024 },
         detalle: (d) => pct(d.aprendiz) + " < " + pct(d.experto),
       },
       {
@@ -437,7 +437,7 @@ export const BLOQUES = {
         nombre: "Canal 99: los ocho diseños no tardan de más",
         cifra: (d) => d.eight.mean,
         max: 30,
-        margen: { hoy: 17.451, error: 0.64 },
+        margen: { hoy: 17.771, error: 0.97 },
         detalle: (d) =>
           d.eight.mean.toFixed(1) + " programaciones (aprendiz, media)",
       },
