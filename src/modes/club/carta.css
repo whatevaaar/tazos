@@ -1,0 +1,294 @@
+/* La carta de invitación (carta.js). Todo se mide en --u, un centésimo del
+   alto de la hoja abierta, que sale de la pantalla: la composición es la
+   misma en cualquier teléfono.
+
+   Esta hoja es el escritorio y el sobre; carta-lacre.css, el lacre;
+   carta-hoja.css, la hoja y cómo queda todo al final; carta-abre.css, el
+   movimiento. */
+section.carta-club {
+  --carta-papel: #f5e7ca;
+  --carta-papel-luz: #fffaf0;
+  --carta-papel-sombra: #794206;
+  --carta-doblez: #7942063d;
+  --carta-filo: #fffaf0a6;
+  --carta-tinta: #191722;
+  --carta-borgona: #641c38;
+  --carta-insignia: #ffd21a;
+  --carta-sello: #b82426;
+  --carta-cera-luz: #ff8d84;
+  --carta-cuero: #4a0710;
+  --carta-cuero-luz: #a8414a;
+  --carta-laton: #c8964a;
+  --carta-hondo: #120206;
+  --carta-noche: #07090c;
+  --carta-lampara: #ffdf9e;
+  --u: calc(
+    min(
+        100dvh - 196px - env(safe-area-inset-top) - env(safe-area-inset-bottom),
+        128vw,
+        540px
+      ) /
+      100
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--carta-noche);
+  color: var(--carta-papel);
+  text-shadow: none;
+}
+section.carta-club > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+section.carta-club > button {
+  position: relative;
+  z-index: 7;
+  flex: none;
+  width: min(100%, 420px);
+  background: var(--carta-insignia);
+  color: var(--carta-tinta);
+  border: 2px solid var(--carta-tinta);
+  box-shadow: 3px 3px 0 var(--carta-borgona);
+  font:
+    800 19px "Barlow Condensed",
+    sans-serif;
+}
+section.carta-club > button.small {
+  background: none;
+  color: var(--carta-papel);
+  border-color: #0000;
+  box-shadow: none;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* El escritorio: el linóleo de la sala de admisión bajo una sola lámpara. */
+.carta {
+  --t: 0;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-content: center;
+  place-items: center;
+}
+.carta > * {
+  grid-area: 1 / 1;
+}
+.carta .tapete,
+.carta .penumbra {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.carta .tapete {
+  z-index: -1;
+  background: var(--carta-tapete, none) center / 420px;
+}
+.carta .tapete::after,
+.carta .penumbra {
+  background: radial-gradient(
+    ellipse 95% 62% at 50% 40%,
+    #0000 12%,
+    var(--carta-noche) 100%
+  );
+}
+.carta .tapete::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.94;
+}
+.carta .penumbra {
+  z-index: 5;
+  background: var(--carta-noche);
+  opacity: 0;
+}
+
+/* El sobre. */
+.carta .atras,
+.carta .frente,
+.carta .esquirlas {
+  position: relative;
+  width: calc(var(--u) * 72);
+  height: calc(var(--u) * 48);
+  transform: translateY(calc(var(--t) * var(--u) * -3)) rotate(-1.5deg);
+}
+.carta .atras {
+  z-index: 1;
+}
+.carta .frente {
+  z-index: 3;
+}
+.carta .esquirlas {
+  z-index: 4;
+  pointer-events: none;
+}
+.carta :is(.atras, .frente, .hoja, .esquirlas, .solapa) i,
+.carta .trazo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.carta .trazo {
+  fill: none;
+}
+.carta .sombra {
+  overflow: visible;
+}
+.carta .atras::before {
+  content: "";
+  position: absolute;
+  inset: 2% 1% 0;
+  background: var(--carta-hondo);
+  box-shadow:
+    0 calc(var(--u) * 0.6) calc(var(--u) * 1.2) var(--carta-noche),
+    0 calc(var(--u) * 3) calc(var(--u) * 7) var(--carta-noche);
+}
+.carta .dorso {
+  background:
+    linear-gradient(var(--carta-hondo), #0000 45%),
+    var(--carta-forro, none) center / calc(var(--u) * 16),
+    var(--carta-borgona);
+  border-radius: 3px;
+}
+/* La solapa abierta: el forro, arriba del doblez y detrás de la hoja. */
+.carta .atras > .forro {
+  inset: auto 0 100%;
+  height: 60%;
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
+  background: var(--carta-cuero);
+  clip-path: polygon(
+    0 100%,
+    46.5% 6%,
+    48.2% 2.2%,
+    50% 1%,
+    51.8% 2.2%,
+    53.5% 6%,
+    100% 100%
+  );
+}
+.carta .atras > .forro > i {
+  background:
+    linear-gradient(#0000 55%, var(--carta-hondo)),
+    var(--carta-forro, none) center bottom / calc(var(--u) * 16),
+    var(--carta-borgona);
+  clip-path: polygon(6% 100%, 47.4% 11%, 50% 6.5%, 52.6% 11%, 94% 100%);
+}
+.carta .bolsillo {
+  background:
+    var(--carta-cubierta, none) center / 100% 100%,
+    var(--carta-cuero);
+  clip-path: polygon(
+    0 0,
+    46.7% 48.5%,
+    50% 51.5%,
+    53.3% 48.5%,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+  border-radius: 3px;
+}
+.carta .lengua {
+  fill: var(--carta-cuero-luz);
+  opacity: 0.13;
+}
+.carta .canto {
+  stroke: var(--carta-cuero-luz);
+  stroke-width: 1.4;
+  opacity: 0.75;
+}
+.carta .canto-sombra {
+  stroke: var(--carta-hondo);
+  stroke-width: 5;
+  opacity: 0.6;
+}
+.carta .labio {
+  stroke: var(--carta-laton);
+  stroke-width: 1.6;
+}
+.carta .filete {
+  stroke: var(--carta-laton);
+  stroke-width: 1.7;
+}
+.carta .filete.fino {
+  stroke-width: 0.7;
+}
+.carta .sombra,
+.carta .solapa {
+  height: 60%;
+}
+.carta .sombra {
+  stroke: var(--carta-hondo);
+  stroke-linejoin: round;
+  opacity: calc(0.75 + var(--t) * 0.25);
+  transform: translateY(calc((0.9 + var(--t) * 1.6) * var(--u)));
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.carta .sombra path {
+  opacity: 0.22;
+}
+.carta .s1 {
+  stroke-width: 3;
+}
+.carta .s2 {
+  stroke-width: 7;
+}
+.carta .s3 {
+  stroke-width: 12;
+}
+.carta .s4 {
+  stroke-width: 18;
+}
+/* La solapa cerrada, con el lacre pegado a la punta. */
+.carta .solapa {
+  position: absolute;
+  inset: 0 0 auto;
+  transform-origin: 50% 0;
+  backface-visibility: hidden;
+  transform: perspective(calc(var(--u) * 160)) rotateX(calc(var(--t) * 24deg));
+  transition: transform 0.28s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.carta .cara {
+  background:
+    linear-gradient(#0000 40%, var(--carta-hondo) 130%),
+    var(--carta-cubierta, none) 50% 14% / 210%,
+    var(--carta-cuero);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    53.5% 94%,
+    51.8% 97.8%,
+    50% 99%,
+    48.2% 97.8%,
+    46.5% 94%
+  );
+}
+.carta .cara::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--carta-cuero-luz), #0000 70%);
+  opacity: 0.3;
+}
+
+/* Un teléfono acostado: la carta no se encoge más; la página se desplaza. */
+@media (max-height: 500px) {
+  section.carta-club {
+    --u: 3px;
+    overflow: hidden auto;
+  }
+  .carta {
+    flex: none;
+    height: 340px;
+  }
+}

@@ -464,6 +464,38 @@ test("C2 · ?club sigue siendo el flag de desarrollo", () => {
   }
 });
 
+test("C2 · al abrirse, los golpes caen en su momento y solo con movimiento", () => {
+  const { COMPAS, ABRE, UMBRAL, wire } = club.carta;
+  const abre = (reduced) => {
+    const el = fakeCarta(),
+      log = [];
+    const root = {
+      querySelector: (q) =>
+        q === ".carta" ? el : q === ".lacre" ? el.lacre : null,
+    };
+    wire(root, {
+      reduced,
+      broke: () => log.push(["broke"]),
+      creak: () => log.push(["creak"]),
+      beat: (id) => log.push([id]),
+      shown: () => log.push(["shown"]),
+      wait: (fn, ms) => (fn(), log.at(-1).push(ms)),
+    });
+    el.lacre.onpointerdown({ clientY: 100 });
+    // La cera cruje una vez, aunque el dedo dude.
+    for (const t of [0.7, 0.5, 0.8, 1])
+      el.lacre.onpointermove({ clientY: 100 - UMBRAL * t });
+    return log;
+  };
+  assert.deepEqual(abre(false), [
+    ["creak"],
+    ["broke"],
+    ...Object.entries(COMPAS),
+    ["shown", ABRE],
+  ]);
+  assert.deepEqual(abre(true), [["broke"], ["shown", 0]]);
+});
+
 test("C2 · la página de la carta: arte entregado y movimiento reducido", () => {
   const p = club.carta.page(kit);
   for (const key of Object.values(club.carta.ART)) {
@@ -474,10 +506,18 @@ test("C2 · la página de la carta: arte entregado y movimiento reducido", () =>
     p.body,
     /<button class="lacre" type="button" aria-label="Romper el lacre y abrir la carta">/,
   );
-  const css = club.carta.css;
-  const reduced = css.split("@media (prefers-reduced-motion: reduce)")[1];
-  assert.match(reduced, /animation: none !important/);
-  assert.match(reduced, /transition: none !important/);
+  // Toda animación va dentro de no-preference: sin ella queda el estado final.
+  const css = (f) => fs.readFileSync("src/modes/club/" + f + ".css", "utf8");
+  for (const f of ["carta", "carta-lacre", "carta-hoja"])
+    assert.doesNotMatch(css(f), /animation/, f);
+  const [antes, resto] = css("carta-abre").split(
+    "@media (prefers-reduced-motion: no-preference)",
+  );
+  assert.doesNotMatch(antes, /animation:/);
+  assert.match(
+    resto.split("@media (prefers-reduced-motion: reduce)")[1],
+    /transition: none !important/,
+  );
   // El gesto con movimiento reducido no mueve nada, pero rompe igual.
   const el = fakeCarta();
   const root = {

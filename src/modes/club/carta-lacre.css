@@ -1,0 +1,215 @@
+/* El lacre: entero mientras aguanta; roto, dos mitades que se quedan donde
+   estaban pegadas y las esquirlas de la grieta, que caen. */
+.carta .lacre,
+.carta .frente .cera,
+.carta .esquirlas .cera {
+  position: absolute;
+  inset: auto;
+  left: 50%;
+  top: calc(var(--u) * 26.4);
+  width: calc(var(--u) * 25);
+  height: calc(var(--u) * 25);
+  margin: calc(var(--u) * -12.5);
+}
+.carta .lacre {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  transform: translateY(calc(var(--t) * var(--u) * -1.5))
+    rotate(calc(var(--t) * -5deg));
+  transition: transform 0.28s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.carta .lacre:disabled {
+  opacity: 1;
+}
+.carta .lacre:focus-visible {
+  outline: 3px solid var(--carta-insignia);
+  outline-offset: 3px;
+}
+.carta :is(.entero, .mitad, .esquirla) {
+  background: var(--carta-lacre, none) center / contain no-repeat;
+}
+/* Su sombra sobre el papel. */
+.carta .lacre::before {
+  content: "";
+  position: absolute;
+  inset: 9% 7% 1%;
+  border-radius: 50%;
+  box-shadow: 0 calc(var(--u) * 0.8) calc(var(--u) * 1.6) var(--carta-hondo);
+}
+.carta .lacre > .brillo {
+  inset: 16%;
+  width: auto;
+  height: auto;
+  background: radial-gradient(
+    circle at 34% 26%,
+    var(--carta-lampara),
+    #0000 46%
+  );
+  border-radius: 50%;
+  opacity: 0.12;
+}
+.carta .grietas {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--carta-hondo);
+  stroke-width: 2;
+  stroke-linejoin: bevel;
+}
+.carta .grietas .una {
+  opacity: calc((var(--t) - 0.25) * 4);
+}
+.carta .grietas .dos {
+  opacity: calc((var(--t) - 0.6) * 5);
+}
+.carta .mitad {
+  opacity: 0;
+}
+.carta .arriba {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 47%,
+    87% 54%,
+    74% 48%,
+    62% 57%,
+    50% 49%,
+    38% 56%,
+    26% 47%,
+    14% 55%,
+    0 50%
+  );
+}
+.carta .abajo {
+  clip-path: polygon(
+    0 50%,
+    14% 55%,
+    24% 60%,
+    38% 56%,
+    48% 66%,
+    62% 57%,
+    72% 63%,
+    87% 54%,
+    100% 47%,
+    100% 100%,
+    0 100%
+  );
+}
+/* El canto fresco de la mitad que se queda. */
+.carta .corte {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--carta-cera-luz);
+  stroke-width: 3;
+}
+.carta .esquirlas {
+  opacity: 0;
+}
+.carta .esquirlas > .cera {
+  --dx: 0;
+  --sube: -8;
+  --giro: 200deg;
+}
+.carta .esquirlas > :nth-child(2) {
+  --dx: -19;
+  --sube: -11;
+  --giro: -260deg;
+}
+.carta .esquirlas > :nth-child(3) {
+  --dx: 5;
+  --sube: -17;
+  --giro: 220deg;
+}
+.carta .esquirlas > :nth-child(4) {
+  --dx: 24;
+  --sube: -8;
+  --giro: 310deg;
+}
+.carta .esquirlas > :nth-child(5) {
+  --dx: -33;
+  --sube: -4;
+  --giro: -420deg;
+}
+.carta .esquirlas > :nth-child(6) {
+  --dx: 36;
+  --sube: -15;
+  --giro: 480deg;
+}
+.carta .esquirlas > :nth-child(7) {
+  --dx: -10;
+  --sube: -22;
+  --giro: -350deg;
+}
+.carta .esquirlas > :nth-child(8) {
+  --dx: 14;
+  --sube: -24;
+  --giro: 520deg;
+}
+.carta .esquirlas > :nth-child(9) {
+  --dx: -25;
+  --sube: -19;
+  --giro: -180deg;
+}
+.carta .esquirlas > :nth-child(10) {
+  --dx: 30;
+  --sube: -2;
+  --giro: 260deg;
+}
+:nth-child(2) > .esquirla {
+  clip-path: polygon(14% 55%, 26% 47%, 33% 52%, 38% 56%, 30% 57%, 24% 60%);
+  transform-origin: 26% 55%;
+}
+:nth-child(3) > .esquirla {
+  clip-path: polygon(38% 56%, 45% 51%, 50% 49%, 62% 57%, 55% 60%, 48% 66%);
+  transform-origin: 50% 57%;
+}
+:nth-child(4) > .esquirla {
+  clip-path: polygon(62% 57%, 74% 48%, 87% 54%, 72% 63%);
+  transform-origin: 74% 55%;
+}
+:nth-child(5) > .esquirla {
+  clip-path: polygon(3% 38%, 9% 40%, 15% 45%, 13% 53%, 7% 62%, 4% 55%);
+  transform-origin: 8% 48%;
+}
+:nth-child(6) > .esquirla {
+  clip-path: polygon(90% 34%, 97% 44%, 95% 60%, 90% 56%, 85% 47%);
+  transform-origin: 92% 48%;
+}
+:nth-child(7) > .esquirla {
+  clip-path: polygon(30% 44%, 36% 42%, 38% 50%, 31% 51%);
+  transform-origin: 34% 47%;
+}
+:nth-child(8) > .esquirla {
+  clip-path: polygon(62% 42%, 70% 43%, 67% 52%);
+  transform-origin: 66% 46%;
+}
+:nth-child(9) > .esquirla {
+  clip-path: polygon(18% 60%, 25% 58%, 24% 66%);
+  transform-origin: 22% 61%;
+}
+:nth-child(10) > .esquirla {
+  clip-path: polygon(74% 58%, 80% 61%, 85% 59%, 82% 70%, 75% 67%);
+  transform-origin: 80% 63%;
+}
+.carta .esquirlas > .fogonazo {
+  inset: auto;
+  left: 50%;
+  top: calc(var(--u) * 26.4);
+  width: calc(var(--u) * 80);
+  height: calc(var(--u) * 13);
+  margin: calc(var(--u) * -6.5) calc(var(--u) * -40);
+  background: radial-gradient(
+    closest-side,
+    var(--carta-papel-luz),
+    var(--carta-lampara) 22%,
+    #0000
+  );
+  opacity: 0;
+}

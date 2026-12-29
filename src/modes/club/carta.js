@@ -1,24 +1,25 @@
 // La carta de invitación (C2, ADR 0005 §3.8: «la carta de invitación es de
 // cada modo»). Una página como las de screens.js (la pinta el shell,
-// hub.js), el gesto del lacre (wire) y su CSS.
+// hub.js) y el gesto del lacre (wire). Su CSS y sus tiempos, en carta*.css.
 //
-// La carta está construida en código, como pide la spec: dorso, forro,
-// hoja plegada, bolsillo frontal, solapa y lacre, apilados. El arte es el
-// entregado: el lacre (carta/lacre.webp), el papel de la hoja (marfil), el
-// sobre (cubierta) y el forro (papel/forro.webp, en `inicio` desde C5). Se
-// parte el lacre en dos con recortes complementarios.
+// Está construida en código, de atrás hacia delante: el fondo del sobre con
+// la solapa abierta (.atras), la hoja, el bolsillo con la solapa cerrada y el
+// lacre (.frente) y las esquirlas. Cada cosa que gira sobre un doblez son dos
+// caras que se relevan a los 90°: así la hoja sale por delante de la solapa
+// abierta. El arte es el entregado; pliegues, filetes y sombras son SVG con
+// los colores de la hoja de estilos.
 //
-// El gesto: el dedo arrastra el lacre hacia arriba; la solapa se tensa y su
-// sombra crece. Antes del umbral, soltar lo regresa. Al cruzarlo, un solo
-// gesto continuo basta: el lacre se parte, la solapa pivota sobre el doblez
-// y la hoja sale y se despliega. No exige precisión: el umbral es corto y
-// cualquier arrastre hacia arriba cuenta.
+// El gesto: el dedo arrastra el lacre hacia arriba; el sobre se resiste, la
+// solapa se tensa y la cera se agrieta. Antes del umbral, soltar lo regresa.
+// Al cruzarlo el lacre se rompe: media pieza se va con la solapa, la otra
+// queda en el sobre y las esquirlas caen. No exige precisión: el umbral es
+// corto y cualquier arrastre hacia arriba cuenta.
 // La alternativa: el lacre es un botón (tocarlo, Enter o Espacio lo
 // rompen) y «Abrir la carta» hace lo mismo. Con movimiento reducido el
 // lacre no sigue al dedo y la carta se muestra abierta sin animación.
 //
 // Lo que se guarda lo decide el shell: la carta queda entregada antes de
-// pintarse y abierta antes de animarse (onOpen), así que recargar a media
+// pintarse y abierta antes de animarse (broke), así que recargar a media
 // animación o a medio gesto no la pierde ni la repite.
 import { LETTER } from "./config.js";
 import { cerradura, svg } from "./arte.js";
@@ -30,11 +31,77 @@ export const ART = {
   lacre: "assets/club/carta/lacre.webp",
   marfil: "assets/club/papel/marfil.webp",
   forro: "assets/club/papel/forro.webp",
+  tapete: "assets/club/floors/admision.webp",
 };
 // Cuánto hay que subir el lacre (px) para romperlo, y lo que dura la
-// apertura (ms; la hoja termina de desplegarse).
+// apertura (ms; el folio termina de estamparse).
 export const UMBRAL = 56;
-export const ABRE = 1600;
+export const ABRE = 1850;
+// Los golpes que suenan durante la apertura (ms desde que se rompe el
+// lacre), al paso de carta-abre.css: la solapa se despega, la hoja se
+// despliega y cae el folio.
+export const COMPAS = { solapa: 90, hoja: 900, folio: 1650 };
+// Cada golpe: el clip con su volumen y su velocidad (fx/effects.js) y, si
+// vibra, su patrón (ADR 0002). La cera cruje y truena seca; la solapa y la
+// hoja, papel; el folio, un sello de goma contra el escritorio.
+const SUENA = {
+  cruje: { clip: [0, 0.22, 1.9], vibra: "grip" },
+  lacre: { clip: [0, 0.8, 0.6], vibra: "impact-metal" },
+  solapa: { clip: [2, 0.35, 0.7] },
+  hoja: { clip: [2, 0.22, 1.05] },
+  folio: { clip: [3, 0.6, 0.55], vibra: "impact-jumbo" },
+};
+export function suena(host, id) {
+  const { clip, vibra } = SUENA[id];
+  host.sound?.(...clip);
+  if (vibra) host.feel(vibra, { ui: true });
+}
+// La tensión a la que la cera empieza a crujir.
+const CRUJE = 0.6;
+
+const dibujo = (cls, caja, d) =>
+  '<svg class="' +
+  cls +
+  '" viewBox="0 0 ' +
+  caja +
+  '" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+  d.map(([c, p]) => '<path class="' + c + '" d="' + p + '"/>').join("") +
+  "</svg>";
+// Los dobleces del bolsillo: las dos alas y la lengua que las cubre.
+const BOLSILLO = dibujo("trazo", "300 200", [
+  ["lengua", "M0 200 138 110Q150 101 162 110L300 200Z"],
+  ["canto-sombra", "M0 200 138 110Q150 101 162 110L300 200"],
+  ["canto", "M0 201 138 111Q150 102 162 111L300 201"],
+  ["labio", "M0 0 140 97Q150 104 160 97L300 0"],
+]);
+const PICO = "M0 0 140 113Q150 121 160 113L300 0";
+const SOMBRA = dibujo(
+  "trazo sombra",
+  "300 120",
+  ["s1", "s2", "s3", "s4"].map((c) => [c, PICO]),
+);
+const SOLAPA = dibujo("trazo", "300 120", [
+  ["filete", "M15 0 143 103Q150 108.500 157 103L285 0"],
+  ["filete fino", "M22 0 145 98.500Q150 102.500 155 98.500L278 0"],
+  ["canto", PICO],
+]);
+const GRIETAS = dibujo("grietas", "100 100", [
+  ["una", "M3 50 14 55 26 47 38 56 50 49"],
+  ["dos", "M50 49 62 57 74 48 87 54 98 47M38 56 48 66 45 78M62 57 66 42 60 30"],
+]);
+const CORTE = dibujo("corte", "100 100", [
+  ["", "M0 50 14 55 24 60 38 56 48 66 62 57 72 63 87 54 100 47"],
+]);
+// La huella incompleta de la guía: nadie dice de quién es.
+const HUELLA = dibujo("huella", "100 120", [
+  ["surco", "M46 64q0-10 8-10t8 10q0 14-7 24"],
+  ["surco", "M38 82q2-8 0-18 0-19 16-19 17 0 16 20-1 12-5 22"],
+  ["surco", "M30 88q1-12-1-24 0-28 25-28 14 0 21 10M78 56q2 14-2 30"],
+  ["surco", "M22 84q0-10-1-20 0-22 15-32M46 28q24-5 35 14 6 12 4 30"],
+  ["surco", "M13 72q-3-30 17-45M42 20q30-6 45 18"],
+  ["surco", "M22 22q14-13 34-11"],
+]);
+const ESQUIRLAS = 9;
 
 // La página. `open`: la carta ya abierta, quieta (después de la animación,
 // o al volver a ella).
@@ -46,45 +113,60 @@ export function page(kit, { open = false, folio = "0001" } = {}) {
     })
     .filter(Boolean)
     .join(";");
+  const [observado, chapa, solo] = LETTER.lines.map(esc);
   const hoja =
     '<div class="hoja"' +
     (open ? "" : ' aria-hidden="true"') +
-    ">" +
-    '<div class="pliego"><span>' +
-    esc(LETTER.lines[0]) +
-    '</span></div><div class="pie">' +
-    LETTER.lines
-      .slice(1)
-      .map((l) => "<span>" + esc(l) + "</span>")
-      .join("") +
-    '<span class="firma">' +
-    svg(cerradura, "cerradura") +
-    "<span>" +
+    '><div class="pliego">' +
+    svg(cerradura, "membrete") +
+    "<p>" +
+    observado +
+    '</p></div><div class="pie"><p>' +
+    chapa +
+    '</p><p class="solo">' +
+    solo +
+    '</p><p class="firma">' +
     esc(LETTER.sign) +
-    '</span></span><b class="registro">Nº ' +
+    "</p>" +
+    HUELLA +
+    '<span class="registro">Nº ' +
     esc(folio) +
-    "</b></div></div>";
+    '</span></div><i class="reverso" aria-hidden="true">' +
+    svg(cerradura, "membrete") +
+    "</i></div>";
+  const lacre = open
+    ? ""
+    : '<button class="lacre" type="button" aria-label="Romper el lacre y abrir la carta">' +
+      '<i class="mitad arriba"></i><i class="entero"></i><i class="brillo"></i>' +
+      GRIETAS +
+      "</button>";
+  const esquirlas = open
+    ? ""
+    : '<div class="esquirlas" aria-hidden="true"><i class="fogonazo"></i>' +
+      '<i class="cera"><i class="esquirla"></i></i>'.repeat(ESQUIRLAS) +
+      "</div>";
   return {
     title: "Una carta para ti",
     body:
       '<div class="carta" data-estado="' +
       (open ? "leida" : "cerrada") +
-      '"' +
-      ' style="' +
+      '" style="' +
       vars +
-      '">' +
-      '<div class="sobre">' +
-      '<i class="dorso" aria-hidden="true"></i>' +
-      '<i class="sombra" aria-hidden="true"></i>' +
+      '"><i class="tapete" aria-hidden="true"></i>' +
+      '<div class="atras" aria-hidden="true"><i class="forro"><i></i></i><i class="dorso"></i></div>' +
       hoja +
-      '<i class="bolsillo" aria-hidden="true"></i>' +
-      '<i class="solapa" aria-hidden="true"><i class="cara"></i><i class="dentro"></i></i>' +
+      '<div class="frente"><i class="bolsillo" aria-hidden="true"></i>' +
+      BOLSILLO +
       (open
         ? ""
-        : '<button class="lacre" type="button" aria-label="Romper el lacre y abrir la carta">' +
-          '<i class="mitad a"></i><i class="mitad b"></i></button>') +
-      "</div>" +
-      "</div>",
+        : '<i class="cera mitad abajo" aria-hidden="true">' + CORTE + "</i>") +
+      SOMBRA +
+      '<div class="solapa"><i class="cara" aria-hidden="true"></i>' +
+      SOLAPA +
+      lacre +
+      "</div></div>" +
+      esquirlas +
+      '<i class="penumbra" aria-hidden="true"></i></div>',
     actions: open
       ? [
           ["Presentarse", "enter", "gold"],
@@ -103,16 +185,25 @@ export function page(kit, { open = false, folio = "0001" } = {}) {
 
 // DOM: el gesto del lacre. `broke()` corre una vez, al romperse (el shell
 // guarda la apertura y suena); `shown()` cuando la hoja terminó de
-// desplegarse (de inmediato con movimiento reducido). Devuelve `open()`,
-// la misma apertura para el botón «Abrir la carta».
+// desplegarse (de inmediato con movimiento reducido); `creak()` cuando la
+// cera empieza a ceder y `beat(id)` en cada golpe de COMPAS. Devuelve
+// `open()`, la misma apertura para el botón «Abrir la carta».
 export function wire(
   root,
-  { broke, shown, reduced = false, wait = setTimeout },
+  {
+    broke,
+    shown,
+    creak = () => {},
+    beat = (_id) => {},
+    reduced = false,
+    wait = setTimeout,
+  },
 ) {
   const carta = root.querySelector(".carta"),
     lacre = root.querySelector(".lacre");
   if (!carta || !lacre) return () => {};
   let from = null,
+    creaked = false,
     done = false;
   const tension = (t) => {
     if (reduced) return;
@@ -123,24 +214,31 @@ export function wire(
     done = true;
     from = null;
     carta.classList.remove("tirando");
-    carta.style.removeProperty("--t");
     carta.dataset.estado = "abierta";
     lacre.disabled = true;
     broke();
+    if (!reduced)
+      for (const [id, ms] of Object.entries(COMPAS)) wait(() => beat(id), ms);
     wait(shown, reduced ? 0 : ABRE);
   }
   lacre.onpointerdown = (e) => {
     if (done) return;
     lacre.setPointerCapture?.(e.pointerId);
     from = { y: e.clientY, moved: 0 };
+    creaked = false;
     carta.classList.add("tirando");
   };
   lacre.onpointermove = (e) => {
     if (!from) return;
     const up = Math.max(0, from.y - e.clientY);
     from.moved = Math.max(from.moved, Math.abs(from.y - e.clientY));
-    if (up >= UMBRAL) return open();
-    tension(up / UMBRAL);
+    const t = Math.min(1, up / UMBRAL);
+    // La tensión se queda puesta al romperse: de ahí arranca la animación.
+    tension(t);
+    if (t === 1) return open();
+    if (t <= CRUJE || creaked || reduced) return;
+    creaked = true;
+    creak();
   };
   // Tocar el lacre, Enter o Espacio: la alternativa sin arrastre. Un
   // arrastre que no llegó al umbral no cuenta como toque.
@@ -159,295 +257,3 @@ export function wire(
   };
   return open;
 }
-
-// El CSS de la carta. Solo se animan transform y opacity. Va con el CSS del
-// Club (index.js).
-export const css = `
-section.${TONE} {
-  --c-marfil: #f5e7ca;
-  --c-tinta: #191722;
-  --c-borgona: #641c38;
-  --c-insignia: #ffd21a;
-  background: radial-gradient(ellipse at 50% 38%, #2b2735, #110f17 72%);
-  color: var(--c-marfil);
-  text-align: center;
-}
-section.${TONE} h1 {
-  color: var(--c-marfil);
-  text-shadow: none;
-  transform: none;
-  font: clamp(26px, 4.6vh, 40px) / 1 Anton, sans-serif;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  margin: 4px 0 6px;
-}
-section.${TONE} button {
-  background: #fffaf0;
-  color: var(--c-tinta);
-  border: 2px solid var(--c-tinta);
-  box-shadow: 3px 3px 0 #000;
-  font: 800 16px "Barlow Condensed", sans-serif;
-}
-section.${TONE} button.gold {
-  background: var(--c-insignia);
-  box-shadow: 3px 3px 0 var(--c-borgona);
-}
-section.${TONE} button.small {
-  background: transparent;
-  color: var(--c-marfil);
-  border-color: transparent;
-  box-shadow: none;
-  text-decoration: underline;
-}
-.carta {
-  --t: 0;
-  position: relative;
-  width: min(86vw, 340px);
-  height: min(58vh, 430px);
-  margin: 6px auto 4px;
-}
-.carta .pista {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  color: #cfc6b4;
-  font: 600 14px "Barlow Condensed", sans-serif;
-}
-.carta .sobre {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 22px;
-  height: 52%;
-}
-.carta .sobre > i,
-.carta .hoja,
-.carta .lacre {
-  position: absolute;
-}
-.carta .dorso {
-  inset: 0;
-  background: var(--carta-forro, none) center / 64px repeat, #5c0d1d;
-  border-radius: 4px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
-}
-/* Dos mitades rígidas articuladas en el doblez. */
-.carta .hoja {
-  left: 5%; right: 5%; bottom: 4%; height: 170%; z-index: 1;
-  color: var(--c-tinta); text-align: left; pointer-events:none;
-  font: 600 clamp(16px, 2.6vh, 20px) / 1.15 "Barlow Condensed", sans-serif;
-  perspective: 850px;
-}
-.carta .pliego, .carta .pie {
-  position:absolute; left:0; right:0; height:50%; box-sizing:border-box;
-  display:flex; flex-direction:column; padding:0 9%;
-  background:var(--carta-marfil) center / 256px, var(--c-marfil);
-  box-shadow:inset 0 0 20px #79420624,0 2px 4px #10091726;
-}
-.carta .pliego {
-  top:0; z-index:2; transform-origin:bottom; transform:rotateX(-180deg);
-  justify-content:flex-end; padding-bottom:6%;
-}
-.carta .pliego::after {
-  content:""; position:absolute; inset:0;
-  background:var(--carta-marfil) center / 256px, var(--c-marfil);
-  box-shadow:inset 0 0 20px #79420633;
-}
-.carta .pliego::before {
-  content:"✦"; color:#f4cd82; text-align:center; display:grid; place-items:center; font:22px Georgia,serif; position:absolute; top:12%; left:8%; right:8%; height:20%;
-  background:var(--carta-cubierta) center 3% / cover; border-bottom:2px solid #bd9645;
-}
-.carta .pie { top:50%; padding-top:4%; border-top:1px solid #b8a17866; }
-.carta .registro {
-  position:absolute; bottom:8%; right:8%; padding:2px 6px;
-  font: bold 12px monospace; color:#74243a; border:1px solid;
-  transform:rotate(-6deg); opacity:.85;
-}
-.carta .hoja .firma {
-  margin-top: 0.6em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 400 15px / 1.1 Anton, sans-serif;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--c-borgona);
-}
-.carta .hoja .cerradura {
-  width: 26px;
-  height: 26px;
-  flex: none;
-}
-.carta .bolsillo {
-  inset: 0;
-  z-index: 2;
-  background: var(--carta-cubierta) center / 100% 100%, #54142a;
-  clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%);
-  border-radius: 4px;
-}
-.carta .sombra {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 64%;
-  z-index: 3;
-  background: linear-gradient(rgba(0, 0, 0, 0.5), transparent);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  opacity: calc(0.35 + var(--t) * 0.45);
-  transform: translateY(calc(var(--t) * 7px));
-  transition:
-    opacity 0.25s,
-    transform 0.25s;
-}
-.carta .solapa {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 60%;
-  z-index: 4;
-  transform-origin: 50% 0;
-  transform-style: preserve-3d;
-  transform: perspective(700px) rotateX(calc(var(--t) * -22deg));
-  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.carta .solapa > i {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-.carta .solapa .cara {
-  background: var(--carta-cubierta) center top / 100% 167%, #54142a;
-}
-.carta .solapa .dentro {
-  background: var(--carta-forro, none) center / 64px repeat, #5c0d1d;
-  transform: rotateX(180deg);
-}
-.carta .lacre {
-  left: 50%;
-  top: 60%;
-  width: 34%;
-  aspect-ratio: 1;
-  z-index: 5;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  border-radius: 50%;
-  touch-action: none;
-  cursor: grab;
-  transform: translate(-50%, calc(-50% - var(--t) * 44px))
-    rotate(calc(var(--t) * -4deg));
-  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-section.${TONE} .carta .lacre {
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-.carta .lacre:focus-visible {
-  outline: 3px solid var(--c-insignia);
-  outline-offset: 4px;
-}
-.carta .lacre .mitad {
-  position: absolute;
-  inset: 0;
-  background: var(--carta-lacre, none) center / contain no-repeat;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
-  transition:
-    transform 0.35s ease-out,
-    opacity 0.35s ease-in 0.1s;
-}
-/* Recortes complementarios: una grieta en zigzag por el centro. */
-.carta .lacre .a {
-  clip-path: polygon(0 0, 52% 0, 44% 22%, 56% 41%, 45% 60%, 55% 79%, 47% 100%, 0 100%);
-}
-.carta .lacre .b {
-  clip-path: polygon(52% 0, 100% 0, 100% 100%, 47% 100%, 55% 79%, 45% 60%, 56% 41%, 44% 22%);
-}
-.carta.tirando .solapa,
-.carta.tirando .lacre,
-.carta.tirando .sombra {
-  transition: none;
-}
-/* Abierta: el lacre se parte, la solapa pivota sobre el doblez y la hoja
-   sale y se despliega al frente. */
-.carta[data-estado="abierta"] .lacre {
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-}
-.carta[data-estado="abierta"] .lacre .a {
-  transform: translate(-30%, 22%) rotate(-24deg);
-  opacity: 0;
-}
-.carta[data-estado="abierta"] .lacre .b {
-  transform: translate(30%, 26%) rotate(20deg);
-  opacity: 0;
-}
-.carta[data-estado="abierta"] .solapa {
-  transform: perspective(700px) rotateX(-180deg);
-  opacity: 0;
-  transition:
-    transform 0.45s cubic-bezier(0.5, 0, 0.3, 1) 0.12s,
-    opacity 0.35s 0.75s;
-}
-.carta[data-estado="abierta"] .sombra {
-  opacity: 0;
-}
-section.carta-club h1 { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
-section.carta-club .gold { font-size:18px; }
-section.carta-club:has(.carta[data-estado="abierta"]) > button { visibility:hidden; }
-.carta[data-estado="cerrada"] .sobre {
-  animation: deposito .38s ease-out both;
-}
-.carta[data-estado="cerrada"]:not(.tirando) .lacre {
-  animation: destello 2.6s ease-in-out infinite;
-}
-@keyframes deposito {
-  from { transform:translateY(-12%) rotate(-6deg); opacity:0 }
-  75% { transform:translateY(2%) rotate(1deg) }
-  to { transform:none; opacity:1 }
-}
-@keyframes destello {
-  50% { transform:translate(-50%,-50%) scale(1.055) }
-}
-.carta[data-estado="abierta"] :is(.dorso,.bolsillo) {
-  animation: guardar .47s .62s ease-in both;
-}
-@keyframes guardar {
-  0% { transform:none }
-  85% { opacity:1 }
-  100% { transform:translateY(130%) rotate(7deg); opacity:0 }
-}
-.carta[data-estado="abierta"] .hoja { animation: extraer .74s .39s ease-in-out both }
-@keyframes extraer {
-  0% { transform:none }
-  50% { transform:translateY(-48%) }
-  100% { transform:none }
-}
-.carta[data-estado="abierta"] .pliego { animation: pliegue .49s .86s ease-out both }
-@keyframes pliegue {
- from {transform:rotateX(-180deg)} to {transform:none}
-}
-.carta[data-estado="abierta"] .pliego::after { animation: reverso .49s .86s steps(1) both }
-@keyframes reverso {
- 0% {opacity:1} 35%,100% {opacity:0}
-}
-.carta[data-estado="abierta"] .registro { animation: numero .22s 1.35s ease-in both }
-@keyframes numero {
-  from {opacity:0; transform:scale(2) rotate(-12deg)}
-  80% {opacity:1; transform:scale(.93) rotate(-6deg)}
-}
-.carta[data-estado="leida"] .pliego { transform:none }
-.carta[data-estado="leida"] :is(.dorso,.bolsillo,.solapa,.sombra) { opacity:0 }
-.carta[data-estado="leida"] .pliego::after { display:none }
-@media (prefers-reduced-motion: reduce) {
-  .carta *, .carta *::after {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
-`;

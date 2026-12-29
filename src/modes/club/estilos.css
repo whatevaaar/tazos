@@ -1,0 +1,7 @@
+/* Las hojas del Club, en orden de cascada (ADR 0014). El build junta esta
+   entrada y la pone en el HTML. Lo que falta por mudar está en cadenas de JS
+   (index.js). */
+@import "./carta.css";
+@import "./carta-lacre.css";
+@import "./carta-hoja.css";
+@import "./carta-abre.css";

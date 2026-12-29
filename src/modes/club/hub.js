@@ -394,15 +394,16 @@ export function shell(host) {
       broke() {
         unlock.open(s(), now());
         host.save();
-        host.sound?.(2, 0.35, 0.7);
-        host.feel("tear", { ui: true });
+        carta.suena(host, "lacre");
       },
+      creak: () => carta.suena(host, "cruje"),
+      beat: (id) => host.panel.contains(el) && carta.suena(host, id),
       // Al terminar, la misma carta quieta con sus acciones (si el jugador
       // no se fue a otra pantalla mientras se abría).
       shown: () => {
         if (!host.panel.contains(el)) return;
         unfolded();
-        host.sound?.(1, 0.28, 0.4);
+        if (reduced()) carta.suena(host, "folio");
       },
     });
   }
