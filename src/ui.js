@@ -161,7 +161,7 @@ export const pausa = ({ rule, extra = "", how }) =>
   "</small>" +
   extra +
   (how ? '<b class="como">Cómo se gana</b><small>' + how + "</small>" : "") +
-  "</div>";
+  '<button type="button" class="ensena">¿Cómo se lanza?</button></div>';
 
 export function vitrina(
   d,

@@ -66,7 +66,11 @@ const onAir = (ep, ctx = {}) => {
 
 test("Canal 99: la misma vista, con tiros y el poder de las Chicas", () => {
   const [, v] = onAir("pancho");
-  assert.deepEqual(v.turn, { text: "Tu turno", mine: true });
+  assert.deepEqual(v.turn, {
+    text: "Tu turno",
+    mine: true,
+    last: false,
+  });
   assert.match(v.count, /^TIRO 1\/6/);
   assert.equal(v.chip, "");
   assert.equal(onAir("pancho", { airing: true })[1].turn.text, "Mesa nueva");

@@ -134,11 +134,12 @@ const page = (v, body) => ({
 });
 
 // El fin de una partida, en cualquier modo (fusiona results() de la calle con
-// aired() de Canal 99). El orden es fijo: el aviso de lo desbloqueado, el
+// aired() de Canal 99). El orden es fijo: por qué
+// se ganó o se perdió, el aviso de lo desbloqueado, el
 // tazo grande, las insignias (récord), el marcador, la nota, el botín, las
 // líneas (la frase del rival, lo que se conservó), la guía y el pie.
 //
-// view = { title, unlocks: [{ text, edition }] (src/ui/logros.js), star,
+// view = { title, why: texto, unlocks: [{ text, edition }] (src/ui/logros.js), star,
 //          badges: [línea], score: { mine, theirs, label, mangas },
 //          tiebreak: [a, b] | null, note: línea, haul: [{ label, items:
 //          [{ tazo, note }], tone }], lines: [línea], guide: [nodo],
@@ -146,7 +147,8 @@ const page = (v, body) => ({
 export const matchEndScreen = (v, kit) =>
   page(
     v,
-    unlockNotice(v.unlocks) +
+    lines([v.why && { text: v.why, cls: "porque" }], kit) +
+      unlockNotice(v.unlocks) +
       hero(v.star, kit) +
       lines(v.badges, kit) +
       score(v.score, v.tiebreak) +

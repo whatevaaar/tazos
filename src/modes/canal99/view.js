@@ -2,6 +2,7 @@
 // src/ui/screens.js. Sin DOM ni state: se prueban en Node.
 import { names } from "../../collection.js";
 import * as tv from "./canal.js";
+import { porque } from "./cuenta.js";
 
 // La guía de una programación como nodos: lo ya pasado, lo que está al aire.
 export const guide = (t) =>
@@ -55,7 +56,7 @@ export const surrender = (retry) =>
   retry ? "Rendirse · vas a tu revancha" : "Rendirse · se corta la señal";
 
 // Un programa que se decidió antes de su último tiro: a quién se fue, en
-// palabras.
+// palabras, mientras caen las chapas (la causa completa: cuenta.js, porque).
 export function closing(m) {
   const c = m.fmt,
     mine = c.early === 0,
@@ -63,53 +64,27 @@ export function closing(m) {
     host = tv.team(m.enc),
     many = !!tv.shows[m.enc].team;
   if (c.series) {
-    const [a, b] = c.series.mangas;
-    return c.winner == null
-      ? {
-          title: "",
-          line: mine
-            ? "¡Manga para ti! A Tito ya no le alcanzan"
-            : "Manga para Tito: ya no te alcanzan",
-        }
-      : {
-          title: mine ? "¡Ya es tuyo!" : "¡Ya no te alcanzan!",
-          line:
-            (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
-            "Mangas " +
-            a +
-            "–" +
-            b,
-        };
+    if (c.winner == null)
+      return mine
+        ? "¡Manga para ti! A Tito ya no le alcanzan"
+        : "Manga para Tito: ya no te alcanzan";
+    return (
+      (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
+      "Mangas " +
+      c.series.mangas.join("–")
+    );
   }
   // Fase 67: dicho por su causa. Quedarse sin tiros no es «ya no alcanzan
   // los tazos» (lo decía después del sexto turno de Mugre y Pelusa).
   const dry = tv.throws(m, mine ? 1 : 0) <= 0;
   return mine
-    ? {
-        title: "¡Ya es tuyo!",
-        line:
-          "¡Ya es tuyo! A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry ? " quedan tiros" : " alcanzan las chapas"),
-        note:
-          "A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry
-            ? " quedaban tiros para alcanzarte."
-            : " alcanzaban las chapas de la mesa."),
-      }
-    : {
-        title: dry ? "¡Se acabaron tus tiros!" : "¡Ya no te alcanzan!",
-        line:
-          (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
-          host +
-          (many ? " ya ganaron" : " ya ganó"),
-        note: dry
-          ? "Ya no te quedaban tiros para alcanzar."
-          : "Ya no te alcanzaban las chapas de la mesa.",
-      };
+    ? "¡Ya es tuyo! A " +
+        host +
+        (many ? " ya no les" : " ya no le") +
+        (dry ? " quedan tiros" : " alcanzan las chapas")
+    : (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
+        host +
+        (many ? " ya ganaron" : " ya ganó");
 }
 
 const leave = ["Salir · tu programación se guarda", "home", "small"];
@@ -121,9 +96,8 @@ const leave = ["Salir · tu programación se guarda", "home", "small"];
 // Acciones: "next" (siguiente programa), "prize" (abrir el premio),
 // "rematch" (la cortinilla de la revancha), "guide" (la guía) y "home".
 export function matchEnd(m, outcome, { slot, quit = false, rand }) {
-  const c = m.fmt,
-    // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
-    host = tv.team(m.enc),
+  // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
+  const host = tv.team(m.enc),
     won = outcome === "next" || outcome === "prize",
     // El marcador como quedó; un desempate se dice aparte, nunca se suma.
     {
@@ -131,7 +105,6 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
       tb,
       mangas,
     } = tv.tally(m),
-    early = !quit && c.early != null && c.winner != null,
     ad = (id, text) => ({
       cls: "kept",
       icon: { sponsor: id },
@@ -140,7 +113,7 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
   const view = {
     score: { mine: a, theirs: b, label: host, mangas: !!mangas },
     tiebreak: tb ?? null,
-    note: early && !mangas && { text: closing(m).note },
+    why: porque(m, { quit, last: !won && outcome !== "rematch" }),
     lines: [
       {
         cls: "quote",
@@ -170,7 +143,7 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
   if (outcome === "next")
     return {
       ...view,
-      title: early ? closing(m).title : "¡Ganaste!",
+      title: "¡Ganaste!",
       guide: guide(slot.tour),
       actions: [["Siguiente programa", "next", "gold"], leave],
       cue: "victory",
@@ -178,7 +151,7 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
   if (outcome === "rematch")
     return {
       ...view,
-      title: quit ? "Te rendiste" : early ? closing(m).title : "Perdiste",
+      title: quit ? "Te rendiste" : "Perdiste",
       // Fase 68: el botón Revancha es la oferta; ninguna línea la explica.
       actions: [["Revancha", "rematch", "gold"], leave],
       cue: "defeat",

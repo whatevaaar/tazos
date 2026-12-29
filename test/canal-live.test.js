@@ -80,9 +80,17 @@ const on = (name, state, body) =>
 on("Vicky: rechazar pasa el turno y no la gasta", mesas.vicky, (t) => {
   t.shoot();
   assert.match(t.log.at(-2), /^\? Vicky: ¿repites tu tiro\?/);
-  assert.deepEqual(t.aire.hud(t.m), { airing: false, offering: true });
+  assert.deepEqual(t.aire.hud(t.m), {
+    airing: false,
+    offering: true,
+    last: false,
+  });
   t.answer(false);
-  assert.deepEqual(t.aire.hud(t.m), { airing: false, offering: false });
+  assert.deepEqual(t.aire.hud(t.m), {
+    airing: false,
+    offering: false,
+    last: false,
+  });
   assert.equal(t.log.at(-1), "turno");
   assert.equal(t.m.turn, 1);
 });
@@ -390,7 +398,7 @@ on("fuera del aire no contesta por nadie", mesas.gana, (t) => {
   const calle = { table: [], won: [[], []], turn: 0 };
   for (const q of ["foe", "line", "portrait", "hud", "pin", "power"])
     assert.equal(t.aire[q](calle), null, q);
-  for (const q of ["owns", "walled", "studio", "exact", "schooled", "charge"])
+  for (const q of ["owns", "walled", "studio", "exact", "charge"])
     assert.equal(t.aire[q](calle), false, q);
   t.aire.heard("glue", {}, calle);
   assert.equal(t.aire.stuck(), false);
@@ -402,7 +410,22 @@ on("fuera del aire no contesta por nadie", mesas.gana, (t) => {
   assert.equal(t.aire.walled(t.m), true);
   assert.equal(t.aire.foe(t.m).name, "Rocco");
   assert.ok(t.aire.line(t.m, "start"));
-  assert.equal(t.aire.schooled(t.m), true);
   t.aire.leave();
   assert.equal(t.log.at(-1), "sin mesa");
 });
+
+on(
+  "el último tiro se anuncia una vez, con lo que hace falta",
+  mesas.pierde,
+  (t) => {
+    const flash = t.$("#flash");
+    t.aire.turn(t.m, { W: 390, H: 700, S: 40, pieces: [] });
+    assert.equal(flash.hidden, false);
+    assert.ok(flash.classList.contains("ultimo"));
+    assert.match(flash.innerHTML ?? flash.textContent, /Último tiro/);
+    assert.equal(t.aire.hud(t.m).last, true);
+    flash.hidden = true;
+    t.aire.turn(t.m, { W: 390, H: 700, S: 40, pieces: [] });
+    assert.equal(flash.hidden, true, "volver de la pausa no lo repite");
+  },
+);

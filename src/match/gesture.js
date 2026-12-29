@@ -55,3 +55,16 @@ export function flick(samples, e, H) {
   samples.push({ y, t, v });
   return 0.8 * peak + 0.2 * v;
 }
+// Below this force a hit has no bite at all (FORCE[0], physics.js): a finger
+// that had stopped before letting go.
+export const LIMP = 0.3;
+// Pulled down this far (a share of the height): someone thinks it's a sling.
+const SLING = 0.05;
+// The finger is up: what went wrong, or null if it was a throw or a change of
+// mind (it had aimed and came back to the start). t: the target at release;
+// armed: there was one at some point; dy: how far up it ended.
+export function slip(t, armed, dy, H) {
+  if (t) return t.power > LIMP ? null : "frena";
+  if (armed) return null;
+  return dy < -SLING * H ? "abajo" : "quieta";
+}

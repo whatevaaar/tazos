@@ -103,6 +103,7 @@ test("calle: de a devis, el titular es la colección y lo nuevo va primero", () 
     },
   );
   assert.equal(v.title, "Ganaste");
+  assert.equal(v.why, "Le ganaste 2 a Memo y te ganó 0.");
   assert.equal(v.star.tazo.id, 2);
   assert.equal(v.star.note, "¡Nueva! · Plástico · ahora es tuya");
   assert.equal(v.note.text, "+2 en tu colección");
@@ -132,7 +133,8 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
   );
   assert.equal(tie.title, "Empate");
   assert.equal(tie.star, null);
-  assert.equal(tie.note.text, "De a mentís · Tú 1 · Lola 1");
+  assert.equal(tie.why, "Cada quien volteó 1.");
+  assert.equal(tie.note.text, "De a mentís · no cambian de dueño");
   assert.equal(tie.lines.filter(Boolean).length, 0, "sin ventaja no habla");
   assert.equal(tie.cue, "draw");
   const duo = calle.matchEnd(
@@ -142,6 +144,7 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
     { ...ctx, who: ["Ana", "Beto"] },
   );
   assert.equal(duo.title, "Ganó Beto");
+  assert.equal(duo.why, "Ana volteó 0 y Beto, 1.");
   assert.equal(duo.star.note, "Reta · nadie se lleva nada");
   assert.equal(duo.haul[1].tone, "won");
   const quit = calle.matchEnd(
@@ -151,6 +154,7 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
     ctx,
   );
   assert.equal(quit.title, "Abandonaste");
+  assert.match(quit.why, /Lola se queda con lo que apostaste/);
   assert.equal(quit.cue, "defeat");
   assert.equal(quit.actions[0][0], "Revancha");
 });
@@ -169,14 +173,17 @@ test("Canal 99: ganar un programa dice cómo se cerró y la guía", () => {
   const m = early();
   const slot = { tour: { eps: ["pancho", "tito"], at: 1 } };
   const v = tv.matchEnd(m, "next", { slot, rand: () => 0 });
-  assert.equal(v.title, "¡Ya es tuyo!");
+  assert.equal(v.title, "¡Ganaste!");
   assert.deepEqual(v.score, {
     mine: 4,
     theirs: 0,
     label: "Pancho",
     mangas: false,
   });
-  assert.equal(v.note.text, tv.closing(m).note);
+  assert.equal(
+    v.why,
+    "Iban 4 a 0 y en la mesa quedaban 3 chapas: ya no le alcanzaba a Pancho.",
+  );
   assert.deepEqual(
     v.guide.map((n) => n.state),
     ["done", "now"],
@@ -195,7 +202,7 @@ test("Canal 99: rendirse, la señal cortada y el sábado", () => {
   m.lost = "dinamita";
   const quit = tv.matchEnd(m, "rematch", { slot: { tour: {} }, quit: true });
   assert.equal(quit.title, "Te rendiste");
-  assert.equal(quit.note, false, "rendirse no explica el cierre");
+  assert.equal(quit.why, "Dejaste el programa y se lo quedó Pancho.");
   assert.deepEqual(
     quit.lines.filter(Boolean).map((l) => l.icon?.sponsor),
     [undefined, "rayos", "dinamita"],
@@ -208,7 +215,11 @@ test("Canal 99: rendirse, la señal cortada y el sábado", () => {
     2,
     "sin programación no se conserva",
   );
-  assert.match(screens.matchEndScreen(off, kit).body, /^\{lenti null off\}/);
+  assert.match(
+    screens.matchEndScreen(off, kit).body,
+    /^<small class="porque">[^<]+<\/small>\{lenti null off\}/,
+    "la causa va primero",
+  );
   const prize = tv.matchEnd(m, "prize", {
     slot: { prize: { eps: ["pancho", "tito"] } },
   });

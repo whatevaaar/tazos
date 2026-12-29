@@ -9,7 +9,8 @@
 //
 // Vista: {
 //   turn: { text, mine },            letrero («Tu turno», amarillo si tiras tú)
-//   sides: [{ name, short?, value, on, extra? }, …],   tú y el rival
+//   sides: [{ name, short?, value, on, extra?, fichas? }, …],   tú y el
+//          rival; fichas: { left, of }, los tiros que le quedan
 //   count,                           la línea bajo el marcador
 //   chip?,                           poder activo (etiqueta de regla)
 // }
@@ -99,7 +100,10 @@ export const told = (m, n, opening, named) =>
 
 // Canal 99: el turno sabe de pilas que llegan (`airing`), de Vicky y del
 // desempate; la cuenta (tiros, mangas y desempates) es la del formato.
-export function onAir(m, { airing, offering, named, view = count(m) }) {
+export function onAir(
+  m,
+  { airing, offering, last = false, named, view = count(m) },
+) {
   const c = m.fmt,
     ep = m.enc,
     over = view.over,
@@ -114,6 +118,7 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
   return {
     turn: {
       mine: mine && !over,
+      last: last && !over && !airing && !offering,
       text: over
         ? "Fin del programa"
         : offering
@@ -127,9 +132,13 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
             : c.duel
               ? "Desempate · " + (!m.turn ? "tú" : "rival")
               : mine
-                ? "Tu turno"
+                ? last
+                  ? "¡Último tiro!"
+                  : "Tu turno"
                 : // Fase 68: el rival se nombra una vez, en el marcador.
-                  "Su turno",
+                  last && !offering
+                  ? "Su último tiro"
+                  : "Su turno",
     },
     sides: [0, 1].map((i) => ({
       // Fase 68: el lado de las Chicas es del equipo; la que manda se
@@ -145,6 +154,11 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
       power: i && girl >= 0 && !c.duel ? powers[girl] : null,
       value: view.score[i],
       on: m.turn === i,
+      // Los tiros como fichas que se gastan; en el de Tito, además, las
+      // mangas ganadas.
+      fichas: view.shots[i],
+      gratis: view.free && m.turn === i,
+      mangas: t ? t.mangas[i] : null,
       // Ultra Gallo Z: la carga va junto al marcador de cada lado, solo si
       // hay (fase 68).
       extra: m.mods.charge?.charge[i]
@@ -152,6 +166,9 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
         : "",
     })),
     count: view.count,
+    // Las fichas ya dicen los tiros: la cuenta se queda para el lector de
+    // pantalla, y se ve solo cuando dice algo más (mangas y desempates).
+    calla: girl >= 0 || !(t || c.tied || c.duel),
     // Fase 68: la etiqueta es solo para un poder que cambia de ronda (las
     // Chicas); fase 65: quién sigue y cuándo.
     chip:
@@ -168,10 +185,45 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
   };
 }
 
-const side = (s) =>
-  '<span class="' +
-  (s.on ? "on" : "") +
-  '">' +
+// El tablero de Canal 99: cada lado en su caja, con su marcador grande y sus
+// tiros como fichas. La última que se gastó cae una vez (`gasta`: hace cuántos
+// ms), aunque el encabezado se vuelva a pintar a media caída.
+const CAE = 700;
+const mangasPara = 2;
+const mangas = (s) =>
+  s.mangas == null
+    ? ""
+    : '<span class="mangas">' +
+      Array.from({ length: mangasPara }, (_, i) =>
+        i < s.mangas ? "★" : "☆",
+      ).join("") +
+      "</span>";
+function fichas(s, gasta) {
+  const { left, of } = s.fichas,
+    una = (i) =>
+      i < left
+        ? s.on && !s.gratis && i === left - 1
+          ? '<i class="va"></i>'
+          : "<i></i>"
+        : i === left && gasta < CAE
+          ? '<i class="ya gasta" style="animation-delay:-' + gasta + 'ms"></i>'
+          : '<i class="ya"></i>';
+  return (
+    '<span class="fichas" role="img" aria-label="Le quedan ' +
+    left +
+    " de " +
+    of +
+    (s.mangas == null ? "" : ". Mangas ganadas: " + s.mangas) +
+    '">' +
+    Array.from({ length: of }, (_, i) => una(i)).join("") +
+    mangas(s) +
+    "</span>"
+  );
+}
+const lado = (s, gasta) =>
+  '<span class="lado' +
+  (s.on ? " on" : "") +
+  '"><span class="quien"><span class="nombre">' +
   (s.short
     ? '<span class="team">' +
       s.name +
@@ -179,16 +231,47 @@ const side = (s) =>
       s.short +
       "</span>"
     : s.name) +
+  "</span>" +
+  (s.gratis
+    ? '<span class="libre" role="img" aria-label="Tiro extra">+1</span>'
+    : "") +
+  (s.extra ? '<span class="carga">' + s.extra + "</span>" : "") +
+  (s.power ? poder(s.power) : "") +
+  '</span> <span class="puntos' +
+  (String(s.value).length > 1 ? " dos" : "") +
+  '">' +
+  s.value +
+  "</span> " +
+  fichas(s, gasta) +
+  "</span>";
+// UX-4: el ícono se toca y saca la etiqueta completa como globo.
+const poder = ([icon, text]) =>
+  '<button type="button" class="poder" aria-expanded="false">' +
+  icon +
+  "<span>" +
+  text +
+  "</span></button>";
+// Cuánto hace que cada lado gastó su última ficha, según lo pintado antes.
+function gastadas(out, v) {
+  const now = performance.now(),
+    antes = out.fichas ?? [];
+  out.fichas = v.sides.map((s, i) => {
+    const { left, t } = antes[i] ?? {};
+    return {
+      left: s.fichas.left,
+      t: s.fichas.left === left - 1 ? now : s.fichas.left === left ? t : null,
+    };
+  });
+  return out.fichas.map(({ t }) => (t == null ? CAE : Math.round(now - t)));
+}
+
+const side = (s) =>
+  '<span class="' +
+  (s.on ? "on" : "") +
+  '">' +
+  s.name +
   " " +
   s.value +
-  (s.extra ? " " + s.extra : "") +
-  // UX-4: el ícono se toca y saca la etiqueta completa como globo.
-  (s.power
-    ? '<button type="button" class="poder" aria-expanded="false">' +
-      s.power[0] +
-      s.power[1] +
-      "</button>"
-    : "") +
   "</span>";
 
 // Pinta la vista en el letrero y el marcador. Sin vista (Calentar) no hay
@@ -198,18 +281,26 @@ export function paint(v, sign, out) {
   if (!v?.chip) globo(out, false);
   if (!v) return;
   sign.textContent = v.turn.text;
+  sign.classList.toggle("ultimo", !!v.turn.last);
   sign.classList.toggle("mine", !!v.turn.mine);
   // Nombres largos (la reta, Mugre y Pelusa): el marcador se aprieta en
   // teléfonos angostos en lugar de cortarse.
   out.classList?.toggle(
     "apretado",
-    v.sides.map((s) => (s.short ?? s.name) + " " + s.value).join(" · ").length >
-      16,
+    v.sides.map((s) => s.name + " " + s.value).join(" · ").length > 16,
   );
+  const tablero = !!v.sides[0].fichas,
+    gasta = tablero && gastadas(out, v);
+  out.classList?.toggle("tablero", tablero);
   out.innerHTML =
     '<span class="marca">' +
-    v.sides.map(side).join(" · ") +
-    '</span><br><span class="cuenta">' +
+    (tablero
+      ? v.sides.map((s, i) => lado(s, gasta[i])).join(" ")
+      : v.sides.map(side).join(" · ")) +
+    "</span><br>" +
+    '<span class="cuenta' +
+    (v.calla ? " callada" : "") +
+    '">' +
     v.count +
     "</span>" +
     (v.chip ? '<br><span class="activa">' + v.chip + "</span>" : "");

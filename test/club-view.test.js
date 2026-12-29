@@ -149,10 +149,10 @@ test("C3 · REPROBADO y APROBADO: folio, última prueba, saldos y credencial", (
   const fail = view.failed(run.slot(s).last);
   assert.equal(fail.stamp, "REPROBADO");
   assert.deepEqual(fail.rows, [
+    ["Motivo", "Te rendiste"],
     ["Última prueba", "1 de 4 · El Coleccionista"],
     ["Al empezar esa prueba", "1 chapa"],
     ["Saldo final", "0 chapas"],
-    ["Nota", "Te rendiste"],
   ]);
   assert.deepEqual(
     fail.actions.map((a) => a[1]),

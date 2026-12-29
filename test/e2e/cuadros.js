@@ -10,7 +10,9 @@
 // - en el tiro, un dibujo por cuadro y una sola cara por chapa;
 // - el «+1» no vuelve a mandar las chapas ni la mesa.
 //
-// Y el medidor de Ajustes: se abre con cinco toques, copia y se cierra.
+// La mano que enseña a lanzar se anima sin que la mesa dibuje. Y el medidor de
+// Ajustes: se abre con cinco toques, convive con «Cómo se lanza», copia y se
+// cierra.
 //
 // node test/e2e/cuadros.js (después de npm run build).
 import { chromium } from "playwright";
@@ -37,6 +39,16 @@ const context = await browser.newContext({
   errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 
+// En fila y con una ya boca abajo: al caer cuenta como volteada, así que hay
+// «+1» voltee lo que voltee el tiro.
+function volteada() {
+  const s = partida();
+  s.active.positions = s.active.table.map((_, i) => ({
+    p: { x: ((i % 3) - 1) * 2.1, y: 0.091, z: i < 3 ? -1.05 : 1.05 },
+    q: i ? { x: 0, y: 0, z: 0, w: 1 } : { x: 1, y: 0, z: 0, w: 0 },
+  }));
+  return s;
+}
 await page.addInitScript(
   ({ save, rng, ms }) => {
     if (!localStorage.getItem("tazos.v1"))
@@ -107,7 +119,7 @@ await page.addInitScript(
       corre: (n) => Array.from({ length: n }, () => window.reloj.cuadro()),
     };
   },
-  { save: JSON.stringify(partida()), rng: draw.toString(), ms: 1000 / FPS },
+  { save: JSON.stringify(volteada()), rng: draw.toString(), ms: 1000 / FPS },
 );
 await page.goto(pathToFileURL(html).href + "?prueba");
 await page.waitForFunction(
@@ -202,9 +214,34 @@ assert.ok(max(r.festejo, "encima") <= 1);
 assert.equal(total(r.festejo.slice(2), "mesa"), 0, "la mesa ya estaba");
 assert.equal(total(r.festejo.slice(2), "gl"), 0, "las chapas ya estaban");
 
-// ── El medidor ────────────────────────────────────────────────────────────
+// ── La mano que enseña ────────────────────────────────────────────────────
+// Es CSS: se anima sobre una mesa quieta, que no dibuja ni un cuadro.
+const seMueve = (donde) =>
+  page.evaluate(async (donde) => {
+    const vivas = () =>
+        document
+          .querySelector(donde)
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === "running"),
+      t0 = vivas().map((a) => a.currentTime);
+    await new Promise((ok) => setTimeout(ok, 300));
+    return t0.length > 0 && vivas().some((a, i) => a.currentTime > t0[i]);
+  }, donde);
 await page.evaluate(() => localStorage.setItem("tazos.v1", "{}"));
+await page.goto(pathToFileURL(html).href + "?prueba#practica");
 await page.reload();
+await page.locator("#mano:not([hidden])").waitFor();
+await page.waitForTimeout(1500);
+const quieta = await page.evaluate(() => window.cuenta.encima);
+assert.ok(await seMueve("#mano"), "la mano se anima");
+assert.equal(
+  await page.evaluate(() => window.cuenta.encima),
+  quieta,
+  "y la mesa no dibuja por ella",
+);
+
+// ── El medidor ────────────────────────────────────────────────────────────
+await page.locator("#home").tap();
 await page.locator(".gear").tap();
 await page.evaluate(() => {
   window.copiado = null;
@@ -224,6 +261,13 @@ await page.getByText(/fps · tope/).waitFor();
 const caja = await page.locator("#medidor").boundingBox();
 assert.ok(caja.x >= 0 && caja.x + caja.width <= W && caja.y + caja.height <= H);
 if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO });
+// Con el medidor abierto, «Cómo se lanza» entra, anima y regresa.
+await page.getByText("Cómo se lanza").tap();
+await page.locator(".ensayo .mano").waitFor();
+assert.ok(await seMueve(".ensayo"), "la demostración se anima");
+await page.getByText("Volver", { exact: true }).tap();
+assert.equal(await titulo.textContent(), "Ajustes");
+assert.equal(await page.locator("#medidor").count(), 1);
 await page.getByText("Copiar informe").tap();
 await page.getByText("Copiado").waitFor();
 const texto = await page.evaluate(() => window.copiado);

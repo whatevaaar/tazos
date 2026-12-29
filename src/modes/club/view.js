@@ -296,22 +296,20 @@ export function failed(last) {
     rules: null,
     once: null,
     rows: [
+      // Primero, por qué.
+      [
+        "Motivo",
+        last.quit
+          ? "Te rendiste"
+          : last.vidas || !last.end
+            ? "Te quedaste sin chapas en la mesa"
+            : last.enc === "cero"
+              ? "Faltó vencer a Cero"
+              : "Sin volteos",
+      ],
       ["Última prueba", i + 1 + " de " + TOTAL + " · " + alias(last.enc)],
       ["Al empezar esa prueba", tazos(last.start)],
       ["Saldo final", tazos(last.end)],
-      ...(!last.quit && last.end
-        ? [
-            [
-              "Motivo",
-              last.enc === "cero"
-                ? "Faltó vencer a Cero"
-                : last.vidas
-                  ? "Perdiste tu apuesta"
-                  : "Sin volteos",
-            ],
-          ]
-        : []),
-      ...(last.quit ? [["Nota", "Te rendiste"]] : []),
     ],
     pool: null,
     next: null,
