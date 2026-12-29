@@ -77,28 +77,33 @@ const enHilo = (bloque, vuelta) =>
 // Los demás, a la vez, un hilo por núcleo.
 async function corre(tareas, entrega) {
   const reloj = Date.now(),
-    fila = (lista, hilos, haz) => {
-      let sigue = 0;
-      const hechas = lista.map(() => Promise.withResolvers());
-      for (let h = 0; h < Math.min(hilos, lista.length); h++)
-        (async () => {
-          while (sigue < lista.length) {
-            const i = sigue++;
-            await haz(lista[i]).then(hechas[i].resolve, hechas[i].reject);
-          }
-        })();
-      return hechas.map((p, i) => [lista[i], p.promise]);
+    hechas = new Map(tareas.map((t) => [t, Promise.withResolvers()])),
+    // Un obrero toma la siguiente de su fila hasta vaciarla. Nunca falla: lo
+    // que revienta es el resultado de su tarea.
+    obrero = async (fila, haz) => {
+      for (let t = fila.shift(); t; t = fila.shift())
+        hechas.get(t).resolve(
+          await haz(t.id, t.vuelta).then(
+            (datos) => ({ datos }),
+            (error) => ({ error }),
+          ),
+        );
     },
     es = (juntos) => tareas.filter((t) => !!BLOQUES[t.id].juntos === juntos),
-    promesas = new Map([
-      ...fila(es(false), availableParallelism(), (t) => enHilo(t.id, t.vuelta)),
-      ...fila(es(true), 1, (t) => mide(t.id, t.vuelta)),
-    ]);
-  for (const p of promesas.values()) p.catch(() => {});
-  for (const t of tareas) {
-    const [r] = await Promise.allSettled([promesas.get(t)]);
-    await entrega(t, r, ((Date.now() - reloj) / MS).toFixed(0));
-  }
+    sueltos = es(false),
+    obreros = [
+      obrero(es(true), mide),
+      ...Array.from({ length: availableParallelism() }, () =>
+        obrero(sueltos, enHilo),
+      ),
+    ];
+  for (const t of tareas)
+    entrega(
+      t,
+      await hechas.get(t).promise,
+      ((Date.now() - reloj) / MS).toFixed(0),
+    );
+  await Promise.all(obreros);
 }
 
 // --parte: una parte del CI, o nombres de bloques separados por comas.
@@ -120,9 +125,9 @@ async function muestras(ids, n) {
     tareas = ids.flatMap((id) =>
       Array.from({ length: n }, (_, vuelta) => ({ id, vuelta })),
     );
-  await corre(tareas, ({ id }, r) => {
-    if (r.reason) throw r.reason;
-    visto.get(id).push(r.value);
+  await corre(tareas, ({ id }, { datos, error }) => {
+    if (error) throw error;
+    visto.get(id).push(datos);
   });
   for (const id of ids)
     for (const c of BLOQUES[id].controles) {
@@ -146,14 +151,14 @@ export async function main(argv) {
   let fallos = 0;
   await corre(
     ids.map((id) => ({ id, vuelta: 0 })),
-    ({ id }, r, segundos) => {
+    ({ id }, { datos, error }, segundos) => {
       console.log(`— ${id}`);
-      if (r.reason) {
+      if (error) {
         fallos++;
-        console.log(`✖ el bloque ${id} reventó · ${r.reason?.stack}`);
+        console.log(`✖ el bloque ${id} reventó · ${error.stack}`);
         return;
       }
-      const dicho = juzga(BLOQUES[id], r.value);
+      const dicho = juzga(BLOQUES[id], datos);
       fallos += dicho.fallos;
       for (const l of dicho.lineas) console.log(l);
       console.error(`  (${segundos} s)`);

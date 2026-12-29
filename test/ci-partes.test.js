@@ -4,7 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BLOQUES } from "../tools/balance-bloques.js";
-import { elige, juzga, mide, pasa, semilla } from "../tools/balance-partes.js";
+import {
+  elige,
+  juzga,
+  main,
+  mide,
+  pasa,
+  semilla,
+} from "../tools/balance-partes.js";
 import { GATES, stream } from "../tools/duels.js";
 import { elige as eligeE2e, main as e2e } from "../tools/e2e.js";
 import { checkCi, jobs, list } from "../tools/check-ci.js";
@@ -62,10 +69,58 @@ test("cada bloque tiene su propio azar, lejos del de los demás", () => {
       assert.ok(!semillas.includes(stream(g.slot * 1000 + k)));
 });
 
-test("un bloque da lo mismo solo que después de otro", async () => {
-  const solo = await mide("rocco");
-  await mide("fisica");
-  assert.deepEqual(await mide("rocco"), solo);
+// Lo que imprime main() y si deja la corrida en rojo.
+async function corre(...argv) {
+  const { log, error } = console,
+    dicho = [];
+  console.log = (l) => dicho.push(l);
+  console.error = () => {};
+  try {
+    await main(argv);
+  } finally {
+    Object.assign(console, { log, error });
+  }
+  const rojo = process.exitCode === 1;
+  process.exitCode = 0;
+  return { dicho, rojo };
+}
+
+test("un bloque da lo mismo en su hilo que aquí, después de otro azar", async () => {
+  await mide("rocco", 1);
+  const { lineas } = juzga(BLOQUES.rocco, await mide("rocco")),
+    { dicho, rojo } = await corre("--parte", "rocco");
+  assert.deepEqual(dicho, ["— rocco", ...lineas]);
+  assert.ok(!rojo);
+});
+
+test("balance: un bloque que revienta no tapa a los demás, y la corrida falla", async () => {
+  let vez = 0;
+  Object.assign(BLOQUES, {
+    revienta: {
+      juntos: true,
+      mide: async () => {
+        throw new Error("¡pum!");
+      },
+      controles: [],
+    },
+    sano: {
+      juntos: true,
+      mide: async () => ++vez,
+      controles: [{ nombre: "cuenta", cifra: (d) => d, min: 1 }],
+    },
+  });
+  try {
+    const { dicho, rojo } = await corre("--parte", "revienta,sano");
+    assert.ok(rojo);
+    assert.match(dicho[1], /✖ el bloque revienta reventó · Error: ¡pum!/);
+    assert.deepEqual(dicho.slice(2, 4), ["— sano", "✔ cuenta"]);
+    // Con otras muestras: la media y el error de la cifra (2, 3 y 4).
+    const { dicho: cifras } = await corre("--parte", "sano", "--muestras", "3");
+    assert.match(cifras[0], /hoy 3\.0000 \| error 1\.0000 .* rojos 0\/3/);
+  } finally {
+    delete BLOQUES.revienta;
+    delete BLOQUES.sano;
+  }
 });
 
 test("los límites: ≥, ≤, > y <; sin datos no pasa ninguno", () => {

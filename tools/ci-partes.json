@@ -6,26 +6,18 @@
   "e2e": {
     "a": ["mobile", "canal99", "invitacion", "privacidad"],
     "b": [
-      "caracterizacion",
       "pausa-turno",
+      "caracterizacion",
       "audio",
-      "dibujo",
+      "devis",
       "primer-tiro",
+      "dibujo",
       "ios",
       "pausa",
+      "repetidos",
       "logros"
     ],
-    "c": [
-      "club",
-      "ayuda",
-      "inicio",
-      "carga",
-      "devis",
-      "cuadros",
-      "pase",
-      "bienvenida",
-      "repetidos"
-    ]
+    "c": ["club", "ayuda", "inicio", "carga", "cuadros", "pase", "bienvenida"]
   },
   "balance": {
     "mesa": ["fisica", "manos", "calle", "pulso", "aire", "rocco"],
