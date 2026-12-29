@@ -4,6 +4,7 @@ import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
 import { createAyuda } from "./src/ui/ayuda.js";
+import { blanco, meta } from "./src/ayuda.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -520,18 +521,15 @@ function coach() {
       (!!match || challenge?.target !== -1),
   );
 }
-// Where the hand goes: your tazo, the tower's near lip and its top edge.
+// Where the hand goes: your tazo and the one it throws at. In Calentar, the
+// target you were given.
 function stand() {
-  const { W, H, S, project } = view,
-    all = eng.world.pieces.map((b) => {
-      const [x, y] = project(b.translation());
-      return { x, y, r: S * types[b.kind][0] };
-    }),
-    top = all.reduce((a, b) => (b.y < a.y ? b : a));
+  const { W, H, S } = view,
+    { pieces } = eng.world,
+    b = match ? blanco(pieces, match.table) : pieces[challenge.target];
   return {
     ...{ W, H, r: S * types[shooter().k][0] },
-    torre: [top.x, top.y + top.r / 2],
-    alto: Math.min(...all.map((d) => d.y - d.r)),
+    ...meta(view, pieces, b),
   };
 }
 // Notices about turns and powers expire on air.

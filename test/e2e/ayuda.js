@@ -6,6 +6,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mesa, mesas } from "./canal-mesas.js";
+import { imita } from "./mano.js";
 import { textos } from "../../src/ayuda.js";
 
 const url = new URL("../../Tazos.html", import.meta.url).href + "?prueba";
@@ -222,6 +223,17 @@ try {
     assert.deepEqual(c.errors, []);
     await c.close();
     done(`${w}×${h}: Canal 99 enseña y la pausa la vuelve a mostrar`);
+
+    // Con dos torres, la mano se va a una, y ese gesto la voltea.
+    const dos = mesa("mugre", { opening: true });
+    delete dos.coach;
+    dos.warmed = false;
+    dos.ayuda = { canto: 0 };
+    const d = await open({ w, h, save: dos });
+    assert.ok((await imita(d.page)) > 0, "volteó");
+    assert.deepEqual(d.errors, []);
+    await d.close();
+    done(`${w}×${h}: hacer lo que hace la mano voltea, con dos torres`);
 
     // El último tiro se anuncia; al perder, primero por qué.
     const f = await open({ w, h, save: mesas.pierde() });

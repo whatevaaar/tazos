@@ -20,6 +20,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { azares, partida } from "../../tools/cuadros.mjs";
+import { mesa } from "./canal-mesas.js";
 
 const html = path.resolve(process.env.TAZOS ?? "Tazos.html"),
   W = 393,
@@ -228,15 +229,46 @@ const seMueve = (donde) =>
 await page.evaluate(() => localStorage.setItem("tazos.v1", "{}"));
 await page.goto(pathToFileURL(html).href + "?prueba#practica");
 await page.reload();
-await page.locator("#mano:not([hidden])").waitFor();
-await page.waitForTimeout(1500);
-const quieta = await page.evaluate(() => window.cuenta.encima);
-assert.ok(await seMueve("#mano"), "la mano se anima");
-assert.equal(
-  await page.evaluate(() => window.cuenta.encima),
-  quieta,
-  "y la mesa no dibuja por ella",
+// `ms`: cuánto se vigila la mesa mientras la mano se mueve.
+const sinDibujar = async (que, ms) => {
+  await page.locator("#mano.tiro:not([hidden])").waitFor();
+  await page.waitForTimeout(1500);
+  const quieta = await page.evaluate(() => ({ ...window.cuenta }));
+  assert.ok(await seMueve("#mano"), que + " se anima");
+  await page.waitForTimeout(ms);
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...window.cuenta })),
+    quieta,
+    que + ": la mesa no dibuja por ella",
+  );
+};
+await sinDibujar("la mano", 0);
+// Con dos torres va inclinada: un ciclo entero, de la mano a la palomita.
+const CICLO = 3500,
+  dos = mesa("mugre");
+Object.assign(dos, { coach: 0, warmed: false, ayuda: { canto: 0 } });
+await page.evaluate(
+  (s) => localStorage.setItem("tazos.v1", s),
+  JSON.stringify(dos),
 );
+await page.goto(pathToFileURL(html).href + "?prueba");
+await sinDibujar("la mano inclinada", CICLO);
+assert.ok(
+  await page.evaluate(
+    () =>
+      Math.abs(
+        parseFloat(
+          document.querySelector("#mano").style.getPropertyValue("--lado"),
+        ),
+      ) > 20,
+  ),
+  "va de lado, hacia una torre",
+);
+console.log("la mano, derecha e inclinada: 0 dibujos");
+await page.evaluate(() => localStorage.setItem("tazos.v1", "{}"));
+await page.goto(pathToFileURL(html).href + "?prueba#practica");
+await page.reload();
+await page.locator("#mano:not([hidden])").waitFor();
 
 // ── El medidor ────────────────────────────────────────────────────────────
 await page.locator("#home").tap();
