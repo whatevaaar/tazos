@@ -21,7 +21,11 @@ const spread = (m, down = []) =>
   }));
 
 // ep: el programa; at: su lugar en una programación que cierra Tito.
-export function mesa(ep, { turn = 0, down, tour = {}, slot = {}, set } = {}) {
+// opening: la partida empieza aquí (si no, ya va a la mitad: ADR 0009).
+export function mesa(
+  ep,
+  { turn = 0, down, tour = {}, slot = {}, opening = false, set } = {},
+) {
   const s = {
       ...migrate(fresh(seeded(1)), seeded(1)),
       warmed: true,
@@ -32,6 +36,7 @@ export function mesa(ep, { turn = 0, down, tour = {}, slot = {}, set } = {}) {
     t = { id: 1, seed: 5, eps, at, seen: at, ...tour };
   const m = episode(t);
   m.turn = turn;
+  if (!opening) delete m.opening;
   if (down) m.positions = spread(m, down);
   set?.(m);
   s.progress = {
@@ -115,4 +120,6 @@ export const mesas = {
     }),
   // Dos de un tiro: el mismo lado sigue, con su tiro extra.
   voltea: () => mesa("rocco", { down: [0, 1] }),
+  // Los mismos dos en el primer tiro de la partida: el turno pasa.
+  abre: () => mesa("rocco", { down: [0, 1], opening: true }),
 };

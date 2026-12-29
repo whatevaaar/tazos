@@ -126,6 +126,8 @@ export function createAlbum(host) {
     // Turn with the finger; let go and it settles on whichever side faces you.
     const disc = panel.querySelector(".disc");
     const relight = kit.light(d, disc);
+    const hint = panel.querySelector(".transform-hint");
+    if (hint) hint.hidden = flipped;
     let turned = flipped,
       angle = flipped ? HALF : 0,
       from = null,
@@ -176,6 +178,7 @@ export function createAlbum(host) {
           : Math.round(angle / HALF) * HALF;
       const previous = turned;
       turned = Math.round(angle / HALF) % 2 !== 0;
+      if (hint) hint.hidden = turned;
       if (previous !== turned) feel("flip", { ui: true });
       from = null;
       disc.classList.remove("held");

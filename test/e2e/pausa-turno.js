@@ -78,7 +78,11 @@ function saturday(turn, ad) {
 function exam(turn) {
   const s = veteran();
   run.begin(s, { seed: 5 });
-  run.match(s).turn = turn;
+  const m = run.match(s);
+  m.turn = turn;
+  // Siempre abre el aspirante: si le toca al examinador, el primer tiro de
+  // la partida, que no repite (ADR 0009), ya pasó.
+  if (turn) delete m.opening;
   run.slot(s).run.live = true;
   return s;
 }

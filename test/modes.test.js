@@ -276,6 +276,7 @@ test("M7 · budget por configuración: el caso del Club", () => {
       "turn",
       "first",
       "fmt",
+      "opening",
     ]);
     assert.deepEqual(m.fmt.shots, [0, 0]);
     const all = [...m.table],
@@ -446,6 +447,7 @@ test("M8a · createMatch: stake y extraMods", () => {
     "turn",
     "first",
     "fmt",
+    "opening",
   ]);
   // Una mesa que trae quien llama gana a la apuesta; una pila prestada no
   // se arma con la apuesta.

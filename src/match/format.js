@@ -47,7 +47,8 @@
 // series), which init() creates; the match's box (the volado already
 // drawn) goes in it.
 //
-// Events (ctx.emit): "round-end" (budget: one turn of each side, or a
+// Events (ctx.emit): "opening" (street and budget: the first shot flipped
+// and passed the turn, { who }), "round-end" (budget: one turn of each side, or a
 // tiebreak pair; mangas: a manga closes, { manga, winner }) and "early"
 // ({ lead }: closed before its last shot).
 import { stranded } from "./rules.js";
@@ -56,6 +57,28 @@ import { draw } from "../rng.js";
 export const KINDS = ["street", "budget", "mangas"];
 export const TIEBREAKS = ["duel", "sudden"];
 export const LEFTOVERS = ["owner", "winner", null];
+
+// The first shot of a match never repeats (ADR 0009): whoever opens throws
+// once and the turn passes, flip or not. `m.opening` says that shot is still
+// to come; whoever starts a match that knows repeating sets it (rules.js
+// round, init below), and a match saved before the rule has none and plays
+// on as it began. A shot taken back (Vicky, Rebobín) brings it back with the
+// rest of the match; a charge is not a shot and leaves it there.
+// True for that first shot; "opening" is emitted when the turn it had earned
+// was passed.
+export function opened(m, { who, emit }) {
+  if (!m.opening) return false;
+  delete m.opening;
+  if (m.turn !== who) return true;
+  m.turn = 1 - who;
+  emit?.("opening", { who });
+  return true;
+}
+// The same words wherever a mode explains how it is played, and when it
+// happens.
+export const REPEAT =
+  "Si volteas, repites, menos en el primer tiro de la partida.";
+export const NO_REPEAT = "El primer tiro no repite";
 
 // Where the format keeps its counters (see State above).
 export const slot = (m) => m.fmt;
@@ -157,9 +180,14 @@ function street() {
   });
   return {
     kind: "street",
-    init() {},
+    init(m) {
+      m.opening = true;
+    },
     // The table empties, or its last tazo nobody can flip goes home.
-    after: (m) => (!m.table.length || stranded(m) ? "end" : "go"),
+    after(m, who, n, ctx = {}) {
+      opened(m, { who, emit: ctx.emit });
+      return !m.table.length || stranded(m) ? "end" : "go";
+    },
     throws: () => Infinity,
     reach: (m) => m.table.length,
     points,
@@ -279,6 +307,7 @@ function budget(f, { mods = [] } = {}) {
       const c = slot(m);
       c.shots ??= [0, 0];
       if (!("duel" in c)) c.duel = null;
+      m.opening = true;
     },
     // What the shot leaves: "go" (same table), "refill" (a fresh pile for
     // the tiebreak) or "end" (winner set). Was canal.js resolve().
@@ -289,6 +318,7 @@ function budget(f, { mods = [] } = {}) {
       c.early = null;
       n = chain("shot", m, { who, n });
       if (c.duel) return duel(m, c, who, n, f, { decide, tb: true, emit });
+      opened(m, { who, emit });
       const shots = spent(m);
       // Only the first shot of a turn spends it: the ones a flip earns are
       // free. A turn on the house spends nothing either.
