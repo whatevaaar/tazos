@@ -25,6 +25,8 @@
       ".gitignore",
       ".prettierignore",
       ".prettierrc.json",
+      "capacitor.config.json",
+      "codemagic.yaml",
       "eslint-suppressions.json",
       "eslint.config.js",
       "HANDOFF.md",
@@ -42,6 +44,7 @@
       "assets",
       "docs",
       "icons",
+      "ios",
       "src",
       "test",
       "tools"
@@ -68,6 +71,11 @@
       }
     ],
     "bytes": [
+      {
+        "label": "ícono de la App Store, 1024 RGB sin alfa (ADR 0010)",
+        "match": "^ios/App/App/Assets\\.xcassets/AppIcon\\.appiconset/.*\\.png$",
+        "max": 2097152
+      },
       {
         "label": "cualquier archivo versionado",
         "match": ".",

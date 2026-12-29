@@ -15,13 +15,19 @@
 import { offer } from "../../install.js";
 import { setSound } from "../fx/effects.js";
 import { levels, preferences } from "../fx/haptic-patterns.js";
+import { PRIVACIDAD } from "../privacidad.js";
+import { createPase } from "./pase.js";
 
 const share =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function createSettings(host) {
   const { state, save, panel, screen, feel } = host,
-    { haptics, tutorial, install, home } = host;
+    { haptics, tutorial, install, home } = host,
+    pase = createPase({
+      ...{ state, save, panel, screen },
+      back: () => open(),
+    });
   // Sound, installing and anything else that is not playing.
   function open() {
     const how = offer(),
@@ -84,6 +90,15 @@ export function createSettings(host) {
         "",
         "Pantalla completa y se juega sin internet",
       ]);
+    rows.push([
+      "Pasar mi partida",
+      () => pase.open(),
+      "",
+      "A otro teléfono o a la app, con un código",
+    ]);
+    // La App Store pide la política de privacidad dentro de la app.
+    if (globalThis.__nativo)
+      rows.push(["Privacidad", privacy, "", "Qué guarda el juego y dónde"]);
     screen("Ajustes", "", [...rows, ["Volver", home, "small"]]);
     panel
       .querySelectorAll(":scope > button")
@@ -106,6 +121,12 @@ export function createSettings(host) {
     () => (sfx(!!state.quiet), back()),
     "small sound" + (state.quiet ? " off" : ""),
   ];
+  const privacy = () =>
+    screen(
+      "Privacidad",
+      PRIVACIDAD.map((p) => "<small>" + p + "</small>").join(""),
+      [["Volver", open, "gold"]],
+    );
   // Safari has no install dialog: show the taps it takes.
   function steps() {
     screen(

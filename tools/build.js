@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { modes } from "../src/modes/index.js";
+import { PRIVACIDAD, VIGENTE } from "../src/privacidad.js";
 import { logo } from "../src/ui/logo.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
@@ -11,6 +12,11 @@ process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // las pruebas) los lleva; dist/ (producción) no: esbuild cambia cada uno por
 // undefined y el minificador borra la línea entera.
 const TEST_HOOKS = { "globalThis.__discs": "undefined" };
+// `--ios` (npm run build:ios, ADR 0010): el sitio que va dentro de la app, con
+// src/nativo/arranque.js y sin service worker, manifiesto ni íconos. Sin él,
+// `globalThis.__nativo` se borra igual que los ganchos y la web no lo lleva.
+const IOS = process.argv.includes("--ios");
+const NATIVO = IOS ? {} : { "globalThis.__nativo": "undefined" };
 const hash = (buf) =>
   createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
@@ -83,16 +89,15 @@ const bundle = async (define) =>
     })
   ).outputFiles[0].text;
 const solo = await bundle();
-const site = await bundle(TEST_HOOKS);
-const cargador = (
-  await build({
-    entryPoints: ["src/cargador.js"],
-    bundle: true,
-    write: false,
-    minify: true,
-    format: "iife",
-  })
-).outputFiles[0].text;
+const site = await bundle({ ...TEST_HOOKS, ...NATIVO });
+const enHead = async (file, define) =>
+  (
+    await build({
+      entryPoints: [file],
+      ...{ bundle: true, write: false, minify: true, format: "iife", define },
+    })
+  ).outputFiles[0].text;
+const cargador = await enHead("src/cargador.js", NATIVO);
 
 // Los dos fondos que ya eran base64 (assets/art.txt y assets/atlas.txt).
 for (const k of ["art", "atlas"])
@@ -189,13 +194,14 @@ const page = fs
     fs.readFileSync("src/compartir.html", "utf8"),
   )
   .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
+const LOGO = /<!--LOGO:([\w-]+)-->/g;
 const html = (m, js) =>
   page
     .replace(
       "/*CARGA*/",
       () => `globalThis.TAZOS=${JSON.stringify(m)};${cargador}`,
     )
-    .replace(/<!--LOGO:([\w-]+)-->/g, (_, id) => logo(id))
+    .replace(LOGO, (_, id) => logo(id))
     .replace("/*SCRIPT*/", () => js);
 
 const MIME = { bin: "application/octet-stream", wasm: "application/wasm" };
@@ -228,6 +234,23 @@ const index = html(
   "",
 );
 const version = hash(index);
+if (IOS) {
+  const css = fs.readFileSync("src/nativo/ios.css", "utf8"),
+    nativo = await enHead("src/nativo/arranque.js"),
+    una = (s, a, b) => {
+      if (s.split(a).length !== 2) throw new Error("build --ios: falta " + a);
+      return s.replace(a, () => b);
+    };
+  let app = una(index, cargador, `arrancaNativo(()=>{${cargador}});`);
+  app = una(app, "globalThis.TAZOS=", `${nativo};globalThis.TAZOS=`);
+  app = una(app, "<title>", `<style>${css}</style><title>`);
+  fs.writeFileSync(
+    "dist/index.html",
+    app.replace(/\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g, ""),
+  );
+  fs.rmSync("dist/icons", { recursive: true });
+  process.exit();
+}
 fs.writeFileSync("dist/index.html", index);
 fs.writeFileSync(
   "dist/sw.js",
@@ -239,6 +262,19 @@ fs.writeFileSync(
       "const OPCIONALES = [];",
       `const OPCIONALES = ${JSON.stringify(opcionales)};`,
     ),
+);
+// La política de privacidad, para la App Store (ADR 0010): una página suelta que
+// el service worker no guarda. En la app el mismo texto está en Ajustes.
+fs.writeFileSync(
+  "dist/privacidad.html",
+  fs
+    .readFileSync("src/privacidad.html", "utf8")
+    .replace(LOGO, (_, id) => logo(id))
+    .replace("<!--TEXTO-->", () =>
+      PRIVACIDAD.map((p) => `<p>${p}</p>`).join("\n      "),
+    )
+    .replace("<!--VIGENTE-->", () => VIGENTE)
+    .replace(/\s*<!--[\s\S]*?-->/g, ""),
 );
 fs.copyFileSync("manifest.webmanifest", "dist/manifest.webmanifest");
 for (const f of fs.readdirSync("icons"))
