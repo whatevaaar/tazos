@@ -1,4 +1,4 @@
-// Lo que el juego le pregunta a la app (src/nativo/juego.js, ADR 0009): en la
+// Lo que el juego le pregunta a la app (src/nativo/juego.js, ADR 0010): en la
 // web, lo de siempre; en la app, lo nativo, y pausa al salir.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";

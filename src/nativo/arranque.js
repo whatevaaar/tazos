@@ -1,4 +1,4 @@
-// Lo que la app de iOS agrega a la web (ADR 0009). tools/build.js --ios lo
+// Lo que la app de iOS agrega a la web (ADR 0010). tools/build.js --ios lo
 // pone en <head> antes que el cargador; la web no lo lleva: allá
 // `globalThis.__nativo` se vuelve undefined y el minificador borra cada uso.
 //

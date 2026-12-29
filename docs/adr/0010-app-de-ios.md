@@ -1,4 +1,4 @@
-# ADR 0009 · La app de iOS: Capacitor, guardado nativo y el paso desde la web
+# ADR 0010 · La app de iOS: Capacitor, guardado nativo y el paso desde la web
 
 Estado: aceptada (2026-12-28).
 
@@ -37,7 +37,7 @@ No se usan `splash-screen` ni `status-bar`: el arranque es un storyboard del mis
 
 ### 4. Pasar la partida: un código, sin servidor
 
-En Ajustes, «Pasar mi partida» copia `VOLTEAZO1.<suma>.<guardado en base64url>` o lo guarda en un archivo (solo en la web). Al traerlo, se valida la suma y se migra una copia con `save.js`; un código cortado, dañado o de una versión más nueva se rechaza diciendo por qué. Antes de reemplazar se ven las dos partidas, y la de aquí queda respaldada. No va comprimido: iOS 16.0 a 16.3 no sabe descomprimir, y se copia igual de fácil.
+En Ajustes, «Pasar mi partida» copia `VOLTEAZO1.<suma>.<guardado en base64url>` o lo guarda en un archivo (solo en la web). Al traerlo, se valida la suma y se migra una copia con `save.js`; un código cortado, dañado o de una versión más nueva se rechaza diciendo por qué. Antes de reemplazar se ven las dos partidas, y la de aquí queda respaldada: `volteazo.anterior` anota cuál respaldo es, y «Recuperar la anterior» la trae de regreso por el mismo camino (se comparan, y la que se quita pasa a ser la anterior). El botón solo sale si esa copia existe y se puede leer; los respaldos de una migración no cuentan. Si algo falla a la mitad, la partida y la nota vuelven a su sitio. No va comprimido: iOS 16.0 a 16.3 no sabe descomprimir, y se copia igual de fácil.
 
 La partida se copia, no se mueve: puede quedar en los dos lados. Sin servidor no hay forma de impedirlo, y sin compras ni marcadores en línea no le quita nada a nadie.
 
@@ -48,6 +48,8 @@ La partida se copia, no se mueve: puede quedar en los dos lados. Sin servidor no
 ### 6. Privacidad
 
 `PrivacyInfo.xcprivacy` declara que no se recopila ni se rastrea nada, y UserDefaults con la razón CA92.1 (lo usa `preferences`, que no trae su propio manifiesto). `ITSAppUsesNonExemptEncryption` es `false`: no hay cifrado. No se pide ningún permiso.
+
+El texto de la política vive en `src/privacidad.js`. Lo enseñan Ajustes > Privacidad, en la app, y `privacidad.html`, en el sitio: la dirección que pide App Store Connect. El service worker la deja pasar a la red y no la guarda; si no, a quien ya tiene el juego instalado le abriría el juego. Falta el contacto del responsable, marcado con `CONTACTO` en `src/privacidad.html`.
 
 ## Consecuencias
 
@@ -69,7 +71,7 @@ La partida se copia, no se mueve: puede quedar en los dos lados. Sin servidor no
 - `test/nativo-guardado.test.js`: qué gana, cortes a media escritura, almacén que falla o no contesta, `localStorage` lleno o prohibido.
 - `test/nativo-vibra.test.js`, `test/nativo-juego.test.js`, `test/pase.test.js`, `test/pase-screen.test.js`.
 - `test/ios-proyecto.test.js`: Info.plist, privacidad, ícono, Codemagic, sin llaves en el repo y sin llamadas de red.
-- `test/e2e/ios.js`: el paquete de la app con el puente real de Capacitor y un lado nativo simulado. `test/e2e/pase.js`: el paso en la web, a 320 y 390.
+- `test/e2e/ios.js`: el paquete de la app con el puente real de Capacitor y un lado nativo simulado. `test/e2e/pase.js`: el paso y la recuperación en la web, a 320 y 390. `test/e2e/privacidad.js`: la dirección directa, con y sin el juego instalado.
 - Lo que solo se ve en un iPhone (que compile, la firma, WebKit, la vibración, una llamada de verdad) se prueba en TestFlight.
 
 ## Fuentes

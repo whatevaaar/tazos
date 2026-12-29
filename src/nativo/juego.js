@@ -1,4 +1,4 @@
-// Lo que el juego le pregunta a la app de iOS (ADR 0009). En la web
+// Lo que el juego le pregunta a la app de iOS (ADR 0010). En la web
 // `globalThis.__nativo` no existe (tools/build.js lo borra del paquete) y cada
 // función da lo de siempre: localStorage, Vibration API y nada que atender.
 import { loadSave } from "../save.js";

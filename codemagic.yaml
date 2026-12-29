@@ -1,4 +1,4 @@
-# La app de iOS en Codemagic (ADR 0009). Se corre a mano («Start new build») o
+# La app de iOS en Codemagic (ADR 0010). Se corre a mano («Start new build») o
 # al subir una etiqueta `ios-*`; nunca en cada push: el plan gratuito da 250
 # minutos de Mac al mes.
 #

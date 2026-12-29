@@ -7,7 +7,7 @@ Estado: aceptada.
 Centralizar los eventos semánticos en `haptics.js`, con catálogo puro y driver
 inyectable. La PWA utiliza Vibration API cuando existe; Safari en iOS no la
 expone (incluso instalada). El juego sigue funcionando sin vibración.
-No se agrega Capacitor todavía (desde el [ADR 0009](0009-app-de-ios.md), la app de iOS usa un driver nativo). La API web diferencia duración y pausas,
+No se agrega Capacitor todavía (desde el [ADR 0010](0010-app-de-ios.md), la app de iOS usa un driver nativo). La API web diferencia duración y pausas,
 no amplitud ni nitidez; las intensidades son aproximaciones.
 
 Las preferencias opcionales `state.haptics = { level, ui }` usan el guardado

@@ -102,7 +102,7 @@ export function arranque(lista) {
 }
 
 function registrar() {
-  // La app de iOS ya trae todo dentro (ADR 0009).
+  // La app de iOS ya trae todo dentro (ADR 0010).
   if (globalThis.__nativo) return;
   if (
     "serviceWorker" in navigator &&

@@ -1,4 +1,4 @@
-// El proyecto de iOS y su compilación (ADR 0009), hasta donde se puede sin
+// El proyecto de iOS y su compilación (ADR 0010), hasta donde se puede sin
 // Mac: que lo que Apple y Codemagic leen diga lo decidido, que no haya
 // secretos y que el juego no hable con nadie.
 import { test } from "node:test";

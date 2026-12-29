@@ -113,7 +113,7 @@ const backupOf = (s) => backups(s).map((k) => s.getItem(k));
 test("F4 · game.js arranca con loadSave y ya no migra por su cuenta", () => {
   const src = fs.readFileSync(new URL("../game.js", import.meta.url), "utf8");
   // El único camino es cargar() (src/nativo/juego.js): loadSave, con
-  // localStorage en la web y el almacén de la app en iOS (ADR 0009).
+  // localStorage en la web y el almacén de la app en iOS (ADR 0010).
   assert.match(src, /let \{ state, store, warning \} = cargar\(\);/);
   assert.ok(!/localStorage/.test(src));
   const juego = fs.readFileSync(
