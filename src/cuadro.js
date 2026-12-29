@@ -30,3 +30,32 @@ export function firma() {
     olvida: () => (antes = []),
   };
 }
+
+// Cuánto del cuadro le toca al tiro. Al golpe la mesa se detiene un instante y
+// luego va despacio; las dos cosas duran lo mismo a 30 que a 60 cuadros, y lo
+// que sobra de la pausa ya corre. Los pasos de la física no cambian: cambia
+// cuántos entran en este cuadro.
+const LENTO = 0.3,
+  PRISA = 3,
+  // Un cuadro más largo que esto (s) no se recupera: el tiro no da un salto.
+  // Con prisa caben el triple de pasos: recuperar más haría largo también el
+  // cuadro siguiente.
+  ATRASO = { normal: 0.1, prisa: 0.05 },
+  HZ = 60,
+  SEGUNDO = 1000;
+// Los tiempos se afinaron a 60 cuadros por segundo, que los redondeaban.
+export const enCuadros = (s) => Math.ceil(s * HZ) / HZ;
+export function reparte(ms, freeze, slow, prisa) {
+  const tope = prisa ? ATRASO.prisa : ATRASO.normal,
+    delta = Math.min(tope, Math.max(0, ms / SEGUNDO)),
+    pausa = Math.min(freeze, delta),
+    sigue = delta - pausa,
+    lento = Math.min(slow, sigue);
+  return {
+    sigue,
+    freeze: freeze - pausa,
+    slow: slow - lento,
+    parado: pausa > 0 && !sigue,
+    tiempo: prisa ? sigue * PRISA : lento * LENTO + sigue - lento,
+  };
+}

@@ -6,7 +6,7 @@ import { createSettings } from "./src/ui/settings.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
-import { adelanta } from "./src/cuadro.js";
+import { adelanta, reparte, enCuadros } from "./src/cuadro.js";
 import { handSpot, handTurn } from "./src/render/hand.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
@@ -202,7 +202,7 @@ function feedback(event, impulse, k, at) {
       !here()?.tv &&
       match.table.length === 1 &&
       Math.abs(match.won[0].length - match.won[1].length) <= 1;
-    if (!reduce.matches) slow = deciding ? 0.42 : 0.22;
+    if (!reduce.matches) slow = enCuadros(deciding ? 0.42 : 0.22);
   }
   const strength = Math.min(1, impulse / 65) ** (event === "hit" ? 0.5 : 1);
   if (["fall", "roll", "slide"].includes(event)) {
@@ -220,7 +220,7 @@ function feedback(event, impulse, k, at) {
   if (!reduce.matches && event === "hit") {
     sinceImpact = 0;
     // The hit has to read on screen too: iPhone has no vibration.
-    freeze = strength >= 0.45 ? 0.025 + 0.02 * strength : 0;
+    freeze = strength >= 0.45 ? enCuadros(0.025 + 0.02 * strength) : 0;
     kickTime = performance.now();
     kick = (3 + 8 * strength) * (k === 1 ? 1.2 : k === 2 ? 0.8 : 1);
     sparks.dust(at, strength, k, foil);
@@ -712,17 +712,15 @@ function launch(x, z, p, a, tilt) {
     local = shot;
   function frame(now) {
     if (local !== shot) return;
-    const delta = Math.min(0.05, (now - last) / 1000);
+    const cabe = reparte(now - last, freeze, slow, hurry && cpuTurn());
+    ({ freeze, slow } = cabe);
+    last = now;
     shake(now);
-    if (freeze > 0) {
-      freeze = Math.max(0, freeze - delta);
-      last = now;
+    if (cabe.parado) {
       render();
       return requestAnimationFrame(frame);
     }
-    acc += delta * (hurry && cpuTurn() ? 3 : slow > 0 ? 0.3 : 1);
-    slow -= delta;
-    last = now;
+    acc += cabe.tiempo;
     let done = false;
     while (acc >= dt) {
       acc -= dt;
@@ -734,8 +732,8 @@ function launch(x, z, p, a, tilt) {
       departed(eng, view.project, view.W, view.H, view.S, types[kind][0])
     )
       done = finishMiss(eng, () => lastHit);
-    sinceImpact += delta;
-    view.follow(eng.world.pieces, follow(delta, sinceImpact));
+    sinceImpact += cabe.sigue;
+    view.follow(eng.world.pieces, follow(cabe.sigue, sinceImpact));
     if (done) {
       kick = 0;
       shake(now);
