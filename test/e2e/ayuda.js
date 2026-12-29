@@ -7,9 +7,10 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mesa, mesas } from "./canal-mesas.js";
 import { imita } from "./mano.js";
+import { url as sitio } from "./sitio.js";
 import { textos } from "../../src/ayuda.js";
 
-const url = new URL("../../Tazos.html", import.meta.url).href + "?prueba";
+const url = sitio + "?prueba";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
