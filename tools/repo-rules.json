@@ -128,7 +128,7 @@
         "waits": 11
       },
       "test/e2e/ios.js": {
-        "waits": 4
+        "waits": 3
       },
       "test/e2e/mobile.js": {
         "lines": 1482,
