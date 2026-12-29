@@ -12,7 +12,7 @@ El ADR 0005 ordenó los modos: qué es de cada uno y por dónde se entra (el reg
 - Las pantallas escriben campos del guardado directamente: 18 veces en 7 archivos con el nombre `state`, más las que pasan por un alias (`const c = slot(); c.parked = null`). Para saber quién cambia un campo hay que buscarlo en todo el repo.
 - El azar y el reloj ya casi siempre se reciben (`rand = Math.random`), pero nada lo exige.
 
-El mapa de abajo sale de los imports que hay hoy, no de una arquitectura ideal: 475 de los 477 imports entre módulos ya lo cumplen.
+El mapa de abajo sale de los imports que hay hoy, no de una arquitectura ideal: 479 de los 481 imports entre módulos ya lo cumplen.
 
 ## Decisión
 
@@ -128,7 +128,7 @@ E1 va antes que G1: partir `game.js` con escrituras sueltas las reparte en más 
 - **Una clase `Cuenta` con el estado privado.** Obligaría a cambiar de una vez cada lectura (`state.bag` se lee en todas partes) y no quita ningún error que no quite la regla de escritura.
 - **Congelar `state` con `Object.freeze` o un Proxy en desarrollo.** Vería los alias, pero solo en lo que se ejecute, y las reglas cambian el objeto en su lugar a propósito.
 - **Que cada operación guarde sola.** Un toque que hace dos cosas guardaría a medias, y las reglas dejarían de ser puras.
-- **Más capas, o puertos y adaptadores.** Diez ya cubren 175 módulos. Partir `base` o `cuenta` no evita ningún import que hoy moleste.
+- **Más capas, o puertos y adaptadores.** Diez ya cubren 177 módulos. Partir `base` o `cuenta` no evita ningún import que hoy moleste.
 - **Permitir ciclos solo de funciones.** Funcionan hasta que alguien usa el import al cargar el módulo, y el error sale lejos de la causa.
 - **`dependency-cruiser` o `eslint-plugin-import`.** Una dependencia más para lo que son unas 200 líneas sobre el lexer que ya existe, y sin el ratchet del repo.
 - **La pureza con el lexer.** No distingue un global de una variable con el mismo nombre ni un valor por defecto de una asignación. ESLint sí, porque tiene el árbol y los ámbitos.
