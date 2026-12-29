@@ -238,6 +238,228 @@ main.mesa output .poder svg {
     display: none;
   }
 }
+/* El tablero de Canal 99: una caja por lado, como el marcador de la tele.
+   Primero los puntos; debajo, los tiros como fichas que se gastan. */
+main.mesa output.tablero {
+  overflow: visible;
+  text-shadow: none;
+}
+output.tablero br {
+  display: none;
+}
+main.mesa output.tablero .marca {
+  display: flex;
+  gap: 5px;
+}
+output.tablero .lado {
+  position: relative;
+  display: grid;
+  grid-template: 1fr auto / minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 4px;
+  box-sizing: border-box;
+  width: 97px;
+  height: 46px;
+  padding: 1px 6px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #cfc5ac;
+  color: var(--ink);
+  text-align: left;
+}
+output.tablero .lado:first-child {
+  width: 85px;
+}
+output.tablero .lado.on {
+  background: var(--sun);
+  box-shadow: 3px 3px 0 var(--chili);
+}
+output.tablero .quien {
+  overflow: hidden;
+  font: 800 13px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+output.tablero .puntos {
+  font: 22px/1 Anton, sans-serif;
+}
+output.tablero .mangas {
+  margin-left: auto;
+  color: var(--chili-text);
+  font: 15px/11px "Barlow Condensed", sans-serif;
+}
+output.tablero .fichas {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+}
+output.tablero .fichas i {
+  box-sizing: border-box;
+  flex: 0 0 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--chili);
+}
+output.tablero .fichas .ya {
+  background: #0000;
+  opacity: 0.4;
+}
+output.tablero .fichas .va {
+  transform: scale(1.25);
+}
+/* Prendidos de la esquina de su lado: la carga de Gallo y, a la izquierda, el
+   tiro extra, que no gasta ficha. */
+output.tablero .libre,
+output.tablero .carga {
+  position: absolute;
+  right: -3px;
+  top: calc(100% - 4px);
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #07091d;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+}
+output.tablero .libre {
+  right: auto;
+  left: -3px;
+  background: #2f9e6e;
+}
+main.mesa output.tablero .cuenta:not(.callada) {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 1px 7px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+output.tablero .callada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* El último tiro: el letrero cambia de color y entra de golpe, una vez. */
+main.mesa #turno.ultimo {
+  background: var(--chili-text);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--sun);
+}
+/* Tu último tiro, dicho en grande: entre la torre y tu chapa. */
+#flash.ultimo {
+  top: 59%;
+  background: var(--chili-text);
+  color: #fff;
+  box-shadow: 5px 5px 0 var(--sun);
+}
+#flash.ultimo small {
+  color: var(--sun);
+}
+/* Por qué se ganó o se perdió: la primera línea de cada resultado. */
+section small.porque {
+  display: block;
+  max-width: 340px;
+  margin: 0 auto 1.4vh;
+  color: var(--paper);
+  font: 700 21px/1.18 "Barlow Condensed", sans-serif;
+  text-wrap: balance;
+}
+/* Pantallas bajas: en un renglón, para que el botón siga a la vista. */
+@media (max-height: 640px) {
+  section small.porque {
+    margin-bottom: 0.4vh;
+    font-size: 17px;
+  }
+  section:has(.porque) .marcador {
+    padding-block: 3px;
+  }
+  section:has(.porque) h1 {
+    margin-block: 0 0.6vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  output.tablero .fichas .gasta {
+    animation: gasta 0.45s ease-in both;
+  }
+  #turno.ultimo {
+    animation: ultimo 0.45s ease-out;
+  }
+}
+@keyframes gasta {
+  0% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0.4;
+    transform: none;
+  }
+}
+@keyframes ultimo {
+  40% {
+    transform: scale(1.18) rotate(-4deg);
+  }
+}
+@media (max-height: 749px) {
+  main.mesa output.tablero .cuenta:not(.callada) {
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 380px) {
+  main.mesa header:has(output.tablero) {
+    gap: 7px;
+  }
+  main.mesa output.tablero .marca {
+    gap: 3px;
+  }
+  output.tablero .lado {
+    width: 77px;
+    padding-inline: 3px;
+  }
+  output.tablero .lado:first-child {
+    width: 66px;
+  }
+  output.tablero .quien {
+    font-size: 11.5px;
+    letter-spacing: -0.2px;
+  }
+  output.tablero .puntos {
+    font-size: 19px;
+  }
+  output.tablero .fichas {
+    gap: 1px;
+  }
+  output.tablero .fichas i {
+    flex-basis: 8px;
+    height: 8px;
+  }
+  main.mesa header:has(output.tablero) #turno {
+    padding: 0 7px;
+    letter-spacing: 0;
+  }
+}
+/* El poder de la chica, prendido de su caja. */
+main.mesa output.tablero .poder {
+  position: absolute;
+  right: -3px;
+  top: calc(100% - 6px);
+  margin: 0;
+  font-size: 12px;
+}
 @media (max-height: 640px), (max-width: 340px) {
   main.mesa output .marca {
     font-size: 15px;

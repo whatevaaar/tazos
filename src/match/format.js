@@ -139,6 +139,7 @@ function duel(m, c, who, n, f, { decide, tb, emit }) {
   m.turn = 0;
   return f.tiebreak === "sudden" ? again(m, c) : "refill";
 }
+const single = (c, i) => ({ left: c.duel.got[i] == null ? 1 : 0, of: 1 });
 // Sudden death plays on the table as it stands; with nothing left on it,
 // nobody can break the tie.
 function again(m, c) {
@@ -340,6 +341,11 @@ function budget(f, { mods = [] } = {}) {
         score: [0, 1].map((i) =>
           c.duel ? (c.duel.got[i] ?? "–") : tally(m).score[i],
         ),
+        // The shots each side has left, of how many; a tiebreak, one each.
+        shots: [0, 1].map((i) =>
+          c.duel ? single(c, i) : { left: left(m, i), of: SIDE },
+        ),
+        free: !done && next.free,
         over: done,
         duel: !!c.duel,
       };
@@ -468,6 +474,10 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
             t.mangas[1] +
             (done ? "" : " · TIRO " + shotOf(m) + "/" + PER),
         score: [0, 1].map((i) => (c.duel ? (c.duel.got[i] ?? "–") : t.pts[i])),
+        shots: [0, 1].map((i) =>
+          c.duel ? single(c, i) : { left: throws(m, i), of: PER },
+        ),
+        free: false,
         over: done,
         duel: !!c.duel,
       };
