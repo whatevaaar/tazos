@@ -17,13 +17,11 @@
 // node test/e2e/cuadros.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
-import path from "node:path";
 import { azares, partida } from "../../tools/cuadros.mjs";
+import { url } from "./sitio.js";
 import { mesa } from "./canal-mesas.js";
 
-const html = path.resolve(process.env.TAZOS ?? "Tazos.html"),
-  W = 393,
+const W = 393,
   H = 852,
   FPS = 30,
   DEDO = 4; // movimientos por cuadro: 120 por segundo
@@ -120,7 +118,7 @@ await page.addInitScript(
   },
   { save: JSON.stringify(volteada()), azar: azares(), ms: 1000 / FPS },
 );
-await page.goto(pathToFileURL(html).href + "?prueba");
+await page.goto(url + "?prueba");
 await page.waitForFunction(
   () =>
     !document.querySelector("#boot") &&
@@ -227,7 +225,7 @@ const seMueve = (donde) =>
     return t0.length > 0 && vivas().some((a, i) => a.currentTime > t0[i]);
   }, donde);
 await page.evaluate(() => localStorage.setItem("tazos.v1", "{}"));
-await page.goto(pathToFileURL(html).href + "?prueba#practica");
+await page.goto(url + "?prueba#practica");
 await page.reload();
 // `ms`: cuánto se vigila la mesa mientras la mano se mueve.
 const sinDibujar = async (que, ms) => {
@@ -251,7 +249,7 @@ await page.evaluate(
   (s) => localStorage.setItem("tazos.v1", s),
   JSON.stringify(dos),
 );
-await page.goto(pathToFileURL(html).href + "?prueba");
+await page.goto(url + "?prueba");
 await sinDibujar("la mano inclinada", CICLO);
 assert.ok(
   await page.evaluate(
@@ -266,7 +264,7 @@ assert.ok(
 );
 console.log("la mano, derecha e inclinada: 0 dibujos");
 await page.evaluate(() => localStorage.setItem("tazos.v1", "{}"));
-await page.goto(pathToFileURL(html).href + "?prueba#practica");
+await page.goto(url + "?prueba#practica");
 await page.reload();
 await page.locator("#mano:not([hidden])").waitFor();
 

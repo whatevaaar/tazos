@@ -345,6 +345,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/e2e/canal99.js / canal-mesas.js | Los momentos de Canal 99 (Vicky, Rebobín, copia, manga, desempate, premio, patrocinador), desde mesas a un tiro |
 | test/e2e/dibujo.js | Lo que se pinta sobre la mesa, llamada por llamada al contexto 2D, y los parámetros de tiro de gestos fijos; contra `fixtures/golden/dibujo.json` (`--update` si cambia a propósito) |
 | test/e2e/cuadros.js | Cuánto trabajo hace cada cuadro, contado y no cronometrado: reposo, apuntar, soltar, tiro y «+1»; y el medidor de Ajustes |
+| test/e2e/sitio.js | `Tazos.html` por HTTP para las pruebas que recargan: por `file://` y con carga, Chromium pierde el `localStorage` al recargar en los contextos de prueba (18 de 83; por HTTP, ninguna). `test/e2e-paginas.test.js` no deja volver atrás |
 | test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`, `canal-hub`, `canal-live`) y un contexto 2D que anota (`faces`, `table`, `aim`, `sparks`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/e2e/inicio.js | El inicio y «A jugar» en 320×568 y 390×844: tarjetas, orden, tamaño, que quepan, el Club callado antes de la invitación y el teclado |
