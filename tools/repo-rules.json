@@ -1,8 +1,8 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md).",
-    "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md; colores: docs/adr/0014-css-y-colores.md).",
+    "size.baseline, root.exceptions, modes.baseline y colores.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
     "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune."
   ],
   "markdown": {
@@ -90,7 +90,7 @@
         "lines": 1582
       },
       "index.html": {
-        "lines": 4313
+        "lines": 3340
       },
       "src/modes/canal99/canal.js": {
         "lines": 937
@@ -176,14 +176,7 @@
         "tito": 1
       },
       "index.html": {
-        "chicas": 13,
-        "gallo": 11,
-        "lola": 1,
-        "mandibula": 9,
-        "mugre": 15,
-        "pancho": 7,
-        "profesor": 10,
-        "rocco": 7
+        "lola": 1
       },
       "package.json": {
         "club": 1
@@ -203,5 +196,78 @@
     "adr": "0007",
     "suppressions": "eslint-suppressions.json",
     "rule": "tazos/no-magic-numbers"
+  },
+  "colores": {
+    "adr": "0014",
+    "files": "^(?:game|art|install|sw)\\.js$|^index\\.html$|^src/.*\\.(?:js|css|html)$",
+    "compartidos": "src/ui/colores.css",
+    "cadenas": {
+      "match": "(?:^|[/-])css\\.js$",
+      "lista": [
+        "src/hud-css.js",
+        "src/modes/canal99/css.js",
+        "src/modes/canal99/entrada-css.js",
+        "src/modes/canal99/instantes-css.js",
+        "src/modes/canal99/poder-css.js",
+        "src/modes/canal99/regalo-css.js",
+        "src/modes/club/css.js",
+        "src/modes/club/ficha-css.js",
+        "src/ui-css.js",
+        "src/ui/ayuda-css.js",
+        "src/ui/home-css.js",
+        "src/ui/logros-css.js",
+        "src/ui/minis-css.js"
+      ]
+    },
+    "baseline": {
+      "game.js": 3,
+      "index.html": 287,
+      "src/aqua-gift.js": 4,
+      "src/carga.css": 11,
+      "src/hud-css.js": 6,
+      "src/hud.js": 13,
+      "src/modes/calle/repes.js": 1,
+      "src/modes/canal99/css.js": 3,
+      "src/modes/canal99/entrada-css.js": 6,
+      "src/modes/canal99/instantes-css.js": 10,
+      "src/modes/canal99/poder-css.js": 8,
+      "src/modes/canal99/regalo-css.js": 50,
+      "src/modes/club/ambiente.js": 68,
+      "src/modes/club/arte.js": 13,
+      "src/modes/club/carta.js": 19,
+      "src/modes/club/css.js": 37,
+      "src/modes/club/ficha-css.js": 39,
+      "src/modes/club/mesa.js": 30,
+      "src/modes/club/mostrador.js": 3,
+      "src/modes/club/portada.js": 13,
+      "src/modes/club/profundidad.js": 12,
+      "src/modes/club/ritual.js": 55,
+      "src/modes/club/socio.js": 2,
+      "src/modes/club/temas/cero.js": 2,
+      "src/modes/club/temas/coleccionista.js": 12,
+      "src/modes/club/temas/comun.js": 4,
+      "src/modes/club/temas/fortuna.js": 4,
+      "src/modes/club/temas/quebranto.js": 1,
+      "src/nativo/ios.css": 1,
+      "src/privacidad.html": 7,
+      "src/render/aim.js": 4,
+      "src/render/aqua.js": 10,
+      "src/render/compare.js": 7,
+      "src/render/curse.js": 12,
+      "src/render/discs.js": 1,
+      "src/render/faces.js": 12,
+      "src/render/pack.js": 3,
+      "src/render/sparks.js": 16,
+      "src/render/table.js": 7,
+      "src/ui-css.js": 20,
+      "src/ui/ayuda-css.js": 11,
+      "src/ui/home-css.js": 2,
+      "src/ui/home.js": 9,
+      "src/ui/logros-css.js": 19,
+      "src/ui/medidor.js": 4,
+      "src/ui/minis-css.js": 21,
+      "src/ui/minis-dibujos.js": 31,
+      "src/ui/pase.js": 2
+    }
   }
 }

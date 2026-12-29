@@ -1,0 +1,112 @@
+/* Rocco de Barrio Bestial: his grey concrete and graffiti. A caution
+   tape across, paint splats; the title is sprayed on left to right
+   and the tazo rolls in like a skate wheel, with an ollie. */
+.c-rocco {
+  --rocco-mancha-morada: #8e44d955;
+  --rocco-mancha-lima: #c6ff3d40;
+  --rocco-velo: #1b1c1fc0;
+  --rocco-velo-hondo: #0b0b0dea;
+  --rocco-sombra: #0008;
+  --rocco-neon: #c6ff3d66;
+  --rocco-lima: #c6ff3d;
+  --rocco-morado: #8e44d9;
+  --rocco-asfalto: #1b1c1f99;
+  --rocco-concreto: #55585c;
+}
+section.c-rocco {
+  --a: var(--rocco-morado);
+  --rb: #7a2fc4;
+  --glow: #c6ff3d99;
+  --tint:
+    radial-gradient(circle at 12% 88%, var(--rocco-mancha-morada), #0000 30%),
+    radial-gradient(circle at 92% 14%, var(--rocco-mancha-lima), #0000 26%),
+    linear-gradient(var(--rocco-velo), var(--rocco-velo-hondo));
+}
+.c-rocco .motivo {
+  top: auto;
+  bottom: 15%;
+  left: -10%;
+  right: -10%;
+  height: 20px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--canal-amarillo) 0 14px,
+    var(--ink) 14px 28px
+  );
+  box-shadow: 0 3px 0 var(--rocco-sombra);
+  transform: rotate(-7deg);
+  opacity: 0.85;
+  animation: c-cinta 0.4s ease-out backwards;
+}
+section.c-rocco h1 {
+  color: var(--rocco-lima);
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow:
+    4px 5px 0 var(--rocco-morado),
+    6px 8px 0 var(--ink),
+    0 0 18px var(--rocco-neon);
+  transform: skew(-14deg) rotate(-7deg);
+  animation: c-spray 0.5s 0.05s steps(7) backwards;
+}
+section.c-rocco h1 span:first-child {
+  display: block;
+  font-size: 1.3em;
+  line-height: 0.95;
+}
+section.c-rocco h1 span:not(:first-child) {
+  font-size: 0.55em;
+  color: var(--canal-crema);
+  text-shadow:
+    3px 3px 0 var(--rocco-morado),
+    4px 5px 0 var(--ink);
+}
+section.c-rocco .lenti {
+  animation:
+    c-rueda 0.7s cubic-bezier(0.25, 0.8, 0.35, 1) backwards,
+    tele 2.8s ease-in-out 0.75s infinite alternate;
+}
+@keyframes c-cinta {
+  from {
+    transform: translateX(110%) rotate(-7deg);
+  }
+}
+@keyframes c-spray {
+  from {
+    clip-path: inset(-20% 100% -20% -10%);
+  }
+  to {
+    clip-path: inset(-20% -10% -20% -10%);
+  }
+}
+@keyframes c-rueda {
+  0% {
+    transform: translateX(110vw) rotate(540deg);
+  }
+  70% {
+    transform: translateX(0) rotate(0);
+  }
+  85% {
+    transform: translateY(-18px) rotate(-8deg);
+  }
+}
+#corte.c-rocco {
+  left: -40%;
+  right: -40%;
+  background:
+    repeating-linear-gradient(
+        45deg,
+        var(--canal-amarillo) 0 12px,
+        var(--ink) 12px 24px
+      )
+      right / 26px 100% no-repeat,
+    linear-gradient(var(--rocco-asfalto), var(--rocco-asfalto)),
+    var(--piso, none) center / cover,
+    var(--rocco-concreto);
+  transform: skewX(-14deg);
+  animation: c-patinada 0.42s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+@keyframes c-patinada {
+  to {
+    transform: skewX(-14deg) translateX(-110%);
+  }
+}

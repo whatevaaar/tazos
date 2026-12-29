@@ -315,7 +315,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/modes/canal99/live.js / fin.js | El programa al aire (`live(host)`): qué sigue a cada tiro, patrocinadores, Vicky, la carga, las mangas; y la estática de Fin de transmisión |
 | src/modes/canal99/canal.js | Canal 99: programación, reglas por episodio, Tito y premio (lógica pura) |
 | src/rng.js | Azar con semilla (mulberry32) y cursor serializable (`draw`, `stream`, `seeded`): la única copia; la usan `canal.js`, `tools/campaign.js` y las pruebas |
-| src/modes/canal99/themes.js | Canal 99: el `Theme` de cada programa (M9; era `cortinillas.js`): piso, cortinilla, corte, sting y háptico, más los sonidos de los comerciales; el CSS vive en index.html (dato puro) |
+| src/modes/canal99/themes.js | Canal 99: el `Theme` de cada programa (M9; era `cortinillas.js`): piso, cortinilla, corte, sting y háptico, más los sonidos de los comerciales (dato puro); el CSS vive en `cortinillas/<ep>.css` ([ADR 0014](docs/adr/0014-css-y-colores.md)) |
 | src/present/stage.js | El escenario (M9, ADR 0005 §3.7): la forma `Theme` (`problems`), `createStage` (`intro`, `cut`, `cover`, `clear`, `play`, `on`), `look`, `styles` y los techos `ENTRADA`/`CORTE`. Sin DOM al importarse |
 | src/fx/effects.js | Sonido: el AudioContext, que `listen()` despierta en cada gesto y al volver a la página |
 | src/fx/clips.json | Muestras de audio |
