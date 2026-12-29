@@ -1,0 +1,21 @@
+/* Los colores compartidos (ADR 0014). Todo sale de la chapa impresa: tinta,
+   papel, medio tono. build.js los pone primero en <head>: los usan el loader,
+   index.html, los modos y el CSS que todavía vive en cadenas.
+
+   Aquí entra un color solo si cumple la misma función en más de un
+   componente. Lo de un modo va en src/modes/<id>/colores.css y lo de una
+   ilustración o un rival, en su hoja con nombre local. */
+:root {
+  --ink: #16130f; /* contorno y texto sobre papel */
+  --paper: #f6ead0; /* hoja */
+  --sun: #ffd34d; /* oro: lo que se toca y lo que ganas */
+  --chili: #e2552b; /* acento y alerta */
+  --chili-text: #b8401c; /* texto < 18 px sobre papel: 4.65:1, AA */
+  --deep: #123c38; /* mesa: el fondo de las pantallas */
+  --crema: #fff4d5; /* texto claro sobre fondo oscuro */
+  --noche: #0d1818; /* lo más hondo del fondo y la barra del sistema */
+  --vidrio: #32504b; /* la luz verde que cae sobre --noche */
+  --oro-sombra: #be5925; /* el canto de lo dorado */
+  --brillo: #fff; /* brillo pleno */
+  --sombra: #000; /* sombra plena */
+}

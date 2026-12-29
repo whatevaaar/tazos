@@ -2,7 +2,7 @@
 // Fase 70: each show opens its own way. A cortinilla is the same screen as
 // before (name, rule, «Cómo se gana» the first time), dressed by its show:
 // title lettering, palette, motif, entrance, a short sting, one haptic and
-// its own cut to the table. The looks live in index.html as `section.c-<ep>`
+// its own cut to the table. The looks live in cortinillas/<ep>.css as `section.c-<ep>`
 // and `#corte.c-<ep>`; this file is the data, pure so it can be tested, and
 // src/present/stage.js puts it on screen.
 //
@@ -16,7 +16,7 @@
 //
 // Tito's theme is his floor only: his cortinilla is the live show (fase
 // 69), with no dress and no cut. To give him his own: `intro`, `cut`,
-// `sting` and `feel` here and his `.c-tito` looks in index.html (see
+// `sting` and `feel` here and his `.c-tito` looks in cortinillas/ (see
 // HANDOFF, §6).
 
 // The channel's frame over every cortinilla: the motifs, EN VIVO and the 99.

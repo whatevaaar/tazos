@@ -1,0 +1,6 @@
+/* Los colores de Canal 99 que comparten varias de sus hojas (ADR 0014). Los
+   de cada anfitrión van en su cortinilla. */
+:root {
+  --canal-amarillo: #ffd400; /* rótulos, rayos y cinta de precaución */
+  --canal-crema: #fff4dc; /* texto sobre la imagen */
+}

@@ -1,6 +1,6 @@
 // Estilos de la entrada a un programa (entrada.js): lo que rodea a la
 // tarjeta de la regla (src/ui/regla.js) y la franja que pasa sobre la mesa. El vestuario de cada
-// cortinilla sigue en index.html.
+// cortinilla está en src/ui/cortinilla.css.
 export const css = `
 section.cortinilla h1:has(~ .corta), section.envivo h1:has(~ .corta) { margin-block: 2vh 1.5vh; }
 /* Leyendo la regla completa, la chapa le deja su lugar. */

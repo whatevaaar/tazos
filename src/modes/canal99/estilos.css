@@ -1,0 +1,12 @@
+/* Las hojas de Canal 99, en orden de cascada (ADR 0014). El build junta esta
+   entrada y la pone en el HTML. Lo que falta por mudar está en las cadenas de
+   css.js y en index.html. */
+@import "./colores.css";
+@import "./cortinillas/tele.css";
+@import "./cortinillas/pancho.css";
+@import "./cortinillas/mugre.css";
+@import "./cortinillas/chicas.css";
+@import "./cortinillas/mandibula.css";
+@import "./cortinillas/rocco.css";
+@import "./cortinillas/profesor.css";
+@import "./cortinillas/gallo.css";

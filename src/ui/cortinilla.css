@@ -1,0 +1,92 @@
+/* La cortinilla y el corte a la mesa que viste src/present/stage.js, iguales
+   para todos los modos. El tema de cada rival pone --a (acento), --rb (la
+   regla), --glow (el brillo) y --tint (el velo sobre su piso). Solo se mueven
+   transform, opacity y clip-path. */
+section.cortinilla {
+  --cortinilla-noche: #07091d;
+  --cortinilla-cita: #fff4dc;
+  --cortinilla-penumbra: #000c;
+}
+section.cortinilla {
+  isolation: isolate;
+  background:
+    var(--tint),
+    var(--piso, none) center / cover,
+    var(--cortinilla-noche);
+}
+section.cortinilla > :not(.tele) {
+  position: relative;
+  z-index: 1;
+}
+section.cortinilla h1 span {
+  display: inline-block;
+}
+section.cortinilla .sabado {
+  text-shadow:
+    0 1px 0 var(--sombra),
+    0 0 6px var(--sombra);
+}
+section.cortinilla .quote {
+  color: var(--cortinilla-cita) !important;
+  text-shadow:
+    0 1px 2px var(--sombra),
+    0 0 8px var(--cortinilla-penumbra);
+}
+section.cortinilla .lenti {
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 26px var(--glow),
+    6px 8px 0 var(--ink);
+}
+section.cortinilla .regla {
+  box-shadow: 4px 4px 0 var(--a);
+}
+section.cortinilla .regla b {
+  color: var(--rb, var(--chili));
+}
+section.cortinilla .quote,
+section.cortinilla .regla {
+  animation: c-sube 0.3s 0.25s ease-out backwards;
+}
+@keyframes c-sube {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+#corte {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+#corte::before,
+#corte::after {
+  content: "";
+  position: absolute;
+}
+
+/* Without motion: the dress stays, nothing moves, and the cut is a
+   plain short fade. */
+@media (prefers-reduced-motion: reduce) {
+  section.cortinilla *,
+  section.cortinilla *::before,
+  section.cortinilla *::after,
+  #corte::before,
+  #corte::after {
+    animation: none !important;
+  }
+  #corte {
+    inset: 0;
+    -webkit-mask: none;
+    mask: none;
+    transform: none;
+    animation: c-funde 0.2s ease-out forwards !important;
+  }
+}
+@keyframes c-funde {
+  to {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,150 @@
+/* Chicas del Apocalipsis: a magical-girl transformation. Lilac with
+   sparkles and the magic circle of their floor; a flash, the circle
+   turns, the tazo spins in and each word pops in its own colour. */
+.c-chicas {
+  --chicas-claro: #ffffff30;
+  --chicas-velo: #4b2a8cc8;
+  --chicas-velo-hondo: #1c0f40ec;
+  --chicas-chispa: #ffd34dcc;
+  --chicas-polvo: #ff9fd0aa;
+  --chicas-circulo: #ffd34d88;
+  --chicas-orbita: #ffffff77;
+  --chicas-bruma: #ffffff40;
+  --chicas-rosa: #ff5fa8;
+  --chicas-azul-hondo: #2b5fd9;
+  --chicas-azul: #6c9bff;
+  --chicas-amarillo: #ffc21a;
+  --chicas-destello: #ffd1ea;
+  --chicas-lila: #b58cf0;
+}
+section.c-chicas {
+  --a: var(--chicas-rosa);
+  --rb: #d61f7a;
+  --glow: #ffb3e0cc;
+  --tint:
+    radial-gradient(circle at 50% 40%, var(--chicas-claro), #0000 40%),
+    linear-gradient(var(--chicas-velo), var(--chicas-velo-hondo));
+}
+.c-chicas .motivo {
+  background:
+    radial-gradient(circle, var(--brillo) 1.2px, #0000 2px) 0 0 / 46px 52px,
+    radial-gradient(circle, var(--chicas-chispa) 1.4px, #0000 2.2px) 23px 26px /
+      46px 52px,
+    radial-gradient(circle, var(--chicas-polvo) 1px, #0000 1.8px) 11px 40px /
+      34px 38px;
+  -webkit-mask: radial-gradient(circle at 50% 40%, #0000 18%, #000 40%);
+  mask: radial-gradient(circle at 50% 40%, #0000 18%, #000 40%);
+  animation: c-brillo 0.6s 0.1s ease-out backwards;
+}
+.c-chicas .motivo2 {
+  left: 50%;
+  top: 40%;
+  right: auto;
+  bottom: auto;
+  width: min(92vw, 52vh);
+  aspect-ratio: 1;
+  margin: calc(min(92vw, 52vh) / -2) 0 0 calc(min(92vw, 52vh) / -2);
+  border-radius: 50%;
+  border: 2px solid var(--chicas-circulo);
+  outline: 1px dashed var(--chicas-orbita);
+  outline-offset: 10px;
+  background: radial-gradient(circle, var(--chicas-bruma), #0000 70%);
+  animation: c-circulo 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+section.c-chicas h1 {
+  color: var(--chicas-rosa);
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  font-size: min(14vw, 8.4vh, 80px);
+  line-height: 0.95;
+  -webkit-text-stroke: 6px var(--brillo);
+  text-shadow:
+    3px 4px 0 var(--chicas-azul-hondo),
+    5px 7px 0 var(--ink);
+  transform: rotate(-4deg);
+}
+section.c-chicas h1 span {
+  animation: c-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+section.c-chicas h1 span:nth-child(1) {
+  animation-delay: 0.15s;
+}
+section.c-chicas h1 span:nth-child(2) {
+  color: var(--chicas-azul);
+  animation-delay: 0.25s;
+}
+section.c-chicas h1 span:nth-child(3) {
+  color: var(--chicas-amarillo);
+  animation-delay: 0.35s;
+}
+section.c-chicas .lenti {
+  animation:
+    c-gira 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards,
+    tele 2.8s ease-in-out 0.7s infinite alternate;
+}
+@keyframes c-brillo {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+@keyframes c-circulo {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-160deg);
+  }
+}
+@keyframes c-gira {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateY(-720deg) scale(0.3);
+  }
+}
+#corte.c-chicas {
+  background: radial-gradient(
+    circle,
+    var(--brillo) 0 20%,
+    var(--chicas-destello) 45%,
+    var(--chicas-lila)
+  );
+  animation: c-destello 0.45s ease-out forwards;
+}
+#corte.c-chicas::before,
+#corte.c-chicas::after {
+  left: 50%;
+  top: 50%;
+  width: 60vmin;
+  height: 60vmin;
+  margin: -30vmin 0 0 -30vmin;
+  border-radius: 50%;
+  border: 8px solid var(--chicas-rosa);
+  box-shadow:
+    0 0 0 8px var(--chicas-azul),
+    0 0 0 16px var(--chicas-amarillo);
+  animation: c-aro 0.45s ease-out forwards;
+}
+#corte.c-chicas::after {
+  animation-duration: 0.37s;
+  animation-delay: 0.08s;
+  opacity: 0;
+}
+@keyframes c-destello {
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes c-aro {
+  from {
+    opacity: 1;
+    transform: scale(0.1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}

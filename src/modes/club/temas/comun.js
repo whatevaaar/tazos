@@ -3,7 +3,7 @@
 //
 // La ficha de una prueba (introScreen) pasa por stage.intro, que le pone
 // `cortinilla c-<id>` al panel; hub.js le devuelve `expediente`, así que
-// sigue siendo papel. Las reglas de `section.cortinilla` de index.html son
+// sigue siendo papel. Las reglas de `section.cortinilla` de src/ui/cortinilla.css son
 // de la tele de Canal 99: aquí se anulan las que chocan con el papel.
 import { marcas } from "../arte.js";
 
