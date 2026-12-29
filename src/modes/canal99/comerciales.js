@@ -35,14 +35,14 @@ export const ads = {
   refresco: {
     name: "Refresco Relámpago",
     short: "Relámpago",
-    note: "Tu próximo turno sale gratis.",
-    on: "tu próximo turno no se descuenta",
+    note: "Tus próximos dos turnos salen gratis.",
+    on: "tus próximos dos turnos no se descuentan",
   },
   rayos: {
     name: "Lentes Rayos X",
     short: "Rayos X",
-    note: "Tu próximo tiro cae justo en el aro.",
-    on: "tu próximo tiro va exacto",
+    note: "Te marca dónde pegarle.",
+    on: "pégale a la marca en tu próximo tiro",
   },
   rebobin: {
     name: "Videoclub Rebobín",
@@ -51,11 +51,6 @@ export const ads = {
     on: "espera tu próximo fallo",
   },
 };
-// Fuera del sorteo: Rayos X quita un temblor que con el pulso del ADR 0009
-// casi no pesa, así que no se regala hasta rediseñarlo. Quien ya lo trae lo
-// conserva y lo usa.
-export const RETIRED = ["rayos"];
-
 // Los que chocan con la regla de un programa: Vicky ya rebobina, con Tito es
 // un tiro y un tiro, y los escudos de Mandíbula ya se comen un volteo.
 const clash = { rebobin: "chicas", refresco: "tito", pegatodo: "mandibula" };
@@ -67,8 +62,8 @@ export const why = {
 export const fits = (ad, ep) => clash[ad] !== ep;
 
 // El orden en que se turnan las marcas en una programación: barajadas una vez
-// con su semilla, dos por victoria. Con cuatro, ninguna sale más de dos veces
-// en los cuatro regalos y dos seguidos nunca traen las mismas.
+// con su semilla, dos por victoria: en los cuatro regalos salen las cinco,
+// ninguna más de dos veces, y dos seguidos nunca traen las mismas.
 const REEL = { mix: 0x2c1b3c6d, salt: 0x5eed99 };
 export function reel(t) {
   const box = { s: Math.imul(t.seed | 0, REEL.mix) ^ REEL.salt },
@@ -77,10 +72,10 @@ export function reel(t) {
     const j = Math.floor(draw(box) * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
-  return out.filter((ad) => !RETIRED.includes(ad));
+  return out;
 }
 // Las dos que tocan antes de t.at: las siguientes del carrete que caben en el
-// programa que viene, nunca la que traes. Siempre hay dos: de cuatro, a lo
+// programa que viene, nunca la que traes. Siempre hay dos: de cinco, a lo
 // más una choca y otra la llevas.
 export function offer(t) {
   const order = reel(t),

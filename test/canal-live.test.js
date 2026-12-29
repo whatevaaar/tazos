@@ -289,7 +289,7 @@ on(
     assert.ok(ad.classList.contains("nuevo"), "la primera vez dice ¡Úsalo!");
     assert.equal(
       ad.getAttribute("aria-label"),
-      "Lentes Rayos X. Tu próximo tiro cae justo en el aro.",
+      "Lentes Rayos X. Te marca dónde pegarle.",
     );
     assert.equal(ropa().id, "puesto");
     assert.equal(ropa().hidden, true);
@@ -297,13 +297,18 @@ on(
     t.aire.offerAd(t.m);
     assert.equal(t.m.mods.canal99.ad, "rayos");
     assert.equal(tour.ad, null);
-    assert.equal(t.aire.exact(t.m), true);
-    assert.deepEqual(t.log, [
-      "save",
-      "turno",
-      "ad-ready",
-      "· Tu próximo tiro cae justo en el aro.",
-    ]);
+    // Dónde pegarle: el canto de este lado de la de arriba. Cerca, se arrima;
+    // lejos, no.
+    const pts = [
+        { x: 0, y: 0.1, z: 0, r: 1 },
+        { x: 0, y: 0.3, z: 0, r: 1 },
+      ],
+      ve = (at) => t.aire.marca(t.m, () => pts, 0, at && { tilt: 0.3, ...at });
+    assert.equal(ve(null).i, 1);
+    assert.equal(ve(null).fijo, false);
+    assert.equal(ve({ x: 3, z: 3 }).fijo, null);
+    assert.equal(ve({ x: 0.1, z: 0.8 }).fijo.z, ve(null).z);
+    assert.deepEqual(t.log, ["save", "turno y pinta", "ad-ready"]);
     t.aire.sponsor(t.m);
     assert.equal(ad.getAttribute("aria-pressed"), "true");
     assert.equal(ropa().hidden, false);
@@ -449,7 +454,7 @@ on("fuera del aire no contesta por nadie", mesas.gana, (t) => {
   const calle = { table: [], won: [[], []], turn: 0 };
   for (const q of ["foe", "line", "portrait", "hud", "pin", "power"])
     assert.equal(t.aire[q](calle), null, q);
-  for (const q of ["owns", "walled", "studio", "exact", "charge"])
+  for (const q of ["owns", "walled", "studio", "charge"])
     assert.equal(t.aire[q](calle), false, q);
   t.aire.heard("glue", {}, calle);
   assert.equal(t.aire.stuck(), false);
@@ -539,5 +544,29 @@ on(
     assert.equal(fx.className, "", "resuelto al recargar, no se repite");
     mock.timers.tick(1000);
     assert.equal(fx.hidden, true);
+  },
+);
+
+on(
+  "Relámpago: el primero que toma lo deja fijo hasta el segundo turno",
+  () => mesa("rocco", { tour: { ad: "refresco" } }),
+  (t) => {
+    const ad = t.$("#ad");
+    t.aire.offerAd(t.m);
+    assert.equal(t.line(), "Tus próximos dos turnos salen gratis.");
+    t.shoot();
+    assert.equal(t.m.mods.refresco.left, 1);
+    t.m.turn = 0;
+    t.aire.sponsor(t.m);
+    assert.equal(ad.hidden, false, "se sigue viendo puesto");
+    assert.ok(ad.classList.contains("on") && ad.classList.contains("fijo"));
+    assert.equal(ad.getAttribute("aria-disabled"), "true");
+    t.log.length = 0;
+    t.aire.offerAd(t.m);
+    assert.deepEqual(t.log, [], "ya no se quita");
+    t.shoot();
+    t.m.turn = 0;
+    t.aire.sponsor(t.m);
+    assert.equal(ad.hidden, true);
   },
 );

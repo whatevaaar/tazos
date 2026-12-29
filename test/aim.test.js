@@ -37,10 +37,50 @@ test("guía: el aro sube a lo alto del tazo que tiene debajo", () => {
   assert.equal(c.count("save"), c.count("restore"));
 });
 
-test("guía: Rayos X la pinta dorada y lo dice", () => {
-  const { view, aim, c } = rig();
+test("guía: Rayos X la pinta dorada, sin letrero", () => {
+  const { view, aim, c } = rig(),
+    aros = (exact) => {
+      const b = pen();
+      aim.guide(b, target(view, 0, 0), 195, 0, [], exact, false);
+      return b.count("ellipse");
+    };
   aim.guide(c, target(view, 0, 0), 195, 0, [], true, false);
-  assert.deepEqual(said(c), ["EXACTO"]);
+  assert.deepEqual(said(c), []);
+  assert.ok(aros(true) > aros(false));
+});
+
+test("Rayos X: la marca se pinta siempre, y cerca se lleva el aro a ella", () => {
+  const { view, aim, c } = rig(),
+    pieces = [at(5, 0, 5), at(0, 1, 0)],
+    vistos = [],
+    look = (fijo) => (p) => {
+      vistos.push(p);
+      return { i: 1, x: 0, z: 0.86, fijo };
+    },
+    t = target(view, 1, 1);
+  // Sin apuntar todavía, y apuntando lejos: la marca, y el tiro como iba.
+  assert.equal(aim.lens(c, null, pieces, look(null)), null);
+  assert.equal(aim.lens(c, t, pieces, look(null)), null);
+  assert.equal(vistos[0], null);
+  assert.ok(Math.hypot(vistos[1].x - 1, vistos[1].z - 1) < 1e-6);
+  const [x, y] = view.project({ x: 0, y: 1, z: 0 }),
+    lente = c.log.find(([k]) => k === "ellipse");
+  assert.deepEqual(lente.slice(1, 3), [x, y], "sobre la chapa que dice");
+  // Cerca: el mismo tiro, puesto en la marca con su inclinación.
+  const [mx, my] = view.project({ x: 0, y: 0, z: 0.86 });
+  assert.deepEqual(aim.lens(c, t, pieces, look({ tilt: 0.7 })), {
+    ...t,
+    ...{ x: mx, y: my, tilt: 0.7 },
+  });
+  assert.equal(c.count("save"), c.count("restore"));
+  assert.deepEqual(said(c), [], "sin explicación escrita");
+  // Sin chapas no hay marca.
+  const nada = pen();
+  assert.equal(
+    aim.lens(nada, t, [], () => null),
+    null,
+  );
+  assert.equal(nada.log.length, 0);
 });
 
 test("guía: el regreso del muro solo sale al apuntarle", () => {
