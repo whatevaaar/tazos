@@ -177,26 +177,22 @@ const pinta = (m, ctx = {}, out = {}) => {
   hud.paint(v, sign, out);
   return { sign, out, v, html: out.innerHTML };
 };
-const cuantas = (html, re) => (html.match(re) ?? []).length;
 
-test("tablero: fichas que se gastan, tiro extra, mangas y desempate", () => {
+test("tablero: aviso de tiros, tiro extra, mangas y desempate", () => {
   const m = mesa("rocco").active;
   m.fmt.shots = [2, 1];
   const { html, out, sign } = pinta(m);
   assert.match(html, /aria-label="Le quedan 4 de 6"/);
   assert.match(html, /aria-label="Le quedan 5 de 6"/);
-  assert.equal(cuantas(html, /<i class="ya">/g), 3);
-  assert.equal(cuantas(html, /<i class="va">/g), 1, "la que está en juego");
+  assert.doesNotMatch(html, /<i class="(?:ya|va)/);
   assert.match(html, /class="cuenta callada">TIRO 3\/6/);
-  assert.equal(sign.textContent, "Tu turno");
-  // Al gastarse, cae una vez, aunque se repinte.
+  assert.equal(sign.textContent, "Tu turno · 4 tiros");
   m.fmt.shots = [3, 1];
-  assert.equal(cuantas(pinta(m, {}, out).html, /ya gasta/g), 1);
-  assert.equal(cuantas(pinta(m, {}, out).html, /ya gasta/g), 1);
+  assert.equal(pinta(m, {}, out).sign.textContent, "Tu turno · 3 tiros");
   m.fmt.free = true;
   const extra = pinta(m).html;
   assert.match(extra, /class="libre" role="img" aria-label="Tiro extra">\+1/);
-  assert.equal(cuantas(extra, /<i class="va">/g), 0);
+  assert.equal(pinta(m).sign.textContent, "Tu turno");
   Object.assign(m.fmt, { free: false, shots: [5, 6] });
   const fin = pinta(m);
   assert.equal(fin.sign.textContent, "¡Último tiro!");

@@ -612,7 +612,7 @@ try {
   // Fase 68: the sign never names the rival; the score does, once.
   assert.match(
     await page.locator("#turno").innerText(),
-    /^(TU TURNO|SU TURNO)$/i,
+    /^(TU TURNO( · 6 TIROS)?)$/i,
   );
   // No «?» and no SFX chip over the table: both live in the pause.
   assert.equal(await page.locator("#help, #tip, #mute").count(), 0);
