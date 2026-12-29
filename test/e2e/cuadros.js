@@ -19,8 +19,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { draw } from "../../src/rng.js";
-import { partida } from "../../tools/cuadros.mjs";
+import { azares, partida } from "../../tools/cuadros.mjs";
 import { mesa } from "./canal-mesas.js";
 
 const html = path.resolve(process.env.TAZOS ?? "Tazos.html"),
@@ -51,12 +50,11 @@ function volteada() {
   return s;
 }
 await page.addInitScript(
-  ({ save, rng, ms }) => {
+  ({ save, azar, ms }) => {
     if (!localStorage.getItem("tazos.v1"))
       localStorage.setItem("tazos.v1", save);
-    const paso = new Function(`return ${rng}`)(),
-      caja = { s: 7 };
-    Math.random = () => paso(caja);
+    let sorteo = 0;
+    Math.random = () => azar[sorteo++ % azar.length];
     window.requestIdleCallback = () => 0;
     const real = {
       now: performance.now.bind(performance),
@@ -120,7 +118,7 @@ await page.addInitScript(
       corre: (n) => Array.from({ length: n }, () => window.reloj.cuadro()),
     };
   },
-  { save: JSON.stringify(volteada()), rng: draw.toString(), ms: 1000 / FPS },
+  { save: JSON.stringify(volteada()), azar: azares(), ms: 1000 / FPS },
 );
 await page.goto(pathToFileURL(html).href + "?prueba");
 await page.waitForFunction(

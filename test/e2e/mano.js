@@ -3,6 +3,14 @@
 import { dedo } from "./dedo.js";
 
 const CUADROS = 14;
+// En la página: qué fue del tiro, según lo guardado.
+function mira(que) {
+  const s = JSON.parse(localStorage.getItem("tazos.v1")),
+    m = s.active ?? s.progress?.club?.run?.match;
+  if (que === "salió") return !!m?.pending || !m?.opening;
+  if (que === "cayó") return !m?.pending;
+  return m?.won[0].length ?? -1;
+}
 export async function imita(page) {
   await page.waitForSelector("#mano.tiro:not([hidden])", { timeout: 30000 });
   // Dónde está la punta del dedo en cada momento, del CSS ya calculado.
@@ -25,17 +33,7 @@ export async function imita(page) {
   for (const [i, [x, y, t]] of camino.entries())
     await touch(i ? "touchMove" : "touchStart", x, y, t0 + t);
   await touch("touchEnd", 0, 0, t0 + camino.at(-1)[2] + 0.001);
-  const activa = () => {
-    const s = JSON.parse(localStorage.getItem("tazos.v1"));
-    return s.active ?? s.progress?.club?.run?.match;
-  };
-  await page.waitForFunction(
-    `(${activa})()?.pending || !(${activa})()?.opening`,
-    null,
-    { timeout: 10000 },
-  );
-  await page.waitForFunction(`!(${activa})()?.pending`, null, {
-    timeout: 30000,
-  });
-  return page.evaluate(`(${activa})()?.won[0].length ?? -1`);
+  await page.waitForFunction(mira, "salió", { timeout: 10000 });
+  await page.waitForFunction(mira, "cayó", { timeout: 30000 });
+  return page.evaluate(mira, "volteadas");
 }

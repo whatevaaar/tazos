@@ -103,9 +103,9 @@ export function setSound(on) {
   if (enabled) unlock();
 }
 export function sound(...args) {
-  const antes = sonda?.("sonido");
+  const antes = sonda("sonido");
   play(...args);
-  sonda?.(antes);
+  sonda(antes);
 }
 function play(i, volume, rate = 1) {
   if (!live() || !bank[i]) return;
@@ -125,9 +125,9 @@ export function cue(event, k) {
 
 // A short resonant layer over the recorded contact. No music or voices.
 export function impact(...args) {
-  const antes = sonda?.("sonido");
+  const antes = sonda("sonido");
   ring(...args);
-  sonda?.(antes);
+  sonda(antes);
 }
 function ring(kind, foil, strength) {
   if (!live()) return;

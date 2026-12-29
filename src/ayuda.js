@@ -90,9 +90,8 @@ export function blanco(pieces, table = []) {
       ({ b, i }) =>
         libres.includes(i) && normal(b) > 0 && table[i]?.owner !== 0,
     );
-  return (buenas.length ? buenas : todas).reduce((a, b) =>
-    b.p.y > a.p.y ? b : a,
-  ).b;
+  const [primera, ...resto] = buenas.length ? buenas : todas;
+  return resto.reduce((a, b) => (b.p.y > a.p.y ? b : a), primera).b;
 }
 // Esa chapa en pantalla: torre, dónde se ve el golpe; punto, a dónde se apunta
 // (al piso, como el aro del tiro); alto, lo más arriba que llegan todas.

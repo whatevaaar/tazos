@@ -13,7 +13,10 @@ test("la partida es normal: chapas de plástico, contra Lola y te toca", () => {
 });
 
 test("la tabla da la mediana de las rondas, y deja vacío lo que no se midió", () => {
-  const ronda = (v) => ({ apunta: { "js ms": v }, total: { "hilo ms": NaN } }),
+  const ronda = (v) => ({
+      apunta: { "js ms": v },
+      total: { "hilo ms": Number.NaN },
+    }),
     t = tabla(["a/antes.html"], [[ronda(9), ronda(2), ronda(4)]]);
   assert.equal(t["apunta · antes"]["js ms"], 4);
   assert.equal(t["total · antes"]["hilo ms"], "");

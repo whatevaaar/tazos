@@ -25,12 +25,40 @@ function cuadros(n, ms, momento, juego = 0) {
   m.cuadro(ahora, momento);
 }
 
-test("apagado no hay sonda: las marcas del juego no hacen nada", () => {
-  assert.equal(medidor.sonda, null);
-  abre();
-  assert.equal(typeof medidor.sonda, "function");
+// Con la sonda apagada, una marca no dice nada ni le pregunta la hora a nadie.
+const apagada = () =>
+  medidor.sonda("mesa") === null && medidor.sonda() === null;
+test("apagado, las marcas del juego no hacen nada", () => {
+  let horas = 0;
+  assert.ok(apagada());
+  m = medidor.enciende(() => ++horas);
+  medidor.sonda("mesa");
+  assert.equal(medidor.sonda(), "mesa");
+  assert.equal(horas, 2);
   m.apaga();
-  assert.equal(medidor.sonda, null);
+  assert.ok(apagada());
+  assert.equal(horas, 2, "ni mira el reloj");
+});
+test("recién abierto, sin un solo cuadro, el informe sale igual", () => {
+  abre();
+  const r = m.resumen();
+  assert.equal(r.tope, null);
+  assert.match(medidor.veredicto(r), /quieta/);
+  assert.match(medidor.informe(r, []), /sin dato/);
+});
+test("el tope es el más cercano a lo que da el teléfono", () => {
+  for (const [ms, tope] of [
+    [8.3, 120],
+    [16.7, 60],
+    [20, 60],
+    [33.3, 30],
+    [100, 30],
+  ]) {
+    abre();
+    cuadros(60, ms, "reposo");
+    assert.equal(m.resumen().tope, tope, ms + " ms");
+    m.apaga();
+  }
 });
 
 test("una etapa dentro de otra no se cuenta dos veces", () => {
@@ -177,7 +205,7 @@ test("en pantalla: escribe una vez por segundo, copia y se cierra sin dejar nada
   let copiado;
   const p = pantalla(t, { copiar: async (x) => (copiado = x) });
   alterna(p.host);
-  assert.equal(typeof medidor.sonda, "function");
+  assert.ok(!apagada());
   p.corre(70, 33.3);
   p.host.que = "vuelo";
   for (let i = 0; i < 40; i++) {
@@ -198,7 +226,7 @@ test("en pantalla: escribe una vez por segundo, copia y se cierra sin dejar nada
   p.boton(1).onclick();
   assert.equal(p.caja(), null);
   assert.equal(p.oyentes.size, 0);
-  assert.equal(medidor.sonda, null);
+  assert.ok(apagada());
 });
 test("el mismo gesto lo cierra, y sin WebGL lo dice", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

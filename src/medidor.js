@@ -1,14 +1,17 @@
 // El medidor de rendimiento (HANDOFF §5, «Rendimiento en iPhone»): qué tan
 // parejos salen los cuadros y en qué se va cada uno. Se enciende en Ajustes,
-// con cinco toques al título. Apagado, `sonda` es null y cada marca del juego
-// (`sonda?.("mesa")`) es una comparación. Nada sale del teléfono.
+// con cinco toques al título. Apagado, cada marca del juego (`sonda("mesa")`)
+// es una comparación y nada más. Nada sale del teléfono.
 //
 // Aquí van las cuentas, sin DOM; el cuadro en pantalla, en src/ui/medidor.js.
 
 // sonda(etapa): desde aquí el tiempo es de esa etapa, hasta la siguiente
 // marca. Devuelve la que corría, para regresar a ella: así una etapa dentro
 // de otra no se cuenta dos veces.
-export let sonda = null;
+let activa = null;
+export function sonda(etapa = null) {
+  return activa ? activa(etapa) : null;
+}
 
 export const ETAPAS = {
   fisica: "Física",
@@ -57,7 +60,7 @@ export function enciende(reloj = () => performance.now()) {
     dibujos = 0,
     dedo = 0,
     momento = null;
-  sonda = (nueva = null) => {
+  activa = (nueva) => {
     const t = reloj(),
       vieja = etapa;
     if (vieja) gasto[vieja] = (gasto[vieja] ?? 0) + t - desde;
@@ -102,10 +105,9 @@ export function enciende(reloj = () => performance.now()) {
     const m = momentos.reposo,
       v = m?.ms.filter((_, i) => m.juego[i] < QUIETO) ?? [];
     if (v.length < BASTAN) return null;
-    const fps = SEGUNDO / parte(v, 1 / 2);
-    return TOPES.reduce((a, b) =>
-      Math.abs(Math.log(b / fps)) < Math.abs(Math.log(a / fps)) ? b : a,
-    );
+    const fps = SEGUNDO / parte(v, 1 / 2),
+      lejos = (max) => Math.abs(Math.log(max / fps));
+    return TOPES.reduce((a, b) => (lejos(b) < lejos(a) ? b : a), TOPES[0]);
   }
   function resumen() {
     const max = tope(),
@@ -134,7 +136,7 @@ export function enciende(reloj = () => performance.now()) {
   return {
     ...{ cuadro, resumen },
     toque: () => dedo++,
-    apaga: () => (sonda = null),
+    apaga: () => (activa = null),
   };
 }
 
