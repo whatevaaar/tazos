@@ -45,12 +45,15 @@ const W = 390,
 
 // Antes de cualquier script: el guardado inicial (si el storage está vacío),
 // Math.random con semilla y el registro de cada escritura de tazos.v1.
-function prime({ save, seed, rng }) {
+// luck: en vez de la semilla, un valor fijo. Dos corridas con la misma semilla
+// no siempre tiran igual: three.js también sortea (el id de cada material), y
+// cuántos crea antes del tiro depende de los cuadros.
+function prime({ save, seed, rng, luck }) {
   window.__primed = localStorage.getItem("tazos.v1") == null;
   if (window.__primed) localStorage.setItem("tazos.v1", save);
   const step = new Function(`return ${rng}`)(),
     box = { s: seed };
-  Math.random = () => step(box);
+  Math.random = () => luck ?? step(box);
   window.__writes = [];
   // C4: los remates del motivo del examinador (data-outro), en orden.
   window.__outros = [];
@@ -72,7 +75,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
 });
-async function open(save, { seed = 7, at = url, dpr = 1 } = {}) {
+async function open(save, { seed = 7, at = url, dpr = 1, luck } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: dpr,
@@ -86,6 +89,7 @@ async function open(save, { seed = 7, at = url, dpr = 1 } = {}) {
     save: JSON.stringify(save),
     seed,
     rng: draw.toString(),
+    luck,
   });
   await page.goto(at);
   // click y no tap: después de un tiro por CDP (con su reloj fijo), Chromium
@@ -269,7 +273,7 @@ try {
         )
         .then((h) => h.jsonValue())
         .then(JSON.parse);
-    const live = await open(start);
+    const live = await open(start, { luck: 0.5 });
     await myTurn(live.page);
     await shoot(live.page);
     const livePending = await pendingOf(live.page),
@@ -278,7 +282,7 @@ try {
     await live.context.close();
     // b) Recargando en pleno vuelo: la prueba se retoma (run.live) y
     //    replay() resuelve el mismo tiro.
-    const reload = await open(start);
+    const reload = await open(start, { luck: 0.5 });
     await myTurn(reload.page);
     await shoot(reload.page);
     await reload.page.waitForFunction(() =>

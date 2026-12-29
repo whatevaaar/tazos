@@ -1,15 +1,17 @@
+import { impactCurse, stains } from "./src/render/curse-match.js";
+
 import { createAlbum } from "./src/ui/album.js";
 import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
-import { lighting } from "./src/render/inspection.js";
+import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
-import { thumbnailCache } from "./src/render/thumbnails.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
-  finishPrint,
+  inHand,
+  releasePrint,
   CLUB_OUTLINE,
   hideDiscs,
   warmDiscs,
@@ -135,8 +137,10 @@ function heard(type, d) {
   escena.on(type, d);
   aire.heard(type, d, match);
   if (!quiet) club.heard(type, d);
-  if (type === "contact") feedback(d.event, d.impulse, d.kind, d.at);
-  else if (type === "charge-blast") charged = true;
+  if (type === "contact") {
+    if (d.event === "hit") impactCurse(d, match, eng.world, shot, shooter());
+    feedback(d.event, d.impulse, d.kind, d.at);
+  } else if (type === "charge-blast") charged = true;
   else if (type === "throw") {
     thrown = d;
     // The charge leaves the HUD as it goes into the throw.
@@ -296,12 +300,13 @@ function render() {
   else tabletop.circle(c, aire.walled(match));
   let list = eng.world.pieces.map((b, i) => ({
     b,
+    copy: (shown ?? match?.table)?.[i],
     outline: club.contorno(match, (shown ?? match?.table)?.[i]),
     i: art(match ? (shown ?? match.table)[i] : { id: (i + 2) % 3 }),
     r: types[b.kind][0],
   }));
   if (shot?.isEnabled())
-    list.push({ b: shot, i: shotArt, r: types[shot.kind][0], hand: true });
+    list.push(inHand(shot, shooter(), shotArt, types[shot.kind][0]));
   // The lifted rival tazo stays in view until its throw comes on screen.
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
@@ -365,14 +370,16 @@ function render() {
       ),
       true,
     );
-    list.push({ b: held, r: types[thrower.k][0], i: art(thrower), hand: true });
+    list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
-  if (updateLens(list) && !shot) settleFrame = requestAnimationFrame(render);
+  const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
+  if ((updateLens(list) || wet) && !shot)
+    settleFrame = requestAnimationFrame(render);
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
   else {
     hideDiscs();
-    for (let { b, r, i, slide, outline } of list)
-      flat(c, ...project(b.translation()), r * S, i, b, slide, outline);
+    for (let { b, r, i, slide, outline, print } of list)
+      flat(c, ...project(b.translation()), r * S, i, b, slide, outline, print);
   }
   if (!shot && match?.mods?.fundas)
     club.sleeves(c, eng.world.pieces, match.table, project, S);
@@ -1132,21 +1139,11 @@ const { finishName } = ui;
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
-const lightDisc = lighting(printStyle, artwork, reduce);
-const { get: thumbnail, printAhead } = thumbnailCache(
-  (d) => artKey({ id: d.id, edition: d.edition }) + "#" + printStyle(d),
-  (d) => {
-    const face = artKey({ id: d.id, edition: d.edition });
-    const args = [artwork(face), maskId(face), printStyle(d)];
-    const printed = finishPrint(...args);
-    return { canvas: printed ?? printFace(...args), rim: !!printed };
-  },
+const { lightDisc, printAhead, url, faceBackground } = prints(
+  printStyle,
+  artwork,
+  reduce,
 );
-const url = (d) => thumbnail(d).url;
-function faceBackground(d) {
-  const { url, rim } = thumbnail(d);
-  return `${d.holo ? " foil" : ""}${rim ? " printed" : ""}" style="background-image:url(${url})`;
-}
 const idle = (f) =>
   window.requestIdleCallback
     ? requestIdleCallback(f, { timeout: 1500 })

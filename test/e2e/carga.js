@@ -73,7 +73,14 @@ const diferidos = JSON.parse(
     fs.readFileSync(path.join(dist, "index.html"), "utf8"),
   )[1],
 );
-assert.deepEqual(diferidos.slice(0, 2), ["calle", "canal"]);
+assert.deepEqual(diferidos.slice(0, 3), ["calle", "malditos", "canal"]);
+// La segunda cara de los Malditos no detiene el arranque con guardado.
+const arranque = JSON.parse(
+  /"arranque":(\[.*?\])/.exec(
+    fs.readFileSync(path.join(dist, "index.html"), "utf8"),
+  )[1],
+);
+assert.deepEqual(arranque, ["calle", "canal"]);
 // C2: los que solo se bajan si se piden (el Club).
 const aPedido = JSON.parse(
   /"aPedido":(\[.*?\])/.exec(

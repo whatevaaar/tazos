@@ -1,3 +1,5 @@
+import { cursed } from "../dungeon.js";
+import { inspectCurse } from "./curse.js";
 import { artKey } from "../artkeys.js";
 import { liquid, advance, drink } from "./aqua.js";
 import { finishPrint } from "./discs.js";
@@ -5,14 +7,16 @@ const HALF_TURN = 180;
 export const lighting =
   (printStyle, artwork, reduce) =>
   (d, disc, reveal = false) =>
-    inspectorLight(
-      d,
-      disc,
-      printStyle(d),
-      artwork(artKey({ id: d.id })),
-      reduce,
-      reveal,
-    );
+    cursed(d.id)
+      ? inspectCurse(d.id, disc, artwork, reduce, reveal)
+      : inspectorLight(
+          d,
+          disc,
+          printStyle(d),
+          artwork(artKey({ id: d.id })),
+          reduce,
+          reveal,
+        );
 function inspectorLight(d, disc, style, image, reduce, reveal = false) {
   const id = d.id;
   let angle = 0,

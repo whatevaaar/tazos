@@ -4,7 +4,7 @@
 //
 //   s.welcome = { left, special, designs }
 //     left     cuántos quedan por abrir
-//     special  ya salió un holográfico, un metálico o un Aqua
+//     special  ya salió un holográfico, un metálico, un Aqua o un Maldito
 //     designs  los diseños que se vieron por primera vez aquí. No cuentan
 //              para la invitación del Club ("designs.new", bus.js grant); la
 //              lista es para no sumarlos si save.js rehace ese contador
@@ -12,6 +12,7 @@
 // El sobre se compromete al abrirlo: `left` baja en la misma escritura en
 // que entran sus tazos. Cerrar el juego a medias no pierde ni repite ninguno.
 import { discover, roll, rollAs } from "./collection.js";
+import { cursed, packPiece } from "./dungeon.js";
 import { grant } from "./progress/bus.js";
 
 export const WELCOME = 3;
@@ -27,12 +28,12 @@ export const welcomeLeft = (s) => (valid(s?.welcome) ? s.welcome.left : 0);
 // Lo que save.js descuenta al rehacer los contadores.
 export const welcomed = (s) =>
   Array.isArray(s?.welcome?.designs) ? s.welcome.designs : [];
-export const special = (d) => !!d.holo || !!d.aqua || d.k === 2;
+export const special = (d) => !!d.holo || !!d.aqua || d.k === 2 || cursed(d.id);
 
 // Un especial con las probabilidades de siempre: se tira hasta que salga.
 function lucky(rand) {
   for (let i = 0; i < TRIES; i++) {
-    const d = roll(rand);
+    const d = packPiece(roll, rand);
     if (special(d)) return d;
   }
   return rollAs(2, false, rand);
@@ -45,7 +46,7 @@ export function openWelcome(s, now, rand = Math.random) {
   const w = s.welcome,
     pieces = discover(
       s,
-      Array.from({ length: PIECES }, () => roll(rand)),
+      Array.from({ length: PIECES }, () => packPiece(roll, rand)),
     );
   w.left--;
   if (!w.left && !w.special && !pieces.some(special)) {

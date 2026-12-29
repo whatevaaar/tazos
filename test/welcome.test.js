@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fresh, owned, pack, sodas, STARTER } from "../src/collection.js";
 import { claimGift } from "../src/aqua-gift.js";
+import { cursed } from "../src/dungeon.js";
 import { progress } from "../src/mastery.js";
 import { modes } from "../src/modes/index.js";
 import { grant } from "../src/progress/bus.js";
@@ -81,7 +82,11 @@ test("bienvenida: siempre sale un especial, y el tercero solo lo asegura si falt
       rand = seeded(seed),
       packs = [1, 2, 3].map(() => openWelcome(s, NOW, rand));
     assert.ok(packs.flat().some(special), "semilla " + seed);
-    assert.ok(packs.flat().every((d) => d.id < 48 || sodas.includes(d.id)));
+    assert.ok(
+      packs
+        .flat()
+        .every((d) => d.id < 48 || sodas.includes(d.id) || cursed(d.id)),
+    );
     // El primer Refresco es Aqua, también si lo puso la garantía.
     const soda = packs.flat().find((d) => sodas.includes(d.id));
     if (soda)
@@ -97,6 +102,22 @@ test("bienvenida: siempre sale un especial, y el tercero solo lo asegura si falt
   const s = account();
   Object.assign(s, { aquaSeen: true, welcome: { left: 1, special: true } });
   assert.ok(!openWelcome(s, NOW, () => 0.5).some(special));
+});
+
+test("bienvenida: trae Malditos como el diario, y uno basta de especial", () => {
+  let cursedOnes = 0,
+    pieces = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const s = account();
+    s.aquaSeen = true;
+    const [d] = openWelcome(s, NOW, seeded(seed));
+    pieces++;
+    if (!cursed(d.id)) continue;
+    cursedOnes++;
+    assert.deepEqual([d.k, !!d.holo, s.welcome.special], [0, false, true]);
+  }
+  const share = cursedOnes / pieces;
+  assert.ok(share > 0.07 && share < 0.13, "cerca de 10 %: " + share);
 });
 
 test("bienvenida: si el azar no da un especial, el tercero trae un metálico", () => {

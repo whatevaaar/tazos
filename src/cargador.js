@@ -8,6 +8,7 @@
 //            inicio  lo del primer tiro: banqueta, tazos 0–11, reversos Gen I
 //            y los que declara cada modo (`assets.grupos`, ADR 0005 §3.11):
 //            calle   frentes de Gen I y II (rivales, sobres) y reversos Gen II
+//            malditos  la segunda cara de los Malditos (`assets.tarde`)
 //            canal   Canal 99 (tazos, pisos, marcas) y las ediciones
 //            club    el Club del Último Tazo (fichas, pisos, papel)
 //   diferidos  los paquetes de los modos, en el orden del registro

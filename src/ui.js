@@ -1,3 +1,4 @@
+import { cursed, redemption } from "./dungeon.js";
 // Piezas chicas de pantalla (UX-3, arreglos rápidos de la auditoría UI).
 // Lo puro (quién es nuevo, dónde cabe el coach, textos) se prueba en Node;
 // lo de DOM recibe sus elementos como argumento. Sus estilos, en ui-css.js.
@@ -53,6 +54,7 @@ export function finishName(d) {
   if (e) return "Maestría · " + e.name + " · " + e.material;
   const two = twoTake(d.id);
   if (two) return takeNames[two];
+  if (cursed(d.id)) return "Maldito";
   return d.aqua ? "Aqua" : d.holo ? "Holográfico" : materials[d.k];
 }
 
@@ -188,7 +190,11 @@ export function vitrina(
     " · " +
     group +
     generation +
-    "<br>Arrastra para darle la vuelta</small>" +
+    (cursed(id)
+      ? "<br>Mantén para " +
+        (redemption(id) ? "redimir" : "corromper") +
+        " · Arrastra para girar</small>"
+      : "<br>Arrastra para darle la vuelta</small>") +
     '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
     copies
       .map(

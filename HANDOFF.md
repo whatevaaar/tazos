@@ -69,6 +69,36 @@ Queremos pocas mecánicas, extremadamente pulidas. El juego debe sostenerse sobr
 
 La fantasía es recordar lo que significaba llevar tus mejores tazos a la escuela.
 
+## 2.1 Roadmap
+
+Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en §6. «Propuesta» marca lo que el dueño aún no decide. Actualizado el 28-dic-2026.
+
+### Ahora, hacia el release
+
+1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
+2. **Volteazo**: nombre nuevo del juego; los tazos pasan a ser chapas y TeleTazos, TeleChapas (#198). Logo A1 e ícono del Yeti en petróleo. La llave del guardado y la dirección web no cambian.
+3. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
+4. **Release en la App Store**: privacidad, clasificación por edad y capturas.
+
+### Después: pulir el Club
+
+- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
+- **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
+- Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
+
+### Más adelante
+
+- **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
+- **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
+- **App de Android.**
+- **Espacio para arte**: el sitio queda a unos 104 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+
+### Ideas por decidir
+
+- **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
+- **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
+- Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
+
 ## 3. Reglas y decisiones de diseño
 
 ### Partida
@@ -1122,6 +1152,27 @@ La lista ya iba con los repes primero, pero sin agrupar ni decirlo, y el dueño 
 - **La ficha** (`src/modes/calle/repes.js`): una por personaje y acabado, con «×N» (las que tienes) y «Te sobran 2» o «Pones 1 de 2». Tocarla pone una; «−» quita una. Siempre conservas una: la protegida o la del lanzador, o la más vieja. Una edición de maestría no cuenta como copia. Orden: más copias, luego plástico, luego lo especial.
 - **Con menos de tres sobrantes** lo dice y se completa en Todos, que sigue como estaba (con su «¡Único!»). `offer` no cambió.
 - **Pruebas:** `test/calle-repes.test.js`, `test/calle-hub.test.js` y `test/e2e/repetidos.js`.
+
+### Mazmorra Infinita: los Malditos (#194)
+
+32 personajes (`src/dungeon.js`, ids 66–97) con dos caras completas. Mantener el dedo en la vitrina, o un golpe en la mesa, abre la otra cara: los héroes se corrompen y los villanos se redimen (`redemption`). El canon está en `docs/Lore/mazmorra-infinita.md`; el dibujo, en `src/render/curse.js` y `curse-match.js`.
+
+- **Dónde salen.** 10 % por pieza (`packPiece`) en el sobre diario y en los de bienvenida. Ni en el regalo Aqua, ni en los sobres de logro, ni en el Club, ni en Canal 99. En la bienvenida, uno cuenta como especial para la garantía.
+- **Acabado propio.** `finish4` 7, «Maldito», con su filtro. No es plástico: `same` y `offer` lo igualan solo con otro Maldito, y `stock` garantiza tres a cada rival (también a los de un guardado de antes, al preparar la siguiente apuesta). El que pierdes queda con el rival y es lo primero que pone si ya no lo tienes. Contra un protegido nunca sale uno, ni de a mentís.
+- **Lo que lee el catálogo.** El total del álbum pasa de 65 a 97 (quien lo tenía completo vuelve a tener huecos). Ninguna meta, sobre de logro ni la invitación se miden contra él. Ganar con un lanzador Maldito no suma a las maestrías de los otros acabados, igual que con uno Aqua.
+- **Carga.** La segunda cara (901 KB) va en su propio paquete, `malditos` (`assets.tarde`): no la esperan ni el arranque con guardado ni la puerta de la calle, y llega en segundo plano. Si alguien revela uno antes, ve la primera cara hasta que llega (`faces.js`, `pending`). El sitio completo queda cerca de su tope de 14 MiB.
+- **Rendimiento del golpe.** Cada cuadro de la grieta costaba más que toda la mesa (sombras difuminadas a 320 px, y dos piezas a la vez). Mientras vuela el lanzador se pinta a la mitad, una pieza por cuadro y con las caras ya reducidas; en calma, la impresión entera, igual que antes. `prints.js` prepara la segunda cara antes del golpe. A 390×844 en los 600 ms tras el golpe, con seis Malditos y otro de lanzador:
+
+| CPU | | Cuadro medio | p95 | Peor (media por tiro) | Más de 33 ms |
+|---|---|---|---|---|---|
+| 4x | sin Malditos | 16.7 ms | 17 ms | 21 ms | 0 % |
+| 4x | antes | 36.4 ms | 102 ms | 114 ms | 35 % |
+| 4x | ahora | 17.9 ms | 24 ms | 35 ms | 2 % |
+| 6x | sin Malditos | 17 ms | 25 ms | 31 ms | 1 % |
+| 6x | antes | 52.4 ms | 167 ms | 170 ms | 34 % |
+| 6x | ahora | 27.1 ms | 52 ms | 58 ms | 25 % |
+
+- **Pruebas:** `test/dungeon.test.js` (reparto, De a devis, recuperar, repetidos, logros), `test/curse.test.js`, `test/prints.test.js`, `test/faces.test.js`, `test/welcome.test.js`, `test/modes-assets.test.js` y `test/e2e/carga.js`.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 
