@@ -3,7 +3,9 @@
 // it, and when, is game.js's.
 import { CY } from "../match/camera.js";
 import { RING, WALL } from "../match/physics.js";
+import { firma } from "../cuadro.js";
 import { DEPTH } from "./view.js";
+import { clearLayer } from "./layer.js";
 
 const INK = "#16130f",
   YELLOW = "#ffd34d",
@@ -81,6 +83,12 @@ const TILE = 10;
 const VIGNETTE = { in: "#0d181833", out: "#0d1818b0", reach: 0.6 };
 // The key light of Tito's studio, over the circle.
 const LIGHT = { in: "#fff1c43a", out: "#fff1c400", reach: 1.15 };
+// Where a tazo's shadow falls and how it softens with its height: units, and
+// the blur in device px.
+const CAST = {
+  ...{ x: 0.06, right: 0.09, y: 0.07, down: 0.04 },
+  ...{ blur: 4, soft: 10, most: 40 },
+};
 const SHADOW = { in: "#00000055", out: "#00000000" };
 
 // Worn concrete, drawn once per size: flat tone, halftone shading instead of
@@ -160,6 +168,7 @@ export function createTable(view, roof) {
       gap: Math.random() * ROUND,
       start: Math.random() * ROUND,
     }));
+  const pintada = firma();
   let slab;
 
   function line(c, from, to, dy) {
@@ -332,10 +341,44 @@ export function createTable(view, roof) {
     c.fillRect(-outer, -outer, 2 * outer, 2 * outer);
     c.restore();
   }
+  // The whole layer. img: the show's floor, if any; studio: Tito's light;
+  // walled: Rocco's walls; cloth(): a mode's own table instead of the chalk;
+  // list: what casts a shadow; alone: nobody else draws on this canvas. While
+  // you aim, or the «+1» rise, nothing here moves: it is not drawn again.
+  function paint(c, { img, studio, walled, cloth, list, alone }) {
+    const { W, H, S, X, Z, yaw } = view,
+      shades = list.map(({ b, r }) => ({ ...b.translation(), r }));
+    if (alone && !cloth) {
+      const now = [W, H, S, X, Z, yaw, img, !!img?.complete, studio, walled];
+      if (walled) now.push(roof());
+      for (const { x, y, z, r } of shades) now.push(x, y, z, r);
+      if (pintada.igual(now)) return;
+    } else pintada.olvida();
+    clearLayer(c, W, H);
+    if (floor(c, img) && studio) light(c);
+    if (cloth) cloth();
+    else circle(c, walled);
+    for (const q of shades) {
+      const [x, y] = project({ ...q, y: 0 });
+      shade(
+        c,
+        x + S * (CAST.x + q.y * CAST.right),
+        y + S * (CAST.y + q.y * CAST.down),
+        S * q.r,
+        Math.min(CAST.most, CAST.blur + q.y * CAST.soft),
+      );
+    }
+  }
   return {
-    ...{ floor, light, circle, shade },
-    // The banqueta at the size of the view; also the pack's floor.
-    resize: () => (slab = concrete(view.W, view.H)),
+    ...{ floor, light, circle, shade, paint },
+    // The layer lost its pixels (a restored context): draw it next time.
+    forget: pintada.olvida,
+    // The banqueta at the size of the view; also the pack's floor. The canvas
+    // was just cleared with it.
+    resize() {
+      pintada.olvida();
+      slab = concrete(view.W, view.H);
+    },
     slab: () => slab,
   };
 }

@@ -13,3 +13,20 @@ export function adelanta(prepare) {
   };
   turno = setTimeout(sigue, PARTE.espera);
 }
+
+// Lo que se dibujó la última vez, en valores sueltos: si no cambió ninguno, la
+// capa se queda como está. Lo más barato de dibujar es lo que no se dibuja.
+export function firma() {
+  let antes = [];
+  return {
+    igual(ahora) {
+      const si =
+        ahora.length === antes.length &&
+        ahora.every((v, i) => Object.is(v, antes[i]));
+      antes = ahora;
+      return si;
+    },
+    // La capa se borró o la pintó otro: la próxima vez se dibuja.
+    olvida: () => (antes = []),
+  };
+}

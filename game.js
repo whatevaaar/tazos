@@ -7,6 +7,7 @@ import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
 import { adelanta } from "./src/cuadro.js";
+import { handSpot, handTurn } from "./src/render/hand.js";
 import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
@@ -15,6 +16,7 @@ import {
   CLUB_OUTLINE,
   hideDiscs,
   warmDiscs,
+  live,
 } from "./src/render/discs.js";
 import {
   floating,
@@ -56,8 +58,6 @@ import {
   recoilTransform,
   follow,
   turn,
-  rotateFace,
-  CY,
 } from "./src/match/camera.js";
 import { ready, dt, types, normal } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
@@ -285,6 +285,34 @@ function jolt(transform) {
   for (const el of document.querySelectorAll("main > canvas"))
     el.style.transform = transform;
 }
+// Puts the tazo about to be thrown where its hand is, and says whose it is.
+function hold() {
+  // Winding up: the rival's tazo rises and pulls back to where it throws.
+  const pos =
+    windup?.(performance.now()) ??
+    handSpot(view, cpuTurn(), view.floorX(origin()));
+  // Fase 72: face and material come from the same tazo, the one about to
+  // be thrown. The body used the global `kind`, which only catches up in
+  // turnReady(): between a manga that closes and the next one, your tazo
+  // was drawn on Tito's metal body (and his on your plastic one).
+  const thrower = shooter();
+  if (!held || held.kind !== thrower.k) {
+    if (held) eng.world.w.removeRigidBody(held);
+    held = eng.world.hold(thrower.k, pos);
+  }
+  held.setTranslation(pos, true);
+  held.setRotation(
+    handTurn(view, target?.angle || 0, drag ? hand.tilt : 0),
+    true,
+  );
+  return thrower;
+}
+// However many times the finger moves, the table is drawn once a frame, right
+// before it shows.
+function redraw() {
+  cancelAnimationFrame(settleFrame);
+  settleFrame = requestAnimationFrame(render);
+}
 let settleFrame;
 function render() {
   const { W, H, S, X, Z, yaw, project } = view;
@@ -292,12 +320,7 @@ function render() {
   // The table until the tazos are down; then, what goes over them.
   let c = table;
   if (!W || !H) return;
-  clearLayer(table, W, H);
   clearLayer(overlay, W, H);
-  if (tabletop.floor(c, ground(themeOf(match)?.floor)) && aire.studio(match))
-    tabletop.light(c);
-  if (match?.examen) club.fondo(c, match, project, S);
-  else tabletop.circle(c, aire.walled(match));
   let list = eng.world.pieces.map((b, i) => ({
     b,
     copy: (shown ?? match?.table)?.[i],
@@ -311,70 +334,24 @@ function render() {
   if (ghost && shot && project(shot.translation())[1] < -types[kind][0] * S)
     list.push(ghost);
   else ghost = null;
-  for (let { b, r } of list) {
-    let q = b.translation();
-    let [x, y] = project({ ...q, y: 0 });
-    tabletop.shade(
-      c,
-      x + S * (0.06 + q.y * 0.09),
-      y + S * (0.07 + q.y * 0.04),
-      S * r,
-      Math.min(40, 4 + q.y * 10),
-    );
-  }
+  tabletop.paint(c, {
+    img: ground(themeOf(match)?.floor),
+    studio: aire.studio(match),
+    walled: aire.walled(match),
+    cloth: match?.examen && (() => club.fondo(c, match, project, S)),
+    ...{ list, alone: live() },
+  });
   const depth = (b) => {
     const q = turn(b.translation(), yaw);
     return 0.8 * q.y + 0.6 * q.z;
   };
   list.sort((a, b) => depth(a.b) - depth(b.b));
   if (!shot && !resolving) {
-    const a = target?.angle || 0,
-      h = drag ? hand.tilt / 2 : 0;
-    // The rival holds its tazo on the far side, across the circle.
-    let pos = turn(
-      cpuTurn()
-        ? // Low and past the far edge of the circle: never over the tower.
-          {
-            x: X,
-            y: 6,
-            z: Z + (3.6 - ((CY - 0.15) * H) / S) / 0.8,
-          }
-        : {
-            x: view.floorX(origin()),
-            y: 12,
-            z: Z + (((0.742 - CY) * H) / S + 7.2) / 0.8,
-          },
-      -yaw,
-    );
-    // Winding up: the rival's tazo rises and pulls back to where it throws.
-    if (windup) pos = windup(performance.now());
-    // Fase 72: face and material come from the same tazo, the one about to
-    // be thrown. The body used the global `kind`, which only catches up in
-    // turnReady(): between a manga that closes and the next one, your tazo
-    // was drawn on Tito's metal body (and his on your plastic one).
-    const thrower = shooter();
-    if (!held || held.kind !== thrower.k) {
-      if (held) eng.world.w.removeRigidBody(held);
-      held = eng.world.hold(thrower.k, pos);
-    }
-    held.setTranslation(pos, true);
-    held.setRotation(
-      rotateFace(
-        {
-          x: -Math.cos(a) * Math.sin(h),
-          y: 0,
-          z: -Math.sin(a) * Math.sin(h),
-          w: Math.cos(h),
-        },
-        -yaw,
-      ),
-      true,
-    );
+    const thrower = hold();
     list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
   const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
-  if ((updateLens(list) || wet) && !shot)
-    settleFrame = requestAnimationFrame(render);
+  if ((updateLens(list) || wet) && !shot) redraw();
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
   else {
     hideDiscs();
@@ -504,6 +481,8 @@ const CALENTAR = () => ({
   turn: 0,
 });
 function fire(o) {
+  // From here the shot's own loop draws.
+  cancelAnimationFrame(settleFrame);
   if (held) eng.world.w.removeRigidBody(held);
   held = null;
   kind = o.kind;
@@ -855,7 +834,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     }).observe(notice, { childList: true, characterData: true, subtree: true });
     if (location.hash !== "#practica") home();
     for (const layer of [cv, over])
-      layer.addEventListener("contextrestored", render);
+      layer.addEventListener("contextrestored", () => {
+        tabletop.forget();
+        render();
+      });
     window.onresize = () => {
       cancel();
       resize();
@@ -911,12 +893,12 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       if (orbit?.id === e.pointerId) {
         view.yaw = orbit.yaw + ((e.clientX - orbit.x) * Math.PI * 2) / view.W;
         view.fit(eng.world.pieces);
-        render();
+        redraw();
         return;
       }
       if (e.pointerId === drag?.pointerId) {
         update(e);
-        render();
+        redraw();
       }
     };
     cv.onpointerup = (e) => {
@@ -928,7 +910,7 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       update(e);
       const t = target;
       if (t) {
-        render();
+        hold();
         drag = target = null;
       } else cancel();
       if (t)
