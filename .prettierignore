@@ -8,6 +8,8 @@ coverage/
 .venv/
 borradores/
 assets/
+# El proyecto de Xcode: lo escriben Xcode y `cap sync`.
+ios/
 Tazos.html
 index.html
 *.md

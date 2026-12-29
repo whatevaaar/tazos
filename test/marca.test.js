@@ -25,7 +25,12 @@ const INTERNAL = {
 // Suelta, la palabra puede ser un texto («1 » + "tazo"), así que solo vale en
 // los dos archivos donde es el id de una acción o de un aviso.
 const BARE = ["src/modes/canal99/run.js", "src/modes/club/view.js"];
-const PAGES = ["index.html", "src/compartir.html", "manifest.webmanifest"];
+const PAGES = [
+  "index.html",
+  "src/compartir.html",
+  "src/privacidad.html",
+  "manifest.webmanifest",
+];
 const under = (dir) =>
   fs
     .readdirSync(dir, { recursive: true })

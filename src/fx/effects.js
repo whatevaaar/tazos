@@ -63,6 +63,9 @@ function wake() {
     broken = true;
   }
 }
+// La app de iOS (ADR 0010): callar al salir, volver al regresar.
+export const hush = () => void ctx?.suspend?.().catch?.(() => {});
+export const rouse = () => wake();
 export function unlock() {
   if (enabled && open()) wake();
 }

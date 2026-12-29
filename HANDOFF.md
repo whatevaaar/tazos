@@ -78,7 +78,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 ### Ahora, hacia el release
 
 1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
-2. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
+2. **App de iOS**: el proyecto, el guardado nativo y la compilación en Codemagic ya están (ADR 0010). Falta compilarla por primera vez y probarla en un iPhone con TestFlight.
 3. **Release en la App Store**: privacidad, clasificación por edad y capturas.
 
 ### Después: pulir el Club
@@ -92,7 +92,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
 - **App de Android.**
-- **Espacio para arte**: el sitio queda a unos 134 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+- **Espacio para arte**: el sitio queda a unos 124 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
 
@@ -1188,6 +1188,16 @@ El juego deja de llamarse Tazos. Solo cambia lo que se ve; ni reglas, ni balance
 - **Al compartir** (`src/compartir.html`): título, descripción e imagen de 1200×630 (`icons/compartir.jpg`). Lleva la dirección completa: si cambia el dominio, se cambia ahí.
 - **Reversos** TELECHAPAS (#198), recomprimidos a WebP 0.95: 38 y 49 KB.
 - **Pruebas de ausencia.** «El Club no se ve antes de la invitación» buscaba el título exacto y se habría vaciado con el cambio de nombre; ahora busca «Club» en toda la pantalla.
+
+### La app de iOS (feat/ios)
+
+Todo el porqué está en el [ADR 0010](docs/adr/0010-app-de-ios.md). **Aún no se ha compilado**: aquí no hay Mac, y la primera compilación en Codemagic dirá lo que falte.
+
+- **Compilar:** `npm run ios` (el paquete de la app y `cap sync`) corre en Codemagic, a mano o con una etiqueta `ios-*`. `npm run build` sigue siendo solo la web; después de `build:ios`, `dist/` es el de la app: no lo publiques.
+- **El código nativo** está en `src/nativo/`: `guardado.js` (dos ranuras y quién gana), `vibra.js` (el Taptic Engine), `arranque.js` (los plugins) y `juego.js`, lo único que el juego importa.
+- **Ajustes** suma «Pasar mi partida» en la web y en la app (copiar, traer y, si se reemplazó una, «Recuperar la anterior»), y «Privacidad» solo en la app. El mismo texto (`src/privacidad.js`) sale en `privacidad.html`.
+- **Al salir de la app** (bloqueo, llamada, centro de control): calla, deja de vibrar, baja el guardado pendiente y abre la pausa. Con una pregunta en la mesa no pausa, porque la pausa la borraría.
+- **Pendiente para la tienda:** el contacto en `src/privacidad.html` (marcado `CONTACTO`), la clasificación por edad y las capturas.
 
 ## 7. Primer playtesting (histórico, previo a la auditoría)
 

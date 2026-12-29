@@ -77,7 +77,7 @@ function pintar() {
     if (small)
       small.textContent =
         got < total
-          ? navigator.serviceWorker?.controller
+          ? globalThis.__nativo || navigator.serviceWorker?.controller
             ? ""
             : "Solo la primera vez"
           : "Preparando la mesa…";

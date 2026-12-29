@@ -5,8 +5,7 @@
 //   icons/icon-maskable-512.png    Android lo recorta: la chapa entera cabe
 //                                  en la zona segura (el círculo del 80 %)
 //   icons/compartir.jpg            la imagen de los enlaces, 1200×630
-//   artifacts/icon-ios-1024.png    para la App Store: RGB sin canal alfa. No
-//                                  se versiona (pesa 2 MB) ni va al sitio
+//   ios/…/AppIcon-512@2x.png       el de la App Store: 1024, RGB sin canal alfa
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -143,6 +142,10 @@ for (const size of SITE)
   await save(`icons/icon-${size}.png`, small, "icon", size);
 await save("icons/icon-maskable-512.png", small, "mask", MASK);
 await save("icons/compartir.jpg", null, "share");
-fs.mkdirSync("artifacts", { recursive: true });
-await save("artifacts/icon-ios-1024.png", rgb, "icon", STORE);
+await save(
+  "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
+  rgb,
+  "icon",
+  STORE,
+);
 await browser.close();

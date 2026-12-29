@@ -23,6 +23,7 @@ export default [
       ".venv/",
       "borradores/",
       "assets/",
+      "ios/",
       "Tazos.html",
     ],
   },
