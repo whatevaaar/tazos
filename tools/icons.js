@@ -6,11 +6,15 @@
 //                                  en la zona segura (el círculo del 80 %)
 //   icons/compartir.jpg            la imagen de los enlaces, 1200×630
 //   ios/…/AppIcon-512@2x.png       el de la App Store: 1024, RGB sin canal alfa
+//   assets/marca/android/          el de Google Play y las capas del de Android,
+//                                  para el futuro proyecto: ni van al sitio ni a
+//                                  la app de iOS (medidas en icono-android.js)
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { logo } from "../src/ui/logo.js";
-import { indexed, rgb } from "./png.js";
+import { DENSITIES, DIR, LAYER, PLAY, RADIUS, YETI } from "./icono-android.js";
+import { indexed, rgb, rgba } from "./png.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const STORE = 1024,
@@ -49,7 +53,7 @@ await page.setContent(
 // El dibujo, en el navegador: el lienzo en bytes RGBA (o en JPEG).
 const draw = (what, size) =>
   page.evaluate(
-    async ({ what, size, yeti, mark, share, disc, step }) => {
+    async ({ what, size, yeti, mark, share, disc, step, layer, mono }) => {
       const load = async (src) => {
         const image = new Image();
         image.src = src;
@@ -58,18 +62,22 @@ const draw = (what, size) =>
       };
       const art = await load(yeti),
         canvas = document.createElement("canvas"),
-        c = canvas.getContext("2d", { alpha: false });
+        c = canvas.getContext("2d", {
+          alpha: what === "front" || what === "mono",
+        });
       c.imageSmoothingQuality = "high";
-      const chapa = (x, y, r) => {
+      const chapa = (x, y, r, shadow = true) => {
         const side = r / disc.r;
         c.save();
-        c.shadowColor = "#000a";
-        c.shadowBlur = r * disc.blur;
-        c.shadowOffsetY = r * disc.drop;
-        c.beginPath();
-        c.arc(x, y, r, 0, 2 * Math.PI);
-        c.fillStyle = "#0b2b2b";
-        c.fill();
+        if (shadow) {
+          c.shadowColor = "#000a";
+          c.shadowBlur = r * disc.blur;
+          c.shadowOffsetY = r * disc.drop;
+          c.beginPath();
+          c.arc(x, y, r, 0, 2 * Math.PI);
+          c.fillStyle = "#0b2b2b";
+          c.fill();
+        }
         c.restore();
         c.save();
         c.beginPath();
@@ -114,6 +122,26 @@ const draw = (what, size) =>
       if (what === "mask") {
         ground(size, size);
         chapa(size / 2, size / 2, size * disc.safe);
+      } else if (what === "back") ground(size, size);
+      else if (what === "front") chapa(size / 2, size / 2, size * layer, false);
+      else if (what === "mono") {
+        const { x, y, r } = mono.circle,
+          k = (size * layer) / r;
+        c.translate(size / 2, size / 2);
+        c.beginPath();
+        c.arc(0, 0, size * layer, 0, 2 * Math.PI);
+        c.clip();
+        c.scale(k, k);
+        c.translate(-x, -y);
+        c.lineJoin = "round";
+        for (const { points, cut, line } of mono.steps) {
+          const shape = new Path2D("M" + points.replaceAll(" ", "L") + "Z");
+          c.globalCompositeOperation = "destination-out";
+          c.lineWidth = line ?? 0;
+          if (line) c.stroke(shape);
+          if (!cut) c.globalCompositeOperation = "source-over";
+          c.fill(shape);
+        }
       } else c.drawImage(art, 0, 0, size, size);
       const bytes = c.getImageData(0, 0, size, size).data;
       let text = "";
@@ -123,6 +151,7 @@ const draw = (what, size) =>
     },
     {
       ...{ what, size, share: SHARE, disc: DISC, step: CHUNK },
+      ...{ layer: RADIUS / LAYER, mono: YETI },
       yeti: data("assets/marca/yeti.webp", "image/webp"),
       mark: logo("w").replace(
         "<svg",
@@ -148,4 +177,12 @@ await save(
   "icon",
   STORE,
 );
+await save(DIR + "play-512.png", rgba, "icon", PLAY.size);
+for (const [density, size] of Object.entries(DENSITIES)) {
+  const to = `${DIR}res/mipmap-${density}/ic_launcher_`;
+  fs.mkdirSync(`${DIR}res/mipmap-${density}`, { recursive: true });
+  await save(to + "background.png", rgb, "back", size);
+  await save(to + "foreground.png", rgba, "front", size);
+  await save(to + "monochrome.png", rgba, "mono", size);
+}
 await browser.close();

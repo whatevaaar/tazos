@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { indexed, rgb } from "../tools/png.js";
+import { indexed, rgb, rgba } from "../tools/png.js";
 
 // Las partes de un PNG: { tipo: datos }, con su suma comprobada.
 function parts(png) {
@@ -47,4 +47,14 @@ test("indexed: paleta exacta cuando los colores caben", () => {
   assert.deepEqual(color(0, 0), RED);
   assert.deepEqual(color(5, 1), RED);
   assert.deepEqual(color(0, 3), BLUE);
+});
+
+test("rgba: 32 bits, con la transparencia tal cual", () => {
+  const bytes = halves(6, 4);
+  bytes[3] = 7;
+  const { IHDR, IDAT } = parts(rgba(bytes, 6, 4)),
+    raw = zlib.inflateSync(IDAT);
+  assert.deepEqual([IHDR[8], IHDR[9]], [8, 6]);
+  assert.equal(raw.length, 4 * (6 * 4 + 1));
+  assert.deepEqual([...raw.subarray(1, 5)], [...RED, 7]);
 });
