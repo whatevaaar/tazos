@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import { fresh, offer, stock } from "../src/collection.js";
 import { round } from "../src/match/rules.js";
 import { grant } from "../src/progress/bus.js";
-import { draw, seeded } from "../src/rng.js";
+import { seeded } from "../src/rng.js";
 import { migrate } from "../src/save.js";
 
 const DPR = 3,
@@ -60,13 +60,21 @@ export function partida() {
   return s;
 }
 
+// El azar de la página, ya sorteado: a la página van números, no código. Son
+// de sobra para una partida; si se acaban, vuelven a empezar.
+const SORTEOS = 8192,
+  SEMILLA = 7;
+export function azares() {
+  const r = seeded(SEMILLA);
+  return Array.from({ length: SORTEOS }, () => r());
+}
+
 // En la página, antes que el juego.
-export function prepara({ save, rng, cada, impacto }) {
+export function prepara({ save, azar, cada, impacto }) {
   localStorage.setItem("tazos.v1", save);
-  const paso = new Function(`return ${rng}`)(),
-    caja = { s: 7 };
-  Math.random = () => paso(caja);
-  window.sortea = () => (caja.s = 7);
+  let sorteo = 0;
+  Math.random = () => azar[sorteo++ % azar.length];
+  window.sortea = () => (sorteo = 0);
   const m = (window.medida = { fase: null, filas: {}, ultimo: 0 }),
     fila = () =>
       m.fase &&
@@ -194,7 +202,7 @@ async function mide(browser, html, o, chromium) {
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
   await page.addInitScript(prepara, {
     save: JSON.stringify(partida()),
-    ...{ rng: draw.toString(), cada: HZ / Number(o.tope) },
+    ...{ azar: azares(), cada: HZ / Number(o.tope) },
     impacto: GUION.impacto,
   });
   await page.goto(pathToFileURL(path.resolve(html)).href + "?prueba");
@@ -206,7 +214,7 @@ async function mide(browser, html, o, chromium) {
         ? (await cdp.send("Performance.getMetrics")).metrics.find(
             (m) => m.name === "TaskDuration",
           ).value * SEGUNDO
-        : NaN;
+        : Number.NaN;
   if (chromium) {
     await cdp.send("Performance.enable");
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(o.rate) });

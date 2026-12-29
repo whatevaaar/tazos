@@ -43,13 +43,13 @@ export function createHaptics(driver, now = () => performance.now()) {
       if (!pulses.some((ms, i) => i % 2 === 0 && ms > 0)) return false;
       const t = now();
       if (t < until && spec.priority <= priority) return false;
-      const antes = sonda?.("vibra");
+      const antes = sonda("vibra");
       try {
         if (!driver.play(pulses, event)) return false;
       } catch {
         return false;
       } finally {
-        sonda?.(antes);
+        sonda(antes);
       }
       active = true;
       priority = spec.priority;
