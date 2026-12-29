@@ -33,7 +33,9 @@ No se usan `splash-screen` ni `status-bar`: el arranque es un storyboard del mis
 - **Qué gana.** El número más alto que se pueda leer. `volteazo.sello`, en `localStorage`, dice el número y la suma del guardado local. Si el sello no corresponde, el local pudo quedar viejo y pierde contra un nativo igual o más nuevo que el sello.
 - **Lo que pierde no se tira:** queda como `tazos.backup.*`, y los respaldos también van al almacén nativo.
 - **Si el almacén nativo no contesta** (dos intentos de 3 s), no se escribe en él en toda la sesión. Si además no hay partida local, el juego avisa, y lo jugado así nunca le gana a la partida que quizá estaba allá.
-- **Si escribir falla,** reintenta cada 1.5 s y al salir de la app.
+- **Si escribir falla,** reintenta cada 1.5 s y al salir de la app: la partida, los respaldos y la nota `volteazo.anterior`.
+- **Al abrir, las dos copias se emparejan.** El respaldo o la nota que falte en una se toma de la otra, y quedan los cinco más nuevos (más el de la nota). La nota va con la partida que gana.
+- **Al cambiar de partida,** la recarga espera a que todo esté en el almacén nativo, 3 s como mucho; si no contesta, sigue, y lo que falte se repone al abrir.
 
 ### 4. Pasar la partida: un código, sin servidor
 
