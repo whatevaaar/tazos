@@ -265,7 +265,7 @@ export async function abrirGuardado(
     // salvo que sea la partida anterior.
     const sobran = [...datos.keys()]
       .filter((k) => k.startsWith(BACKUP))
-      .sort()
+      .sort((a, b) => (a < b ? -1 : 1))
       .slice(0, -KEEP);
     for (const k of sobran)
       if (k !== datos.get(ANTERIOR)) storage.removeItem(k);
