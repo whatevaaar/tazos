@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qué se respalda (Android 12 en adelante). Solo el almacén de
+     @capacitor/preferences: la partida, sus dos ranuras y los respaldos. Con un
+     include, lo demás queda fuera: el localStorage del WebView no viaja, y al
+     restaurar manda una sola copia (ADR 0015). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>

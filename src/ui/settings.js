@@ -17,7 +17,7 @@ import { offer } from "../../install.js";
 import { eligeSonido, eligeVibracion } from "../cuenta/preferencias.js";
 import { setSound } from "../fx/effects.js";
 import { levels, preferences } from "../fx/haptic-patterns.js";
-import { PRIVACIDAD } from "../privacidad.js";
+import { EN_ANDROID, PRIVACIDAD } from "../privacidad.js";
 import { alterna, escucha } from "./medidor.js";
 import { createPase } from "./pase.js";
 
@@ -96,7 +96,7 @@ export function createSettings(host) {
       "",
       "A otro teléfono o a la app, con un código",
     ]);
-    // La App Store pide la política de privacidad dentro de la app.
+    // Las tiendas piden la política de privacidad dentro de la app.
     if (globalThis.__nativo)
       rows.push(["Privacidad", privacy, "", "Qué guarda el juego y dónde"]);
     screen("Ajustes", "", [...rows, ["Volver", home, "small"]]);
@@ -124,7 +124,9 @@ export function createSettings(host) {
   const privacy = () =>
     screen(
       "Privacidad",
-      PRIVACIDAD.map((p) => "<small>" + p + "</small>").join(""),
+      (globalThis.__nativo?.plataforma === "android" ? EN_ANDROID : PRIVACIDAD)
+        .map((p) => "<small>" + p + "</small>")
+        .join(""),
       [["Volver", open, "gold"]],
     );
   // Safari has no install dialog: show the taps it takes.

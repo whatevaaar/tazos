@@ -43,6 +43,7 @@
     ],
     "dirs": [
       ".github",
+      "android",
       "assets",
       "docs",
       "icons",
