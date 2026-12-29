@@ -1,5 +1,5 @@
 // PNG sin dependencias, para tools/icons.js: color directo (RGB, sin canal
-// alfa: lo que pide la App Store) o paleta de hasta 256 colores con difusión
+// alfa: lo que pide la App Store; o RGBA) o paleta de hasta 256 colores con difusión
 // de error, que en un arte impreso no se nota y pesa la tercera parte.
 import zlib from "node:zlib";
 
@@ -7,6 +7,7 @@ const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10],
   DEPTH = 8,
   RGB = 2,
   PALETTE = 3,
+  ALPHA = 6,
   LEVEL = 9,
   // Un entero de 32 bits, un byte, y los canales de RGB y RGBA.
   WORD = 4,
@@ -84,6 +85,9 @@ function opaque(rgba) {
 }
 export const rgb = (rgba, width, height) =>
   file(width, height, RGB, CHANNELS, opaque(rgba));
+// Los mismos bytes, con su canal alfa: el PNG de 32 bits que pide Android.
+export const rgba = (bytes, width, height) =>
+  file(width, height, ALPHA, RGBA, Buffer.from(bytes));
 
 // Cuánto pesa que un color abunde: poco, para que los raros (los ojos
 // amarillos del Yeti) no se pierdan entre los del fondo.
