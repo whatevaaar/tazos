@@ -283,8 +283,12 @@ export function pack(s, now, instant = false) {
     ),
   );
 }
+// A category without id (a plain finish) is never a cursed one.
 const same = (a, b) =>
-  a.k === b.k && !!a.holo === !!b.holo && !!a.aqua === !!b.aqua;
+  a.k === b.k &&
+  !!a.holo === !!b.holo &&
+  !!a.aqua === !!b.aqua &&
+  cursed(a.id) === cursed(b.id);
 // The rival always holds at least three of every category she may have to match.
 export function stock(s, who = "lola", rand = Math.random) {
   const r = s.rivals[who];
@@ -304,15 +308,24 @@ export function stock(s, who = "lola", rand = Math.random) {
     for (; n < required; n++)
       r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
   }
+  // Malditos, like Aqua, are matched only by their own. Last, so the draws of
+  // the others stay as they were.
+  for (let i = r.bag.filter((d) => cursed(d.id)).length; i < required; i++)
+    r.bag.push({
+      ...{ id: dungeon[Math.floor(rand() * dungeon.length)], k: 0 },
+      ...{ holo: false, rid: r.next++ },
+    });
 }
 // Each tazo at risk is matched by one of the same material, preferring pieces
 // you lack. A protected tazo is matched by a piece that never changes owner.
 export function offer(s, stake, who = "lola") {
   const r = s.rivals[who],
     owned = new Set(s.bag.map((d) => d.id)),
-    used = new Set();
+    used = new Set(),
+    // What stands against a protected tazo is a plain one, never a Maldito.
+    plain = r.bag.filter((d) => !cursed(d.id));
   return stake.map((mine, i) => {
-    if (mine.safe) return { id: r.bag[i % r.bag.length].id, k: 0, play: true };
+    if (mine.safe) return { id: plain[i % plain.length].id, k: 0, play: true };
     const pick = r.bag
       .filter((d) => !used.has(d.rid) && same(d, mine))
       .sort(
