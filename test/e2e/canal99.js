@@ -510,11 +510,23 @@ try {
       assert.equal(gift.held, "pegatodo", "el que no se usó lo conservas");
       assert.deepEqual(await marcas(), gift.pair);
       assert.ok(await t.page.locator("section button.gold").isHidden());
+      const fits = () =>
+        t.page
+          .locator("section.regalo")
+          .evaluate(
+            (el) =>
+              el.scrollHeight <= el.clientHeight &&
+              [...el.querySelectorAll(".marca img")].every(
+                (img) => img.naturalWidth >= 512,
+              ),
+          );
       for (const [width, height] of [
         [320, 568],
+        [393, 852],
         [W, H],
       ]) {
         await t.page.setViewportSize({ width, height });
+        assert.ok(await fits(), "sin scroll y con arte de 512 px");
         assert.deepEqual(await t.outside(), [], `cabe a ${width}×${height}`);
       }
       // Sin elegir: recargar enseña las mismas dos y no se pierde nada.
@@ -526,6 +538,7 @@ try {
       assert.notEqual(c.tour.seen, 2, "y todavía se puede cambiar");
       assert.equal(await t.text(".pide"), "Dejas Pegatodo");
       await t.page.setViewportSize({ width: 320, height: 568 });
+      assert.ok(await fits(), "sin scroll y con arte de 512 px");
       assert.deepEqual(await t.outside(), [], "con uno elegido también cabe");
       await t.page.setViewportSize({ width: W, height: H });
       // Con uno elegido, recargar no lo vuelve a sortear ni lo suelta.

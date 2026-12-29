@@ -315,7 +315,7 @@ try {
     await page.goto(url);
     await page.waitForSelector("footer[hidden]", { state: "attached" });
     await page.locator("#home").tap();
-    await page.getByText("Salir y seguir después").tap();
+    await page.getByText("Guardar y salir").tap();
     await page.getByText("Jugar", { exact: true }).waitFor();
     await page.setViewportSize({ width: 400, height: 844 });
     // Dos cuadros después del resize: render() ya corrió.

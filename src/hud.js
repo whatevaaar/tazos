@@ -166,7 +166,7 @@ export function onAir(
         : "",
     })),
     count: view.count,
-    // Las fichas ya dicen los tiros: la cuenta se queda para el lector de
+    // La cuenta completa se queda para el lector de
     // pantalla, y se ve solo cuando dice algo más (mangas y desempates).
     calla: girl >= 0 || !(t || c.tied || c.duel),
     // Fase 68: la etiqueta es solo para un poder que cambia de ronda (las
@@ -185,10 +185,6 @@ export function onAir(
   };
 }
 
-// El tablero de Canal 99: cada lado en su caja, con su marcador grande y sus
-// tiros como fichas. La última que se gastó cae una vez (`gasta`: hace cuántos
-// ms), aunque el encabezado se vuelva a pintar a media caída.
-const CAE = 700;
 const mangasPara = 2;
 const mangas = (s) =>
   s.mangas == null
@@ -198,16 +194,8 @@ const mangas = (s) =>
         i < s.mangas ? "★" : "☆",
       ).join("") +
       "</span>";
-function fichas(s, gasta) {
-  const { left, of } = s.fichas,
-    una = (i) =>
-      i < left
-        ? s.on && !s.gratis && i === left - 1
-          ? '<i class="va"></i>'
-          : "<i></i>"
-        : i === left && gasta < CAE
-          ? '<i class="ya gasta" style="animation-delay:-' + gasta + 'ms"></i>'
-          : '<i class="ya"></i>';
+function fichas(s) {
+  const { left, of } = s.fichas;
   return (
     '<span class="fichas" role="img" aria-label="Le quedan ' +
     left +
@@ -215,12 +203,11 @@ function fichas(s, gasta) {
     of +
     (s.mangas == null ? "" : ". Mangas ganadas: " + s.mangas) +
     '">' +
-    Array.from({ length: of }, (_, i) => una(i)).join("") +
     mangas(s) +
     "</span>"
   );
 }
-const lado = (s, gasta) =>
+const lado = (s) =>
   '<span class="lado' +
   (s.on ? " on" : "") +
   '"><span class="quien"><span class="nombre">' +
@@ -242,7 +229,7 @@ const lado = (s, gasta) =>
   '">' +
   s.value +
   "</span> " +
-  fichas(s, gasta) +
+  fichas(s) +
   "</span>";
 // UX-4: el ícono se toca y saca la etiqueta completa como globo.
 const poder = ([icon, text]) =>
@@ -251,18 +238,29 @@ const poder = ([icon, text]) =>
   "<span>" +
   text +
   "</span></button>";
-// Cuánto hace que cada lado gastó su última ficha, según lo pintado antes.
-function gastadas(out, v) {
-  const now = performance.now(),
-    antes = out.fichas ?? [];
-  out.fichas = v.sides.map((s, i) => {
-    const { left, t } = antes[i] ?? {};
-    return {
-      left: s.fichas.left,
-      t: s.fichas.left === left - 1 ? now : s.fichas.left === left ? t : null,
-    };
-  });
-  return out.fichas.map(({ t }) => (t == null ? CAE : Math.round(now - t)));
+// El aviso comparte el letrero. Repintar el mismo tiro no reinicia el reloj.
+const AVISO_MS = 1700;
+const avisos = new WeakMap();
+function aviso(sign, v) {
+  const left = v?.sides[0].fichas?.left;
+  const key =
+    v?.turn.text === "Tu turno" && left && !v.sides[0].gratis ? left : null;
+  const prev = avisos.get(sign);
+  if (prev && prev.key === key) return;
+  clearTimeout(prev?.timer);
+  if (!key) {
+    avisos.delete(sign);
+    if (v) sign.textContent = v.turn.text;
+    return;
+  }
+  sign.textContent = "Tu turno · " + left + (left === 1 ? " tiro" : " tiros");
+  const current = {
+    key,
+    timer: setTimeout(() => {
+      sign.textContent = v.turn.text;
+    }, AVISO_MS),
+  };
+  avisos.set(sign, current);
 }
 
 const side = (s) =>
@@ -279,8 +277,8 @@ const side = (s) =>
 export function paint(v, sign, out) {
   sign.hidden = !v;
   if (!v?.chip) globo(out, false);
+  aviso(sign, v);
   if (!v) return;
-  sign.textContent = v.turn.text;
   sign.classList.toggle("ultimo", !!v.turn.last);
   sign.classList.toggle("mine", !!v.turn.mine);
   // Nombres largos (la reta, Mugre y Pelusa): el marcador se aprieta en
@@ -289,14 +287,11 @@ export function paint(v, sign, out) {
     "apretado",
     v.sides.map((s) => s.name + " " + s.value).join(" · ").length > 16,
   );
-  const tablero = !!v.sides[0].fichas,
-    gasta = tablero && gastadas(out, v);
+  const tablero = !!v.sides[0].fichas;
   out.classList?.toggle("tablero", tablero);
   out.innerHTML =
     '<span class="marca">' +
-    (tablero
-      ? v.sides.map((s, i) => lado(s, gasta[i])).join(" ")
-      : v.sides.map(side).join(" · ")) +
+    (tablero ? v.sides.map(lado).join(" ") : v.sides.map(side).join(" · ")) +
     "</span><br>" +
     '<span class="cuenta' +
     (v.calla ? " callada" : "") +

@@ -163,6 +163,15 @@ export const pausa = ({ rule, extra = "", how }) =>
   (how ? '<b class="como">Cómo se gana</b><small>' + how + "</small>" : "") +
   '<button type="button" class="ensena">¿Cómo se lanza?</button></div>';
 
+export function wirePause(panel, how) {
+  panel.classList.add("pausa");
+  if (how.warning) {
+    const note = document.createElement("small");
+    note.textContent = how.warning;
+    panel.querySelector(".actions").append(note);
+  }
+}
+
 export function vitrina(
   d,
   copies,

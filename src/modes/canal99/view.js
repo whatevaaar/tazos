@@ -53,7 +53,9 @@ export function card(s) {
 // Rendirse en Canal 99: con la revancha pendiente, perder te lleva a ella
 // (canal.js, lose); sin revancha, el sábado se acaba.
 export const surrender = (retry) =>
-  retry ? "Rendirse · vas a tu revancha" : "Rendirse · se corta la señal";
+  retry
+    ? "Si te rindes, vas a la revancha."
+    : "Si te rindes, se corta la señal.";
 
 // Un programa que se decidió antes de su último tiro: a quién se fue, en
 // palabras, mientras caen las chapas (la causa completa: cuenta.js, porque).

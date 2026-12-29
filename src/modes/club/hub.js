@@ -505,9 +505,10 @@ export function shell(host) {
     }
     return {
       ...view.pause(m),
+      warning: "Si te rindes, repruebas.",
       exits: [
         [
-          "Salir y seguir después",
+          "Guardar y salir",
           () => {
             slot().run.live = false;
             host.table(null);
@@ -516,7 +517,7 @@ export function shell(host) {
           },
         ],
         [
-          "Rendirse · REPROBADO",
+          "Rendirse",
           () => {
             run.quit(s(), { now: now() });
             host.table(null);

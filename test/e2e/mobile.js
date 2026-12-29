@@ -612,7 +612,7 @@ try {
   // Fase 68: the sign never names the rival; the score does, once.
   assert.match(
     await page.locator("#turno").innerText(),
-    /^(TU TURNO|SU TURNO)$/i,
+    /^(TU TURNO( · 6 TIROS)?)$/i,
   );
   // No «?» and no SFX chip over the table: both live in the pause.
   assert.equal(await page.locator("#help, #tip, #mute").count(), 0);
@@ -738,7 +738,7 @@ try {
   // Leaving for later keeps the show as it stood, apart from state.active,
   // and spends nothing; Canal 99 picks it up again.
   await page.locator("#home").tap();
-  await tap("Salir y seguir después");
+  await tap("Guardar y salir");
   assert.equal((await read()).active, null);
   // Fase 67: the main menu says a show is waiting, not only Jugar.
   const waiting = page.locator(".campana.canal");
@@ -1113,7 +1113,7 @@ try {
     // The audience has no number: the score is the score.
     assert.doesNotMatch(await page.locator("#rating").innerText(), /\d/);
     await page.screenshot({ path: capture("tito-publico.png") });
-    // Salir y seguir después keeps the review as it stood.
+    // Guardar y salir keeps the review as it stood.
     await page.waitForFunction(
       () =>
         /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
@@ -1126,7 +1126,7 @@ try {
     await page.locator("#home").tap();
     assert.equal(await page.locator(".repaso li").count(), 3);
     assert.equal(await page.locator(".repaso .now").count(), 1);
-    await tap("Salir y seguir después");
+    await tap("Guardar y salir");
     assert.deepEqual((await onAir()).parked.mods.tito.plan, rules);
     await page.reload();
     await tap("Jugar");
