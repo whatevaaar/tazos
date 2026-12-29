@@ -69,6 +69,36 @@ Queremos pocas mecánicas, extremadamente pulidas. El juego debe sostenerse sobr
 
 La fantasía es recordar lo que significaba llevar tus mejores tazos a la escuela.
 
+## 2.1 Roadmap
+
+Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en §6. «Propuesta» marca lo que el dueño aún no decide. Actualizado el 28-dic-2026.
+
+### Ahora, hacia el release
+
+1. **Lanzamiento nuevo**: un solo pulso en todos los modos y «el primer tiro no repite».
+2. **Malditos** (#194): la familia de Mazmorra Infinita en sobres, álbum y mesa.
+3. **Volteazo**: nombre nuevo del juego; los tazos pasan a ser chapas y TeleTazos, TeleChapas (#198). Logo A1 e ícono del Yeti en petróleo. La llave del guardado y la dirección web no cambian.
+4. **App de iOS**: Capacitor, Codemagic y TestFlight. Guardado nativo, pasar la partida desde la web, jugar sin internet, vibración y pausa al salir.
+5. **Release en la App Store**: privacidad, clasificación por edad y capturas.
+
+### Después: pulir el Club
+
+- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
+- **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
+- Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
+
+### Más adelante
+
+- **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
+- **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
+- **App de Android.**
+
+### Ideas por decidir
+
+- **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
+- **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
+- Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
+
 ## 3. Reglas y decisiones de diseño
 
 ### Partida
