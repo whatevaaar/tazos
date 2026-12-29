@@ -109,7 +109,7 @@ export const shows = {
       throw: ["¡Me toca a mí!", "¡Quítate, cucaracha!"],
       capture: ["¡Pa' mi torre!", "¡Toma, mugroso!"],
       miss: ["¡Fue culpa de Pelusa!", "¡Me empujaste!"],
-      yours: ["¡Oye, ese era de mi torre!", "¡Nos estás despeinando!"],
+      yours: ["¡Oye, esa era de mi torre!", "¡Nos estás despeinando!"],
       win: ["¡Ganamos! Ahora sí, a bañarse… no."],
       lose: ["Esto pasa por compartir marcador."],
       bye: "—¡No limpies nada! —Por favor, sí limpia.",
@@ -122,7 +122,7 @@ export const shows = {
     host: "Itzel",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala las chapas al centro.",
     discs: 7,
     style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -143,7 +143,7 @@ export const shows = {
     name: "Capitán Mandíbula",
     host: "Mandíbula",
     quote: "¡A morder el pavimento!",
-    rule: "Tres tazos traen escudo de acero: el primer golpe solo lo estrella. Ya estrellado, cuenta como cualquiera.",
+    rule: "Tres chapas traen escudo de acero: el primer golpe solo lo estrella. Ya sin escudo, cuentan como cualquiera.",
     discs: 7,
     shields: 3,
     style: { aim: 1.2, power: [0.7, 0.9], tilt: [0.4, 0.9] },
@@ -164,7 +164,7 @@ export const shows = {
     name: "Rocco de Barrio Bestial",
     host: "Rocco",
     quote: "¡Aquí se rueda con estilo, carnal!",
-    rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar un tazo, lo que voltees vale doble.",
+    rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar una chapa, lo que voltees vale doble.",
     discs: 7,
     walls: true,
     style: { aim: 1.35, power: [0.6, 0.85], tilt: [0.4, 0.95] },
@@ -185,7 +185,7 @@ export const shows = {
     name: "Profesor Desastre",
     host: "Profesor",
     quote: "¡Estadísticamente insignificante!",
-    rule: "Cada ronda, el duplicador marca un tazo con la diana. Si sigue en la mesa al cerrar la ronda, sale una copia que también cuenta.",
+    rule: "Cada ronda, el duplicador marca una chapa con la diana. Si sigue en la mesa al cerrar la ronda, sale una copia que también cuenta.",
     discs: 7,
     copies: 3,
     style: { aim: 1.15, power: [0.55, 0.75], tilt: [0.5, 0.95] },
@@ -206,7 +206,7 @@ export const shows = {
     name: "Ultra Gallo Z",
     host: "Gallo",
     quote: "¡Todavía me queda el 97 % de mi poder!",
-    rule: "En vez de tirar puedes cargar, hasta dos veces. Tu siguiente tiro suelta la carga y los tazos cercanos salen volando.",
+    rule: "En vez de tirar puedes cargar, hasta dos veces. Tu siguiente tiro suelta la carga y las chapas cercanas salen volando.",
     discs: 7,
     style: { aim: 0.85, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
@@ -276,7 +276,7 @@ export const repaso = {
   pancho: { name: "Súper Pancho", note: "Tito tira con todo" },
   mugre: { name: "Mugre y Pelusa", note: "dos torres" },
   chicas: { name: "Las Chicas", note: "Itzel y Nina se pasan el poder" },
-  mandibula: { name: "Capitán Mandíbula", note: "tres tazos con escudo" },
+  mandibula: { name: "Capitán Mandíbula", note: "tres chapas con escudo" },
   rocco: { name: "Rocco", note: "de rebote vale doble" },
   gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados" },
   [FIN]: { name: "Fin de transmisión", note: "la tele se va apagando" },
@@ -601,7 +601,7 @@ export const girls = [
     lines: {
       throw: ["¡Rayo de recreo!", "¡Que flote!"],
       miss: ["¡Se me fue volando!", "¡Sin gravedad no se vale!"],
-      capture: ["¡Victoria escolar!", "¡Flotó y cayó volteado!"],
+      capture: ["¡Victoria escolar!", "¡Flotó y cayó volteada!"],
     },
   },
   {
@@ -616,12 +616,12 @@ export const girls = [
   },
   {
     name: "Nina",
-    note: "los tazos se jalan al centro",
+    note: "las chapas se jalan al centro",
     tag: "imán al centro",
     lines: {
-      throw: ["¡Todos al centro!", "¡Imán de recreo!"],
+      throw: ["¡Todas al centro!", "¡Imán de recreo!"],
       miss: ["¡El imán no me hizo caso!", "¡Fue la profe!"],
-      capture: ["¡Imantados!", "¡Se vinieron solitos!"],
+      capture: ["¡Imantadas!", "¡Se vinieron solitas!"],
     },
   },
 ];
@@ -803,13 +803,13 @@ export const ads = {
   dinamita: {
     name: "Cereales Dinamita",
     short: "Dinamita",
-    note: "Tu próximo tiro voltea el primer tazo que toque.",
+    note: "Tu próximo tiro voltea la primera chapa que toque.",
     on: "estalla en tu próximo tiro",
   },
   pegatodo: {
     name: "Chicles Pegatodo",
     short: "Pegatodo",
-    note: "El próximo tazo que voltee tu rival no cuenta.",
+    note: "La próxima chapa que voltee tu rival no cuenta.",
     on: "espera el próximo volteo del rival",
   },
   refresco: {

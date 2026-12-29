@@ -1,4 +1,4 @@
-# Club del Último Tazo · segundo examen
+# Club de la Última Chapa · segundo examen
 
 Los folios nuevos de la interfaz llevan `revision: 2`. Una partida anterior conserva sus reglas, incluso entre pruebas. El álbum sigue al margen hasta la admisión.
 

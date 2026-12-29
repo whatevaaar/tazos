@@ -113,7 +113,7 @@ function cierre(m, ctx) {
   a.vacio = rest;
   if (fallen.length)
     a.aviso =
-      table.length === 1 ? "Último tazo" : "Al vacío · " + fallen.length;
+      table.length === 1 ? "Última chapa" : "Al vacío · " + fallen.length;
   if (
     a.final &&
     a.reserva.length &&

@@ -71,7 +71,7 @@ test("C3 · el expediente: portada, pestañas cubiertas, ficha y credencial", ()
   v = view.hub(p, kit);
   assert.equal((v.body.match(/Cubierto/g) ?? []).length, 2);
   assert.match(v.body, /Prueba 2 de 4 · Ahora/);
-  assert.match(v.body, /Tazos disponibles · \d+ tazos/);
+  assert.match(v.body, /Chapas disponibles · \d+ chapas/);
   assert.equal(v.actions[0][1], "sheet");
   // Otra pestaña abierta (la pasada).
   assert.match(view.hub(p, kit, 0).body, /Prueba 1 de 4 · Aprobada/);
@@ -103,8 +103,8 @@ test("C3 · la hoja entre pruebas: reglas una vez, saldo y próximo", () => {
   let v = view.between(run.between(s), run.slot(s));
   assert.equal(v.once, "rules");
   assert.equal(v.rules.items.length, 3);
-  assert.equal(v.pool.label, "Saldo 1 tazo");
-  assert.deepEqual(v.rows[0], ["Prueba 1 de 4", "Rival · 2 tazos"]);
+  assert.equal(v.pool.label, "Saldo 1 chapa");
+  assert.deepEqual(v.rows[0], ["Prueba 1 de 4", "Rival · 2 chapas"]);
   assert.match(v.next.name, /El Coleccionista/);
   assert.equal(v.next.portrait, "assets/club/fichas/coleccionista.webp");
   const page = screens.runSheet(v, kit);
@@ -131,8 +131,8 @@ test("C3 · la hoja de cada prueba: diálogo y las dos apuestas", () => {
   assert.match(page.body, /class="retrato"/);
   assert.doesNotMatch(page.body, /La regla|Cómo se gana/);
   assert.match(page.body, /Puedes mirar/);
-  assert.match(page.body, /Tú apuestas · 1 tazo/);
-  assert.match(page.body, /El Coleccionista pone · 2 tazos/);
+  assert.match(page.body, /Tú apuestas · 1 chapa/);
+  assert.match(page.body, /El Coleccionista pone · 2 chapas/);
   // La misma apuesta que pone la prueba al entrar.
   const theirs = run.rivalStake(r).map((d) => d.id),
     m = run.match(s);
@@ -150,8 +150,8 @@ test("C3 · REPROBADO y APROBADO: folio, última prueba, saldos y credencial", (
   assert.equal(fail.stamp, "REPROBADO");
   assert.deepEqual(fail.rows, [
     ["Última prueba", "1 de 4 · El Coleccionista"],
-    ["Al empezar esa prueba", "1 tazo"],
-    ["Saldo final", "0 tazos"],
+    ["Al empezar esa prueba", "1 chapa"],
+    ["Saldo final", "0 chapas"],
     ["Nota", "Te rendiste"],
   ]);
   assert.deepEqual(
@@ -311,10 +311,10 @@ test("C5 · la iniciación: APROBADO, el tazo del Club y luego el saldo", () => 
   assert.match(last().page.body, /credencial-socio/);
   assert.deepEqual(
     last().page.actions.map((a) => a[0]),
-    ["Recibir el tazo del Club"],
+    ["Recibir la chapa del Club"],
   );
   last().on.tazo();
-  assert.equal(last().page.title, "El tazo del Club");
+  assert.equal(last().page.title, "La chapa del Club");
   assert.match(last().page.body, /Eclipse/);
   assert.equal(s.bag.length, bag, "revelar no entrega nada: ya entró");
   last().on.pick();

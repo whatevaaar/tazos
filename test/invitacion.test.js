@@ -403,7 +403,7 @@ test("C2 · la carta: entregada antes de pintar, abierta antes de animar", () =>
   assert.equal(log.filter(([k]) => k === "sound").length, 1);
   // El Club queda en «Jugar».
   assert.equal(shell.visible(), true);
-  assert.equal(shell.entry().rows[0][0], "El Club del Último Tazo");
+  assert.equal(shell.entry().rows[0][0], "El Club de la Última Chapa");
 });
 
 test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente", async () => {
@@ -420,9 +420,9 @@ test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente",
   assert.match(last().page.body, /data-estado="leida"/);
   assert.doesNotMatch(last().page.body, /class="lacre"/);
   assert.match(last().page.body, /Hemos estado observando tus partidas\./);
-  assert.match(last().page.body, /Trae un tazo\./);
+  assert.match(last().page.body, /Trae una sola chapa\./);
   assert.match(last().page.body, /Ven solo\./);
-  assert.match(last().page.body, /El Club del Último Tazo/);
+  assert.match(last().page.body, /El Club de la Última Chapa/);
   last().on.enter();
   assert.ok(
     log.some(([k]) => k === "puerta"),
@@ -458,7 +458,7 @@ test("C2 · ?club sigue siendo el flag de desarrollo", () => {
   try {
     const shell = club.shell(h);
     assert.equal(shell.visible(), true);
-    assert.equal(shell.entry().rows[0][0], "El Club del Último Tazo");
+    assert.equal(shell.entry().rows[0][0], "El Club de la Última Chapa");
   } finally {
     globalThis.location = was;
   }

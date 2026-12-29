@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { modes } from "../src/modes/index.js";
+import { logo } from "../src/ui/logo.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // Ganchos que solo leen las pruebas de Playwright. Tazos.html (lo que abren
@@ -184,6 +185,9 @@ const page = fs
   )
   .replace("BARLOW6", barlow(600))
   .replace("BARLOW8", barlow(800))
+  .replace("<!--COMPARTIR-->", () =>
+    fs.readFileSync("src/compartir.html", "utf8"),
+  )
   .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
 const html = (m, js) =>
   page
@@ -191,6 +195,7 @@ const html = (m, js) =>
       "/*CARGA*/",
       () => `globalThis.TAZOS=${JSON.stringify(m)};${cargador}`,
     )
+    .replace(/<!--LOGO:([\w-]+)-->/g, (_, id) => logo(id))
     .replace("/*SCRIPT*/", () => js);
 
 const MIME = { bin: "application/octet-stream", wasm: "application/wasm" };

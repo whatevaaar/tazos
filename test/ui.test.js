@@ -105,7 +105,7 @@ test("textos: rendirse, deslizar y copias numeradas", () => {
   assert.equal(ui.copyName(b, [a, b], fin, 1), "Copia 2 · Plástico");
   assert.equal(ui.copyName(a, [a, b], fin, 1), "Copia 1 · Plástico · Lanzador");
   assert.equal(ui.launchWith(a, [a], 1), "Es tu lanzador");
-  assert.equal(ui.launchWith(b, [b], 1), "Lanzar con este");
+  assert.equal(ui.launchWith(b, [b], 1), "Lanzar con esta");
   assert.equal(ui.launchWith(a, [a, b], 1), "Lanzas con la copia 1");
   assert.equal(ui.launchWith(b, [a, b], 1), "Lanzar con la copia 2");
 });
@@ -317,8 +317,10 @@ test("seat: pegada a la torre calla el diálogo y no reescribe su clase (sin buc
 });
 
 test("pausa: una para todos los modos; cada uno trae su regla", () => {
-  const calle = ui.pausa({ rule: "Tres tazos por lado. Si volteas, repites." });
-  assert.match(calle, /^<div class="regla"><b>La regla<\/b><small>Tres tazos/);
+  const calle = ui.pausa({
+    rule: "Tres chapas por lado. Si volteas, repites.",
+  });
+  assert.match(calle, /^<div class="regla"><b>La regla<\/b><small>Tres chapas/);
   assert.doesNotMatch(calle, /Cómo se gana/);
   const tele = ui.pausa({ rule: "Con todo", extra: "<ol></ol>", how: "Gana" });
   assert.match(tele, /Con todo<\/small><ol><\/ol><b class="como">Cómo se gana/);
@@ -335,10 +337,10 @@ test("pausa: una para todos los modos; cada uno trae su regla", () => {
 test("pausa de la calle: cómo se gana y, de a devis, lo que está en juego", () => {
   const mentis = ui.pausa(house(false)),
     devis = ui.pausa(house(true));
-  assert.match(mentis, /Tres tazos por lado/);
+  assert.match(mentis, /Tres chapas por lado/);
   assert.match(mentis, /Cómo se gana<\/b><small>Gana quien se lleve más\./);
   assert.doesNotMatch(mentis, /En juego/);
-  assert.match(devis, /Gana quien se lleve más\.<br>En juego: tus 3 tazos\./);
+  assert.match(devis, /Gana quien se lleve más\.<br>En juego: tus 3 chapas\./);
 });
 
 test("Vitrina: segunda toma, copia activa y procedencia al cambiar de tazo", () => {

@@ -238,7 +238,7 @@ export function stage() {
   const face = (d) => `<i class="face k${d.k}" data-id="${d.id}"></i>`;
   const kit = {
     url: (d) => "url-" + d.id,
-    title: (d) => "tazo " + d.id,
+    title: (d) => "chapa " + d.id,
     background: () => "",
     light: () => () => {},
     flip: (id) => "flip-" + id,
@@ -248,7 +248,7 @@ export function stage() {
     backs: Array.from({ length: 10 }, (_, i) => ({ src: "back-" + i })),
     face,
     token: (d, note = "") =>
-      `<span class="token">${face(d)}tazo ${d.id}<em>${note}</em></span>`,
+      `<span class="token">${face(d)}chapa ${d.id}<em>${note}</em></span>`,
   };
   const button = (name) =>
     panel

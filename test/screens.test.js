@@ -30,7 +30,7 @@ test("matchEndScreen: el orden fijo y las líneas vacías fuera", () => {
       haul: [
         {
           label: "Te llevas",
-          items: [{ tazo: d(1), note: "¡Nuevo!" }],
+          items: [{ tazo: d(1), note: "¡Nueva!" }],
           tone: "won",
         },
         { label: "Vacío", items: [], tone: "lost" },
@@ -104,7 +104,7 @@ test("calle: de a devis, el titular es la colección y lo nuevo va primero", () 
   );
   assert.equal(v.title, "Ganaste");
   assert.equal(v.star.tazo.id, 2);
-  assert.equal(v.star.note, "¡Nuevo! · Plástico · ahora es tuyo");
+  assert.equal(v.star.note, "¡Nueva! · Plástico · ahora es tuya");
   assert.equal(v.note.text, "+2 en tu colección");
   assert.deepEqual(
     v.haul.map((g) => [g.label, g.items.length]),
@@ -115,7 +115,7 @@ test("calle: de a devis, el titular es la colección y lo nuevo va primero", () 
       ["Regresan a salvo", 1],
     ],
   );
-  assert.equal(v.haul[0].items[1].note, "¡Nuevo!");
+  assert.equal(v.haul[0].items[1].note, "¡Nueva!");
   assert.match(v.lines[1].text, /^Memo: “/);
   assert.equal(v.cue, "victory");
   assert.deepEqual(v.actions[0], ["Revancha", "again", "gold"]);
@@ -229,7 +229,7 @@ test("rewardReveal: la bolsa cerrada y el premio abierto", () => {
   assert.equal(open.cue, "reward");
   assert.equal(
     screens.rewardReveal(open, kit).body,
-    "{lenti 48 spin big}<small>¡Nuevo en tu álbum! · Lenticular · solo sale en Canal 99</small>",
+    "{lenti 48 spin big}<small>¡Nueva en tu álbum! · Lenticular · solo sale en Canal 99</small>",
   );
   assert.deepEqual(tv.prizeOpen(d(48), { farewell: true }).actions, [
     ["Seguir", "farewell", "gold"],
@@ -241,7 +241,7 @@ test("rewardReveal: la bolsa cerrada y el premio abierto", () => {
 test("rewardReveal: elegir un tazo del saldo (el Club al aprobar)", () => {
   const p = screens.rewardReveal(
     {
-      title: "Elige tu tazo",
+      title: "Elige tu chapa",
       container: null,
       items: [0, 1, 2].map((i) => ({ tazo: d(i), name: "N" + i, note: "" })),
       pick: "keep",
@@ -270,7 +270,7 @@ test("runSheet: la primera hoja explica las reglas y avisa su llave", () => {
         title: "Las reglas",
         items: ["Apuestas todo.", "Cero termina."],
       },
-      rows: [["Saldo", "1 tazo"]],
+      rows: [["Saldo", "1 chapa"]],
       next: { name: "Examinador", portrait: "club/fichas/x", note: "regla" },
       once: "club:rules",
       actions: [["Entrar", "go", "gold"]],
@@ -295,7 +295,7 @@ test("runSheet: REPROBADO y APROBADO con saldo y rango", () => {
       stamp: "REPROBADO",
       rows: [
         ["Última prueba", "2 de 4"],
-        ["Al empezar", "3 tazos"],
+        ["Al empezar", "3 chapas"],
         ["Saldo final", "0"],
       ],
       actions: [

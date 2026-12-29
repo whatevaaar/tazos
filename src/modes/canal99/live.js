@@ -171,7 +171,7 @@ export function live(host) {
       );
     if (stuck)
       return (
-        "Chicles Pegatodo: un tazo se quedó pegado" +
+        "Chicles Pegatodo: una chapa se quedó pegada" +
         // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
         (again
           ? " · " + named(m, 1) + " repite · +" + n

@@ -36,6 +36,7 @@ import { catalog, names, owned } from "../collection.js";
 import { offer } from "../../install.js";
 import { editions, progress, quests } from "../mastery.js";
 import { finishName, novato } from "../ui.js";
+import { logo } from "./logo.js";
 import "./home-css.js";
 
 // The tazos beside your launcher; one that is your launcher gives way to the
@@ -68,7 +69,7 @@ export function createHome(host) {
       sides = SIDES.map((id) => (id === mine?.id ? (id + 1) % GEN_I : id)),
       novice = novato(state);
     screen(
-      "TAZOS",
+      logo("logo-inicio"),
       (warning ? "<small>" + warning + "</small>" : "") +
         '<div class="grow"></div>' +
         '<div class="hero" role="button" tabindex="0" aria-label="Cambiar lanzador">' +

@@ -253,7 +253,7 @@ try {
     await page.goto(base + "?club");
     await page.locator(".dock").waitFor();
     await page.getByText("Jugar", { exact: true }).tap();
-    await page.getByText("El Club del Último Tazo", { exact: true }).tap();
+    await page.getByText("El Club de la Última Chapa", { exact: true }).tap();
     const aviso = page.locator("#sintoniza");
     await aviso.waitFor();
     assert.equal(await aviso.getAttribute("data-modo"), "club");

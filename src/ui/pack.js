@@ -181,7 +181,7 @@ export function createPack(host) {
         " · " +
         families[family(d.id)] +
         "</span>" +
-        (fresh[i] ? "<strong>¡Nuevo!</strong>" : "<small>Repe</small>") +
+        (fresh[i] ? "<strong>¡Nueva!</strong>" : "<small>Repe</small>") +
         "<em>Toca para seguir</em>";
       panel.append(o);
       el.style.visibility = "hidden";
@@ -274,7 +274,7 @@ export function createPack(host) {
         root = panel.querySelector(".spill").getBoundingClientRect(),
         tag = document.createElement("em");
       tag.innerHTML =
-        kit.title(d) + (fresh[i] ? "<strong>¡Nuevo!</strong>" : "");
+        kit.title(d) + (fresh[i] ? "<strong>¡Nueva!</strong>" : "");
       panel.querySelector(".tags").append(tag);
       place(tag, box, root);
       el.classList.add("shown");
@@ -315,7 +315,7 @@ export function createPack(host) {
           onFace: (i) => (scene ? reveal(i) : early.push(i)),
         },
       );
-      hint.textContent = "Toca cada tazo para voltearlo";
+      hint.textContent = "Toca cada chapa para voltearla";
       scene.els.forEach((el, i) => {
         el.onclick = (e) => {
           // A face-down tazo under the finger wins over a revealed one on top:

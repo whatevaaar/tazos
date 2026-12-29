@@ -67,10 +67,10 @@ export function ficha(g, stake, kit) {
 
 // El filtro sobre la lista. `view`: "repes" o "todos".
 export const filter = (view, counts) =>
-  '<div class="tabs filtro" role="group" aria-label="Tazos para apostar">' +
+  '<div class="tabs filtro" role="group" aria-label="Chapas para apostar">' +
   [
-    ["repes", "Repetidos"],
-    ["todos", "Todos"],
+    ["repes", "Repetidas"],
+    ["todos", "Todas"],
   ]
     .map(
       ([id, name]) =>
@@ -90,8 +90,8 @@ export const filter = (view, counts) =>
 // Junto a las fichas, si con ellas no se completan los tazos de la apuesta.
 export const hint = (n) =>
   n
-    ? "Con tus repetidos no llegas a tres. Completa en «Todos»."
-    : "No tienes repetidos. Elige en «Todos».";
+    ? "Con tus repetidas no llegas a tres. Completa en «Todas»."
+    : "No tienes repetidas. Elige en «Todas».";
 
 export const css = `
 .filtro {

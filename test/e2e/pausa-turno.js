@@ -265,7 +265,7 @@ try {
       save,
       async (t) => {
         await heldStill(t);
-        await t.press("Abandonar y ceder los restantes");
+        await t.press("Abandonar y ceder las restantes");
         const head = await t.title(),
           count = (await t.writes()).length;
         await t.page.waitForTimeout(QUIET);

@@ -69,6 +69,34 @@ section :is(.campana, .modo):active {
   color: var(--id-acento, inherit);
   font: normal 28px/1 Arial, sans-serif;
 }
+/* El logo trae su propio arco, tinta y sombra: nada de los titulares. */
+:is(h1, header b, .packet b):has(> .logo) {
+  transform: none;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  line-height: 0;
+}
+.logo {
+  display: inline-block;
+  overflow: visible;
+}
+section:has(> .dock) h1:has(> .logo) {
+  margin: 0 auto;
+}
+h1 .logo {
+  width: min(66vw, 31vh);
+}
+/* Calentar y dos tarjetas: el logo también cede. */
+section.novato:has(.campana + .campana) h1 .logo {
+  width: min(56vw, 22vh);
+}
+.packet .logo {
+  width: min(51vw, 28vh);
+}
+header .logo {
+  width: clamp(84px, 14vh, 118px);
+}
+
 /* Primer arranque: Calentar lleva la mano; las campañas y el sobre esperan,
    apagados pero legibles. */
 section.novato .campana {

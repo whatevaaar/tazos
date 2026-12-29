@@ -43,12 +43,9 @@
 }
 #boot .front {
   background: radial-gradient(circle at 38% 32%, #ffe58a, #ffd34d 40%, #be5925);
-  color: #142524;
-  font:
-    34px Anton,
-    sans-serif;
-  letter-spacing: 1px;
-  text-shadow: 2px 3px #fff4d580;
+}
+#boot .logo {
+  width: 108px;
 }
 #boot .back {
   transform: rotateX(180deg);

@@ -8,8 +8,8 @@ import { line } from "./rivals.js";
 // La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
 // y, de a devis, lo que está en juego.
 export const house = (real) => ({
-  rule: "Tres tazos por lado. " + REPEAT,
-  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
+  rule: "Tres chapas por lado. " + REPEAT,
+  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 chapas." : ""),
 });
 
 // El fin de una partida de calle (antes results() en game.js). Un titular con
@@ -60,9 +60,9 @@ export function matchEnd(m, r, owned, ctx) {
       tazo: star,
       name: names[star.id],
       note: m.real
-        ? (owned.has(star.id) ? "" : "¡Nuevo! · ") +
+        ? (owned.has(star.id) ? "" : "¡Nueva! · ") +
           finishName(star) +
-          " · ahora es tuyo"
+          " · ahora es tuya"
         : m.duo
           ? "Reta · nadie se lleva nada"
           : "De a mentís · no cambia de dueño",
@@ -84,7 +84,7 @@ export function matchEnd(m, r, owned, ctx) {
       ? [
           {
             label: "Te llevas",
-            items: items(r.gained, (d) => (owned.has(d.id) ? "" : "¡Nuevo!")),
+            items: items(r.gained, (d) => (owned.has(d.id) ? "" : "¡Nueva!")),
             tone: "won",
           },
           { label: "Se llevó " + foe, items: items(r.lost), tone: "lost" },

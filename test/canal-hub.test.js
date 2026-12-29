@@ -67,7 +67,7 @@ test("un sábado: guía, cortes, cinco programas, premio y otra vez la guía", (
   const t = rig();
   t.channel.open();
   assert.equal(t.title(), "Canal 99");
-  assert.match(t.panel.textContent, /Aquí no pierdes tus tazos/);
+  assert.match(t.panel.textContent, /Aquí no pierdes tus chapas/);
   const next = t.slot().next;
   assert.ok(next != null, "la guía ya enseña lo que saldrá");
   t.press("Sintonizar");

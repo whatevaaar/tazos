@@ -605,10 +605,10 @@ test("cada tazo recuerda de dónde salió", async () => {
   };
   s.rivals.lola.bag.push(...s.active.won[0]);
   const r = finish(s, false, Date.UTC(2026, 11, 24, 18));
-  assert.match(provenance(r.gained[0], rivals), /^Se lo recuperaste a Lola/);
+  assert.match(provenance(r.gained[0], rivals), /^Se la recuperaste a Lola/);
   assert.match(
     provenance(r.gained[1], rivals),
-    /^Se lo ganaste a Lola · 24 dic/,
+    /^Se la ganaste a Lola · 24 dic/,
   );
   assert.equal(provenance({ id: 1, k: 0 }, rivals), "De tu colección");
 });

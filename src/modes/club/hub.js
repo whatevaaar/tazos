@@ -308,7 +308,7 @@ export function shell(host) {
     }
     const page = screens.runSheet(view.approved(p), host.kit);
     if (p.passed > 1)
-      page.actions = [["Elegir tu tazo del saldo", "pick", "gold"]];
+      page.actions = [["Elegir tu chapa del saldo", "pick", "gold"]];
     paint(sealed(page, p.run.log, first), { tazo, pick });
     host.feel("victory", { ui: true });
   }

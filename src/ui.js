@@ -68,7 +68,7 @@ export const copyName = (d, copies, finish, launcher) =>
 export function launchWith(d, copies, launcher) {
   const n = copies.length > 1 ? " la copia " + (copies.indexOf(d) + 1) : "";
   if (d.uid === launcher) return n ? "Lanzas con" + n : "Es tu lanzador";
-  return "Lanzar con" + (n || " este");
+  return "Lanzar con" + (n || " esta");
 }
 
 // Dónde va la tarjeta del tutorial: bajo el HUD de arriba, nunca sobre la

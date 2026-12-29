@@ -395,7 +395,7 @@ try {
       0.28 * 568,
   );
   await page.screenshot({ path: capture("inspeccion.png") });
-  await page.getByText(/^Lanzar con (este|la copia \d+)$/).tap();
+  await page.getByText(/^Lanzar con (esta|la copia \d+)$/).tap();
   await tap("Volver al álbum");
   assert.equal(
     await page.locator('[data-key="kind"]').inputValue(),
@@ -530,7 +530,7 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.real, true);
   await page.locator("#home").tap();
-  await tap("Abandonar y ceder los restantes");
+  await tap("Abandonar y ceder las restantes");
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
   await page.screenshot({ path: capture("abandono.png") });
