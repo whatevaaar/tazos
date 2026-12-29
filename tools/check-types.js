@@ -49,7 +49,9 @@ export function measure(root = ROOT) {
   const sources = program
     .getSourceFiles()
     .map((s) => ({ file: rel(s.fileName), text: s.text }))
-    .filter((s) => !/^\.\.|(^|\/)node_modules\//.test(s.file));
+    .filter(
+      (s) => !s.file.startsWith("..") && !s.file.includes("node_modules/"),
+    );
   return { errors, sources };
 }
 
@@ -67,7 +69,7 @@ const valid = (n) => Number.isInteger(n) && n > 0;
 export function checkCounts(now, baseline) {
   const out = [];
   const files = new Set([...Object.keys(baseline), ...Object.keys(now)]);
-  for (const file of [...files].sort()) {
+  for (const file of files) {
     const n = now[file] ?? 0,
       base = baseline[file];
     if (base !== undefined && !valid(base))
