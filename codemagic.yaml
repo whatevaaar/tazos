@@ -1,10 +1,26 @@
-# La app de iOS en Codemagic (ADR 0010). Se corre a mano («Start new build») o
-# al subir una etiqueta `ios-*`; nunca en cada push: el plan gratuito da 250
-# minutos de Mac al mes.
+# Las apps en Codemagic (ADR 0010 y 0015). Se corren a mano («Start new build»)
+# o al subir una etiqueta, nunca en cada push:
 #
-# Aquí no hay secretos. La llave de App Store Connect vive en Codemagic como
-# integración «volteazo», y la llave privada del certificado, en el grupo de
-# variables `firma`.
+#   ios-*      iOS a TestFlight
+#   android-*  Android a la prueba interna de Google Play
+#   release-*  las dos
+#
+# Ninguna manda nada a revisión ni a producción. Cada flujo lleva un solo patrón:
+# con dos, Codemagic dice que cada uno recorta lo que dejó el anterior.
+#
+# El plan gratuito da 250 minutos al mes, solo en mac_mini_m2; una `release-*`
+# gasta los de las dos. Linux es más barato por minuto, pero no tiene minutos
+# gratuitos. Con facturación, el flujo de Android puede pasar a linux_x2, sin
+# `xcode`.
+#
+# Aquí no hay secretos: solo los nombres de lo que se carga en Codemagic.
+#
+#   iOS      integración de App Store Connect «volteazo»
+#            grupo `firma`: CERTIFICATE_PRIVATE_KEY
+#   Android  llave de firma con la referencia «volteazo_android» (Code signing
+#            identities > Android keystores)
+#            grupo `google_play`: GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS, el
+#            contenido del JSON de la cuenta de servicio, como secreta
 workflows:
   ios:
     name: Volteazo · iOS a TestFlight
@@ -26,7 +42,7 @@ workflows:
       events:
         - tag
       tag_patterns:
-        - pattern: "ios-*"
+        - pattern: "{ios,release}-*"
           include: true
     scripts:
       - name: Dependencias
@@ -61,3 +77,45 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  android:
+    name: Volteazo · Android a la prueba interna
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - volteazo_android # pone CM_KEYSTORE_PATH y las demás CM_*
+      groups:
+        - google_play # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+      # Capacitor 9 compila con Java 21. La imagen de Xcode 27.2 ya trae el SDK
+      # 37 de Android.
+      java: 21
+      node: 24
+      xcode: 27.2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "{android,release}-*"
+          include: true
+    scripts:
+      - name: Dependencias
+        script: npm ci --ignore-scripts
+      - name: Compilar el juego y copiarlo al proyecto
+        script: npm run android
+      - name: Dónde está el SDK
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+      - name: Compilar y firmar
+        # versionCode: el contador de Codemagic, que sube solo y no se repite.
+        working_directory: android
+        script: ./gradlew bundleRelease -PversionCode="$PROJECT_BUILD_NUMBER"
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/mapping/release/mapping.txt
+    publishing:
+      # Queda como borrador en la prueba interna: la publica una persona en Play
+      # Console. Mientras la app no salga, Google solo acepta borradores.
+      google_play:
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true

@@ -33,6 +33,7 @@ La fantasía es recordar lo que significaba llevar tus mejores tazos a la escuel
 Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí; si deja algo que cuidar, queda en §6. «Propuesta» marca lo que el dueño aún no decide.
 
 1. **Release en la App Store**: privacidad, clasificación por edad, capturas y el contacto del responsable, que sigue marcado con `CONTACTO` en `src/privacidad.html`. La compilación y su paso a TestFlight ya funcionan (ver «La app de iOS» en §6).
+2. **Android en la prueba interna de Google Play.** El proyecto y el flujo ya están (ver «La app de Android» en §6). Falta la primera compilación en Codemagic, subir ese `.aab` a mano a Play Console, probar en un teléfono y sumar a Google en `privacidad.html`, que solo nombra a iCloud.
 
 ### Después: pulir el Club
 
@@ -44,7 +45,6 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí; si deja al
 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
-- **App de Android.** El ícono ya está (`assets/marca/android/`); falta el proyecto. Al crearlo con `npx cap add android`, copiar `res/` sobre `android/app/src/main/res/`: usa los nombres de la plantilla y agrega el monocromo de los íconos temáticos. No pasar por `@capacitor/assets`: le mete 16.7 % de margen a cada capa y no hace monocromo. `play-512.png` es el de la ficha de Google Play. Se rehacen con `npm run icons`; medidas y fuentes, en `tools/icono-android.js`.
 
 ### Ideas por decidir
 
@@ -153,9 +153,9 @@ Decisión de arte: la banqueta y el círculo de gis son de las retas de barrio. 
 ## 5. Arquitectura técnica
 
 - JavaScript ES Modules, sin framework. Three.js para el render 3D, Canvas 2D como respaldo, Rapier 3D para la física, Web Audio para los efectos.
-- `localStorage` para la persistencia versionada; en la app de iOS, el guardado nativo. Sin backend ni sincronización.
+- `localStorage` para la persistencia versionada; en las apps, el guardado nativo. Sin backend ni sincronización.
 - esbuild: `Tazos.html` autocontenido (pruebas, se abre sin servidor) y `dist/`, el sitio, un HTML liviano con el juego, Rapier y el arte en archivos con hash ([ADR 0006](docs/adr/0006-carga-inicial.md)).
-- PWA con manifest, íconos y service worker. App de iOS con Capacitor ([ADR 0010](docs/adr/0010-app-de-ios.md)).
+- PWA con manifest, íconos y service worker. Apps de iOS y Android con Capacitor ([ADR 0010](docs/adr/0010-app-de-ios.md) y [0015](docs/adr/0015-app-de-android-y-etiquetas.md)).
 - Playwright para los recorridos móviles. GitHub Actions y Vercel.
 
 ### Dónde va cada cosa
@@ -172,7 +172,7 @@ src/present/   stage.js: aplica el Theme de un encuentro
 src/render/    chapas, acabados, mesa, guía, chispas, sobres y #acabados
 src/ui/        pantallas: inicio, álbum, sobre, logros, ajustes, ayuda
 src/fx/        sonido y hápticos
-src/nativo/    lo que solo usa la app de iOS
+src/nativo/    lo que solo usan las apps de iOS y Android
 assets/        arte, por generación y por modo
 test/          *.test.js (node --test), test/fixtures/ y test/e2e/ (Playwright)
 tools/         herramientas de desarrollo y del CI; nunca van al bundle
@@ -219,7 +219,7 @@ npm run club          # el gate del Club, 400 intentos por perfil; -- --runs N
 npm run campaign      # el informe de programaciones de Canal 99, ~20 min
 ```
 
-- `dist/` es lo que publica Vercel. `npm run build:ios` escribe ahí la versión de la app: no se publica después de correrlo.
+- `dist/` es lo que publica Vercel. `npm run build:ios` y `build:android` escriben ahí la versión de la app: no se publica después de correrlos.
 - `npm run icons` regenera los íconos a partir de la chapa de Nessie.
 - Banderas en la URL, a propósito en producción: `?prueba` (sin espera de sobres) y `#acabados` (revisión de acabados, ver README). `?club` abre el Club sin invitación, para desarrollo y e2e.
 - `game.js` no se puede importar en Node: su equivalente es la recarga a medio tiro de `test/e2e/caracterizacion.js`.
@@ -425,10 +425,18 @@ Cuatro examinadores en orden fijo: El Coleccionista, Madame Fortuna, Don Quebran
 
 El porqué, en el [ADR 0010](docs/adr/0010-app-de-ios.md). El flujo Codemagic → TestFlight ya está listo; lo que sigue es el release en la App Store (§2.1).
 
-- **Compilar:** `npm run ios` corre en Codemagic, a mano o con una etiqueta `ios-*`.
+- **Compilar:** `npm run ios` corre en Codemagic, a mano o con una etiqueta `ios-*` o `release-*`.
 - **El código nativo** está en `src/nativo/`; `juego.js` es lo único que el juego importa.
 - **Ajustes** suma «Pasar mi partida» en la web y en la app, y «Privacidad» solo en la app. El mismo texto (`src/privacidad.js`) sale en `privacidad.html`.
 - **Al salir de la app** calla, deja de vibrar, baja el guardado pendiente y abre la pausa. Con una pregunta en la mesa no pausa, porque la pausa la borraría.
+
+### La app de Android
+
+El porqué, en el [ADR 0015](docs/adr/0015-app-de-android-y-etiquetas.md). Es el mismo sitio que la de iOS.
+
+- **Etiquetas:** `ios-*` sube iOS a TestFlight; `android-*`, Android a la prueba interna de Google Play; `release-*`, las dos. Android queda en borrador hasta que alguien lo publica en Play Console. Lo que hay que cargar en Codemagic está en `codemagic.yaml`.
+- **Atrás** (`src/nativo/atras.js`) toca la salida de la pantalla por su nombre. **Una pantalla nueva con otra salida se agrega a `SALIDAS`.** Con una pregunta en la mesa no hace nada.
+- **El ícono** es copia de `assets/marca/android/res`; la hace `npm run icons`. `play-512.png` es el de la ficha.
 
 ### Sonido y hápticos
 

@@ -45,6 +45,8 @@ La partida se copia, no se mueve: puede quedar en los dos lados. Sin servidor no
 
 ### 5. Codemagic a mano o por etiqueta
 
+El ADR 0015 agrega Android y la etiqueta `release-*`, que corre las dos.
+
 `codemagic.yaml` corre con «Start new build» o con una etiqueta `ios-*`, nunca en cada push. La llave de App Store Connect es una integración de Codemagic (`volteazo`) y la llave privada del certificado, una variable secreta (grupo `firma`); el certificado y el perfil los crea o los trae `app-store-connect fetch-signing-files --create`. El número de build es `PROJECT_BUILD_NUMBER`, que solo sube. La compilación se sube a TestFlight para probadores internos; mandarla a revisión es a mano.
 
 ### 6. Privacidad
