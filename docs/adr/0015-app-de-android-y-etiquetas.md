@@ -1,6 +1,6 @@
 # ADR 0015 · La app de Android y las etiquetas de release
 
-Estado: propuesta
+Estado: aceptada (2026-12-29).
 
 ## Contexto
 
@@ -64,6 +64,7 @@ Ninguna manda nada a producción ni a revisión de tienda. Cada flujo lleva un s
 - **`versionCode`:** `PROJECT_BUILD_NUMBER`, que solo sube y comparten los dos flujos. `versionName` (1.0.0) se sube a mano en `android/app/build.gradle`.
 - **En borrador:** `submit_as_draft: true`. Google rechaza lo que no sea borrador mientras la app no haya salido, y así nadie recibe una versión sin que una persona la publique.
 - **La primera versión se sube a mano** en Play Console: hasta entonces la API no conoce la app. Codemagic compila el `.aab` y falla al publicarlo; el archivo queda en la compilación.
+- **Sin Android configurado**, una `release-*` corre los dos flujos por separado: el de Android falla y el de iOS no depende de él, aunque comparten los minutos y la fila. Hasta entonces, `ios-*`.
 
 ## Consecuencias
 
