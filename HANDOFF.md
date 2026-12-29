@@ -262,7 +262,7 @@ test/e2e/         Playwright sobre Tazos.html: mobile.js y caracterizacion.js;
                   carga.js sirve dist/ por HTTP (carga, offline, service worker)
 tools/            herramientas de desarrollo, nunca van al bundle: build.js,
                   balance.js, balance-quick.js, campaign.js, icons.js, perf.mjs,
-                  medir-carga.mjs, masks.py
+                  cuadros.mjs, medir-carga.mjs, masks.py
 docs/adr/         decisiones de arquitectura
 docs/estetica/    guías estéticas, una por campaña (canal99.md, club.md)
 ```
@@ -280,6 +280,9 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | src/render/discs.js | Renderizado Three.js |
 | src/render/view.js | La cámara sobre la mesa: tamaño, escala, centro y giro; `project`, `floorX`/`floorZ`, `fit` y `follow`. Un solo objeto que cambia en su lugar |
 | src/render/table.js / src/render/flat.js | Bajo los tazos: banqueta, pisos, círculo, muros, luz y sombras; y el tazo en Canvas 2D cuando no hay WebGL |
+| src/cuadro.js | El trabajo de cada cuadro: `adelanta` (el mundo del próximo tiro, por partes), `firma` (no redibujar lo que no cambió) y `reparte` (pausa y cámara lenta del golpe). Ver «Rendimiento en iPhone» |
+| src/render/hand.js | Dónde espera la chapa que se va a tirar, la tuya y la del rival |
+| src/medidor.js / src/ui/medidor.js | El medidor oculto: las cuentas y el informe, y su cuadro en pantalla |
 | src/render/aim.js / src/render/sparks.js | Encima: la guía, los medidores, el rebote, el pin y el blanco; y el polvo, los «+1» y las marcas, con su bucle |
 | src/render/faces.js | La cara de cada tazo por llave de arte, con las marcas de Canal 99, y su reverso |
 | src/render/finishes.js / src/render/materials.js / src/render/masks.js | Acabados, impresión de caras y atlas de máscaras (`masks.js` lo genera `tools/masks.py`) |
@@ -338,6 +341,7 @@ Regla (desde el ADR 0003): un módulo nuevo que importa el juego va en `src/`, n
 | test/e2e/devis.js | De a devis de principio a fin: preparar, sellar, jugar entera y liquidar una vez |
 | test/e2e/canal99.js / canal-mesas.js | Los momentos de Canal 99 (Vicky, Rebobín, copia, manga, desempate, premio, patrocinador), desde mesas a un tiro |
 | test/e2e/dibujo.js | Lo que se pinta sobre la mesa, llamada por llamada al contexto 2D, y los parámetros de tiro de gestos fijos; contra `fixtures/golden/dibujo.json` (`--update` si cambia a propósito) |
+| test/e2e/cuadros.js | Cuánto trabajo hace cada cuadro, contado y no cronometrado: reposo, apuntar, soltar, tiro y «+1»; y el medidor de Ajustes |
 | test/dom.js | DOM mínimo para probar en Node las pantallas que arman su HTML (`album-screen`, `pack-screen`, `home-screen`, `calle-hub`, `canal-hub`, `canal-live`) y un contexto 2D que anota (`faces`, `table`, `aim`, `sparks`) |
 | test/e2e/carga.js | Carga del sitio (UX-1): primera descarga y diferidos, offline con Canal 99, actualización desde el service worker viejo (`test/fixtures/sw-viejo/`); desde M12, las puertas de los modos sin red y la espera de Canal 99 |
 | test/e2e/inicio.js | El inicio y «A jugar» en 320×568 y 390×844: tarjetas, orden, tamaño, que quepan, el Club callado antes de la invitación y el teclado |
@@ -722,6 +726,35 @@ Por categoría (brotli): Rapier 1.38 MB en base64 → 1.02 MB binario; HTML + JS
 - **Escenarios PNG:** fuentes de 1024 px optimizadas con oxipng. Mandíbula, profesor, mugre y rocco bajan de 600 KB sin cambiar un píxel y salen de la línea base. `gallo.png` era el único en color verdadero: pasó a paleta de 256 colores (como los otros siete, PSNR 39 dB, sin diferencia visible) y bajó de 2.2 MB a 851 KB; sigue en la línea base.
 - **Riesgos aceptados:** sin señal antes de que lleguen `calle`/`canal`, esas pantallas dicen «Sin señal · toca para reintentar» (el resto del juego sigue). Una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados: el aviso recarga a la versión nueva. En 3G, un jugador nuevo que abre el sobre en cuanto entra espera unos segundos a `calle` (con avance).
 - **Al agregar arte o pantallas:** ver §4.1 «Integrar arte» (la carpeta decide el paquete). Una pantalla que muestre tazos que el jugador no tiene, o arte de Canal 99, va envuelta en la puerta de su modo (`con.calle`/`con.canal99`, desde M12).
+
+### Rendimiento en iPhone (perf/iphone)
+
+Reporte del dueño en TestFlight: «se siente como 20 fps» en una partida normal. El teléfono estaba en ahorro de batería; en modo normal va muy bien.
+
+- **Documentado: iOS pone un tope de 30.** Con el ahorro de batería, WebKit reduce `requestAnimationFrame` a la mitad: `halfSpeedThrottlingReasons` incluye `LowPowerMode` en [`AnimationFrameRate.cpp`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/AnimationFrameRate.cpp), y lo reafirma el [bug 215745](https://bugs.webkit.org/show_bug.cgi?id=215745). También lo hace el calor extremo, si WebKit responde de forma agresiva. Los `setTimeout` se agrupan más. No encontramos cómo quitarlo desde la página ni desde la app. En pantallas de 120 Hz, WebKit prefiere 60.
+- **Medido: qué perdía cuadros aun con el tope.** `tools/cuadros.mjs`, Chromium, 393×852 a 3x, CPU a 6x, tope de 30, antes y después intercalados, mediana de 5 rondas:
+
+| Momento | Antes | Ahora |
+|---|---|---|
+| Soltar: el hilo se detiene | 114 ms | 17 ms |
+| De soltar al primer golpe | ~420 ms | ~230 ms |
+| Peor cuadro en el vuelo | 167 ms | 33 ms |
+| Apuntando: trabajo por cuadro | 19.5 ms | 9.5 ms |
+| Apuntando: dibujos por cuadro | 2.2 | 1 |
+| Al asentarse: peor cuadro | 117 ms | 67 ms |
+
+- **Causas y arreglos.**
+  1. Soltar rehacía el mundo del tiro con sus 160 pasos de asentamiento. `engine.prepare` lo hace por partes desde que te toca; `fire` usa ese mundo si la mesa es la misma. El tiro es idéntico bit por bit (`test/engine.test.js`).
+  2. El tirón se cobraba dos veces: el primer cuadro del tiro traía una marca de tiempo anterior a soltar, el tiempo salía negativo y la chapa esperaba otro tanto. `reparte` no acepta tiempo negativo.
+  3. Cada movimiento del dedo dibujaba la mesa. Ahora pide un dibujo (`redraw`) y hay uno por cuadro, con la última posición: se ve en el mismo cuadro que antes.
+  4. La mesa y las chapas se rehacían aunque nada cambiara. `firma` compara lo que entra al dibujo; si es igual, esa capa se queda. Con Aqua, imágenes por cargar o sin WebGL se dibuja siempre.
+  5. De cada chapa se mandaban las dos caras a la GPU; va solo la que mira a la cámara.
+  6. La pausa y la cámara lenta del golpe se redondeaban al cuadro: a 30 duraban más. Ahora duran lo que a 60, y un cuadro perdido se recupera hasta 0.1 s (0.05 si apuras al rival, que ya lleva el triple de pasos).
+- **Nada cambia a la vista.** Sin bajar resolución ni efectos. De 113 capturas de siete mesas con WebGL y reloj fijo, 106 son iguales al píxel; las otras difieren en 1 a 3 niveles de 255, salvo el aro punteado de Calentar, que se dibuja un cuadro después. El golden de dibujo bajó porque hay menos dibujos, no otros: el del tiro es el mismo sin el dibujo que soltar hacía de más.
+- **WebKit de Playwright en Windows** dibuja sin GPU y no representa a un iPhone. Sirve para comparar: apuntando pasó de 336 a 136 ms por cuadro.
+- **El medidor.** Ajustes, cinco toques al título. Deja la mesa quieta dos segundos (así sabe el tope), juega unos tiros y toca «Copiar informe». «Tope 30» es el ahorro de batería o el calor. «El juego tarda de más» señala código, y el reparto dice qué etapa; «no es el código del juego» señala la GPU o el sistema. No se guarda ni sale del teléfono; apagado, cada marca es una comparación con `null`.
+- **Para no regresar:** `test/e2e/cuadros.js` cuenta dibujos y llamadas a WebGL por cuadro. Código nuevo que dibuje pide `redraw()`, no `render()`, desde un evento.
+- **Supuesto, sin medir:** que CPU a 4x–6x se parezca a un iPhone 8 o X (los más viejos con iOS 16) en ahorro de batería. **Queda:** al caer la mesa se puede perder un cuadro (la frase del rival y el HUD obligan a recalcular el layout), con todo ya quieto.
 
 ### Assets por modo (M12, ADR 0005)
 
