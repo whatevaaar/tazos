@@ -12,6 +12,7 @@ import { migrate } from "../src/save.js";
 import { seeded } from "../src/rng.js";
 import { slot as fmt } from "../src/match/format.js";
 import { problems } from "../src/present/stage.js";
+import { element, stage } from "./dom.js";
 import { cerradura, marcas } from "../src/modes/club/arte.js";
 
 const club = modes.club,
@@ -23,6 +24,8 @@ const kit = {
   lenti: () => "",
   icon: () => "",
   art: (key) => "art:" + key,
+  face: (d) => `<i class="face k${d.k}"></i>`,
+  backs: [{ src: "reverso" }],
 };
 const account = () => migrate(fresh(seeded(1)), seeded(1));
 // Cierra la prueba en curso sin física (como test/club.test.js).
@@ -199,13 +202,18 @@ test("C3 · el HUD: la cuenta del formato y el saldo a la vista", () => {
 function host(s) {
   const log = [],
     doc = { documentElement: { style: { setProperty() {} } } },
-    panel = { ownerDocument: doc, querySelectorAll: () => [] };
+    panel = Object.assign(element(), { ownerDocument: doc });
+  stage();
   let pages = [];
   const h = {
     state: () => s,
     save: () => log.push(["save", JSON.parse(JSON.stringify(s))]),
     paint: (page, on) => {
       log.push(["paint", page.title]);
+      // Solo la ficha de una prueba busca en su HTML.
+      panel.innerHTML = page.body.includes('class="duelo"')
+        ? page.body + '<button class="gold"></button>'
+        : "";
       pages.push({ page, on });
     },
     panel,
@@ -233,11 +241,14 @@ test("C3 · el shell: la llave de las reglas se guarda antes de pintar la hoja",
     ([k, v]) => k === "save" && v.progress.club.once.includes("rules"),
   );
   const painted = log.findIndex(
-    ([k, v], i) => i > at && k === "paint" && v === "Expediente abierto",
+    ([k, v], i) => i > at && k === "paint" && v === "El Coleccionista",
   );
   assert.ok(at >= 0 && painted > at, "once guardado antes de pintar");
-  last().on.intro();
-  assert.equal(last().page.title, "El Coleccionista");
+  assert.match(last().page.body, /class="meta">Vacía su pila/);
+  // Volver a ella: lo de la primera vez ya no sale.
+  last().on.hub();
+  last().on.sheet();
+  assert.doesNotMatch(last().page.body, /class="meta"/);
   last().on.enter();
   const p = s.progress.club;
   assert.ok(p.run.match && p.run.live);
@@ -288,8 +299,8 @@ test("C3 · el shell: al terminar, liquida y guarda antes de la hoja; rendirse r
       // Reintentar: otro folio, de inmediato.
       last().on.retry();
       assert.equal(s.progress.club.run.folio, "0002");
-      assert.equal(last().page.title, "Expediente abierto");
-      assert.doesNotMatch(last().page.body, /class="reglas"/);
+      assert.equal(last().page.title, "El Coleccionista");
+      assert.doesNotMatch(last().page.body, /class="meta"/);
       ok();
     }, 5),
   );

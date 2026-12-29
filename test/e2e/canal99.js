@@ -14,20 +14,11 @@
 // node test/e2e/canal99.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { mesas } from "./canal-mesas.js";
 import { draw } from "../../src/rng.js";
 
-// Por HTTP, no por file:// (ver caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const url = `http://127.0.0.1:${server.address().port}/Tazos.html?prueba`;
+const url = sitio + "?prueba";
 const W = 390,
   H = 844;
 const browser = await chromium.launch({
@@ -89,6 +80,21 @@ async function open(save) {
         .first()
         .evaluate((b) => b.click()),
     title: () => text("section h1"),
+    // Lo que se toca o se lee de la pantalla y quedó fuera del teléfono.
+    outside: () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("section :is(button, h1, small, .placa)")]
+          .map((b) => [b.textContent, b.getBoundingClientRect()])
+          .filter(
+            ([, r]) =>
+              r.width &&
+              (r.top < 0 ||
+                r.left < 0 ||
+                r.bottom > innerHeight ||
+                r.right > innerWidth),
+          )
+          .map(([text, r]) => text + " " + JSON.stringify(r)),
+      ),
     reload: async () => {
       await page.reload();
       await booted();
@@ -223,8 +229,8 @@ try {
   const r = mesas.rebobin();
   await test("Rebobín regresa la mesa y se gasta", r, async (t) => {
     await t.miss();
-    await t.line("^Rebobín: la mesa volvió como estaba · repites");
-    assert.equal(await t.text("#fx"), "REBOBINANDO");
+    await t.line("^Repites el tiro");
+    assert.equal(await t.text("#fx"), "Rebobinando");
     assert.equal(await t.page.locator("#fx").getAttribute("class"), "vhs");
     const m = await t.match();
     assert.equal(m.turn, 0);
@@ -348,23 +354,49 @@ try {
     },
   );
   await test(
-    "patrocinador: se guarda, se usa y se gasta en el tiro",
+    "el comercial: se pone, se quita y se gasta en el tiro",
     mesas.patrocinador(),
     async (t) => {
       await t.sign("Tu turno");
+      const ad = t.page.locator("#ad"),
+        puesto = t.page.locator("#puesto");
+      assert.match(await ad.getAttribute("class"), /ready/);
+      assert.ok(
+        await ad.locator("span").isVisible(),
+        "¡Úsalo!, la primera vez",
+      );
+      assert.ok(await puesto.isHidden());
+      // Junto a tu mano, sin tapar tu chapa ni las que ya ganaste.
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        const [b, pila] = await t.page.evaluate(() =>
+          ["#ad", "#piles .me"].map((q) =>
+            document.querySelector(q).getBoundingClientRect().toJSON(),
+          ),
+        );
+        assert.ok(b.left >= 0 && b.width >= 44);
+        assert.ok(b.right < width / 2 - width * 0.1, JSON.stringify(b));
+        assert.ok(b.bottom <= pila.top + 1, JSON.stringify([b, pila]));
+      }
       await t.click("#ad");
-      assert.match(await t.text("#ask span"), /^Lentes Rayos X: /);
-      await t.click("#ask .no");
-      assert.equal((await t.canal()).tour.ad, "rayos", "Guardar lo deja");
-      assert.match(await t.page.locator("#ad").getAttribute("class"), /ready/);
-      await t.click("#ad");
-      await t.click("#ask .yes");
-      assert.match(await t.text("p"), /^Rayos X al aire: /);
+      assert.ok(await t.page.locator("#ask").isHidden(), "sin preguntas");
+      assert.equal(await t.text("p"), "Tu próximo tiro cae justo en el aro.");
       assert.equal((await t.canal()).tour.ad, null);
       assert.equal((await t.match()).mods.canal99.ad, "rayos");
+      assert.ok(await puesto.isVisible());
+      // Quitarlo lo devuelve entero.
+      await t.click("#ad");
+      assert.equal((await t.canal()).tour.ad, "rayos");
+      assert.equal((await t.match()).mods.canal99.ad, null);
+      assert.ok(await puesto.isHidden());
+      await t.click("#ad");
       await t.reload();
       await t.sign("Tu turno");
-      assert.match(await t.text("#ad"), /al aire$/);
+      assert.equal(await ad.getAttribute("aria-pressed"), "true");
+      assert.ok(await puesto.isVisible(), "recargar no te lo quita");
       await t.miss();
       await t.sign("Su turno");
       assert.equal((await t.match()).mods.canal99.ad, null);
@@ -372,18 +404,50 @@ try {
     },
   );
   await test(
-    "ganar: el patrocinador vuelve, y sigue corte, cortinilla y Tito",
+    "ganar: el regalo cae con la victoria, aguanta recargas y sigue Tito",
     mesas.gana(),
     async (t) => {
       await t.miss();
       await t.shown("section");
-      assert.match(await t.page.locator("section").innerText(), /Pegatodo/);
+      assert.equal(await t.title(), "¡Ganaste!");
       let c = await t.canal();
       assert.deepEqual([c.tour.at, c.tour.ad, c.aired], [2, "pegatodo", 2]);
-      await t.click("section button.gold");
-      assert.equal(await t.title(), "Corte comercial");
-      assert.notEqual((await t.canal()).tour.seen, 2, "aún sin elegir");
+      const { gift } = c.tour,
+        marcas = () =>
+          t.page
+            .locator(".ads .ad")
+            .evaluateAll((all) => all.map((b) => b.dataset.ad)),
+        volver = async () => {
+          await t.reload();
+          await t.shown(".campana.canal");
+          await t.click(".campana.canal");
+          await t.press("Seguir viendo");
+        };
+      assert.equal(gift.held, "pegatodo", "el que no se usó lo conservas");
+      assert.deepEqual(await marcas(), gift.pair);
+      assert.ok(await t.page.locator("section button.gold").isHidden());
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        assert.deepEqual(await t.outside(), [], `cabe a ${width}×${height}`);
+      }
+      // Sin elegir: recargar enseña las mismas dos y no se pierde nada.
+      await volver();
+      assert.deepEqual(await marcas(), gift.pair);
       await t.click(".ads .ad");
+      c = await t.canal();
+      assert.equal(c.tour.ad, gift.pair[0], "un toque y ya es tuyo");
+      assert.notEqual(c.tour.seen, 2, "y todavía se puede cambiar");
+      assert.equal(await t.text(".pide"), "Dejas Pegatodo");
+      await t.page.setViewportSize({ width: 320, height: 568 });
+      assert.deepEqual(await t.outside(), [], "con uno elegido también cabe");
+      await t.page.setViewportSize({ width: W, height: H });
+      // Con uno elegido, recargar no lo vuelve a sortear ni lo suelta.
+      await volver();
+      assert.deepEqual(await marcas(), gift.pair);
+      assert.equal(await t.page.locator('.ad[aria-pressed="true"]').count(), 1);
       await t.click("section button.gold");
       c = await t.canal();
       assert.equal(c.tour.seen, 2);
@@ -412,6 +476,47 @@ try {
       assert.equal((await t.match()).turn, 0);
     },
   );
+  await test(
+    "la entrada: la regla nueva se detiene, y cabe con «?» abierto",
+    mesas.entrada(),
+    async (t) => {
+      const abrir = async () => {
+        await t.click(".campana.canal");
+        await t.press("Seguir viendo");
+      };
+      await abrir();
+      for (const [width, height] of [
+        [320, 568],
+        [W, H],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        assert.deepEqual(await t.outside(), [], `${width}×${height}`);
+        await t.click(".duda");
+        assert.ok(await t.page.locator(".completa").isVisible());
+        assert.match(await t.text(".completa"), /estrella.*6 tiros por lado/);
+        assert.deepEqual(await t.outside(), [], `«?» a ${width}×${height}`);
+        await t.click(".duda");
+      }
+      await t.press("¡A jugar!");
+      assert.equal(await t.page.locator("#franja").count(), 0);
+      assert.deepEqual((await t.canal()).flags.vistos, ["mandibula"]);
+    },
+  );
+  await test(
+    "la entrada: la regla conocida pasa sola y no se queda con tu tiro",
+    mesas.entrada(["mandibula"]),
+    async (t) => {
+      await t.click(".campana.canal");
+      await t.press("Seguir viendo");
+      await t.shown("#franja");
+      assert.equal(await t.page.locator("section").isVisible(), false);
+      assert.match(await t.text("#franja"), /^Mandíbula/);
+      assert.equal((await t.match()).turn, 0);
+      // El dedo que la quita es el mismo que lanza.
+      await t.miss();
+      assert.ok(await t.page.locator("#franja").isHidden());
+    },
+  );
   await test("perder la revancha corta la señal", mesas.corta(), async (t) => {
     await t.miss();
     await t.shown("section");
@@ -421,7 +526,6 @@ try {
   });
 } finally {
   await browser.close();
-  server.close();
 }
 if (failed.length) {
   console.error(`Fallaron ${failed.length}: ${failed.join(" · ")}`);

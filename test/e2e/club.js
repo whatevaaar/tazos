@@ -15,8 +15,7 @@ import { restaurarMesa } from "./piso.js";
 // node test/e2e/club.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { fresh, MEMBER } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded, draw } from "../../src/rng.js";
@@ -29,16 +28,7 @@ const club = modes.club,
   // C4: el tema de un examinador (el de admisión si todavía no tiene).
   theme = (id) => club.themes[club.encounters[id].theme];
 
-// Por HTTP, no por file:// (la recarga pierde el storage en Linux; ver
-// caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const base = `http://127.0.0.1:${server.address().port}/Tazos.html`;
+const base = sitio;
 const url = base + "?prueba&club";
 const W = 390,
   H = 844;
@@ -173,27 +163,20 @@ try {
     assert.equal(await page.locator(".pestanas [disabled]").count(), 3);
     assert.equal(await page.locator(".credencial.vacia").count(), 1);
     await tap("Presentarse al examen");
-    await page.locator(".hoja .reglas").waitFor();
-    // La llave de las reglas ya estaba guardada cuando se pintó la hoja.
+    await page.locator(".corta .meta").waitFor();
+    // La llave de las reglas ya estaba guardada cuando se pintó la ficha.
     const s1 = await read();
     assert.deepEqual(club_(s1).once, ["rules"]);
     assert.equal(club_(s1).run.folio, "0001");
     assert.equal(club_(s1).run.pool.length, 4);
-    // Recargar en la hoja: al inicio, y el expediente sigue sin reglas.
+    // Recargar en la ficha: al inicio, y lo de la primera vez ya no sale.
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
     await tap("El Club de la Última Chapa");
     await tap("Seguir el examen");
-    await page.locator(".hoja .filas").waitFor();
-    assert.equal(await page.locator(".hoja .reglas").count(), 0);
-    assert.equal(await page.locator(".carpeta .visados > *").count(), 4);
-    const piece = page.locator(".pieza").first();
-    await piece.click();
-    assert.equal(await piece.getAttribute("aria-pressed"), "true");
-    await piece.click();
-    await tap("Ver la ficha");
     await page.locator("section.cortinilla .retrato").waitFor();
+    assert.equal(await page.locator(".corta .meta").count(), 0);
     // C4: la ficha vestida con el tema del examinador, y sigue en papel.
     const first = theme(ORDER[0]);
     if (first.intro) {
@@ -201,12 +184,15 @@ try {
       for (const c of ["cortinilla", first.css, "expediente"])
         assert.ok(cls.split(" ").includes(c), cls);
     }
-    assert.match(
-      await page.locator("section").innerText(),
-      /TÚ APUESTAS · 4 CHAPAS[\s\S]*EL COLECCIONISTA PONE · 3 CHAPAS/i,
-    );
-    await tap("Volver a la hoja");
-    await tap("Aceptar la prueba");
+    // Una sola hoja: las dos pilas a la vista y, en la primera prueba, todo
+    // lo tuyo en la apuesta.
+    assert.equal(await page.locator(".tuyas .pieza").count(), 4);
+    assert.equal(await page.locator(".tuyas button").count(), 0);
+    assert.equal(await page.locator(".suyas .pieza").count(), 3);
+    await page.locator(".duda").click();
+    assert.match(await page.locator(".completa").innerText(), /golpe directo/);
+    await page.locator(".duda").click();
+    await tap("Apostar las cuatro");
     await myTurn(page);
     assert.equal(await page.locator("main.campaign #say").count(), 1);
     assert.equal(await page.locator("#piles > div > span:visible").count(), 0);
@@ -244,7 +230,7 @@ try {
     start = s2;
     assert.deepEqual(errors, []);
     await context.close();
-    done("expediente, primera hoja una vez, ficha y mesa guardada");
+    done("expediente, la ficha única y la mesa guardada");
   }
   {
     // a) Sin recargar: el tiro corre en vivo.
@@ -361,13 +347,13 @@ try {
     assert.equal(club_(failed).run, null);
     assert.equal(club_(failed).last.outcome, "fail");
     assert.deepEqual(failed.bag, bag, "el álbum no se toca");
-    // Reintentar: inmediato, otro folio y otra semilla, sin reglas.
+    // Reintentar: inmediato, otro folio y otra semilla.
     await tap("Reintentar");
-    await page.locator(".hoja .filas").waitFor();
+    await page.locator(".duelo").waitFor();
     const again = await read();
     assert.equal(club_(again).run.folio, "0002");
     assert.notEqual(club_(again).run.seed, club_(start).run.seed);
-    assert.equal(await page.locator(".hoja .reglas").count(), 0);
+    assert.equal(await page.locator(".corta .meta").count(), 0);
     assert.deepEqual(reload.errors, []);
     await reload.context.close();
     done("recarga en pleno vuelo, salir y seguir, rendirse y reintentar");
@@ -784,5 +770,4 @@ try {
   await pruebaCambista({ open, veteran, run, ORDER, club_, done });
 } finally {
   await browser.close();
-  server.close();
 }

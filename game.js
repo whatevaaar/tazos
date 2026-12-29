@@ -138,7 +138,7 @@ let charged = false,
 // What the engine reports, for the eyes and ears: the rules already ran.
 function heard(type, d) {
   escena.on(type, d);
-  aire.heard(type, d, match);
+  aire.heard(type, d, match, quiet);
   if (!quiet) club.heard(type, d);
   if (type === "contact") {
     if (d.event === "hit") impactCurse(d, match, eng.world, shot, shooter());
@@ -1013,22 +1013,20 @@ function say(event) {
 }
 // The shell that owns the match on the table; undefined in Calentar.
 const here = () => shells.find((s) => s.owns(match));
-// Fase 68: the lower third never runs under the action buttons on its
-// right (Cargar, the sponsor), whichever of them are showing.
+// Fase 68: the lower third never runs under the action button on its
+// right (Cargar).
 function isCampaign() {
   return !!here()?.campaign;
 }
-function fitSay() {
+function fitSay(gap = 14) {
   const el = $("#say");
   if (el.hidden || !isCampaign()) return;
   el.style.maxWidth = "";
   // Its resting place, not where its entrance slide has it right now.
   const box = { left: $("main").getBoundingClientRect().left + el.offsetLeft },
-    right = [$("#stack"), $("#ad")]
-      .filter((b) => !b.hidden && b.getClientRects().length)
-      .map((b) => b.getBoundingClientRect().left);
-  const edge = right.length
-    ? Math.min(...right) - 14
+    stack = $("#stack");
+  const edge = stack.getClientRects().length
+    ? stack.getBoundingClientRect().left - gap
     : $("header").getBoundingClientRect().right;
   el.style.maxWidth = Math.max(120, edge - box.left) + "px";
 }
@@ -1170,7 +1168,8 @@ const aire = modos.canal99.live({
     if (draw) render();
   },
   notice: (t) => ($("p").textContent = t),
-  act: (name, arg) => eng.act(name, arg),
+  ...{ point: view.project, act: (name, arg) => eng.act(name, arg) },
+  piece: (i) => view.project(eng.world.pieces[i].translation()),
   over(m) {
     const outcome = channel.settle(m, m.fmt.winner === 0);
     return (silent) => channel.aired(m, outcome, false, silent);

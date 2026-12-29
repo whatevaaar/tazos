@@ -46,6 +46,13 @@ function regla(m, w) {
   return null;
 }
 
+// La regla que te dio la victoria, si fue por ella; si no, null: el marcador
+// ya lo dice todo.
+export function decidio(m) {
+  const por = !m.fmt.series && regla(m, 0);
+  return por ? por[0].toUpperCase() + por.slice(1) : null;
+}
+
 // Por qué se ganó o se perdió, en una frase, con el marcador. quit: te
 // rendiste; last: era la revancha, ya no hay otra.
 export function porque(m, { quit = false, last = false } = {}) {

@@ -82,7 +82,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 
 ### Después: pulir el Club
 
-- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
+- **Cambista**: menos tratos y más fuertes. Pagar siempre duele, pero con una posible gran ventaja. Cada trato se explica en una frase y su efecto se nota en la mesa. La presentación ya está aprobada: dos tratos con miniatura, lo que recibes y las chapas que pierdes a la vista, y «No, gracias» con el mismo peso; faltan tratos y precios. Se simulan en `tools/club.js`: ninguno conviene siempre ni nunca.
 - **Logros del Club**, visibles tras abrir la carta. Cambia el total de logros y sus sobres.
 - Propuesta: filtro propio para el Eclipse en el álbum y bajar el paquete del Club al abrir la carta.
 
@@ -91,14 +91,15 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí y queda en 
 - **Campaña de Mazmorra Infinita.** Empieza después del release y de terminar de pulir el Club. La Cofradía de la Última Luz desciende por la mazmorra hasta el corazón de Malgrath. El canon está en `docs/Lore/mazmorra-infinita.md` y las 32 piezas con sus dos caras ya existen. Falta diseñarla: qué la distingue de Canal 99 y del Club, reglas, premio y cómo se descubre.
 - **Ícono a elegir**: usar una chapa de tu colección como ícono de la app.
 - **App de Android.**
-- **Espacio para arte**: el sitio queda a unos 124 KB de su tope de 14 MiB. Decidir antes de la próxima generación (comprimir, cargar bajo demanda o subir el tope).
+- **Espacio para arte**: el sitio queda a unos 23 KB de su tope de 14 MiB (main ya estaba a 53): lo siguiente que pese lo rebasa. Decidir antes de cualquier arte nuevo (comprimir, cargar bajo demanda o subir el tope).
 
 ### Ideas por decidir
 
 - **Mesa de ocho** como modo especial: cuatro por lado y máximo dos tiros por turno. Es la variante más pareja que se midió, pero alarga las partidas de 5.5 a 9 tiros.
 - **Apertura**: con la regla actual, entre expertos quien abre gana cerca del 3%. Retomarla si se nota al jugar.
-- **Rayos X**: revisar el comercial. Con el pulso nuevo ya no ayuda a ganar (−4 puntos al novato, −2 al aprendiz y 0 al experto; los otros suman hasta 11): quita un temblor que a fuerza media casi no pesa.
-- Al pausar con una pregunta de Canal 99 abierta, que vuelva a salir al continuar.
+- Propuesta: **Rayos X, «Te marca dónde pegarle»**. Al ponértelo brilla el mejor borde de una chapa de arriba; si tu tiro cae cerca, se corrige hasta ahí, y si cae lejos no ayuda. Hoy quita un temblor que casi no pesa (−4 puntos al novato, −2 al aprendiz, 0 al experto; los otros suman hasta 11), así que no se regala. Se ajusta solo qué tan cerca cuenta como cerca. Meta: de +5 a +10 puntos para novato y aprendiz y casi nada para el experto, medida con `npm run campaign` antes de quitarlo de `RETIRED` (`src/modes/canal99/comerciales.js`).
+- Propuesta: **Relámpago, dos turnos gratis** en vez de uno. Hoy es el regalo más flojo: +3 puntos al novato y nada a los demás.
+- Al pausar con la pregunta de Vicky abierta, que vuelva a salir al continuar.
 
 ## 3. Reglas y decisiones de diseño
 
@@ -1235,6 +1236,22 @@ La lista ya iba con los repes primero, pero sin agrupar ni decirlo, y el dueño 
 | 6x | ahora | 27.1 ms | 52 ms | 58 ms | 25 % |
 
 - **Pruebas:** `test/dungeon.test.js` (reparto, De a devis, recuperar, repetidos, logros), `test/curse.test.js`, `test/prints.test.js`, `test/faces.test.js`, `test/welcome.test.js`, `test/modes-assets.test.js` y `test/e2e/carga.js`.
+
+### Menos texto, más premio (feat/premio-al-ganar)
+
+Un tester dijo «mucho texto» y casi se salta los comerciales porque «se sienten como intromisión». El dueño eligió la dirección A de las maquetas. Criterio general desde aquí: **si el momento ya lo dice, el texto sobra**. Una regla o un poder se ve en una miniatura y se dice en 8 palabras o menos.
+
+- **El regalo (reemplaza al corte comercial de las fases 61, 64 y 68).** Ganar un programa antes de Tito es una sola pantalla (`src/modes/canal99/regalo.js`, estilos en `regalo-css.js`): «¡Ganaste!», el marcador y, un segundo después, dos productos que caen sobre el piso del programa. Un toque y es tuyo; otro lo cambia, y tocar el que llevas lo suelta. «Ahora no» (o «Me quedo con Pegatodo», si ya traías) no pide confirmación. La parodia sigue en la cinta «Cortesía de nuestros patrocinadores», las marcas y sus jingles. Se fueron «Corte comercial», la programación repetida, «Al volver…», «¡Ya regresamos!» y `stage.cover`.
+- **Un logro nuevo** se dice en un renglón al pie de esa pantalla, sin tarjeta, para no competir con el regalo; completo, en Logros.
+- **La causa** (`cuenta.js`) solo sale al ganar si la decidió la regla del programa (`decidio`: «Tus rebotes valieron doble»). Al perder y con Tito sigue completa. La frase de despedida del anfitrión se dice en la mesa (`live.js`, `say("lose")`), mientras caen las chapas.
+- **Cuándo se decide y se guarda.** `src/modes/canal99/comerciales.js` (salió de `canal.js`) arma `tour.gift = { at, pair, held }` dentro de `run.commit`, en la misma escritura que la victoria. Tocar un producto guarda `tour.ad` luego luego (`run.pick`); seguir pone `tour.seen` y borra `gift` (`run.choose`). Recargar o salir a medias enseña las mismas dos y lo que llevabas; salir con uno ya elegido cierra el regalo. Un guardado de antes, a medio corte (`at` sin `seen` ni `gift`), arma el suyo al preguntar. Sin versión nueva del slot: `gift` es opcional.
+- **Rayos X no se regala** (`RETIRED`) hasta rediseñar su efecto; quien lo trae lo conserva y lo usa. Con cuatro marcas siempre hay dos distintas: a lo más una choca con el programa y otra es la que llevas (`test/canal-regalo.test.js` recorre programas, semillas y marcas). Con #203 a #207 integrados, `npm run campaign` (48 cuentas por perfil, tope 60): completan la programación el 8 % de las veces el novato, 51 % el aprendiz y 100 % el experto, y el aprendiz junta los ocho diseños en 17.3 programaciones. Lo que suma cada comercial (novato · aprendiz · experto): Dinamita +10 · +7 · 0, Pegatodo +11 · +7 · +2, Rebobín +5 · +4 · +1, Relámpago +3 · 0 · 0, Rayos X −4 · −2 · 0. `npm run club` y `npm run balance` pasan.
+- **El poder en la mesa** (`src/modes/canal99/poder.js`, `poder-css.js`). `#ad` sale de la barra y vive junto a tu mano, con la caja del producto. Un toque se lo pone a tu chapa (halo, calcomanía y, con Dinamita, la mecha) y otro se lo quita mientras no tires: la acción `quita` de `match.js` lo devuelve entero a `tour.ad`. Sin preguntas: al ponerlo, la línea de abajo dice qué hace. «¡Úsalo!» sale hasta la primera vez (`flags.usado`). Lo que lleva tu chapa se aparta al agarrarla, así que nada sigue al dedo por cuadro. Los avisos que repetían lo que se ve se fueron.
+- **Su instante** (`src/modes/canal99/instantes.js`, `instantes-css.js`). Cada comercial tiene un segundo propio al actuar, en `#fx`: «¡Pum!» donde pegó Dinamita, el chicle que jala la chapa (`glue`), el casete que rebobina y «Turno gratis» con su lata. Es HTML con `transform` y `opacity`: el lienzo conserva las ondas y los hilos, pero ya no escribe ¡BOOM! ni ¡PEGADO!. Suenan y vibran con lo que ya había. No se repite en un tiro que se resuelve al recargar. Rayos X sigue con su aro dorado.
+- **La entrada a un programa** (`src/modes/canal99/entrada.js`, `entrada-css.js`, `reglas.js`). Una regla nueva se detiene en su cortinilla: la chapa, la frase del anfitrión, su miniatura y 8 palabras o menos (`cortas`). «?» cambia la tarjeta por la regla completa y cómo se gana; la pausa sigue igual. «Voltea más chapas que Pancho.» sale solo en el primer programa de la cuenta. Una regla que ya jugaste (`flags.vistos`, se anota al tocar «¡A jugar!») va directo a la mesa: una franja con el anfitrión pasa en dos segundos (`PASA`) o se quita al tocar, sin recibir el toque, y si él abre espera ese tiempo más. La revancha también entra así. Una cuenta de antes, sin `vistos`, ve cada cortinilla corta una vez.
+- **Las Chicas y Tito.** La cortinilla de las Chicas dice la idea; cada una se presenta en la mesa la primera ronda que le toca, solo mientras el programa es nuevo (`live.js`, `presenta`). Tito siempre se detiene, porque sus mangas cambian: enseña las tres caras y las reglas van tras «?» y en la tarjeta con que ya abre cada manga.
+- **La ficha del Club** (`src/modes/club/ficha.js`, `ficha-css.js`, `minis.js`). Una sola hoja reemplaza a la hoja entre pruebas y a la ficha: a quién venciste, el examinador vestido por su tema, su regla en 8 palabras o menos con miniatura y «?», las dos pilas («Tuyas» en ámbar, «Suyas» en rojo) y el botón que apuesta. «Vacía su pila antes que la tuya.» sale la primera vez. Desde la segunda prueba, tocar una tuya la saca de la apuesta: se pone gris, el botón cuenta («Apostar tres») y la línea dice qué pasa; cada cambio válido se guarda con `apostar`. Con Cero empiezan tres y las demás esperan de reserva. Son las reglas de `cambista.js`, sin cambios: la primera prueba y el pacto de sangre apuestan todo. Los folios de revisiones 1 y 2 siguen con su hoja y su ficha (`view.js`). El Cambista conserva su pantalla; su rediseño va después.
+- **Miniaturas** (`src/ui/minis.js`, `minis-dibujos.js`, `minis-css.js`): cada modo declara las suyas como datos en `src/modes/<id>/minis.js`. Solo `transform` y `opacity`, con la Web Animations API, sin trabajo por cuadro; con movimiento reducido queda quieto su cuadro clave. Decoran (`aria-hidden`): la frase de al lado lo dice todo. Una pieza que se voltea no lleva opacidad: el navegador aplana el 3D y no se vería el reverso.
 
 ### Volteazo: nombre, logo e ícono (feat/volteazo)
 

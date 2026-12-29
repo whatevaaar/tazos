@@ -30,7 +30,6 @@ function rig({ reduce = false, state } = {}) {
     escena: {
       intro: (_, t) => log.push("viste " + (t?.css ?? "nada")),
       cut: () => log.push("corte"),
-      cover: (_, css, ms) => log.push(css + " " + ms),
     },
     home: () => log.push("home"),
     back: () => log.push("a jugar"),
@@ -40,9 +39,11 @@ function rig({ reduce = false, state } = {}) {
       settleProgress(state, m, modes.canal99, how)
     ),
     live: {
-      start: (m, { rematch }) => (
+      start: (m, { rematch, known }) => (
         (match = m),
-        log.push(rematch ? "revancha" : "al aire")
+        log.push(
+          (rematch ? "revancha" : "al aire") + (known ? " conocida" : ""),
+        )
       ),
       resume: (m) => ((match = m), log.push("de vuelta")),
       leave: () => ((match = null), log.push("sin mesa")),
@@ -73,35 +74,53 @@ test("un sábado: guía, cortes, cinco programas, premio y otra vez la guía", (
   t.press("Sintonizar");
   const { tour } = t.slot();
   assert.equal(tour.seed, next);
-  assert.match(t.panel.textContent, /Cómo se gana/, "la primera cortinilla");
+  assert.equal(
+    t.panel.querySelector(".meta").textContent,
+    "Voltea más chapas que Pancho.",
+    "cómo se gana, en la primera cortinilla",
+  );
   assert.equal(t.slot().flags.told, true);
   for (let i = 0; i < 5; i++) {
     if (i) {
-      assert.equal(t.title(), "Corte comercial");
-      assert.equal(tour.seen, i - 1 || undefined, "sin elegir, no se guarda");
+      assert.equal(t.title(), "¡Ganaste!");
+      assert.equal(tour.seen, i - 1 || undefined, "sin seguir, no se cierra");
       if (i === 1) {
-        assert.ok(gold(t).disabled);
-        const [a, b] = t.panel.querySelectorAll(".ads .ad");
+        assert.ok(gold(t).hidden, "nada elegido");
+        const [a, b] = t.panel.querySelectorAll(".ads .ad"),
+          pide = t.panel.querySelector(".pide");
+        assert.equal(pide.textContent, "Escoge uno");
         a.click();
+        assert.equal(tour.ad, a.dataset.ad, "un toque y ya es tuyo");
+        assert.equal(t.log.at(-1), "ad-ready");
+        assert.ok(t.button("Ahora no").hidden);
+        a.click();
+        assert.equal(tour.ad, null, "otro toque lo suelta");
+        assert.ok(gold(t).hidden);
         a.click();
         b.click();
         assert.equal(b.getAttribute("aria-pressed"), "true");
         assert.equal(a.getAttribute("aria-pressed"), "false");
-        assert.match(gold(t).textContent, /^Llevarme /);
+        assert.equal(pide.textContent, "");
         gold(t).click();
         assert.equal(tour.ad, b.dataset.ad);
-      } else t.press("Conservar ");
+      } else if (i === 2) {
+        const had = tour.ad,
+          [a] = t.panel.querySelectorAll(".ads .ad");
+        a.click();
+        assert.match(t.panel.querySelector(".pide").textContent, /^Dejas /);
+        t.press("Me quedo con ");
+        assert.equal(tour.ad, had);
+      } else t.press("Me quedo con ");
       assert.equal(tour.seen, i);
-      assert.ok(t.log.includes("regreso 500"));
+      assert.ok(!("gift" in tour));
     }
-    assert.doesNotMatch(i ? t.panel.textContent : "", /Cómo se gana/);
+    if (i) assert.equal(t.panel.querySelector(".meta"), null);
     t.log.length = 0;
     gold(t).click();
     assert.deepEqual(t.log, ["save", "al aire", "corte"]);
     assert.equal(t.match().enc, tour.eps[i]);
     assert.equal(t.state.active, t.match());
     assert.equal(t.over(0), i < 4 ? "next" : "prize");
-    if (i < 4) t.press("Siguiente programa");
   }
   assert.equal(t.slot().tour, null);
   assert.equal(t.channel.waiting(), true);
@@ -137,8 +156,8 @@ test("perder da una revancha; perderla corta la señal y se lleva el comercial",
   assert.equal(t.over(1), "rematch");
   assert.equal(t.match().lost, null);
   t.press("Revancha");
-  gold(t).click();
-  assert.ok(t.log.includes("revancha"));
+  assert.ok(t.log.includes("revancha conocida"), "directo a la mesa");
+  assert.ok(!t.log.includes("corte"));
   assert.equal(t.over(1), "off");
   assert.equal(t.match().lost, "rayos");
   assert.equal(t.slot().tour, null);
@@ -150,6 +169,31 @@ test("un comercial al aire sin estrenar vuelve a su lugar", () => {
   t.over(0);
   assert.equal(t.match().back, "pegatodo");
   assert.equal(t.slot().tour.ad, "pegatodo");
+});
+
+test("salir con el regalo a medias: espera, o se va contigo si ya elegiste", () => {
+  const t = onAir();
+  t.over(0);
+  const { tour } = t.slot(),
+    { pair } = tour.gift;
+  t.press("Salir");
+  assert.equal(t.log.at(-1), "home");
+  assert.deepEqual(tour.gift.pair, pair, "sigue esperando");
+  t.channel.open();
+  t.press("Seguir viendo");
+  assert.equal(t.title(), "¡Ganaste!");
+  assert.equal(t.panel.querySelector(".placa"), null);
+  assert.deepEqual(
+    t.panel.querySelectorAll(".ad").map((b) => b.dataset.ad),
+    pair,
+  );
+  t.panel.querySelector(".ad").click();
+  t.press("Salir");
+  assert.equal(tour.ad, pair[0]);
+  assert.equal(tour.seen, 1);
+  t.channel.open();
+  t.press("Seguir viendo");
+  assert.ok(t.panel.querySelector(".regla"), "directo al programa");
 });
 
 test("un resultado retomado al recargar no vibra", () => {

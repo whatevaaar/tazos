@@ -15,25 +15,17 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { dedo } from "./dedo.js";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import * as run from "../../src/modes/club/run.js";
+import { mesas } from "./canal-mesas.js";
 import { finish, fresh, offer } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { grant } from "../../src/progress/bus.js";
 import { DRY, round } from "../../src/match/rules.js";
 import { seeded } from "../../src/rng.js";
 
-// Por HTTP, no por file:// (ver caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const url = `http://127.0.0.1:${server.address().port}/Tazos.html?prueba&club`;
+const url = sitio + "?prueba&club";
 const W = 390,
   H = 844;
 // La suerte del rival, fija: Math.random da siempre lo mismo. Con una semilla
@@ -65,9 +57,9 @@ function street(real, turn) {
   s.active.rival = s.foe;
   return s;
 }
-function saturday(turn, ad) {
+function saturday(turn) {
   const s = veteran(),
-    tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0, ad };
+    tour = { id: 1, seed: 5, eps: ["pancho", "tito"], at: 0 };
   s.progress = {
     ...s.progress,
     canal99: { v: 1, tours: 1, wins: 0, found: [], tour, prize: null },
@@ -249,7 +241,7 @@ try {
         "tiró al continuar",
       );
       await t.press("Reintentar");
-      await t.page.locator("section .hoja").waitFor();
+      await t.page.locator("section .duelo").waitFor();
     },
     { windup: true, luck: GANA },
   );
@@ -316,9 +308,9 @@ try {
   }
 
   // ── 3. La tarjeta de preguntas ──────────────────────────────────────────
-  // El patrocinador pregunta y se queda sin respuesta (☰); en la reta los
+  // Vicky pregunta y se queda sin respuesta (☰); en la reta los
   // dos fallan hasta que toca juntar la torre.
-  await test("cada pregunta con su texto", saturday(0, "rayos"), async (t) => {
+  await test("cada pregunta con su texto", mesas.vicky(), async (t) => {
     const card = () =>
       t.page.evaluate(() =>
         ["span", ".yes", ".no"].map(
@@ -326,8 +318,9 @@ try {
         ),
       );
     await myTurn(t.page);
-    await t.page.evaluate(() => document.querySelector("#ad").click());
-    assert.deepEqual((await card()).slice(1), ["Usar ahora", "Guardar"]);
+    await t.miss();
+    await t.page.locator("#ask").waitFor({ timeout: 20000 });
+    assert.deepEqual((await card()).slice(1), ["Repetir", "Así se queda"]);
     await t.page.evaluate(() => document.querySelector("#home").click());
     await t.press("Salir y seguir después");
     await t.press("Jugar");
@@ -355,7 +348,6 @@ try {
   });
 } finally {
   await browser.close();
-  server.close();
 }
 if (failed.length) {
   console.error(`Fallaron ${failed.length}: ${failed.join(" · ")}`);

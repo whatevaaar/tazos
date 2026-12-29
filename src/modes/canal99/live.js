@@ -15,15 +15,21 @@
 //   turnReady(draw)  the next turn; draw: paint it at once
 //   status()       paints the header
 //   notice(t)      the line under the table
+//   point(at)      where a point of the world is on screen, [x, y]
+//   piece(i)       where a piece is
 //   question(texts, done)  asks: [text, yes, no]
 //   act(name, arg) an action of the match's mods (engine.act)
 //   over(m)        settles the show; returns show(silent), its result
 // }
-import { applause, rehearse, sound } from "../../fx/effects.js";
+import { applause, rehearse } from "../../fx/effects.js";
 import { girlCue } from "../../fx/haptic-patterns.js";
 import { NO_REPEAT } from "../../match/format.js";
 import * as tv from "./canal.js";
 import { createFin } from "./fin.js";
+import { PASA } from "./entrada.js";
+import { createInstantes, ring, RINGS } from "./instantes.js";
+import { createPoder } from "./poder.js";
+import { poderes } from "./reglas.js";
 import { falta, ultimo } from "./cuenta.js";
 import { closing } from "./view.js";
 
@@ -36,21 +42,9 @@ const REST = 1200,
 const LINGER = 500,
   ANNOUNCE = 2400,
   CALL = 1700,
-  FX = 900,
   METER = 1800;
 // The host opens: time to read the volado before his throw wipes the line.
 const VOLADO = 2000;
-// Sounds (effects.js): the clink and the tape. Volume, first rate and how it
-// moves, at these times (ms).
-const CLINK = 4,
-  TAPE = 6;
-const RINGS = {
-  ad: { i: CLINK, v: 0.4, from: 1.2, step: 0.4, at: [0, 90] },
-  rayo: { i: CLINK, v: 0.5, from: 2, step: 0.4, at: [0, 110] },
-  vhs: { i: TAPE, v: 0.4, from: 2.6, step: -0.3, at: [0, 90, 180, 270] },
-};
-const ring = ({ i, v, from, step, at }) =>
-  at.forEach((ms, k) => setTimeout(() => sound(i, v, from + step * k), ms));
 // The studio audience, by reaction (its level).
 const CHEERS = ["Uuuh…", "Aplausos", "¡Aplausos!", "¡Ovación!"];
 // Applause: how loud, how long (ms); a reaction's grows with its level.
@@ -79,12 +73,22 @@ export function live(host) {
   let glued = false,
     rewound = false,
     spawned = null,
-    pre = null;
+    pre = null,
+    // Your throw carries Dinamita and has not touched anything yet.
+    lit = false;
+  const instante = createInstantes({ kit });
 
-  function heard(type, d, m) {
+  // quiet: un tiro que se resuelve al recargar no se vuelve a ver.
+  function heard(type, d, m, quiet = false) {
     if (!owns(m)) return;
-    if (type === "glue") glued = true;
-    else if (type === "rewind" && d.by === "rebobin") rewound = true;
+    if (type === "throw") lit = d.spent === "dinamita";
+    if (type === "contact" && d.event === "hit") {
+      if (lit && !quiet) instante("pum", host.point(d.at));
+      lit = false;
+    } else if (type === "glue") {
+      glued = true;
+      if (!quiet) instante("chicle", host.piece(d.i));
+    } else if (type === "rewind" && d.by === "rebobin") rewound = true;
     else if (type === "spawn") spawned = d;
     else if (type === "capture" || type === "miss") pre = before(m, d);
   }
@@ -122,8 +126,8 @@ export function live(host) {
       save();
       table(m);
       feel("rewind");
-      adFx("vhs", "REBOBINANDO");
-      return notice("Rebobín: la mesa volvió como estaba · repites");
+      if (!silent) instante("vhs");
+      return notice("Repites el tiro");
     }
     const gift = !!m.mods.refresco?.gift;
     // Fase 67: a new pile or manga is on its way, and the sign must not say
@@ -133,14 +137,15 @@ export function live(host) {
     // Fase 69: Tito's studio audience reacts to every shot.
     if (tv.boss(m) && !silent) cheer(worth);
     // Refresco Relámpago: this turn was on the house.
-    if (gift) adFx("rayo", "TURNO DE REGALO");
+    if (gift && !silent) instante("rayo");
     if (gift) feel("lightning");
     else feel(girlCue(girl, tv.girl(m)));
     if (shot.spawned) return copy(m, n, who, shot.spawned.placed);
     if (offers.includes("vicky")) return who ? vicky(m, 1) : offerVicky(m);
     if (next === "go") {
       turnReady();
-      const text = told(m, { ...res, gift, stuck: shot.stuck, banked, worth });
+      presenta(m);
+      const text = told(m, { ...res, banked, worth });
       if (text) notice(text);
       return;
     }
@@ -149,6 +154,9 @@ export function live(host) {
       state.active = null;
       const show = over(m);
       save();
+      // El anfitrión se despide en la mesa: la pantalla de la victoria ya no
+      // trae su frase. Tito y las derrotas la llevan en la suya.
+      if (!silent && m.fmt.winner === 0 && !tv.boss(m)) say("lose");
       // Settled before its last shot: say so while the pieces come to rest.
       if (m.fmt.early != null) notice(closing(m));
       setTimeout(() => {
@@ -159,28 +167,10 @@ export function live(host) {
     }
     changePile(m, was, wait);
   }
-  // The line under the table when the same table plays on.
-  function told(m, { who, n, opening, gift, stuck, banked, worth }) {
+  // The line under the table when the same table plays on. A sponsor that went
+  // off already said so over it (instantes.js).
+  function told(m, { who, n, opening, banked, worth }) {
     const again = n && m.turn === who;
-    if (gift)
-      return (
-        "Relámpago: turno de regalo" +
-        (again
-          ? " · vuelves a tirar · +" + n
-          : opening
-            ? " · " + NO_REPEAT + " · +" + n
-            : "")
-      );
-    if (stuck)
-      return (
-        "Chicles Pegatodo: una chapa se quedó pegada" +
-        // Fase 67: on Tito's show nobody repeats; it said «Tito repite · +1».
-        (again
-          ? " · " + named(m, 1) + " repite · +" + n
-          : opening
-            ? " · " + NO_REPEAT + " · +" + n
-            : "")
-      );
     // Rocco: a bank doubles what it flipped, and the line says so.
     const bonus = m.mods.bank?.bonus,
       plus =
@@ -274,6 +264,7 @@ export function live(host) {
         if (again) return vicky(m, 0);
         // Declining does not spend her: she may offer again this window.
         turnReady();
+        presenta(m);
       },
     );
     status();
@@ -307,47 +298,40 @@ export function live(host) {
     turnReady(true);
   }
 
-  // Commercials (fase 64). The sponsor you hold sits in the nav, always in
-  // the same place: it pulses when you can use it, greys out when you cannot
-  // (a tap says why), and reads "al aire" once on, until it goes off.
+  // El comercial que traes (poder.js): junto a tu mano, en tu turno.
+  const poder = createPoder({ kit });
+  let radio = 0;
   function sponsor(m) {
-    const el = $("#ad"),
-      t = tour(),
-      on = owns(m) ? tv.own(m).ad : null;
-    el.hidden = !owns(m) || !!m.turn || !(on || t?.ad);
-    if (el.hidden) return;
-    const block = on ? null : tv.adBlock(m, t),
-      id = on || t.ad;
-    if (el.dataset.sponsor !== id) {
-      el.innerHTML =
-        kit.icon({ sponsor: id }) + tv.ads[id].short + "<span> al aire</span>";
-      el.dataset.sponsor = id;
-    }
-    el.querySelector("span").hidden = !on;
-    el.classList.toggle("on", !!on);
-    el.classList.toggle("ready", !on && !block);
-    el.classList.toggle("off", !on && !!block);
-    el.setAttribute("aria-disabled", String(!!on || !!block));
+    const t = tour(),
+      on = owns(m) ? tv.own(m).ad : null,
+      mine = owns(m) && !m.turn;
+    poder({
+      ...{ id: mine ? on || t?.ad : null, on: !!on, r: radio },
+      block: on || !mine ? null : tv.adBlock(m, t),
+      nuevo: !tv.slotOf(state)?.flags.usado,
+    });
   }
+  // El toque: se lo pone a tu chapa, o se lo quita si todavía no tiras. El
+  // que no se puede usar dice por qué.
   function offerAd(m) {
     const t = tour();
-    if (!owns(m) || airing) return;
-    const on = tv.own(m).ad,
-      block = on ? null : tv.adBlock(m, t);
-    if (on || block)
-      return notice(
-        on ? tv.ads[on].name + " al aire: " + tv.ads[on].on : block,
-      );
-    const ad = tv.ads[t.ad];
-    question([ad.name + ": " + ad.note, "Usar ahora", "Guardar"], (use) => {
-      if (!use) return;
-      act("ad", t);
+    if (!owns(m) || airing || m.turn || m.pending) return;
+    if (tv.own(m).ad) {
+      act("quita", t);
       save();
-      ring(RINGS.ad);
       turnReady();
-      feel("ad-ready");
-      notice(ad.short + " al aire: " + ad.on);
-    });
+      return feel("select");
+    }
+    const block = tv.adBlock(m, t);
+    if (block) return notice(block);
+    const { note } = tv.ads[t.ad];
+    act("ad", t);
+    tv.canalOf(state).flags.usado = true;
+    save();
+    ring(RINGS.ad);
+    turnReady();
+    feel("ad-ready");
+    notice(note);
   }
 
   // One big card over the table for a moment: a manga that closes.
@@ -355,7 +339,7 @@ export function live(host) {
   function flash(title, note, ms) {
     const el = $("#flash");
     el.innerHTML = title + "<small>" + note + "</small>";
-    el.classList.remove("manga", "ultimo");
+    el.classList.remove("manga", "ultimo", "chica");
     el.hidden = false;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (el.hidden = true), ms);
@@ -370,20 +354,6 @@ export function live(host) {
     flash("¡Último tiro!", falta(m), CALL);
     $("#flash").classList.add("ultimo");
   }
-  // A sponsor going off over the whole picture, under a second and never
-  // blocking: Rebobín's tape rewinding, Relámpago's lightning.
-  let fxTimer;
-  function adFx(kind, text) {
-    const el = $("#fx");
-    el.className = kind;
-    el.replaceChildren();
-    if (kind === "rayo") el.innerHTML = kit.icon({ sponsor: "refresco" });
-    el.append(text);
-    el.hidden = false;
-    ring(RINGS[kind]);
-    clearTimeout(fxTimer);
-    fxTimer = setTimeout(() => (el.hidden = true), FX);
-  }
   // The line under the table when a pile starts.
   function opens(m) {
     const t = m.fmt.series;
@@ -394,6 +364,16 @@ export function live(host) {
     return t.manga === tv.MANGAS - 1
       ? "Volado · " + (m.turn ? "abre Tito" : "abres tú")
       : "";
+  }
+  // Las Chicas, la primera vez que juegas su programa: cada una dice su poder
+  // cuando empieza su ronda, no las tres de golpe en la cortinilla.
+  let nuevas = null;
+  function presenta(m) {
+    const k = tv.girl(m);
+    if (nuevas?.m !== m || k < 0 || nuevas.vistas.has(k)) return;
+    nuevas.vistas.add(k);
+    flash(tv.girls[k].name, poderes[k], CALL);
+    $("#flash").classList.add("chica");
   }
   // Fase 69: El Show de Tito, the review of your Saturday. Each manga opens
   // with a card: its number, the show it comes from and its rule, short.
@@ -426,10 +406,10 @@ export function live(host) {
   }
 
   // The show goes on the air (hub.js: its cortinilla and its cut).
-  function start(m, { rematch }) {
+  function start(m, { rematch, known = false }) {
     // Fase 67: when the host opens, the volado is read before his throw
     // wipes the line (it lasted 850 ms and nobody saw it).
-    table(m, VOLADO);
+    table(m, known ? VOLADO + PASA : VOLADO);
     if (tv.boss(m)) announce(m);
     notice(
       tv.boss(m)
@@ -438,7 +418,11 @@ export function live(host) {
           ? "Revancha · abres tú"
           : "Volado · " + (m.turn ? "empieza " + named(m, 1) : "empiezas tú"),
     );
-    say("start");
+    // En la franja ya habló.
+    if (!known) say("start");
+    // Con Tito manda la tarjeta de la manga.
+    nuevas = known || tv.boss(m) ? null : { m, vistas: new Set() };
+    presenta(m);
     feel(girlCue(-1, tv.girl(m)));
   }
   // A show left for later, back as it stood.
@@ -478,6 +462,7 @@ export function live(host) {
     // Between shots, before the turn is saved (view: fin.js).
     turn(m, view) {
       offering = false;
+      radio = view.S;
       fin.signal(m, view);
       if (owns(m)) lastCall(m);
     },

@@ -11,8 +11,9 @@
 //   last, next,   la última programación y la semilla de la siguiente
 //   aired,        programas ganados alguna vez
 //   memento,      la despedida (el Elenco), una vez por cuenta
-//   flags: { told },  lo que el canal ya enseñó: told, la tarjeta del
-//                 primer programa (el tutorial del canal)
+//   flags: { told, usado, vistos },  lo que el canal ya enseñó: told, cómo
+//                 se gana (el primer programa); usado, ya te pusiste un
+//                 comercial; vistos, los programas que ya jugaste (reglas.js)
 // }
 //
 // El slot nace la primera vez que se sintoniza (canal.js canalOf), o en el

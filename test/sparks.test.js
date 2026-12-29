@@ -82,11 +82,12 @@ on("tres o más van en grande, y la mesa entera, en claro", {}, (t) => {
   mock.timers.tick(1000);
 });
 
+// ¡Pum! y ¡Pegada! se dicen sobre la mesa (canal99/instantes.js).
 on("cada marca se nombra, y se va a su hora", {}, (t) => {
   for (const [kind, text, ms] of [
-    ["boom", "¡BOOM!", 750],
+    ["boom", "", 750],
     ["gold", "EXACTO", 1100],
-    ["gum", "¡PEGADO!", 1300],
+    ["gum", "", 1300],
     ["zap", "¡DESCARGA!", 900],
     ["bank", "¡REBOTE!", 900],
   ]) {

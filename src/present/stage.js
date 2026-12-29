@@ -6,7 +6,6 @@
 //                           título palabra por palabra, la capa del marco,
 //                           el sting y el háptico (la firma)
 //   cut(el, theme, panel)   el corte a la mesa: no recibe toques, se va solo
-//   cover(el, css, ms)      otra capa en el lugar del corte, con su reloj
 //   clear(el)               quita el vestuario (cada pantalla nueva)
 //   play(theme)             la mesa de una partida: monta el motivo, o lo
 //                           quita si el tema no tiene
@@ -194,19 +193,9 @@ export function createStage({
     el.className = t.css;
     wear(el, t);
     void el.offsetWidth;
-    return show(el, t.cut.ms);
-  }
-  // Otra capa en el mismo lugar (el regreso del corte comercial de Canal
-  // 99): comparte el reloj, así que un corte nuevo la reemplaza.
-  function cover(el, css, ms) {
-    clearTimeout(timer);
-    el.className = css;
-    return show(el, ms);
-  }
-  function show(el, ms) {
     el.hidden = false;
-    timer = setTimeout(() => (el.hidden = true), ms);
-    return ms;
+    timer = setTimeout(() => (el.hidden = true), t.cut.ms);
+    return t.cut.ms;
   }
   function play(t) {
     now = t?.motif || t?.outro ? t : null;
@@ -239,7 +228,7 @@ export function createStage({
       if (outro) motif.dataset.outro = outro;
     }
   }
-  return { intro, cut, cover, clear, play, on };
+  return { intro, cut, clear, play, on };
 }
 
 // El CSS de cada modo que lo declara (`mode.css`, una cadena), una vez y al

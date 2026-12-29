@@ -10,6 +10,7 @@ import { makeFormat, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { snapshot, restore } from "./tape.js";
 import { canalOf } from "./save.js";
+import { ads, fits, why } from "./comerciales.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.
@@ -788,90 +789,9 @@ export function voice(m, k, event, r) {
   return lines ? speak({ [event]: lines }, event, r) : null;
 }
 
-// Commercials: after each win before Tito, two sponsors to pick from, or
-// skip. One slot for the whole schedule: a new pick replaces the old. Using
-// one is a tap on your turn; it lasts until it fires, and one that never got
-// to fire comes back to the slot when the show ends.
-// Each does one thing no other does (fase 64):
-// - Dinamita: the shot blows up on its first piece (physics BLAST): that one
-//   flips however it was hit (fase 66: no longer the one under it too).
-// - Pegatodo: the rival's next flip stays glued to the table.
-// - Relámpago: your next turn is on the house: its shot spends nothing.
-// - Rayos X: no shake: the shot lands exactly on the gold ring.
-// - Rebobín: a miss is rewound, table and count, and thrown again.
-export const ads = {
-  dinamita: {
-    name: "Cereales Dinamita",
-    short: "Dinamita",
-    note: "Tu próximo tiro voltea la primera chapa que toque.",
-    on: "estalla en tu próximo tiro",
-  },
-  pegatodo: {
-    name: "Chicles Pegatodo",
-    short: "Pegatodo",
-    note: "La próxima chapa que voltee tu rival no cuenta.",
-    on: "espera el próximo volteo del rival",
-  },
-  refresco: {
-    name: "Refresco Relámpago",
-    short: "Relámpago",
-    note: "¡Tu próximo turno es gratis!",
-    on: "tu próximo turno no se descuenta",
-  },
-  rayos: {
-    name: "Lentes Rayos X",
-    short: "Rayos X",
-    note: "Tu próximo tiro cae justo en el aro dorado.",
-    on: "tu próximo tiro va exacto",
-  },
-  rebobin: {
-    name: "Videoclub Rebobín",
-    short: "Rebobín",
-    note: "Si fallas, se rebobina la jugada y repites.",
-    on: "espera tu próximo fallo",
-  },
-};
-// Sponsors that clash with a show's own rule: Vicky already rewinds,
-// Tito's mangas are one and one, Mandíbula's shields already eat a flip.
-const clash = { rebobin: "chicas", refresco: "tito", pegatodo: "mandibula" };
-const why = {
-  chicas: "Vicky ya rebobina",
-  tito: "con Tito es un tiro y un tiro",
-  mandibula: "los escudos de Mandíbula ya lo hacen",
-};
-export const fits = (ad, ep) => clash[ad] !== ep;
-// The order the sponsors take turns in for a whole schedule: shuffled once
-// from its seed, two per break, so the four breaks show all five brands and
-// none comes back more than twice (fase 64: one run offered Dinamita in four
-// breaks out of five and Refresco never).
-export function reel(t) {
-  const box = { s: Math.imul(t.seed | 0, 0x2c1b3c6d) ^ 0x5eed99 },
-    out = Object.keys(ads);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(draw(box) * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-// The two offered after winning the show before `t.at`: the next two on the
-// reel that fit the show coming up, never the one you hold. Seeded by the
-// schedule, so a reload offers the same two.
-export function offer(t) {
-  const order = reel(t),
-    n = order.length,
-    out = [];
-  for (let k = 0; k < n && out.length < 2; k++) {
-    const ad = order[(2 * (t.at - 1) + k + n) % n];
-    if (ad !== t.ad && fits(ad, t.eps[t.at])) out.push(ad);
-  }
-  return out;
-}
-// A break is due after every win before Tito, once.
-export const due = (t) => !!t && t.at > 0 && t.seen !== t.at;
-export function tuneIn(t, ad = null) {
-  if (ad) t.ad = ad;
-  t.seen = t.at;
-}
+// Commercials: comerciales.js (what each one does, which two you are offered
+// and what you keep). Here, only what they do on the table.
+export * from "./comerciales.js";
 // Sponsors stay off the air in a tiebreak and in Tito's last manga.
 const live = (m) => !m.fmt.duel && !(boss(m) && series(m).manga === MANGAS - 1);
 // Why the one you hold cannot be used right now, or null when it can. The
