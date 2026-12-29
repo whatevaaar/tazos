@@ -19,6 +19,7 @@ import {
   fresh,
   PACKED,
   MEMBER,
+  eclipses,
   names,
   families,
   family,
@@ -252,7 +253,7 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   const stale = reload(s);
   stale.granted = [...t.granted];
   assert.deepEqual(run.choose(stale, 4), []);
-  // Segunda aprobación: número y fecha se conservan, el Eclipse no se repite,
+  // Segunda aprobación: número y fecha se conservan, se entrega otra Eclipse,
   // el récord es el mejor y entra otro tazo (otro folio).
   run.begin(u, { seed: 13, now: 50 });
   for (let i = 0; i < 4; i++) {
@@ -270,7 +271,28 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   assert.deepEqual(q.member.eclipse.paid, true);
   assert.equal(u.bag.filter((d) => d.id === MEMBER).length, 1);
   assert.equal(run.choose(u, 0).length, 1);
-  assert.equal(u.bag.length, bag.length + 3);
+  assert.equal(u.bag.length, bag.length + 4);
+  assert.equal(u.bag.at(-2).id, eclipses[1]);
+});
+
+test("Club · recupera victorias y solo repite tras completar la familia", () => {
+  const s = debtor();
+  const p = s.progress.club;
+  p.attempts = p.passed = eclipses.length;
+  const cards = run.pay(s, p);
+  assert.deepEqual(
+    cards.map((d) => d.id),
+    eclipses,
+  );
+  assert.ok(cards.every((d) => d.safe && twoTake(d.id) === "eclipse"));
+  const t = reload(s);
+  const q = run.slot(t);
+  assert.equal(t.bag.length, s.bag.length);
+  q.attempts++;
+  q.passed++;
+  const [copy] = run.pay(t, q);
+  assert.ok(eclipses.includes(copy.id) && !copy.safe);
+  assert.deepEqual(run.pay(t, q), []);
 });
 
 // C5: un socio de antes (C1 dejó el Eclipse como deuda, `paid: false`).
@@ -335,7 +357,7 @@ test("C5 · el tazo del socio está en el catálogo y la carga lo respeta", () =
   assert.equal(t.bag.filter((d) => d.id === MEMBER).length, 1);
   assert.equal(names[MEMBER], "El Número Cero");
   assert.equal(families[family(MEMBER)], "El Club");
-  assert.deepEqual(members(family(MEMBER)), [MEMBER]);
+  assert.deepEqual(members(family(MEMBER)), eclipses);
   assert.equal(twoTake(MEMBER), "eclipse");
   assert.equal(twoTake(PACKED), "lenticular");
   assert.equal(twoTake(0), null);
@@ -351,7 +373,7 @@ test("C5 · el tazo del socio está en el catálogo y la carga lo respeta", () =
   // Secreto hasta tenerlo: fuera del álbum, del total y del filtro.
   const before = account();
   assert.ok(!albumSlots(before.bag).some((x) => x.id === MEMBER));
-  assert.equal(catalog(before.bag), names.length - 1);
+  assert.equal(catalog(before.bag), names.length - eclipses.length);
   assert.ok(!shownFamilies(before.bag).includes("El Club"));
   assert.ok(albumSlots(t.bag).some((x) => x.id === MEMBER));
   assert.equal(catalog(t.bag), names.length);

@@ -76,17 +76,21 @@ export const names = [
   "Hielo Loco",
   "Tamarindo TNT",
   ...cast,
+  "El Coleccionista",
+  "Madame Fortuna",
+  "Don Quebranto",
 ];
 // Legacy campaign pool and offset for alternate artwork.
 export const PACKED = 48;
-export const exclusive = (id) => id >= PACKED && id <= MEMBER;
-// The Club's tazo (C5): the only one of its family.
 export const MEMBER = 57;
+export const eclipses = [MEMBER, 98, 99, 100];
+export const exclusive = (id) =>
+  (id >= PACKED && id < MEMBER) || eclipses.includes(id);
 // The two-take finishes (ADR 0005 §4) belong to the design, like its art:
 // Canal 99 shows take B through a lens as it tilts; the Club's tazo, behind
 // a sweeping shadow (Eclipse). null: a single take.
 export const twoTake = (id) =>
-  id === MEMBER ? "eclipse" : exclusive(id) ? "lenticular" : null;
+  eclipses.includes(id) ? "eclipse" : exclusive(id) ? "lenticular" : null;
 export const takeNames = { lenticular: "Lenticular", eclipse: "Eclipse" };
 export const families = [
   "Críptidos",
@@ -102,9 +106,9 @@ export const families = [
 ];
 // The Club stays a secret until its tazo is yours: its design and family
 // are out of the album (slots, totals and the family filter) until then.
-const SECRET = [MEMBER];
+const SECRET = eclipses;
 const secret = (bag, id) =>
-  SECRET.includes(id) && !bag.some((d) => d.id === id);
+  SECRET.includes(id) && !bag.some((d) => d.id === MEMBER);
 // The designs you have.
 export const owned = (bag) => new Set(bag.map((d) => d.id));
 // How many designs the album counts for this bag.
@@ -124,7 +128,7 @@ export const roster = [
   [32, 33, 34, 35, 36, 37, 38, 39],
   [40, 41, 42, 43, 44, 45, 46, 47],
   [48, 49, 50, 51, 52, 53, 54, 55, 56],
-  [MEMBER],
+  eclipses,
   sodas,
   dungeon,
 ];
@@ -401,6 +405,7 @@ export function provenance(d, rivals) {
   if (g.how === "regalo-aqua") return "Regalo Aqua" + when;
   if (g.how === "sobre") return "Salió en un sobre" + when;
   if (g.how === "canal") return "Premio de Canal 99" + when;
+  if (g.how === "eclipse") return "Examen del Club" + when;
   if (g.how === "socio") return "Credencial del Club · no se arriesga" + when;
   // The Club's picks carry their attempt's folio (src/modes/club/run.js).
   if (g.folio && g.origen) return "Club · " + g.origen + when;

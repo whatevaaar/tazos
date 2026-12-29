@@ -21,20 +21,23 @@ const paid = (p) => !!p.member?.eclipse?.paid;
 
 // Paso 2: el tazo del Club, con su segunda lectura (rewardReveal sin
 // empaque). Se toca o se arrastra para ver la otra toma (wire).
-export const tazo = () => ({
+export const tazo = (p = null, id = p?.member?.eclipse?.latest ?? MEMBER) => ({
   title: "La chapa del Club",
   quote: {
-    text: "Tu membresía es permanente. Esta chapa no se apuesta nunca.",
+    text:
+      p?.passed > 1
+        ? "Una Eclipse por cada examen aprobado."
+        : "Tu membresía es permanente. Esta chapa no se apuesta nunca.",
   },
   container: null,
   items: [
     {
-      lenti: MEMBER,
+      lenti: id,
       cls: "eclipse big spin",
       note:
-        esc(names[MEMBER]) +
+        esc(names[id]) +
         " · " +
-        takeNames[twoTake(MEMBER)] +
+        takeNames[twoTake(id)] +
         " · tócala o arrástrala",
     },
   ],
