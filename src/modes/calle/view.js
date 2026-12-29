@@ -22,6 +22,25 @@ export const house = (real) => ({
 //         nombre del rival, finishName(d), rand (la frase del rival)
 //
 // Acciones: "again" (revancha u otra) y "home".
+// Por qué: quién volteó más. De a devis manda la colección: lo que le quitaste
+// contra lo que te quitó (lo tuyo que recuperas no cuenta).
+function porque(m, r, [uno, otro], foe) {
+  const [a, b] = m.won.map((w) => w.length),
+    g = r.gained.length,
+    l = r.lost.length;
+  if (m.quit)
+    return l
+      ? "Dejaste la partida: " + foe + " se queda con lo que apostaste."
+      : "Dejaste la partida a medias.";
+  if (m.real)
+    return g || l
+      ? "Le ganaste " + g + " a " + foe + " y te ganó " + l + "."
+      : "Nadie perdió chapas.";
+  if (a === b) return "Cada quien volteó " + a + ".";
+  if (m.duo) return uno + " volteó " + a + " y " + otro + ", " + b + ".";
+  return "Volteaste " + a + " y " + otro + ", " + b + ".";
+}
+
 export function matchEnd(m, r, owned, ctx) {
   const { who, foe, finishName, rand = Math.random } = ctx,
     [a, b] = m.won.map((w) => w.length),
@@ -55,6 +74,7 @@ export function matchEnd(m, r, owned, ctx) {
               ? "Ganó " + who[0]
               : "Ganaste"
             : "Ganó " + who[1],
+    why: porque(m, r, who, foe),
     star: star && {
       tazo: star,
       name: names[star.id],
@@ -67,18 +87,11 @@ export function matchEnd(m, r, owned, ctx) {
           : "De a mentís · no cambia de dueño",
     },
     badges: [m.record && { text: "¡Récord! " + m.skill.best + " de un tiro" }],
-    note: {
-      text: m.real
-        ? (net > 0 ? "+" : "") + net + " en tu colección"
-        : (star ? "" : (m.duo ? "Reta" : "De a mentís") + " · ") +
-          who[0] +
-          " " +
-          a +
-          " · " +
-          who[1] +
-          " " +
-          b,
-    },
+    note: m.real
+      ? { text: (net > 0 ? "+" : "") + net + " en tu colección" }
+      : !star && {
+          text: (m.duo ? "Reta" : "De a mentís") + " · no cambian de dueño",
+        },
     haul: m.real
       ? [
           {
