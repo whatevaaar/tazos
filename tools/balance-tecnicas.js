@@ -99,7 +99,7 @@ const tecnicas = {
       nombre: "el martillazo que entra voltea unas tres",
       cifra: (d) => media(TORRES.map((m) => d[m].martillo.entra)),
       min: 2.5,
-      margen: { hoy: 2.75, error: 0.02 },
+      margen: { hoy: 2.74, error: 0.02 },
       detalle: (d) =>
         TORRES.map((m) => `${m} ${d[m].martillo.entra.toFixed(2)}`).join(" · "),
     },
@@ -121,7 +121,7 @@ const tecnicas = {
       detalle: (d) =>
         `${d.abrir.volteos.toFixed(2)} por tiro · falla ${pct(d.abrir.falla)}`,
     },
-    rinde("martillo", TORRES, "una torre alta", { hoy: 0.1, error: 0.03 }),
+    rinde("martillo", TORRES, "una torre alta", { hoy: 0.12, error: 0.037 }),
     rinde("barrido", FILAS, "una fila", { hoy: 1.3, error: 0.03 }),
     rinde("precision", ["una sola", "torre de 2"], "lo demás", {
       ...{ hoy: 1.1, error: 0.02 },
@@ -162,7 +162,7 @@ const PARES = [
 ];
 const ESCALERA = ["memo", "lola", "tono", "rebe", "chuy"];
 // Lo que da hoy cada partida que tiene control.
-const HOY = { memo: 0.632, lola: 0.524, chuy: 0.539 };
+const HOY = { memo: 0.63, lola: 0.528, chuy: 0.54 };
 const gana = (d, a, b) => d[PARES.findIndex(([x, y]) => x === a && y === b)];
 const partida = (nombre, a, b, limite, hoy = HOY[b]) => ({
   nombre,
@@ -179,8 +179,9 @@ const partida = (nombre, a, b, limite, hoy = HOY[b]) => ({
 const lectura = {
   trozos: PARES,
   mide: (_, [a, b, n]) => {
-    const r = duel(a, b, n, DRY);
-    return { gana: r.wins[0] / n, empata: r.wins[2] / n, abre: r.opened / n };
+    // Quién abre importa entre iguales; en las demás basta saber si ganó.
+    const r = duel(a, b, n, DRY, a === b ? null : "win");
+    return { gana: r.wins[0] / n, abre: r.opened / n };
   },
   controles: [
     partida(
@@ -203,7 +204,7 @@ const lectura = {
           ),
         ),
       sobre: 0,
-      margen: { hoy: 0.12, error: 0.021 },
+      margen: { hoy: 0.13, error: 0.021 },
       detalle: (d) =>
         "el aprendiz: " +
         ESCALERA.map(

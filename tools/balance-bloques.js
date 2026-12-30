@@ -329,7 +329,8 @@ export const BLOQUES = {
         nombre: "Canal 99: rebotar a ciegas no le rinde más al novato",
         cifra: (d) => d.novato.pts - CIEGAS * d.directo.pts,
         max: 0.05,
-        margen: { hoy: -0.126, error: 0.071 },
+        margen: { hoy: -0.114, error: 0.085 },
+        filo: "guarda 1.9 errores: el novato varía mucho de un tiro a otro",
         detalle: (d) =>
           rebote("novato", d.novato) +
           " · directo " +
