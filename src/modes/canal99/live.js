@@ -12,7 +12,7 @@
 //   say(event)     the host speaks
 //   table(m, wait) puts the show on the table (null: takes it off). wait:
 //                  how long the host waits to throw when it opens (ms)
-//   turnReady(draw)  the next turn; draw: paint it at once
+//   turnReady()    the next turn, and paints the table
 //   status()       paints the header
 //   notice(t)      the line under the table
 //   point(at)      where a point of the world is on screen, [x, y]
@@ -289,14 +289,12 @@ export function live(host) {
     } else if (!m.turn) notice(block);
     return true;
   }
-  // A side charged instead of throwing. The rival's tazo leaves its hand on
-  // the screen too (it stayed drawn over your turn until the next frame was
-  // asked for).
+  // A side charged instead of throwing.
   function stored(m, who = 1) {
     feel(m.mods.charge.charge[who] === tv.CHARGE ? "charge-two" : "charge-one");
     save();
     if (who) say("charge");
-    turnReady(true);
+    turnReady();
   }
 
   // El comercial que traes (poder.js): junto a tu mano, en tu turno.
@@ -326,7 +324,7 @@ export function live(host) {
       act("quita", t);
       save();
       // La marca de Rayos X sale y se va con él.
-      turnReady(true);
+      turnReady();
       return feel("select");
     }
     const block = tv.adBlock(m, t);
@@ -336,7 +334,7 @@ export function live(host) {
     tv.canalOf(state).flags.usado = true;
     save();
     ring(RINGS.ad);
-    turnReady(true);
+    turnReady();
     feel("ad-ready");
     // Rayos X se explica solo: su marca ya está en la mesa.
     if (ad !== "rayos") notice(tv.ads[ad].note);
