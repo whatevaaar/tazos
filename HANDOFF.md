@@ -90,6 +90,8 @@ Todos pueden utilizarse como lanzadores. El holográfico es una variante visual 
 
 Un solo gesto táctil que permite controlar origen, inclinación, dirección y fuerza.
 
+El mismo gesto da tres tiros, según de dónde se agarra la chapa (§6, «Los tres tiros»): **precisión** (la mitad de abajo), **martillazo** (arriba) y **barrido** (debajo de la chapa).
+
 La zona superior permite girar la cámara. La inferior permite preparar y ejecutar el lanzamiento.
 
 Buscamos un skill ceiling alto sin llenar la pantalla de sliders, botones y controles artificiales.
@@ -267,6 +269,7 @@ Un pulso para todo el juego y sin doble turno en el primer tiro de la partida; c
 - `PULSE` (`src/match/rules.js`) lo comparten el jugador y los rivales. **No se toca para ajustar un modo:** se mueve la puntería, la fuerza o la apuesta de sus rivales (`rivals.js`, `canal.js`, `src/modes/club/config.js`).
 - **Lola vive entre dos controles que se oponen:** con menos rachas contra el novato, pierde más contra quien desliza recto sin mirar. Su inclinación (0.43 a 1.025) está a medio camino. Mover además su fuerza no abrió más margen. Los límites (31 % y 43 %) son lo que daba el juego antes del ADR 0009 más el error de 600 partidas.
 - **Rebe, entre Toño y Chuy:** hoy le gana 28 % el aprendiz, 79 % el experto y 10 % el novato (bloque `rebe`). Con menos fuerza el experto sube a 85 % sin que el aprendiz mejore: lo que lo frena es que ella voltea de a varias.
+- **Toño martillea, Rebe barre y Chuy elige;** Memo y Lola, lo clásico. Es dato (`style.tecnicas` en `rivals.js`), con su propia puntería, y lo elige `src/match/tecnica.js`. Los anfitriones de Canal 99 y los examinadores del Club no llevan `tecnicas`: tiran como siempre.
 - **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 
 ### Llaves de arte (M3)
@@ -344,11 +347,28 @@ Salen de playtests y son del dueño. Valen para cualquier pantalla nueva.
 - **Qué se queda en `game.js`:** `render()`, `launch()`, `turnReady()`, el turno y el dedo comparten estado; sacarlos solo movería el acoplamiento.
 - **El dibujo:** el lienzo de WebGL es una capa entre la mesa y la de efectos. Nada de copiar un lienzo a otro, leer píxeles ni sombras difuminadas por cuadro. Las caras se preparan antes del tiro (`warmUp`). Hornear los acabados en el build se decidió que no: sumaría ~2.8 MB para ahorrar milisegundos una vez por sesión. Si se quieren conservar entre sesiones, el lugar es Cache Storage, con la llave `source` de `masks.js`.
 
+### Los tres tiros
+
+`src/match/stroke.js` (física de cada uno), `tecnica.js` (qué pide la mesa) y `src/render/aim.js` (los medidores). Por alto del agarre, en partes de la mesa:
+
+| Agarre | Qué es | Contra qué rinde |
+|---|---|---|
+| hasta 0.714 | Martillazo: al centro y fuerte | Torre de tres o más: tres chapas, o nada (un experto falla 1 de 4) |
+| 0.754 a 0.819 | Precisión: al borde | Todo; voltea dos de la torre |
+| desde 0.837 | Barrido: fuerte, a la primera | Una fila |
+
+- **La precisión tiene toda la zona donde el canto muerde** (`TILT`), y el barrido empieza donde ella termina, bajo la chapa. No mover `GRIP.lower` más arriba: con 0.66 la precisión se quedaba en 17 px y el aprendiz completaba 3 % de las programaciones de Canal 99 (hoy, cerca de 48 %).
+- **Entre precisión y martillazo queda el pulgar en reposo** (0.742), que no muerde a propósito: quien desliza sin pensar no voltea. El medidor lo deja en crema. Verde es solo donde muerde.
+- **El fallo del martillazo es de la mano:** pide el centro (un cuarto de radio) y fuerza de 0.7 o más, donde el pulso ya pesa. No hay otro azar.
+- **Al abrir, el martillazo voltea dos a lo más** (`first` en el tiro guardado, `SLAM.tight`): la torre recién armada aguanta. Vale para el rival y en todos los modos.
+- **En la calle el martillazo casi no conviene a quien ya no falla:** si repites al voltear, dos tiros seguros valen más que uno de tres que falla 1 de 4. Le sirve a quien necesita tres de un golpe.
+- **Balance:** bloques `tecnicas` y `lectura` (`tools/balance-tecnicas.js`). Todas las manos simuladas, también en campaña, Club y pulso, sacan la técnica del agarre, como el juego.
+
 ### Primeros tiros
 
 Sale del primer tester: soltaba la chapa en vez de lanzarla y no sabía del canto.
 
-- **La mano** (`src/ayuda.js` decide, `src/ui/ayuda.js` pinta) hace el gesto real sobre tu chapa, hacia la torre, en el primer tiro de cualquier modo. Se da por aprendido con tres tiros de fuerza 0.5 o más. El canto sale una vez, después. Una cuenta con rastro de juego no ve ninguna; se piden en Ajustes y en la pausa, «Cómo se lanza».
+- **La mano** (`src/ayuda.js` decide, `src/ui/ayuda.js` pinta) hace el gesto real sobre tu chapa, hacia la torre, en el primer tiro de cualquier modo. Se da por aprendido con tres tiros de fuerza 0.5 o más. El canto sale una vez, después. El martillazo se presenta a las 2 victorias (`matches.won`), con una torre de cuatro o más enfrente, y el barrido a las 4; nunca los dos seguidos. Es una tarjeta sin figura, y `ayuda.tecnicas` (opcional) cuenta las vistas. Antes de eso funcionan igual: su tramo del medidor sale tenue y sin nombre, y Calentar no pregunta por ellos. Una cuenta con rastro de juego no ve ninguna; se piden en Ajustes y en la pausa, «Cómo se lanza».
 - **Soltar sin impulso no es un tiro** (`slip`, `src/match/gesture.js`): no gasta nada, lo dice y repite la mano. El corte es fuerza 0.3, donde la física da cero.
 - `test/ayuda.test.js` y `test/mano.test.js` hacen en el motor el gesto de la animación: si cambia la física, el gesto o el encuadre, avisan.
 - Los e2e que tiran usan `test/e2e/dedo.js`, un dedo con reloj propio: en una máquina lenta, la pausa entre eventos se leería como frenar.
@@ -477,10 +497,11 @@ Los perfiles novato, aprendiz y experto son modelos de mano.
 - La meta de Canal 99, sobre todo con Profesor, Rocco y Tito; el rebote de Rocco; el uso real de los comerciales. La simulación nunca carga con Gallo ni guarda comerciales para Tito.
 - Si la revancha de Tito se siente un partido nuevo. Si se quiere más rampa, el lugar es la puntería de Tito por perfil de cuenta.
 - Las metas de las maestrías, con jugadores que tengan los cuatro acabados.
-- **Club:** el aprendiz aprueba 32 % y su piso es 30 %; el novato, 12 % y su techo es 15 %. Tan cerca del borde, el gate puede salir en rojo por azar.
+- **Club:** el aprendiz aprueba 35 % y su piso es 30 %; el novato, 13 % y su techo es 15 %. Tan cerca del borde, el gate puede salir en rojo por azar.
 
 ### Decide el dueño
 
+- **Abrir con los tres tiros:** entre dos que leen la mesa gana casi siempre quien va segundo (ADR 0009), y el tope de dos al abrir lo deja así. Medido, en el PR de «Los tres tiros».
 - **Audio:** tras recargar a medio tiro, un sonido puede quedar agendado hasta el primer toque, porque `wake()` abre su ventana de gracia también sin gesto. Arreglo sugerido: abrirla solo con `e.isTrusted` y endurecer `nothingAsleep` en `test/e2e/audio.js`.
 - **El sobre de los guardados sin `timer`:** hoy respeta la última apertura. Para dárselo listo, `d.last = null` en el paso 2→3 de `src/save.js`.
 - **El aprendiz del Club:** ayudarle o mover su rango (arriba). Más muestra no lo saca del filo.
