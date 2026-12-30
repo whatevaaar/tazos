@@ -303,7 +303,7 @@ export function createFaces(art) {
     if (take === "b") c.drawImage(art.flips[id - PACKED], 0, 0, side, side);
     if (cursed(id)) rim(c, id);
     if (mark) {
-      c.scale(side / SIZE, side / SIZE);
+      if (side !== SIZE) c.scale(side / SIZE, side / SIZE);
       stamp(c, mark);
     }
     faces.set(key, v);
