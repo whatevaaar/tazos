@@ -47,10 +47,12 @@ const FORCES = { from: 0.24, span: 0.76, good: 0.75, rest: 0.24 };
 const tiltAt = (v) => (1 - stroke(v)) / 2,
   // Force reads bottom (soft) to top (hard).
   forceAt = (v) => 1 - (v - FORCES.from) / FORCES.span;
+const HAMMER = "#ff9950";
+const SWEEP = "#65dbfc";
 const FLAT = [
-    [0, 0.22, "#ff9950"],
+    [0, 0.22, HAMMER],
     [0.4, 0.6, GREEN],
-    [0.78, 1, "#65dbfc"],
+    [0.78, 1, SWEEP],
   ],
   // Green bites, red gambles.
   HARD = [
