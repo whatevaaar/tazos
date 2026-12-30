@@ -20,7 +20,7 @@ const alto = (pts, q) =>
 // hay. rumbo: hacia dónde va el tiro en z (1 el rival, -1 tú).
 /** @type {(pts: Seen[], rumbo: number) => { cima: Seen, alto: number, fila?: Seen }} */
 export function lee(pts, rumbo) {
-  const cima = pts.reduce((a, b) => (b.y > a.y ? b : a)),
+  const cima = pts.reduce((a, b) => (b.y > a.y ? b : a), pts[0]),
     sigue = (q) =>
       pts.some((o) => {
         const lejos = rumbo * (o.z - q.z);
@@ -35,9 +35,7 @@ export function lee(pts, rumbo) {
     cima,
     alto: alto(pts, cima),
     // La que tiene más por delante.
-    fila: filas.length
-      ? filas.reduce((a, b) => (rumbo * (b.z - a.z) < 0 ? b : a))
-      : undefined,
+    fila: filas.reduce((a, b) => (rumbo * (b.z - a.z) < 0 ? b : a), filas[0]),
   };
 }
 // El tiro que elige quien sabe estas técnicas (rivals.js style.tecnicas):
