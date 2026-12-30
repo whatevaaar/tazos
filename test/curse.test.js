@@ -191,7 +191,7 @@ test("Mesa · se conserva la impresión por copia tras rearmar y se libera al sa
   assert.equal(gone.length, 4);
 });
 
-test("Mesa · en vuelo se pinta un boceto a la mitad; en calma, la impresión entera", (t) => {
+test("Mesa · en vuelo se pinta un boceto a 160 px; en calma, la impresión entera", (t) => {
   const tick = clock(t);
   const target = { id: 70, uid: 11 },
     launcher = { id: 77, uid: 12 },
@@ -219,10 +219,10 @@ test("Mesa · en vuelo se pinta un boceto a la mitad; en calma, la impresión en
   frame(false);
   assert.deepEqual(frame(false), { more: true, sides: [160, 160] });
   // Cae el lanzador: cada una pasa a la entera, y ahí termina.
-  assert.deepEqual(frame(true), { more: true, sides: [320, 160] });
-  assert.deepEqual(frame(true).sides, [320, 320]);
+  assert.deepEqual(frame(true), { more: true, sides: [512, 160] });
+  assert.deepEqual(frame(true).sides, [512, 512]);
   assert.equal(frame(true).more, false);
   // El siguiente golpe parte de lo que se veía.
   impactCurse(hit, m, { pieces: [body] }, null, null);
-  assert.deepEqual(frame(false).sides, [160, 320]);
+  assert.deepEqual(frame(false).sides, [160, 512]);
 });

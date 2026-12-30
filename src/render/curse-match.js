@@ -1,3 +1,4 @@
+import { PRINT_SIZE } from "./print-size.js";
 import { cursed } from "../dungeon.js";
 import { paint } from "./curse.js";
 import { Vector3, Quaternion } from "three";
@@ -53,7 +54,7 @@ function strike(d, body, hit) {
   let s = prints.get(key);
   if (!s) {
     s = {
-      c: board(size),
+      c: board(PRINT_SIZE),
       draft: board(half),
       // What the disc shows: null until its first fracture is painted.
       shown: null,
@@ -68,7 +69,7 @@ function strike(d, body, hit) {
     const previous = s.c.canvas.cloneNode();
     previous
       .getContext("2d", { willReadFrequently: true })
-      .drawImage(s.shown, 0, 0, size, size);
+      .drawImage(s.shown, 0, 0, PRINT_SIZE, PRINT_SIZE);
     s.previous = previous;
     s.under = halved(previous);
   }
