@@ -25,8 +25,8 @@ import { stream } from "./duels.js";
 const PARTES = new URL("./ci-partes.json", import.meta.url),
   // Dónde empieza el azar de cada bloque: tramos de duels.js que ningún
   // control de ahí usa. salto: entre bloques (y lo más que se parte uno).
-  // vuelta: entre muestras.
-  AZAR = { primero: 7000, salto: 10, vuelta: 100 },
+  // vuelta: entre muestras; más que todos los bloques juntos.
+  AZAR = { primero: 7000, salto: 10, vuelta: 200 },
   MS = 1000,
   // Decimales de cada cifra en --muestras.
   CIFRAS = 4;

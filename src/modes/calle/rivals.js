@@ -1,7 +1,13 @@
 // Each rival throws with the same physics; only taste and nerve differ.
 // Each one is an Opponent (src/match/opponent.js): the same shape as a
 // show's host on Canal 99.
+//
+// trato: how they wager de a devis (apuesta.js): the new characters you can
+// win from them in a day, and the finishes they accept and put down.
+import { FINISH } from "../../collection.js";
 import { speak } from "../../match/opponent.js";
+
+const { plain, holo, jumbo, metal } = FINISH;
 
 export const rivals = {
   lola: {
@@ -10,6 +16,7 @@ export const rivals = {
     launcher: { id: 9, k: 1 },
     style: { aim: 0.5, power: [0.45, 0.72], tilt: [0.43, 1.025] },
     restack: "behind",
+    trato: { nuevas: 1, acepta: [plain, jumbo] },
     lines: {
       start: ["Va, pero no llores.", { real: "Esa chapa ya es mía." }],
       capture: ["¡Ándale!", "Te dije.", { real: "¡Ándale! Pa' mi colección." }],
@@ -27,6 +34,7 @@ export const rivals = {
     launcher: { id: 10, k: 2 },
     style: { aim: 0.5, power: [0.8, 1], tilt: [0.3, 0.85] },
     restack: "never",
+    trato: { nuevas: 1, acepta: [jumbo, metal] },
     lines: {
       start: ["¡Ahí te va el trancazo!", "Puro metal, compa."],
       capture: ["¡Pum! Eso es fuerza.", "¿Viste ese golpe?"],
@@ -44,6 +52,7 @@ export const rivals = {
     launcher: { id: 1, k: 0 },
     style: { aim: 0.7, power: [0.35, 0.7], tilt: [0.3, 1.1] },
     restack: "always",
+    trato: { nuevas: 1, acepta: [plain] },
     lines: {
       start: ["¿Así se juega? Va.", "Me las prestó mi primo."],
       capture: ["¡Volteé! ¿Sí cuenta?", "¡Órale, salió!"],
@@ -63,6 +72,7 @@ rivals.chuy = {
   launcher: { id: 0, k: 0 },
   style: { aim: 0.12, power: [0.6, 0.72], tilt: [0.6, 0.9] },
   restack: "behind",
+  trato: { nuevas: 2, acepta: Object.values(FINISH) },
   lines: {
     start: ["A ver qué traes.", "Tira tú primero, si quieres."],
     capture: ["Borde, medio canto. Siempre.", "Así mero."],
@@ -74,6 +84,32 @@ rivals.chuy = {
     lose: ["Ahora sí me ganaste. Otra."],
   },
 };
+// Between Toño and Chuy: tidy and dry, always the same firm stroke. She writes
+// every throw down.
+rivals.rebe = {
+  name: "Rebe",
+  tag: "Todo lo apunta en su libreta",
+  launcher: { id: 19, k: 0, holo: true },
+  style: { aim: 0.42, power: [0.76, 0.9], tilt: [0.6, 0.9] },
+  restack: "behind",
+  trato: { nuevas: 1, acepta: [plain, holo] },
+  lines: {
+    start: [
+      "Espérame. Ya: página nueva.",
+      "¿Tu nombre va con be o con uve?",
+      { real: "Apunto lo tuyo aquí. Con pluma." },
+    ],
+    capture: ["Palomita.", "Anotada.", { real: "La paso a mi columna." }],
+    miss: ["Eso no lo apunto.", "Tachón.", "Se me movió el renglón."],
+    yours: ["Ajá. Anotado.", "Te pongo estrellita.", "Uy, con plumón rojo."],
+    yes: ["Va. Cierro la libreta tantito."],
+    no: ["No. Ya la dibujé así."],
+    win: ["Con esta lleno la hoja.", "Firma aquí, porfa."],
+    lose: ["Esta hoja la arranco.", { real: "Eran mías. Aquí dice. Decía." }],
+  },
+};
+// Easiest first: the order the player meets them in.
+export const LADDER = ["memo", "lola", "tono", "rebe", "chuy"];
 // { real: "…" } only makes sense when tazos change hands (de a devis).
 export const line = (who, event, rand = Math.random, real = false) =>
   speak(rivals[who].lines, event, rand, real);

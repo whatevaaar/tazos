@@ -69,8 +69,8 @@ const route = (r, kit) =>
   "</details>";
 
 const MASTERY =
-  "<small>Cumple las tres metas con el mismo acabado contra Memo, Lola, " +
-  "Toño o Chuy en la calle. La edición que ganes queda protegida.</small>";
+  "<small>Cumple las tres metas con el mismo acabado contra los " +
+  "rivales de la calle. La edición que ganes queda protegida.</small>";
 
 const section = (x, kit) =>
   '<div role="region" aria-label="' +

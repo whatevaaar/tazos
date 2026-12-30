@@ -71,7 +71,7 @@ Lo que queremos hacer, en orden. Al terminar algo, se borra de aquí; si deja al
 Partidas sin consecuencias sobre el inventario.
 
 **De a devis**
-Lo ganado y lo perdido afecta la colección para siempre. Los primeros cinco ejemplares genéricos están protegidos, para que nadie se quede sin poder jugar.
+Lo ganado y lo perdido afecta la colección para siempre. Cinco rivales, del más fácil al más difícil: Memo, Lola, Toño, Rebe y Chuy; cada uno acepta ciertos acabados y trae pocas nuevas al día (§6). Los primeros cinco ejemplares genéricos están protegidos, para que nadie se quede sin poder jugar.
 
 **Reta**: dos personas en el mismo teléfono. **Calentar**: torre de práctica.
 
@@ -266,6 +266,7 @@ Un pulso para todo el juego y sin doble turno en el primer tiro de la partida; c
 
 - `PULSE` (`src/match/rules.js`) lo comparten el jugador y los rivales. **No se toca para ajustar un modo:** se mueve la puntería, la fuerza o la apuesta de sus rivales (`rivals.js`, `canal.js`, `src/modes/club/config.js`).
 - **Lola vive entre dos controles que se oponen:** con menos rachas contra el novato, pierde más contra quien desliza recto sin mirar. Su inclinación (0.43 a 1.025) está a medio camino. Mover además su fuerza no abrió más margen. Los límites (31 % y 43 %) son lo que daba el juego antes del ADR 0009 más el error de 600 partidas.
+- **Rebe, entre Toño y Chuy:** hoy le gana 28 % el aprendiz, 79 % el experto y 10 % el novato (bloque `rebe`). Con menos fuerza el experto sube a 85 % sin que el aprendiz mejore: lo que lo frena es que ella voltea de a varias.
 - **Conocido:** entre manos buenas gana casi siempre quien va segundo. Es el precio de una regla sin excepciones; el volado reparte quién abre.
 
 ### Llaves de arte (M3)
@@ -361,6 +362,12 @@ Sale del primer tester: soltaba la chapa en vez de lanzarla y no sabía del cant
 - **El héroe mide lo que dejan los botones** (`src/ui/inicio.css`, con unidades de contenedor): una opción más o menos no pide medidas nuevas. En el inicio nada se anima sin fin.
 - **Sobre gratis:** tres chapas cada 24 h, no se acumulan. Se confirma y se guarda al abrirlo, antes de rasgarlo. Si el reloj retrocede, la espera nunca pasa de 24 h. Los sobres de logros y los de bienvenida son aparte. Un guardado viejo sin `timer` respeta su última apertura.
 - **Bienvenida** (`src/welcome.js`): solo una cuenta nueva recibe tres sobres; si en los dos primeros no salió algo especial, el tercero lo asegura. No adelantan la invitación del Club (decisión del PO): sus diseños no suman a `designs.new`.
+- **Cupos de De a devis** (`trato` en `rivals.js`, reglas en `src/modes/calle/apuesta.js`; decisión del dueño): cada rival acepta y pone ciertos acabados y trae al día unas cuantas chapas nuevas (personajes que no tienes): Memo, Lola, Toño y Rebe 1, Chuy 2. El código admite un cupo de 0 (siempre repetidas), aunque hoy nadie lo usa.
+  - Sin cupo siguen jugando y ponen repetidas. **Nunca hay energía, monedas ni bloqueo por tiempo.** De a mentís no tiene cupo ni acabados.
+  - El cupo se gasta al ganar la nueva (`collection.finish`), no al verla. La ventana de 24 h empieza con la primera que ganas y las devuelve todas juntas; usa el reloj del sobre (`packClock`).
+  - Lo que un rival te ganó no gasta cupo. Si lo ganó antes de esta regla y ya no lo acepta, pasa al más fácil que sí (`handOver`).
+  - Las lenticulares y las Eclipse son de plástico: van con quien acepta plástico. El Yeti holográfico no se surte a los rivales.
+  - `node tools/album.js` simula cuánto tarda en llenarse el álbum: correrlo al tocar un cupo, un acabado o la puntería de un rival.
 - **Repetidos en De a devis** (`src/modes/calle/repes.js`): el filtro abre en lo que te sobra y siempre conservas una de cada chapa. Una edición de maestría no cuenta como copia.
 - **El total del álbum crece con cada pieza nueva:** ninguna meta, sobre de logro ni invitación se mide contra él.
 - El álbum esconde la chapa del Club hasta que la tienes: ni hueco, ni cuenta, ni filtro.
@@ -413,7 +420,7 @@ Cuatro examinadores en orden fijo: El Coleccionista, Madame Fortuna, Don Quebran
 32 personajes (`src/dungeon.js`, ids 66–97) con dos caras: mantener el dedo en la vitrina, o un golpe en la mesa, abre la otra. El canon está en [`docs/Lore/mazmorra-infinita.md`](docs/Lore/mazmorra-infinita.md); el dibujo, en `src/render/curse*.js`.
 
 - **Dónde salen:** 10 % por pieza en el sobre diario y en los de bienvenida. Ni en el regalo Aqua, ni en los sobres de logro, ni en las campañas.
-- **Acabado propio, no plástico:** solo se iguala con otro Maldito, y cada rival tiene al menos tres. El que pierdes queda con él y es lo primero que pone. Contra un protegido nunca sale uno.
+- **Acabado propio, no plástico:** solo se iguala con otro Maldito, y de a devis solo los juega Chuy. El que pierdes queda con él y es lo primero que pone. Contra un protegido nunca sale uno.
 - **La segunda cara** va en su propio paquete (`malditos`), que nadie espera: si no ha llegado, se ve la primera.
 - **En la mesa, golpe a golpe:** cada golpe abre parte de la segunda cara en la chapa golpeada y en el lanzador, si son Malditos. Un golpe normal (impulso de 20 a 45) abre cerca de un tercio; con tres o cuatro queda entera, y ninguno la completa solo (`HIT`, en `curse-wounds.js`). Dura toda la partida; al recargar empieza limpia, porque no va en el guardado.
 - **La grieta la pinta el material de la chapa** (`curse-shader.js`): en cada cuadro solo cambian unos números. La segunda cara sube a la GPU en los ratos libres con la mesa en calma, nunca en pleno tiro. Sin WebGL, y en la chapa que vuela a su pila, la dibuja `paint` (`curse.js`) con la misma forma (`curse-cracks.js`).

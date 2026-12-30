@@ -122,6 +122,7 @@ test("de a devis: abre en Repetidos, una ficha por personaje y acabado", () => {
     { id: 30, k: 2 },
     { id: 30, k: 2 },
   );
+  t.state.foe = "chuy";
   t.street.prepare(true);
   assert.equal(tab(t, "repes").getAttribute("aria-pressed"), "true");
   assert.equal(tab(t, "repes").textContent, "Repetidas (7)");
@@ -311,6 +312,7 @@ test("abandonar de a devis cede lo que quedaba y lo dice", () => {
   t.press("Revancha");
   assert.equal(t.title(), "Revancha");
   assert.equal(t.panel.querySelector(".foes"), null, "contra el mismo");
+  assert.match(t.panel.textContent, /Lola acepta .*\. Tiene 3 que te ganó\./);
 });
 
 test("abandonar de a mentís regresa al inicio sin mover nada", () => {
@@ -335,4 +337,85 @@ test("el resultado de un tiro retomado al recargar no vibra", () => {
   assert.deepEqual(t.log, []);
   t.press("Menú principal");
   assert.deepEqual(t.log, ["home"]);
+});
+
+test("de a devis: lo que el rival no acepta va apagado, con su motivo, y no entra", () => {
+  const t = rig();
+  add(t, { id: 30, k: 2 }, { id: 30, k: 2 });
+  t.state.foe = "tono";
+  t.street.prepare(true);
+  // Primero lo que sí; el aviso, porque con sus repetidas no llega a tres.
+  assert.deepEqual(
+    fichas(t).map((f) => [f.id, f.says]),
+    [
+      [30, "Te sobra 1"],
+      [1, "No acepta plástico"],
+      [2, "No acepta plástico"],
+      [4, "No acepta plástico"],
+    ],
+  );
+  assert.match(t.panel.querySelector(".aviso").textContent, /no llegas a tres/);
+  t.log.length = 0;
+  fichas(t)[1].put?.();
+  all(t);
+  const no = t.cell(t.mine[0]);
+  assert.ok(no.classList.contains("no"));
+  no.click();
+  assert.equal(chosen(t), 0);
+  assert.deepEqual(t.log, []);
+});
+
+test("de a devis: cambiar de rival quita solo lo que no vale", () => {
+  const t = rig(),
+    [metal] = add(t, { id: 30, k: 2 }),
+    safe = t.state.bag.find((d) => d.safe && d.uid !== t.state.launcher);
+  t.state.foe = "chuy";
+  t.street.prepare(true);
+  all(t);
+  for (const d of [metal, t.mine[0], safe]) t.cell(d).click();
+  assert.equal(chosen(t), 3);
+  t.panel.querySelector('[data-who="lola"]').click();
+  assert.match(t.panel.textContent, /Llevas 2 de 3/);
+  assert.match(t.cell(metal).textContent, /No acepta metálico/);
+  assert.match(t.panel.textContent, /Lola acepta plástico y jumbo/);
+});
+
+test("de a devis: sin nada que acepte lo dice, y la revancha deja elegir a otro", () => {
+  const t = rig(),
+    aviso = () => t.panel.querySelector(".offer small").textContent;
+  t.state.foe = "tono";
+  t.street.prepare(true, true);
+  assert.equal(aviso(), "No tienes nada que Toño acepte: elige a otro");
+  assert.equal(t.panel.querySelectorAll(".foes button").length, 5);
+  assert.match(
+    t.panel.querySelector('[data-who="tono"]').textContent,
+    /Nada tuyo le sirve/,
+  );
+  t.panel.querySelector('[data-who="memo"]').click();
+  assert.equal(aviso(), "Memo pone");
+  // Sin nada en riesgo no hay con quién: se dice qué hacer.
+  t.state.bag = t.state.bag.filter((d) => d.safe);
+  t.street.prepare(true);
+  assert.match(aviso(), /Solo tienes protegidas/);
+});
+
+test("de a devis: se juega lo que se vio en «¿Va?»", () => {
+  const t = rig();
+  t.street.prepare(true);
+  all(t);
+  for (const d of t.mine) t.cell(d).click();
+  t.press("Jugar con Lola");
+  const vistas = t.panel
+    .querySelectorAll(".ritual .theirs .face")
+    .map((f) => Number(f.dataset.id));
+  // Mientras decides, alguien gastó el cupo (otra hora, otro día).
+  t.state.rivals.lola.nuevas = { last: Date.now(), n: 1 };
+  t.panel.querySelector(".hold").onclick({ detail: 0 });
+  assert.deepEqual(
+    t
+      .match()
+      .table.filter((d) => !d.uid)
+      .map((d) => d.id),
+    vistas,
+  );
 });

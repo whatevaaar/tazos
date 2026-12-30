@@ -191,7 +191,8 @@
         "lola",
         "tono",
         "memo",
-        "chuy"
+        "chuy",
+        "rebe"
       ],
       "canal99": [
         "canal99",
@@ -225,7 +226,7 @@
       },
       "src/collection.js": {
         "chuy": 1,
-        "lola": 5,
+        "lola": 3,
         "memo": 1,
         "tono": 1
       },

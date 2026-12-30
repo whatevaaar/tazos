@@ -103,10 +103,16 @@ try {
     await scroll(0);
     await cards.nth(1).locator(".pon").tap();
     // Con la apuesta completa, contra cualquiera, sigue cabiendo.
-    for (const who of ["memo", "lola", "tono", "chuy"]) {
+    for (const who of ["chuy", "memo", "lola", "rebe", "tono"]) {
       await page.locator(`[data-who="${who}"]`).tap();
       await fits("tres contra " + who);
     }
+    // Toño no acepta plástico: se quitó. Con Chuy se pone otra vez.
+    assert.match(await page.locator("section").innerText(), /Llevas 0 de 3/);
+    assert.match(await cards.last().innerText(), /No acepta plástico/);
+    await page.locator('[data-who="chuy"]').tap();
+    await scroll(0);
+    for (const i of [0, 1, 2]) await cards.nth(i).locator(".pon").tap();
     await page.getByText("Jugar con Chuy", { exact: true }).tap();
     assert.equal(await page.locator(".ritual .mine .token").count(), 3);
     assert.deepEqual(errors, []);

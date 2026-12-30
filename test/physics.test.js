@@ -328,7 +328,7 @@ test("la liquidación separa ganados, perdidos, recuperados y a salvo", () => {
   );
   assert.ok(r.gained[0].uid && !r.gained[0].rid);
 });
-import { offer, stock } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 test("apostar solo protegidos no puede ganar nada", () => {
   const s = fresh();
   stock(s);
@@ -758,7 +758,7 @@ const shoot = (m, n) => {
 };
 
 test("Canal 99: sus tazos nunca salen en sobres ni en la bolsa de un rival", async () => {
-  const { roll, rollAs, pack, stock, fresh, exclusive } =
+  const { roll, rollAs, pack, fresh, exclusive } =
     await import("../src/collection.js");
   let x = 0;
   const sweep = () => (x = (x + 0.6180339887) % 1);

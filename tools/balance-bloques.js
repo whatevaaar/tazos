@@ -35,6 +35,7 @@ import { shows } from "../src/modes/canal99/canal.js";
 // Partidas o tiros de cada medida.
 const MUESTRA = {
     mesa: 200,
+    rebe: 800,
     orden: 1000,
     lanzador: 60,
     aire: 240,
@@ -51,7 +52,9 @@ const MUESTRA = {
   // Tiros de rebote que voltean, por lo menos.
   REBOTE = { aprendiz: 0.15, experto: 0.5 },
   // Lo menos que gana quien reta: abajo de eso el rival es un muro.
-  PISO = { lola: 0.3, chuy: 0.45 };
+  PISO = { lola: 0.3, chuy: 0.45 },
+  // Lo que gana hoy cada mano contra Rebe, con 4000 partidas.
+  REBE = [0.098, 0.283, 0.789];
 
 const pct = (v) => (100 * v).toFixed(0) + "%",
   pct1 = (v) => (100 * v).toFixed(1) + "%",
@@ -464,5 +467,27 @@ export const BLOQUES = {
           " de los tiros",
       },
     ],
+  },
+  // Rebe, between Toño and Chuy: a fight for the aprendiz, no wall for the
+  // experto, and the novato still takes one now and then. The last block: the
+  // others keep their stretch of the stream.
+  rebe: {
+    trozos: ["novato", "aprendiz", "experto"],
+    mide: (_, who) => share(duel(who, "rebe", MUESTRA.rebe)),
+    controles: [
+      { nombre: "el novato alguna le gana a Rebe", i: 0, min: 0.05 },
+      { nombre: "el aprendiz pelea con Rebe", i: 1, min: 0.24 },
+      { nombre: "Rebe no es un trámite para el aprendiz", i: 1, max: 0.33 },
+      { nombre: "el experto le puede a Rebe", i: 2, min: 0.75 },
+      { nombre: "Rebe no es un trámite para el experto", i: 2, max: 0.83 },
+    ].map(({ i, ...control }) => ({
+      ...control,
+      cifra: (d) => d[i],
+      margen: {
+        hoy: REBE[i],
+        error: Math.sqrt((REBE[i] * (1 - REBE[i])) / MUESTRA.rebe),
+      },
+      detalle: (d) => pct(d[i]),
+    })),
   },
 };

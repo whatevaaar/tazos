@@ -12,8 +12,9 @@ const SIN_JUGAR = new Set(["inicial", "sobre", "regalo-aqua"]);
 
 // ¿Hay rastro de una partida, además de Calentar? Una a medias, un programa
 // de Canal 99 sintonizado, un intento del Club, una reta, estadísticas de
-// maestrías, o una chapa que no sea de las iniciales, de un sobre ni del
-// regalo (las de antes de la procedencia no traen `got`).
+// maestrías, una chapa que te ganó un rival, o una tuya que no sea de las
+// iniciales, de un sobre ni del regalo (las de antes de la procedencia no
+// traen `got`).
 /** @param {Partial<Save>} s */
 export function jugo(s) {
   return (
@@ -24,6 +25,9 @@ export function jugo(s) {
         p?.tour || p?.parked || p?.tours || p?.wins || p?.aired || p?.attempts,
     ) ||
     Object.keys(s.mastery?.stats ?? {}).length > 0 ||
+    Object.values(s.rivals ?? {}).some((r) =>
+      r?.bag?.some((d) => d.from === "you"),
+    ) ||
     (s.bag ?? []).some((d) => !SIN_JUGAR.has(d.got?.how))
   );
 }

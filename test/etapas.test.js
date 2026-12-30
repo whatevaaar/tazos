@@ -70,6 +70,13 @@ test("la primera partida, aunque se pierda, abre Logros y el regalo", () => {
   assert.equal(ve(logro).logros, true);
 });
 
+test("solo perdió, antes de los logros: también ya jugó", () => {
+  const s = { ...cuenta(), warmed: true };
+  assert.equal(jugo(s), false);
+  s.rivals.memo.bag.push({ id: 40, k: 0, rid: 90, from: "you" });
+  assert.deepEqual([ve(s).logros, ve(s).regalo], [true, true]);
+});
+
 test("a medias: esa va en dorado, y una sola", () => {
   const s = { ...cuenta(), warmed: true },
     una = ve(s, [canal, media(club), carta]);

@@ -21,7 +21,8 @@ import { url as sitio } from "./sitio.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import * as run from "../../src/modes/club/run.js";
 import { mesas } from "./canal-mesas.js";
-import { finish, fresh, offer } from "../../src/collection.js";
+import { finish, fresh } from "../../src/collection.js";
+import { offer } from "../../src/modes/calle/apuesta.js";
 import { migrate } from "../../src/save.js";
 import { grant } from "../../src/progress/bus.js";
 import { DRY, round } from "../../src/match/rules.js";
@@ -306,6 +307,9 @@ try {
       assert.equal(await t.page.getByText(/^Abandonar/).count(), 0);
       const s = await t.read();
       assert.deepEqual(uids(s), uids(after), "la liquidación del tiro");
+      // Gastó su nueva del día, a la hora del tiro.
+      assert.equal(s.rivals.lola.nuevas.n, 1);
+      after.rivals.lola.nuevas.last = s.rivals.lola.nuevas.last;
       assert.deepEqual(s.rivals.lola, after.rivals.lola);
       // Otra partida enseguida: el resultado no vuelve a salir encima.
       await t.press("Menú principal");

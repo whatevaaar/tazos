@@ -502,7 +502,11 @@ export interface Save extends Progress {
   last?: number;
   /** El uid del lanzador. */
   launcher: number;
-  rivals: Record<string, { next: number; bag: Tazo[] }>;
+  /** nuevas: las que ya le ganaste en su día (src/collection.js newsWon). */
+  rivals: Record<
+    string,
+    { next: number; bag: Tazo[]; nuevas?: { last: number; n: number } }
+  >;
   /** La partida en curso. */
   active?: Match | null;
   /** Los uid ya vistos en el álbum. */

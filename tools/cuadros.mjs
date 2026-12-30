@@ -15,7 +15,8 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { fresh, offer, stock } from "../src/collection.js";
+import { fresh } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 import { round } from "../src/match/rules.js";
 import { grant } from "../src/progress/bus.js";
 import { seeded } from "../src/rng.js";

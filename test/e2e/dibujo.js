@@ -18,7 +18,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { mesa } from "./canal-mesas.js";
 import * as run from "../../src/modes/club/run.js";
-import { fresh, offer, stock } from "../../src/collection.js";
+import { fresh } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { grant } from "../../src/progress/bus.js";
 import { round } from "../../src/match/rules.js";
@@ -217,7 +217,8 @@ const spread = (m, down = []) =>
       ? { x: 1, y: 0, z: 0, w: 0 }
       : { x: 0, y: 0, z: 0, w: 1 },
   }));
-function calle(pieces, { turn = 0, down } = {}) {
+// theirs: lo que pone Lola, fijo: la mesa no depende de cómo elige (apuesta.js).
+function calle(pieces, theirs, { turn = 0, down } = {}) {
   const s = account();
   s.foe = "lola";
   const mine = grant(
@@ -225,15 +226,22 @@ function calle(pieces, { turn = 0, down } = {}) {
     pieces.map((d) => ({ ...d, got: { how: "sobre", at: 0 } })),
   );
   s.launcher = mine[0].uid;
-  stock(s, s.foe, seeded(3));
-  s.active = round(mine.slice(0, 3), offer(s, mine.slice(0, 3)), true, turn);
+  s.active = round(
+    mine.slice(0, 3),
+    theirs.map((d, i) => ({ k: 0, holo: false, ...d, rid: 101 + i })),
+    true,
+    turn,
+  );
   s.active.rival = "lola";
   if (down) s.active.positions = spread(s.active, down);
   return s;
 }
 // Dos en un teléfono: siempre tira una mano, así que cada gesto es un tiro.
 function reta() {
-  const s = calle([24, 25, 26].map((id) => ({ id, k: 0 })));
+  const s = calle(
+    [24, 25, 26].map((id) => ({ id, k: 0 })),
+    [{ id: 29 }, { id: 15 }, { id: 23 }],
+  );
   s.active.real = false;
   s.active.duo = ["Ana", "Beto"];
   for (const d of s.active.table) {
@@ -262,6 +270,7 @@ const escenas = {
           { id: 5, k: 1 },
           { id: 26, k: 2 },
         ],
+        [{ id: 29 }, { id: 27, k: 1 }, { id: 35, k: 2 }],
         { down: [0, 4] },
       ),
     { gira: 70, gesto: FUERTE },
@@ -275,6 +284,7 @@ const escenas = {
           { id: 3, k: 0, holo: true },
           { id: 25, k: 0 },
         ],
+        [{ id: 63, aqua: true }, { id: 8, holo: true }, { id: 29 }],
         { turn: 1 },
       ),
     {},

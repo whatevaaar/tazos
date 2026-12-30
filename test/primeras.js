@@ -11,12 +11,11 @@ import {
   families,
   family,
   names,
-  offer,
   pack,
   provenance,
   risk,
-  stock,
 } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 import { preferences } from "../src/fx/haptic-patterns.js";
 import * as hud from "../src/hud.js";
 import {
