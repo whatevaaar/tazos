@@ -1,6 +1,6 @@
 // Safari requires requestPermission inside the gesture opening the inspector.
 // Share a pending prompt across copies, but never attach to a closed inspector.
-let permission;
+const permissions = new WeakMap();
 const quarter = 90,
   radians = Math.PI / (2 * quarter);
 export function followTilt(disc, change, host = window) {
@@ -24,25 +24,30 @@ export function followTilt(disc, change, host = window) {
       host.addEventListener("deviceorientation", listen);
   };
   const enable = () => {
+    let permission = permissions.get(host);
     if (!permission) {
       try {
         permission = orientation.requestPermission().catch(() => {
-          permission = undefined;
+          permissions.delete(host);
           return "unavailable";
         });
+        permissions.set(host, permission);
       } catch {
         disc.addEventListener("click", enable, { once: true });
         return;
       }
     }
-    permission.then((status) => {
+    void permission.then((status) => {
       if (status === "granted") attach();
       if (status === "unavailable" && active)
         disc.addEventListener("click", enable, { once: true });
     });
   };
   if (!orientation?.requestPermission) attach();
-  else if (permission || host.navigator?.userActivation?.isActive !== false)
+  else if (
+    permissions.has(host) ||
+    host.navigator?.userActivation?.isActive !== false
+  )
     enable();
   else disc.addEventListener("click", enable, { once: true });
   return () => {

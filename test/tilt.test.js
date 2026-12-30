@@ -63,7 +63,6 @@ test("Aqua · el permiso se pide en un gesto y una vitrina cerrada no se reactiv
 });
 
 test("Aqua · al abrir desde un toque pide permiso inmediatamente y respeta el rechazo", async () => {
-  const { followTilt: watch } = await import("../src/render/tilt.js?denied");
   const { host, disc, tilt, values } = rig();
   let calls = 0;
   host.navigator = { userActivation: { isActive: true } };
@@ -73,10 +72,32 @@ test("Aqua · al abrir desde un toque pide permiso inmediatamente y respeta el r
       return Promise.resolve("denied");
     },
   };
-  const stop = watch(disc, (v) => values.push(v), host);
+  const stop = followTilt(disc, (v) => values.push(v), host);
   assert.equal(calls, 1);
   await new Promise((resolve) => setImmediate(resolve));
   tilt(35);
   assert.equal(values.length, 0);
   stop();
+});
+
+test("Aqua · un error del navegador permite reintentar desde un toque", async () => {
+  const { host, open, disc, values, tilt } = rig();
+  let calls = 0;
+  host.DeviceOrientationEvent = {
+    requestPermission() {
+      calls++;
+      if (calls === 1) throw new Error("Gesture required");
+      if (calls === 2) return Promise.reject(new Error("Unavailable"));
+      return Promise.resolve("granted");
+    },
+  };
+  const close = open();
+  for (let i = 0; i < 2; i++) {
+    disc.dispatchEvent(new Event("click"));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  tilt(30);
+  assert.equal(calls, 3);
+  assert.equal(values.length, 1);
+  close();
 });
