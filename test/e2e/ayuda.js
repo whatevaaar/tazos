@@ -97,7 +97,7 @@ try {
     [320, 568],
   ]) {
     const t = await open({ w, h });
-    await t.page.getByText("Calentar · aprende a tirar").tap();
+    await t.page.getByText("Aprende a tirar").tap();
     await t.shown("tiro");
     assert.deepEqual(await t.seen(), ["tiro", textos.tiro]);
     assert.ok(await t.fits());

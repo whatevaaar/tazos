@@ -440,13 +440,14 @@ export function shell(host) {
   const waiting = () => tv.slotOf(state)?.prize?.opened === false;
   // What it brings to the menu and to «A jugar» (src/ui/home.js).
   function entry() {
-    const { ongoing, title, note, way, tazo } = card(state),
+    const { ongoing, title, note, way, tazo, lead } = card(state),
       art = tazo ? kit.face(tazo) : '<span class="mosca">99</span>',
       cls = "canal",
       enter = host.con.canal99(() => open());
     return {
-      ...{ group: "campana", ongoing },
-      card: { title, note, art, cls, open: enter },
+      // Quien nunca ha tirado todavía no la ve en el inicio.
+      ...{ group: "campana", ongoing, espera: true },
+      card: { title, note, art, cls, open: enter, lead },
       rows: [["Canal 99", enter, cls, way]],
     };
   }
