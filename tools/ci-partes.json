@@ -20,7 +20,7 @@
     "c": ["club", "ayuda", "inicio", "carga", "cuadros", "pase", "bienvenida"]
   },
   "balance": {
-    "mesa": ["fisica", "manos", "calle", "rocco"],
+    "mesa": ["fisica", "manos", "calle", "rebe", "rocco"],
     "aire": ["aire"],
     "pulso": ["pulso"],
     "racha": ["racha"],
