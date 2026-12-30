@@ -3,7 +3,8 @@
 // cross where the last shot hit, the Profesor's pin and Calentar's target.
 // Reading the finger is src/match/gesture.js; here it is only drawn.
 import { turn } from "../match/camera.js";
-import { FORCE, TILT, types, WALL } from "../match/physics.js";
+import { pitch, stroke } from "../match/stroke.js";
+import { FORCE, types, WALL } from "../match/physics.js";
 import { DEPTH, RISE } from "./view.js";
 
 const INK = "#16130f",
@@ -29,7 +30,7 @@ const METER = {
   top: 0.655,
   bottom: 0.8,
   off: 30,
-  edge: 24,
+  edge: 32,
   ink: 9,
   width: 4,
   dot: 7,
@@ -42,18 +43,23 @@ const METER = {
   room: 28,
 };
 // Where the thumb started sets the tilt; how fast it moves sets the force.
-const TILTS = { from: 0.14, span: 1.1 },
-  FORCES = { from: 0.24, span: 0.76, good: 0.75, rest: 0.24 };
-const tiltAt = (v) => (v - TILTS.from) / TILTS.span,
+const FORCES = { from: 0.24, span: 0.76, good: 0.75, rest: 0.24 };
+const tiltAt = (v) => (1 - stroke(v)) / 2,
   // Force reads bottom (soft) to top (hard).
   forceAt = (v) => 1 - (v - FORCES.from) / FORCES.span;
-const FLAT = [[tiltAt(TILT[1]), tiltAt(TILT[2]), GREEN]],
+const HAMMER = "#ff9950";
+const SWEEP = "#65dbfc";
+const FLAT = [
+    [0, 0.22, HAMMER],
+    [0.4, 0.6, GREEN],
+    [0.78, 1, SWEEP],
+  ],
   // Green bites, red gambles.
   HARD = [
     [forceAt(FORCES.good), forceAt(FORCE[1]), GREEN],
     [forceAt(1), forceAt(FORCES.good), RED],
   ],
-  FLAT_WORDS = ["PLANO", "CANTO"],
+  FLAT_WORDS = ["MARTILLO", "BARRIDO"],
   HARD_WORDS = ["FUERTE", "SUAVE"];
 // Your tazo on screen: its height, and its radius over the table's width.
 const HAND = { y: 0.742, r: 0.124, from: 0.74, arc: 9, room: 14 };
@@ -334,7 +340,8 @@ export function createAim(view, clearOf) {
   // walled: Rocco's walls are up.
   function guide(c, target, from, kind, pieces, exact, walled) {
     const { W, H, S, yaw } = view,
-      { x, y, power, angle: a, tilt } = target;
+      { x, y, power, angle: a } = target,
+      tilt = pitch(target.tilt, stroke(target.tilt));
     c.save();
     c.strokeStyle = GUIDE.color;
     c.lineWidth = GUIDE.width;
