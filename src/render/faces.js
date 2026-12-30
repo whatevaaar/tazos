@@ -1,3 +1,4 @@
+import { PRINT_SIZE } from "./print-size.js";
 import { cursed } from "../dungeon.js";
 import { rim } from "./curse.js";
 // The face of each tazo, painted once per art key (src/artkeys.js) and kept:
@@ -279,23 +280,32 @@ export function createFaces(art) {
     // then it is the first one, and it is not kept.
     if (pending(key)) return artwork(variant(key, { take: "a" }));
     const v = document.createElement("canvas");
-    v.width = v.height = SIZE;
+    const { id, edition: i, mark, take } = parseArtKey(key);
+    const side =
+      i == null &&
+      id >= FRONTS &&
+      art.fronts[id - FRONTS]?.naturalWidth === PRINT_SIZE
+        ? PRINT_SIZE
+        : SIZE;
+    v.width = v.height = side;
     // Fase 72: kept in memory, not on the GPU. These faces are painted once
     // and then read back (WebGL upload, the metal and foil prints, the WebP
     // of each face): from a GPU canvas each read waited on the GPU (seconds
     // per face with a software GPU).
-    const c = v.getContext("2d", { willReadFrequently: true }),
-      { id, edition: i, mark, take } = parseArtKey(key);
+    const c = v.getContext("2d", { willReadFrequently: true });
     c.beginPath();
-    c.arc(MID, MID, MID, 0, ROUND);
+    c.arc(side / 2, side / 2, side / 2, 0, ROUND);
     c.clip();
     if (i != null) edition(c, i, key);
-    else if (id >= FRONTS) art.drawFront(c, art.fronts[id - FRONTS], SIZE);
+    else if (id >= FRONTS) art.drawFront(c, art.fronts[id - FRONTS], side);
     else if (id >= ATLAS.first) cut(c, art.atlas, ATLAS, id);
     else cut(c, art.img, SHEET, id);
-    if (take === "b") c.drawImage(art.flips[id - PACKED], 0, 0, SIZE, SIZE);
+    if (take === "b") c.drawImage(art.flips[id - PACKED], 0, 0, side, side);
     if (cursed(id)) rim(c, id);
-    if (mark) stamp(c, mark);
+    if (mark) {
+      if (side !== SIZE) c.scale(side / SIZE, side / SIZE);
+      stamp(c, mark);
+    }
     faces.set(key, v);
     return v;
   }
