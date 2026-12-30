@@ -69,6 +69,7 @@ const EXACTOS = [
   "quien va segundo siempre tira",
   "Canal 99: el premio sale de lo que jugaste",
   "Canal 99: los ocho diseños se alcanzan",
+  "al abrir, el martillazo voltea dos a lo más",
 ];
 
 test("cada control que depende del azar guarda su margen, o dice que está en el filo", () => {

@@ -39,7 +39,8 @@ const settled = {
 // of: play each match only until this is known ("win": whether `a` wins;
 // "streak": whether `b` has one). The long tail of misses adds nothing.
 export function duel(a, b, games = 40, regroup = DRY, of = null) {
-  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0 };
+  // opened: matches won by whoever threw first.
+  const res = { wins: [0, 0, 0], chain3: [0, 0], shots: 0, dead: 0, opened: 0 };
   for (let i = 0; i < games; i++) {
     let g = lab(PILE, Array(PILE).fill(0));
     const won = [0, 0],
@@ -55,7 +56,7 @@ export function duel(a, b, games = 40, regroup = DRY, of = null) {
       let run = 0,
         k;
       do {
-        k = fire(g, kinds[who], players[who](g)).flips;
+        k = fire(g, kinds[who], players[who](g, opening), opening).flips;
         // As in the game: whatever left the chalk circle comes back inside.
         g.corral();
         run += k;
@@ -83,6 +84,7 @@ export function duel(a, b, games = 40, regroup = DRY, of = null) {
       turn = 1 - turn;
     }
     g.w.free();
+    if (won[i % 2] > won[1 - (i % 2)]) res.opened++;
     res.wins[won[0] > won[1] ? 0 : won[0] < won[1] ? 1 : 2]++;
     res.dead += longest;
     for (const t of [0, 1]) if (best[t] >= STREAK) res.chain3[t]++;

@@ -26,6 +26,7 @@ import {
   tidiness,
 } from "./balance.js";
 import { PROFILES } from "./campaign.js";
+import { TECNICAS } from "./balance-tecnicas.js";
 import { duel, GATES, judge } from "./duels.js";
 import { against, PULSE, weight } from "./pulse.js";
 import { CAMPAIGN, slice } from "./sabados.js";
@@ -490,4 +491,6 @@ export const BLOQUES = {
       detalle: (d) => pct(d[i]),
     })),
   },
+  // Los tres tiros: al final, por la misma razón.
+  ...TECNICAS,
 };
