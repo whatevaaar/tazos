@@ -1,3 +1,4 @@
+import { soda, swell, paintSoda, stillSoda } from "./soda.js";
 // Atlas row-major, origin at the upper left. Viscosity dampens the wave.
 // Negative buoyancy sinks, positive buoyancy pulls toward the meniscus.
 export const AQUA = 4;
@@ -87,7 +88,7 @@ export const drinks = [
 export const drink = (id) => drinks[id - FIRST];
 const HZ = 120;
 const motion = {
-  rest: 0.024,
+  rest: soda.rest,
   peak: 0.27,
   step: 1 / HZ,
   maxTime: 0.08,
@@ -99,6 +100,11 @@ const motion = {
   limit: 5,
 
   kick: 0.17,
+  slowing: 0.65,
+  follow: 0.75,
+  rollSpring: 125,
+  rollDrag: 10,
+  rollLimit: 0.31,
 };
 // Local rest points in gaps between the lettering and the mascot.
 export const resting = (spec = drinks[0]) =>
@@ -121,6 +127,8 @@ export function liquid(spec) {
     x: 0,
     y: 0,
     axis: 0,
+    roll: 0,
+    spin: 0,
   };
 }
 const clamp = (v) => Math.max(-motion.limit, Math.min(motion.limit, v));
@@ -131,10 +139,12 @@ export function advance(s, spec, now, x, y, axis) {
   );
   const dx = s.last === null ? 0 : clamp(s.x - x),
     dy = s.last === null ? 0 : clamp(s.y - y);
+  if (s.last === null) s.axis = axis;
   s.last = now;
   s.x = x;
   s.y = y;
-  s.time += dt;
+  const resistance = 1 + motion.slowing * spec.viscosity;
+  s.time += dt / resistance;
   const delta = Math.atan2(Math.sin(axis - s.axis), Math.cos(axis - s.axis));
   s.axis = axis;
   const force = Math.hypot(dx, dy) + Math.abs(delta);
@@ -142,23 +152,34 @@ export function advance(s, spec, now, x, y, axis) {
     motion.peak,
     motion.rest +
       (s.wave - motion.rest + force * motion.impulse) *
-        Math.exp(-motion.drag * dt),
+        Math.exp(-motion.drag * resistance * dt),
   );
-  const sn = Math.sin(axis),
-    cs = Math.cos(axis),
-    v = s.velocity,
-    f = s.fruit;
   const steps = Math.max(1, Math.ceil(dt / motion.step)),
     h = dt / steps;
+  // Lag relative to gravity, bounded even during a full spin on the table.
+  const limit = motion.rollLimit;
+  s.roll = Math.max(-limit, Math.min(limit, s.roll - delta));
+  const friction = Math.exp(-motion.rollDrag * resistance * h);
+  for (let j = 0; j < steps; j++) {
+    s.spin = (s.spin - motion.rollSpring * s.roll * h) * friction;
+    s.roll += s.spin * h;
+  }
+  const sn = Math.sin(axis + s.roll),
+    cs = Math.cos(axis + s.roll),
+    v = s.velocity,
+    f = s.fruit;
   const damping = Math.exp(-h * motion.drag * (1 + spec.viscosity));
+  const bottomIndex = FLOAT_COMPONENTS - 2;
   for (let i = 0; i < f.length; i += 2) {
     let a = f[i],
       b = f[i + 1];
     v[i] += dx * motion.kick + delta * b;
     v[i + 1] +=
       dy * motion.kick - delta * a + spec.lift * force * motion.impulse;
-    const side = ((i - 2) * spec.side) / 2;
-    const height = i === 2 ? spec.bottom : i === 0 ? spec.left : spec.right;
+    const side = i === 0 ? -spec.side : i === 2 ? spec.side : 0;
+    const height =
+      (i === bottomIndex ? spec.bottom : i === 0 ? spec.left : spec.right) +
+      motion.follow * swell(side, s.time * soda.speed, s.wave);
     for (let j = 0; j < steps; j++) {
       v[i] =
         (v[i] + (side * cs + height * sn - a) * motion.spring * h) * damping;
@@ -176,8 +197,8 @@ export function advance(s, spec, now, x, y, axis) {
 }
 export function applyLiquid(u, s) {
   u.aqua.value[0] = s.time;
-  u.aqua.value[1] = Math.sin(s.axis);
-  u.aqua.value[2] = Math.cos(s.axis);
+  u.aqua.value[1] = Math.sin(s.axis + s.roll);
+  u.aqua.value[2] = Math.cos(s.axis + s.roll);
   u.wave.value = s.wave;
   u.fruit.value = s.fruit;
 }
@@ -187,29 +208,7 @@ vec3 inkLayer=diffuseColor.rgb;
 float cover=texture2D(subject,(cell.xy+vMapUv)/cell.zw).r;
 vec2 axis=vec2(aqua.y,aqua.z);
 vec2 local=vec2(dot(p,vec2(axis.y,-axis.x)),dot(p,axis));
-float level=.42+wave*sin(5.*local.x+aqua.x*6.);
-float depth=level-local.y;
-float wet=smoothstep(-aa,aa,depth);
-if(inspection.z<.5){
- // Table: one sample of the print. The moving surface and fruit carry
- // at game scale, refraction and carbonation are reserved for close-ups.
- vec3 wetPaint=diffuseColor.rgb*mix(vec3(1.),drinkColor,.38)+drinkColor*.09;
- diffuseColor.rgb=mix(diffuseColor.rgb,wetPaint,wet)+.48*max(0.,1.-abs(depth)*30.);
- edge=vec3(.35,.63,.75)+.53*max(0.,1.-abs(radius-.98)*50.);
-}else{
-vec2 refractUv=vMapUv+axis*(.012*band(depth,.05)+.002*sin(local.x*9.+aqua.x*3.));
-vec3 base=texture2D(map,refractUv).rgb;
-vec3 soda=base*mix(vec3(1.),drinkColor,.38)+drinkColor*.09;
-vec2 grid=local*13.;
-grid.y-=aqua.x*(1.+fizz*2.);
-float seed=facetHash(floor(grid));
-float bubbles=band(length(fract(grid)-.5)-.16,.04+aa*2.)*step(1.-fizz*.48,seed);
-diffuseColor.rgb=mix(diffuseColor.rgb,soda+.38*bubbles,wet);
-diffuseColor.rgb+=.48*band(depth,.013+aa)+.18*band(depth-.036,.009);
-float shine=band(radius-.92,.016)*(.5+.5*sin(5.*p.x+phase));
-diffuseColor.rgb+=shine*.5+.09*band(p.x+.6*p.y+phase-.4,.11);
-edge=vec3(.35,.63,.75)+.53*band(radius-.98,.012);
-}
+${paintSoda}
 vec2 tileDx=dFdx(p)/vec2(1.28,.64),tileDy=dFdy(p)/vec2(1.28,.64);
 vec2 tile=vec2(mod(aqua.w,4.),1.-floor(aqua.w/4.));
 // A fragment can see only the frontmost object where their bounds overlap.
@@ -274,16 +273,15 @@ export let floating;
 export function registerAtlas(image) {
   floating = image;
 }
-const glass = { rim: 0.046, level: 0.29, diameter: 0.16, columns: 4 };
+const glass = { rim: 0.046, diameter: 0.16, columns: 4 };
 export function stillAqua(ctx, original, spec, w) {
   ctx.drawImage(original, 0, 0, w, w);
   ctx.beginPath();
   ctx.arc(w / 2, w / 2, w / 2, 0, 2 * Math.PI);
   ctx.clip();
-  ctx.fillStyle = spec.color + "55";
-  ctx.fillRect(0, w * glass.level, w, w);
-  ctx.fillStyle = "#ffffffbb";
-  ctx.fillRect(0, w * glass.level, w, 2);
+  stillSoda(ctx, spec.color, w);
+  ctx.beginPath();
+  ctx.arc(w / 2, w / 2, w / 2, 0, 2 * Math.PI);
   ctx.strokeStyle = "#c5ffff";
   ctx.lineWidth = w * glass.rim;
   ctx.stroke();
