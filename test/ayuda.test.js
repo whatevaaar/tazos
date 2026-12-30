@@ -75,6 +75,62 @@ test("lecciones: el tiro, luego el canto, y nunca más", () => {
   );
 });
 
+test("un martillazo o un barrido con su fuerza no es un tiro mal inclinado", () => {
+  const inclina = (power, tilt) => {
+    const memo = saber.memoria();
+    saber.tira(nueva({ ayuda: { canto: 0 } }), memo, { power, tilt });
+    return memo.inclina;
+  };
+  assert.equal(inclina(0.8, 0.2), false, "martillazo");
+  assert.equal(inclina(0.8, 1.1), false, "barrido");
+  assert.equal(inclina(0.7, 0.75), false, "precisión");
+  assert.equal(inclina(0.6, 0.2), true, "arriba y sin fuerza: plano");
+  assert.equal(inclina(0.6, 1.1), true);
+  assert.equal(inclina(0.8, 0.44), true, "el pulgar en reposo");
+});
+
+test("las técnicas se presentan de una en una, ya que ganaste", () => {
+  const s = nueva({ coach: 9, ayuda: { canto: 1 }, stats: {} }),
+    memo = saber.memoria(),
+    torre = (n) => () => n,
+    van = (n) => (s.stats["matches.won"] = n);
+  const [m, b] = saber.TECNICAS;
+  van(m.ganadas - 1);
+  assert.equal(saber.leccion(s, memo, torre(6)), null);
+  van(m.ganadas);
+  assert.equal(saber.leccion(s, memo, torre(2)), null, "espera una torre");
+  assert.equal(saber.leccion(s, memo, torre(6)), "martillo");
+  memo.nueva = "martillo";
+  assert.ok(saber.tira(s, memo, BIEN));
+  assert.equal(s.ayuda.tecnicas, 1);
+  assert.equal(saber.leccion(s, memo, torre(6)), null);
+  van(b.ganadas);
+  assert.equal(saber.leccion(s, memo, torre(1)), "barrido");
+  memo.nueva = "barrido";
+  saber.tira(s, memo, BIEN);
+  assert.equal(saber.presentadas(s), 2);
+  van(90);
+  assert.equal(saber.leccion(s, memo, torre(6)), null);
+  // Una cuenta con muchas victorias no ve las dos seguidas.
+  const vieja = nueva({
+      ...{ coach: 9, ayuda: { canto: 1 }, stats: { "matches.won": 40 } },
+    }),
+    otra = saber.memoria();
+  assert.equal(saber.leccion(vieja, otra, torre(6)), "martillo");
+  otra.nueva = "martillo";
+  saber.tira(vieja, otra, BIEN);
+  assert.equal(saber.leccion(vieja, otra, torre(6)), null);
+  vieja.stats["matches.won"]++;
+  assert.equal(saber.leccion(vieja, otra, torre(6)), "barrido");
+});
+
+test("un guardado sin técnicas, o con algo que no se entiende, empieza en cero", () => {
+  for (const tecnicas of [undefined, null, 0, -1, 3, 1.5, "2", {}, NaN])
+    assert.equal(saber.presentadas({ ayuda: { canto: 1, tecnicas } }), 0);
+  assert.equal(saber.presentadas({}), 0);
+  assert.equal(saber.presentadas({ ayuda: { tecnicas: 2 } }), 2);
+});
+
 function rig(state) {
   mock.timers.enable({ apis: ["setTimeout"] });
   const s = stage(),
@@ -88,7 +144,7 @@ function rig(state) {
   };
   for (const el of main.children) el.parentElement = main;
   const sitio = {
-    ...{ W: 390, H: 844, r: 40, alto: 300 },
+    ...{ W: 390, H: 844, r: 40, alto: 300, columna: 6 },
     ...{ torre: [195, 340], punto: [195, 420] },
   };
   const ayuda = createAyuda({
@@ -186,6 +242,32 @@ con("el canto, una vez y en su turno", nueva(), (t) => {
   assert.deepEqual(t.ve(), [null, null]);
   assert.equal(t.log.length, saber.SABE + 1);
 });
+
+con(
+  "la técnica sale en su tarjeta, sin figura, y al tirar ya no vuelve",
+  nueva({ coach: 9, ayuda: { canto: 1 }, stats: { "matches.won": 2 } }),
+  (t) => {
+    t.ayuda.mira(true);
+    assert.deepEqual(t.ve(), [null, saber.textos.martillo]);
+    // La toca, se arrepiente: vuelve si se queda quieto.
+    t.ayuda.mira(false);
+    t.ayuda.mira(true);
+    assert.deepEqual(t.ve(), [null, null]);
+    mock.timers.tick(3000);
+    assert.deepEqual(t.ve(), [null, saber.textos.martillo]);
+    t.ayuda.tira(BIEN);
+    t.ayuda.mira(false);
+    t.ayuda.mira(true);
+    mock.timers.tick(9000);
+    assert.deepEqual(t.ve(), [null, null]);
+    assert.deepEqual(t.log, ["save"]);
+    // Y queda para repasarla en «Cómo se lanza».
+    t.ayuda.pagina(() => {}, "canto");
+    const dice = t.s.panel.textContent;
+    assert.ok(dice.includes(saber.textos.martillo));
+    assert.ok(!dice.includes(saber.textos.barrido));
+  },
+);
 
 con("las dos demostraciones, cuando las pides", nueva({ coach: 9 }), (t) => {
   let vuelve = 0;

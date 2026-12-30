@@ -4,7 +4,7 @@ import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
 import { createAyuda } from "./src/ui/ayuda.js";
-import { blanco, meta } from "./src/ayuda.js";
+import { blanco, meta, presentadas } from "./src/ayuda.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -231,9 +231,9 @@ function feedback(event, impulse, k, at) {
     sparks.dust(at, strength, k, foil);
   }
 }
-// The camera over the table (src/render/view.js).
 const view = createView();
-const guides = createAim(view, (points, view) => aire.clearOf(points, view));
+const sabidas = () => presentadas(state);
+const guides = createAim(view, (...a) => aire.clearOf(...a), sabidas);
 const sparks = createSparks(view, {
   ...{ render, reduce },
   flying: () => !!shot,
@@ -466,7 +466,7 @@ function reset() {
   reveal = null;
   eng?.close();
   eng = openMatch(match ?? CALENTAR(), {
-    ...(match ? registro.play(match) : drill(exercise)),
+    ...(match ? registro.play(match) : drill(exercise, sabidas())),
     on: heard,
   });
   escena.play(themeOf(match));
@@ -477,7 +477,7 @@ function reset() {
     challenge = { streak: challenge?.streak ?? 0 };
     pickTarget();
     $("p").textContent = exercise
-      ? drill(exercise).label
+      ? drill(exercise, sabidas()).label
       : "Reto: voltea " + names[(challenge.target + 2) % 3];
   }
   view.fit(eng.world.pieces);

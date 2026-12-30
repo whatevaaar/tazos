@@ -32,7 +32,12 @@ function enMesa(m, vuelo = false) {
 function cuenta() {
   const s = migrate(fixture("v3-m5-maestrias.json"), seeded(1));
   Object.assign(s, {
-    ...{ warmed: true, coach: 6, ayuda: { canto: 1 }, foe: "tono" },
+    ...{
+      warmed: true,
+      coach: 6,
+      ayuda: { canto: 1, tecnicas: 1 },
+      foe: "tono",
+    },
     ...{ duo: ["Ana", "Beto"], practice: [2, 3], quiet: true, aquaSeen: true },
     haptics: { level: "strong", ui: false },
     welcome: { left: 1, special: false, designs: [24] },

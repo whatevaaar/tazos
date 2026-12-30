@@ -166,7 +166,7 @@ const css = `
 /* Un poco a la derecha: que se vea la chapa. */
 .canto {
   --cx: calc(var(--x) - 0.1 * var(--r));
-  --alto: calc(var(--y) - 0.72 * var(--r));
+  --alto: calc(var(--y) - 0.2 * var(--r));
   --bajo: calc(var(--y) + 0.58 * var(--r));
 }
 .canto .mano { transform: translate(var(--cx), var(--bajo)); }
@@ -187,6 +187,7 @@ const css = `
 .ensayo .torre + .torre { transform: translate(var(--tx), calc(var(--ty) - 6px)); }
 .ensayo .mia { transform: translate(var(--x), var(--y)); }
 section small.ensena { display: block; font-size: 19px; line-height: 1.2; }
+section small.ensena + small.ensena { margin-top: 8px; }
 .ensayo.canto { height: 220px; }
 /* La llamada en la pausa. */
 .regla button.ensena {
