@@ -34,10 +34,10 @@ function rig(state) {
       eng = m && open(m, { ...play(m), on: (t, d) => aire.heard(t, d, m) });
       eng?.ready();
     },
-    turnReady: (draw) => {
+    turnReady: () => {
       eng.ready();
       aire.turn(m, { W: 390, H: 700, S: 40, pieces: [] });
-      log.push(draw ? "turno y pinta" : "turno");
+      log.push("turno");
     },
     status: () => log.push("letrero"),
     notice: (t) => log.push("· " + t),
@@ -308,7 +308,7 @@ on(
     assert.equal(ve(null).fijo, false);
     assert.equal(ve({ x: 3, z: 3 }).fijo, null);
     assert.equal(ve({ x: 0.1, z: 0.8 }).fijo.z, ve(null).z);
-    assert.deepEqual(t.log, ["save", "turno y pinta", "ad-ready"]);
+    assert.deepEqual(t.log, ["save", "turno", "ad-ready"]);
     t.aire.sponsor(t.m);
     assert.equal(ad.getAttribute("aria-pressed"), "true");
     assert.equal(ropa().hidden, false);
@@ -372,7 +372,7 @@ on(
     assert.equal(t.aire.charge(t.m), true);
     assert.equal(t.m.turn, 1);
     assert.ok(t.log.includes("charge-one"));
-    assert.equal(t.log.at(-1), "turno y pinta");
+    assert.equal(t.log.at(-1), "turno");
     assert.equal(t.aire.power(t.m), null, "en el turno del rival no es tuyo");
     t.m.turn = 0;
     t.m.mods.charge.charge[0] = 2;

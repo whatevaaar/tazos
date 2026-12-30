@@ -1164,10 +1164,7 @@ const token = (d, note = "") =>
 const aire = modos.canal99.live({
   ...{ state, save, kit, feel, say, status, question },
   table: (m, wait) => (match = m) && board(wait),
-  turnReady: (draw) => {
-    turnReady();
-    if (draw) render();
-  },
+  turnReady: () => turnReady(),
   notice: (t) => ($("p").textContent = t),
   ...{ point: view.project, act: (name, arg) => eng.act(name, arg) },
   piece: (i) => view.project(eng.world.pieces[i].translation()),
@@ -1361,6 +1358,9 @@ function board(wait) {
 }
 function turnReady(resume = false, wait = hurry ? 120 : 850) {
   resolving = false;
+  // The hand is back on the table: after a question or the pause, nobody
+  // else asks for this frame. A render() in the same frame takes its place.
+  redraw();
   kind = shooter().k;
   // The table as it stands is the turn's snapshot (and Vicky keeps it).
   eng.ready(resume);

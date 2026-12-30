@@ -10,6 +10,8 @@
 //    resultado, no una pausa, y no vuelve a salir sobre otra pantalla.
 // 3. La tarjeta de preguntas dice siempre lo que pregunta quien la abre,
 //    aunque la anterior se haya cerrado sin responder.
+// 4. Respondida o pausada una pregunta, la mano del turno que sigue ya está
+//    en la mesa, sin tener que tocarla.
 //
 // node test/e2e/pausa-turno.js (después de npm run build).
 import { chromium } from "playwright";
@@ -101,10 +103,17 @@ function menuInWindup() {
     });
   })();
 }
+// Sin WebGL las chapas van en los lienzos 2D, que sí se pueden leer.
+function sinWebGL() {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...o) {
+    return kind === "2d" ? get.call(this, kind, ...o) : null;
+  };
+}
 // La partida en la mesa, sea de la calle, de Canal 99 o del Club.
 const table = (s) => s.active ?? s.progress?.club?.run?.match;
 
-async function open(save, { windup = false, luck = FALLA } = {}) {
+async function open(save, { windup = false, luck = FALLA, flat = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
     hasTouch: true,
@@ -124,6 +133,7 @@ async function open(save, { windup = false, luck = FALLA } = {}) {
     };
   }, JSON.stringify(save));
   if (windup) await page.addInitScript(menuInWindup);
+  if (flat) await page.addInitScript(sinWebGL);
   await page.goto(url);
   await page.waitForSelector("#boot", { state: "detached", timeout: 60000 });
   const session = await context.newCDPSession(page),
@@ -346,6 +356,76 @@ try {
       "Así se queda",
     ]);
   });
+
+  // ── 4. La mano, en la mesa tras la pregunta ─────────────────────────────
+  // La mesa entera como se ve (todos sus lienzos), ya quieta: igual durante
+  // varios cuadros seguidos.
+  const still = async (page) => {
+    await page.evaluate(() => {
+      window.__mesa = () =>
+        [...document.querySelectorAll("main > canvas")]
+          .map((c) => c.toDataURL())
+          .join();
+      window.__igual = 0;
+    });
+    await page.waitForFunction(
+      () => {
+        const now = window.__mesa();
+        window.__igual = now === window.__antes ? window.__igual + 1 : 0;
+        window.__antes = now;
+        return window.__igual >= 10;
+      },
+      null,
+      { timeout: 30000, polling: "raf" },
+    );
+  };
+  // El rival no llega a tirar: su tiro también dibuja la mesa.
+  const RIVAL = 850;
+  const noThrow = (page) =>
+    page.evaluate((ms) => {
+      const set = window.setTimeout;
+      window.setTimeout = (fn, t, ...a) => (t === ms ? 0 : set(fn, t, ...a));
+    }, RIVAL);
+  // Un tiro más sin voltear y toca preguntar por la torre.
+  const dry = (save) => {
+    save.active.dry = DRY - 1;
+    return save;
+  };
+  const decline = (t) =>
+    t.page.evaluate(() => document.querySelector("#ask .no").click());
+  const resume = async (t) => {
+    await t.page.evaluate(() => document.querySelector("#home").click());
+    assert.equal(await t.title(), "Pausa");
+    await t.press("Continuar");
+  };
+  const reta = dry(street(false, 0));
+  delete reta.active.rival;
+  reta.active.duo = ["Ana", "Beto"];
+  // [caso, mesa, quién tira antes de la pregunta, qué se responde]
+  for (const [name, save, who, reply] of [
+    ["la torre se queda, te toca", dry(street(false, 1)), 1, decline],
+    ["la torre se queda, le toca al rival", dry(street(false, 0)), 0, decline],
+    ["la torre se queda, de a dos", reta, 0, decline],
+    ["☰ sobre la pregunta y Continuar", dry(street(false, 1)), 1, resume],
+    ["no repites con Vicky", mesas.vicky(), 0, decline],
+  ])
+    await test(
+      `la mano se ve · ${name}`,
+      save,
+      async (t) => {
+        if (!who) await t.miss();
+        await t.page.locator("#ask").waitFor({ timeout: 30000 });
+        await still(t.page);
+        await noThrow(t.page);
+        await reply(t);
+        await t.page
+          .waitForFunction(() => window.__mesa() !== window.__antes, null, {
+            timeout: 5000,
+          })
+          .catch(() => assert.fail("nadie dibujó la mano"));
+      },
+      { flat: true },
+    );
 } finally {
   await browser.close();
 }
