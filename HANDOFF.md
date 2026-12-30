@@ -497,11 +497,11 @@ Los perfiles novato, aprendiz y experto son modelos de mano.
 - La meta de Canal 99, sobre todo con Profesor, Rocco y Tito; el rebote de Rocco; el uso real de los comerciales. La simulación nunca carga con Gallo ni guarda comerciales para Tito.
 - Si la revancha de Tito se siente un partido nuevo. Si se quiere más rampa, el lugar es la puntería de Tito por perfil de cuenta.
 - Las metas de las maestrías, con jugadores que tengan los cuatro acabados.
-- **Club:** el aprendiz aprueba 35 % y su piso es 30 %; el novato, 13 % y su techo es 15 %. Tan cerca del borde, el gate puede salir en rojo por azar.
+- **Club:** el aprendiz aprueba 34 % y su piso es 30 %; el novato, 13 % y su techo es 15 %. Tan cerca del borde, el gate puede salir en rojo por azar.
 
 ### Decide el dueño
 
-- **Abrir con los tres tiros:** entre dos que leen la mesa gana casi siempre quien va segundo (ADR 0009), y el tope de dos al abrir lo deja así. Medido, en el PR de «Los tres tiros».
+- **Abrir con los tres tiros:** entre dos que leen la mesa gana casi siempre quien va segundo (ADR 0009), y el tope de dos al abrir lo deja así (abre y gana 1 %). Si el martillazo de dos al abrir repitiera turno, ganaría 72 %: cambia el ADR 0009.
 - **Audio:** tras recargar a medio tiro, un sonido puede quedar agendado hasta el primer toque, porque `wake()` abre su ventana de gracia también sin gesto. Arreglo sugerido: abrirla solo con `e.isTrusted` y endurecer `nothingAsleep` en `test/e2e/audio.js`.
 - **El sobre de los guardados sin `timer`:** hoy respeta la última apertura. Para dárselo listo, `d.last = null` en el paso 2→3 de `src/save.js`.
 - **El aprendiz del Club:** ayudarle o mover su rango (arriba). Más muestra no lo saca del filo.

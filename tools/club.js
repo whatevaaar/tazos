@@ -43,10 +43,10 @@ export const GATE = {
 };
 // Lo que aprueba hoy cada perfil (400 intentos) y, si su margen no llega a
 // 2.33 errores con RUNS, por qué (ADR 0011).
-export const HOY = { novato: 0.13, aprendiz: 0.35, experto: 0.83 };
+export const HOY = { novato: 0.13, aprendiz: 0.34, experto: 0.83 };
 export const FILO = {
   novato: "aprueba 13 % y el techo es 15 %: guarda 1.2 errores",
-  aprendiz: "aprueba 35 % y el piso es 30 %: guarda 2.1 errores",
+  aprendiz: "aprueba 34 % y el piso es 30 %: guarda 1.7 errores",
 };
 
 const mix = ([a, b], r) => a + (b - a) * r();
