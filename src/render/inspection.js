@@ -1,3 +1,4 @@
+import { followTilt } from "./tilt.js";
 import { cursed } from "../dungeon.js";
 import { inspectCurse } from "./curse.js";
 import { artKey } from "../artkeys.js";
@@ -66,11 +67,11 @@ function inspectorLight(d, disc, style, image, reduce, reveal = false) {
   }
   if (bath && !reduce.matches) {
     const interval = 33;
-    const orientation = (event) => {
-      if (Number.isFinite(event.gamma))
-        bank = Math.sin((event.gamma * Math.PI) / HALF_TURN);
-    };
-    if (!reveal) window.addEventListener("deviceorientation", orientation);
+    let stop;
+    if (!reveal)
+      stop = followTilt(disc, (value) => {
+        bank = value;
+      });
     else {
       bath.wave = 0.24;
       bath.velocity[0] = 2;
@@ -79,7 +80,7 @@ function inspectorLight(d, disc, style, image, reduce, reveal = false) {
     let last = 0;
     function refresh(now) {
       if (!disc.isConnected || !preview) {
-        window.removeEventListener("deviceorientation", orientation);
+        stop?.();
         return;
       }
       if (now - last >= interval) {

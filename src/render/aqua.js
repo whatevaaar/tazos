@@ -70,7 +70,7 @@ export const drinks = [
     fizz: 0.6,
     lift: 0.95,
     side: 0.69,
-    left: 0.04,
+    left: 0.16,
     right: 0.015,
     bottom: -0.42,
   },
@@ -205,7 +205,14 @@ export function applyLiquid(u, s) {
 export const liquidShader = `
 // Preserve the dry ink above every part of the liquid, including sprites.
 vec3 inkLayer=diffuseColor.rgb;
-float cover=texture2D(subject,(cell.xy+vMapUv)/cell.zw).r;
+vec4 foreground;
+if(layered){
+ foreground=texture2D(alternate,vMapUv);
+ inkLayer=texture2D(subject,vMapUv).rgb;
+}else{
+ float cover=texture2D(subject,(cell.xy+vMapUv)/cell.zw).r;
+ foreground=vec4(inkLayer,smoothstep(.25,.75,cover));
+}
 vec2 axis=vec2(aqua.y,aqua.z);
 vec2 local=vec2(dot(p,vec2(axis.y,-axis.x)),dot(p,axis));
 ${paintSoda}
@@ -224,7 +231,7 @@ if(target.x<1.){
  piece.a*=1.-smoothstep(.44,.49,max(abs(f.x-.5),abs(f.y-.5)));
  diffuseColor.rgb=mix(diffuseColor.rgb,piece.rgb+.035*drinkColor,piece.a);
 }
-diffuseColor.rgb=mix(diffuseColor.rgb,inkLayer,smoothstep(.25,.75,cover));
+diffuseColor.rgb=mix(diffuseColor.rgb,foreground.rgb,foreground.a);
 `;
 // Ordered back to front. Freeze only the moving layer on covered discs;
 // retain the opaque backing and rim for the exposed arc of a stack.

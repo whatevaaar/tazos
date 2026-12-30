@@ -51,7 +51,7 @@ El ADR 0015 agrega Android y la etiqueta `release-*`, que corre las dos.
 
 ### 6. Privacidad
 
-`PrivacyInfo.xcprivacy` declara que no se recopila ni se rastrea nada, y UserDefaults con la razón CA92.1 (lo usa `preferences`, que no trae su propio manifiesto). `ITSAppUsesNonExemptEncryption` es `false`: no hay cifrado. No se pide ningún permiso.
+`PrivacyInfo.xcprivacy` declara que no se recopila ni se rastrea nada, y UserDefaults con la razón CA92.1 (lo usa `preferences`, que no trae su propio manifiesto). `ITSAppUsesNonExemptEncryption` es `false`: no hay cifrado. No se declaran permisos nativos. La vitrina Aqua puede solicitar orientación mediante la API web (ADR 0008).
 
 El texto de la política vive en `src/privacidad.js`. Lo enseñan Ajustes > Privacidad, en la app, y `privacidad.html`, en el sitio: la dirección que pide App Store Connect. El service worker la deja pasar a la red y no la guarda; si no, a quien ya tiene el juego instalado le abriría el juego. Falta el contacto del responsable, marcado con `CONTACTO` en `src/privacidad.html`.
 

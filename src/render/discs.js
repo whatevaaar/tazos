@@ -1,3 +1,4 @@
+import { ICE, iceLayers } from "./ice.js";
 import { cursed } from "../dungeon.js";
 import { floating } from "./aqua.js";
 import {
@@ -86,7 +87,9 @@ function texture(image) {
 function face(material, image, alternate, slide, style, id = 0) {
   const u = material.userData.optics;
   material.map = texture(image);
-  u.subject.value = masks;
+  const layers = style === AQUA && id === ICE ? iceLayers(image) : null;
+  u.layered.value = !!layers;
+  u.subject.value = layers ? texture(layers.background) : masks;
   u.cell.value = [
     id % columns,
     rows - 1 - Math.floor(id / columns),
@@ -94,7 +97,11 @@ function face(material, image, alternate, slide, style, id = 0) {
     rows,
   ];
   if (id == null || id >= count) style = 0;
-  u.alternate.value = alternate ? texture(alternate) : material.map;
+  u.alternate.value = layers
+    ? texture(layers.foreground)
+    : alternate
+      ? texture(alternate)
+      : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
   if (style === AQUA) {
