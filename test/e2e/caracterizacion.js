@@ -109,6 +109,8 @@ try {
     // M11: v5 (M8f), con state.canal todavía fuera de su slot.
     "v5-m8f-salir-y-seguir.json": "migrada",
     "v5-m8f-tito.json": "migrada",
+    // Los cupos por rival y Rebe: v6 de antes, con una de a devis a medias.
+    "v6-antes-de-los-cupos.json": "migrada",
     "version-futura.json": "futura",
   };
   const WARNING = {

@@ -307,6 +307,9 @@ try {
       assert.equal(await t.page.getByText(/^Abandonar/).count(), 0);
       const s = await t.read();
       assert.deepEqual(uids(s), uids(after), "la liquidación del tiro");
+      // Gastó su nueva del día, a la hora del tiro.
+      assert.equal(s.rivals.lola.nuevas.n, 1);
+      after.rivals.lola.nuevas.last = s.rivals.lola.nuevas.last;
       assert.deepEqual(s.rivals.lola, after.rivals.lola);
       // Otra partida enseguida: el resultado no vuelve a salir encima.
       await t.press("Menú principal");
