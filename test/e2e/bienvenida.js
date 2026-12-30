@@ -1,6 +1,6 @@
 // Los sobres de bienvenida en el navegador (Playwright, Tazos.html), desde
-// una cuenta nueva de verdad: el inicio los anuncia sin quitarle el lugar a
-// Calentar, se abren uno tras otro, recargar a medias no pierde ni repite
+// una cuenta nueva de verdad: el inicio los anuncia sin quitarle el oro a
+// «Aprende a tirar», se abren uno tras otro, recargar a medias no pierde ni repite
 // ninguno, y al terminar queda el sobre diario, listo.
 //
 // node test/e2e/bienvenida.js (después de npm run build).
@@ -51,7 +51,11 @@ try {
     assert.match(await pack.innerText(), /3 de\s+bienvenida/);
     assert.ok(await fits());
     const lead = page.locator("section > button.gold");
-    assert.match(await lead.innerText(), /^Calentar/, "Calentar lleva la mano");
+    assert.match(
+      await lead.innerText(),
+      /^Aprende a tirar/,
+      "tirar lleva la mano",
+    );
 
     await pack.click();
     await page.locator(".packet").waitFor({ timeout: 30000 });
@@ -80,7 +84,7 @@ try {
     assert.equal(s.stats["designs.new"], 0, "no acercan la carta del Club");
     await tap("Menú principal");
     assert.match(await pack.innerText(), /¡Gratis!/, "queda el diario");
-    assert.match(await lead.innerText(), /^Calentar/);
+    assert.match(await lead.innerText(), /^Aprende a tirar/);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`✔ bienvenida a ${width}×${height}`);

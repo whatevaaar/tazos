@@ -107,7 +107,7 @@
         "lines": 1580
       },
       "index.html": {
-        "lines": 3340
+        "lines": 3311
       },
       "src/modes/canal99/canal.js": {
         "lines": 937
@@ -134,7 +134,7 @@
         "waits": 3
       },
       "test/e2e/mobile.js": {
-        "lines": 1482,
+        "lines": 1481,
         "waits": 16
       },
       "test/e2e/pausa-turno.js": {
@@ -413,7 +413,7 @@
     },
     "baseline": {
       "game.js": 3,
-      "index.html": 287,
+      "index.html": 286,
       "src/aqua-gift.js": 4,
       "src/carga.css": 5,
       "src/hud-css.js": 6,

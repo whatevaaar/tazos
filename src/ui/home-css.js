@@ -86,22 +86,11 @@ section:has(> .dock) h1:has(> .logo) {
 h1 .logo {
   width: min(66vw, 31vh);
 }
-/* Calentar y dos tarjetas: el logo también cede. */
-section.novato:has(.campana + .campana) h1 .logo {
-  width: min(56vw, 22vh);
-}
 .packet .logo {
   width: min(51vw, 28vh);
 }
 header .logo {
   width: clamp(84px, 14vh, 118px);
-}
-
-/* Primer arranque: Calentar lleva la mano; las campañas y el sobre esperan,
-   apagados pero legibles. */
-section.novato .campana {
-  filter: saturate(0.5) brightness(0.82);
-  box-shadow: none;
 }
 
 /* «A jugar»: un título por grupo y cada renglón con lo que significa. */
@@ -160,12 +149,6 @@ section .modo {
   /* Dos campañas: el lanzador cede el alto que hace falta. */
   section:has(.campana + .campana) .hero .face {
     width: 13vh;
-  }
-  section.novato:has(.campana + .campana) .hero .face {
-    width: 8vh;
-  }
-  section.novato:has(.campana + .campana) h1 {
-    margin: 0 auto;
   }
   section:has(> .modos) h1 {
     margin: 0 auto 4px;

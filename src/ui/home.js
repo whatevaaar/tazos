@@ -5,10 +5,14 @@
 //
 // entry = {
 //   group     where its rows go in «A jugar» (GROUPS): "campana", "rapida"…
-//   ongoing   something left halfway: its card goes first
+//   ongoing   something left halfway: its card is the golden action
+//   espera    true: its card waits until the player has thrown once; its
+//             rows in «A jugar» do not
 //   card      a campaign's card, or nothing: { title, note, art, cls, open,
-//             priority? }. priority (0 if missing) puts it above the others,
-//             even one halfway; it does not move its rows in «A jugar».
+//             lead?, priority? }. lead ({ title, note }) is what it says
+//             when it is the golden action: «Seguir · title». priority (0 if
+//             missing) puts it above everything, never in gold; it does not
+//             move its rows in «A jugar».
 //             art is HTML for a square that keeps its size, decorative (what
 //             it says is in the text); cls names its looks, which the mode
 //             paints in its own css (home-css.js)
@@ -16,9 +20,11 @@
 // }
 // A mode with nothing to show yet returns null and leaves no trace.
 //
-// Order: what is halfway goes first; the rest, as the modes come. With
-// several halfway it stays as they come: the save has no date for when each
-// was last played.
+// One golden action per visit; which one, and what each stage of an account
+// gets to see, is src/cuenta/etapas.js. Order: what has priority, the golden
+// action, the other campaigns and, if it was not the golden one, Jugar. With
+// several halfway they stay as the modes come: the save has no date for when
+// each was last played.
 //
 // host = {
 //   state          the save
@@ -35,14 +41,11 @@
 import { catalog, names, owned } from "../collection.js";
 import { offer } from "../../install.js";
 import { editions, progress, quests } from "../mastery.js";
-import { finishName, novato } from "../ui.js";
+import { acompanan, inicio } from "../cuenta/etapas.js";
+import { finishName } from "../ui.js";
 import { logo } from "./logo.js";
 import "./home-css.js";
 
-// The tazos beside your launcher; one that is your launcher gives way to the
-// next design of the first dozen.
-const SIDES = [7, 9],
-  GEN_I = 12;
 // The groups of «A jugar».
 const GROUPS = [
   ["campana", "Campañas"],
@@ -60,38 +63,58 @@ export function createHome(host) {
       .entries()
       .filter(Boolean)
       .sort((a, b) => !!b.ongoing - !!a.ongoing);
+  // What the last menu of this session showed: something new since then
+  // makes a small entrance. Nothing is saved for it.
+  let shown = null;
+  // One button per campaign. gold: the one that leads.
+  function cards(list, gold = false) {
+    const box = document.createElement("div");
+    box.className = "campanas";
+    for (const { card } of list) {
+      const b = document.createElement("button"),
+        lead = gold && card.lead,
+        title = lead ? "Seguir · " + lead.title : card.title;
+      b.className = "campana " + card.cls + (gold ? " gold sigue" : "");
+      b.dataset.que = card.cls;
+      b.innerHTML = `<span class="arte" aria-hidden="true">${card.art}</span>
+      <span><strong>${title}</strong> <small>${lead ? lead.note : card.note}</small></span>
+      <i aria-hidden="true">›</i>`;
+      b.onclick = card.open;
+      box.append(b);
+    }
+    return box;
+  }
   // warning: what the save has to say, if anything.
   function menu(warning) {
-    // Your own launcher in the middle: the menu is about your tazos. Tapping it
-    // opens its page in the album, where another can take its place.
+    // Your own launcher in the middle, between two more of yours: the menu is
+    // about your tazos. Tapping it opens its page in the album, where another
+    // can take its place.
     const mine = state.bag.find((d) => d.uid === state.launcher),
       how = offer(),
-      sides = SIDES.map((id) => (id === mine?.id ? (id + 1) % GEN_I : id)),
-      novice = novato(state);
+      [left, right] = acompanan(state),
+      show = inicio(state, entries()),
+      novice = show.lead === "aprende";
     screen(
       logo("logo-inicio"),
       (warning ? "<small>" + warning + "</small>" : "") +
-        '<div class="grow"></div>' +
         '<div class="hero" role="button" tabindex="0" aria-label="Cambiar lanzador">' +
-        kit.face({ id: sides[0], k: 0 }) +
+        kit.face(left) +
         kit.face(mine ?? { id: 0, k: 0 }) +
-        kit.face({ id: sides[1], k: 0 }) +
+        kit.face(right) +
         (mine
           ? `<small class="caption"><strong>${mine.edition != null ? editions[mine.edition].name : names[mine.id]}</strong>
             ${mine.edition != null ? editions[mine.edition].material : finishName(mine)} · <u>Cambiar lanzador</u></small>`
           : "") +
-        "</div>" +
-        '<div class="grow"></div>',
+        "</div>",
       [
-        // First time here, the warm-up leads: it is where the throw is taught.
-        // After that it waits with the other ways to play. UX-2: a veteran
-        // from before `warmed` is not new (ui.novato): Jugar leads.
-        ...(state.warmed
-          ? []
-          : [["Calentar · aprende a tirar", warm, novice && "gold"]]),
-        ["Jugar", modes, novice ? "play" : "gold play"],
+        // Never thrown: the warm-up is where the throw is taught. After that
+        // it waits in «A jugar», with the other ways to play.
+        ...(novice ? [["Aprende a tirar", warm, "gold play"]] : []),
+        ["Jugar", modes, show.lead === "jugar" ? "gold play" : "otra"],
       ],
     );
+    if (novice)
+      panel.querySelector(".play").dataset.note = "Tú solo contra la torre";
     const hero = panel.querySelector(".hero");
     hero.onclick = () =>
       mine
@@ -103,27 +126,15 @@ export function createHome(host) {
       e.preventDefault();
       hero.click();
     };
-    // One card per campaign, all the same size.
-    const campaigns = document.createElement("div");
-    campaigns.className = "campanas";
-    const cards = entries()
-      .map((e) => e.card)
-      .filter(Boolean)
-      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-    for (const card of cards) {
-      const b = document.createElement("button");
-      b.className = "campana " + card.cls;
-      b.innerHTML = `<span class="arte" aria-hidden="true">${card.art}</span>
-      <span><strong>${card.title}</strong> <small>${card.note}</small></span>
-      <i aria-hidden="true">›</i>`;
-      b.onclick = card.open;
-      campaigns.append(b);
-    }
-    // UX-2: someone new reads Calentar first, then the campaigns.
-    panel.insertBefore(
-      campaigns,
-      panel.querySelector(novice ? ".play" : "button"),
-    );
+    // Around the golden action: what cannot wait goes above it. The other
+    // campaigns go below a golden Jugar, but above one that is not.
+    const first = panel.querySelector("button"),
+      put = (list, before, gold) =>
+        list.length && panel.insertBefore(cards(list, gold), before);
+    put(show.avisos, first);
+    if (show.sigue) put([show.sigue], first, true);
+    if (show.lead === "sigue") put(show.resto, first);
+    else if (show.resto.length) panel.append(cards(show.resto));
     // Places to visit sit in a dock under the thumb. New ones join the dock
     // instead of pushing the column down.
     const dock = document.createElement("div"),
@@ -162,14 +173,14 @@ export function createHome(host) {
       free.className = left ? "later" : welcome ? "ready welcome" : "ready";
     });
     panel.classList.toggle("novato", novice);
-    const achievements = document.createElement("button"),
-      p = progress(state);
-    achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
-    achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
-    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
-    achievements.onclick = logros;
-    dock.append(achievements);
-    packs.gift(dock);
+    if (show.logros) dock.append(feats());
+    if (show.regalo) {
+      packs.gift(dock);
+      const gift = dock.querySelector(".aqua-gift");
+      gift?.setAttribute("data-que", "regalo");
+    }
+    // Two places lie down side by side; more, each stands on its own.
+    if (dock.children.length === 2) dock.classList.add("dos");
     panel.append(dock);
     // Settings in a corner, with a dot while the phone can still install it.
     const gear = document.createElement("button");
@@ -178,6 +189,35 @@ export function createHome(host) {
     gear.innerHTML = cog;
     gear.onclick = settings;
     panel.prepend(gear);
+    enter();
+  }
+  // The door to the achievements.
+  function feats() {
+    const achievements = document.createElement("button"),
+      p = progress(state);
+    achievements.className = p.news.length || p.packs.length ? "new-feats" : "";
+    achievements.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 40"><path fill="#ffd34d" stroke="#101c1c" stroke-width="2" d="M22 1 28 14 43 15 32 25 35 39 22 32 9 39 12 25 1 15 16 14Z"/></svg>
+    <b>Logros</b><span>${p.news.length ? "¡Nuevo!" : p.packs.length ? (p.packs.length === 1 ? "1 sobre" : p.packs.length + " sobres") : Object.keys(p.earned).length + "/" + quests.length}</span>`;
+    achievements.onclick = logros;
+    achievements.dataset.que = "logros";
+    return achievements;
+  }
+  // The first menu of the session: the tazos fan out, once (inicio.css). A
+  // touch anywhere ends it, and nothing waits for it. Later menus stay still
+  // except for what was not there last time.
+  function enter() {
+    const now = [...panel.querySelectorAll("[data-que]")],
+      hero = panel.querySelector(".hero");
+    if (!shown) {
+      hero.classList.add("entra");
+      panel.onpointerdown = () => {
+        hero.classList.remove("entra");
+        panel.onpointerdown = null;
+      };
+    } else
+      for (const b of now)
+        if (!shown.has(b.dataset.que)) b.classList.add("estreno");
+    shown = new Set(now.map((b) => b.dataset.que));
   }
   // One big "Jugar"; the ways to play by group, each with what it means.
   function modes() {

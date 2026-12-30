@@ -38,6 +38,7 @@ test("novato: una cuenta nueva sí, hasta jugar Calentar", () => {
 test("novato: abrir el sobre gratis o mirar Canal 99 no lo quita", () => {
   const s = fresh(seeded(1));
   s.bag.push({ id: 30, k: 0, uid: 9, got: { how: "sobre", at: 1 } });
+  s.bag.push({ id: 60, k: 0, uid: 10, got: { how: "regalo-aqua", at: 1 } });
   s.last = 1;
   s.progress = {
     canal99: { tours: 0, wins: 0, found: [], tour: null, prize: null },
@@ -51,6 +52,7 @@ test("novato: abrir el sobre gratis o mirar Canal 99 no lo quita", () => {
 test("novato: cualquier rastro de juego lo quita", () => {
   const cases = [
     (s) => (s.coach = 3),
+    (s) => (s.duo = ["Ana", "Beto"]),
     (s) => (s.active = { table: [], won: [[], []] }),
     (s) => (s.progress = { canal99: { tour: { at: 0 } } }),
     (s) => (s.progress = { canal99: { tours: 1 } }),

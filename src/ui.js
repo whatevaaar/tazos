@@ -6,31 +6,8 @@ import "./ui-css.js";
 import { materials, takeNames, twoTake } from "./collection.js";
 import { editions } from "./mastery.js";
 
-// Primer arranque: mientras no se juega Calentar, el inicio deja que
-// Calentar lleve la mano (Canal 99 y el sobre gratis se atenúan). `warmed`
-// lo pone Calentar al entrar. Un guardado de antes de que existiera
-// `warmed` no es nuevo si trae cualquier rastro de juego: el tutorial
-// avanzado o apagado, una partida a medias, un programa de Canal 99
-// sintonizado, un intento del Club, estadísticas de maestrías, o un tazo que no sea de los
-// iniciales ni de un sobre (los de antes de la procedencia no traen `got`).
-export function novato(s) {
-  // The modes' slots (state.progress): Canal 99's marks, and the Club's
-  // attempts, which count from the first one begun.
-  const c = Object.values(s.progress ?? {});
-  return (
-    !s.warmed &&
-    !s.coach &&
-    !s.active &&
-    !c.some(
-      (p) =>
-        p?.tour || p?.parked || p?.tours || p?.wins || p?.aired || p?.attempts,
-    ) &&
-    !Object.keys(s.mastery?.stats ?? {}).length &&
-    (s.bag ?? []).every(
-      (d) => d.got?.how === "inicial" || d.got?.how === "sobre",
-    )
-  );
-}
+// Quién es nuevo se decide en src/cuenta/etapas.js, con lo demás del inicio.
+export { novato } from "./cuenta/etapas.js";
 
 // Con mouse no se desliza: se arrastra.
 export const swipe = (fine) => (fine ? "Arrastra" : "Desliza");

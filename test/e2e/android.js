@@ -231,7 +231,7 @@ try {
   // Calentar no es una partida: atrás regresa al inicio.
   await uno.page.evaluate(() =>
     [...document.querySelectorAll("section button")]
-      .find((b) => /^Calentar/.test(b.textContent))
+      .find((b) => /^Aprende a tirar/.test(b.textContent))
       .click(),
   );
   await uno.page.waitForFunction(

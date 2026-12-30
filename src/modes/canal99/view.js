@@ -47,6 +47,14 @@ export function card(s) {
     note: (parked || "Sigue: ") + next,
     way: (parked || "Sigues en: ") + next,
     tazo: { id: show.id, k: 0 },
+    lead: {
+      title: "Canal 99",
+      note:
+        `Programa ${tour.at + 1} de ${tour.eps.length}` +
+        (parked ? ", a medias" : "") +
+        ": " +
+        show.name,
+    },
   };
 }
 
