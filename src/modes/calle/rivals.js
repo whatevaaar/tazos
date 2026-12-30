@@ -115,7 +115,7 @@ rivals.rebe = {
     tecnicas: {
       barrido: {
         solas: true,
-        aim: 0.25,
+        aim: 0.55,
         power: [0.78, 0.9],
         tilt: [1.04, 1.2],
       },

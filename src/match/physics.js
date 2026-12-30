@@ -152,7 +152,8 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
     const a = pitch(tilt ?? L.tilt, stroke),
       path = trajectory(stroke);
     let chain = 0,
-      sliding = false;
+      sliding = false,
+      firme = false;
     const speed =
       (L.speed + L.speedPerPower * p) / types[type][1] ** L.speedMass;
     const dx = Math.sin(angle),
@@ -311,6 +312,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           length < 0.15 * r
             ? heading
             : { x: (q.x - contact.x) / length, z: (q.z - contact.z) / length };
+      firme ||= count > 1;
       if (!chain) feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
       kicks.push({
@@ -402,7 +404,8 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
       if (hitAt) {
         struck = true;
         if (!chain) feedback?.("hit", total, type, hitAt, touched);
-        sliding = !walled && glide(b, stroke, p, chain, heading);
+        // Una torre frena el barrido: rebota en vez de atravesarla.
+        sliding = !walled && !firme && glide(b, stroke, p, chain, heading);
         if (sliding) {
           chain++;
           b.collider(0).setCollisionGroups(AIR);

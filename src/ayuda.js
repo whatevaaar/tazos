@@ -39,9 +39,8 @@ export const TORRE = 4;
 
 export const textos = {
   tiro: "Agárrala, impúlsala y suéltala sin frenar.",
-  canto: "Agárrala de la mitad de abajo y pega en el borde.",
-  martillo:
-    "Martillazo: agarra arriba y dale fuerte al centro. Tres… o nada.",
+  canto: "Agárrala de la mitad de abajo: pega de canto en el borde.",
+  martillo: "Martillazo: agarra arriba y dale fuerte al centro. Tres… o nada.",
   barrido: "Barrido: agarra debajo de la chapa y dale fuerte a la fila.",
   quieta: "Esa no cuenta: impúlsala hacia arriba.",
   abajo: "Esa no cuenta: es hacia arriba, no resortera.",
