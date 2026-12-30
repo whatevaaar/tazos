@@ -2,8 +2,9 @@
 // navegador (Playwright, Tazos.html, como un jugador: sin ?club).
 //
 // En 320×568 y 390×844, para cada estado: qué tarjetas hay y en qué orden,
-// que midan lo mismo, que todo quepa sin desplazarse, que cada botón mida
-// al menos 44 px y que ni «Jugar» ni el dock se muevan. Antes de la
+// que midan lo mismo (menos la dorada), que todo quepa sin desplazarse, que
+// cada botón mida al menos 44 px, que haya una sola acción dorada y sea la
+// que toca, y que el dock no se mueva. Antes de la
 // invitación, nada en la página nombra al Club (con ella pendiente y sin
 // su paquete, lo prueba test/home-screen.test.js). Luego, con teclado, la
 // tarjeta del Club abre su expediente y la carta, la carta.
@@ -50,19 +51,20 @@ const champion = (s) => {
   s.mastery = { stats: { perfect: 3 }, earned: {}, packs: [], news: [] };
   return s;
 };
-const CANAL = /^canal 99 · telechapas/i,
-  AIR = /^canal 99 · programa 1 de 5/i,
+const APRENDE = /^aprende a tirar/i,
+  CANAL = /^canal 99 · telechapas/i,
+  AIR = /^seguir · canal 99\s+programa 1 de 5: /i,
   CLUB = /^el club de la última chapa/i,
   CARTA = /^una carta para ti/i;
-// nombre → [guardado, tarjetas en orden]
+// nombre → [guardado, tarjetas en orden, { gold: la dorada, si no es Jugar }]
 const cases = {
-  nuevo: [base(), [CANAL]],
+  nuevo: [base(), [], { gold: APRENDE }],
   veterano: [veteran(), [CANAL]],
   carta: [invited(veteran(), "delivered"), [CARTA, CANAL], { later: true }],
   "carta y Canal 99 a medias": [
     tuned(invited(veteran(), "delivered")),
     [CARTA, AIR],
-    { later: true },
+    { later: true, gold: AIR },
   ],
   "Canal 99 ganado": [
     champion(veteran()),
@@ -70,18 +72,20 @@ const cases = {
   ],
   "nuevo con carta": [
     invited(base(), "delivered"),
-    [CARTA, CANAL],
-    { later: true },
+    [CARTA],
+    { later: true, gold: APRENDE },
   ],
   "Club sin intento": [open(), [CANAL, CLUB]],
   "Club a medias": [
     examined(open(), 1),
-    [/^el club · prueba 2 de 4\s+sigue: madame fortuna/i, CANAL],
+    [/^seguir · el club\s+prueba 2 de 4: madame fortuna/i, CANAL],
+    { gold: /^seguir · el club/i },
   ],
-  "Canal 99 a medias": [tuned(open()), [AIR, CLUB]],
+  "Canal 99 a medias": [tuned(open()), [AIR, CLUB], { gold: AIR }],
   "ambas a medias": [
     examined(tuned(open()), 3),
     [AIR, /^el club · prueba 4 de 4\s+sigue: el número cero/i],
+    { gold: AIR },
   ],
   socio: [
     member(open()),
@@ -121,11 +125,12 @@ const layout = (page) =>
     return {
       over: s.scrollHeight - s.clientHeight,
       buttons: [...s.querySelectorAll("button")].map(box),
-      cards: [...s.querySelectorAll(".campana")].map(box),
+      cards: [...s.querySelectorAll(".campana:not(.sigue)")].map(box),
+      // El héroe cede el alto, pero sus chapas se siguen viendo.
+      faces: [...s.querySelectorAll(".hero .face")].map(box),
       cut: [...s.querySelectorAll(".campana, .modo")].some(
         (b) => b.scrollHeight > b.clientHeight + 1,
       ),
-      play: box(s.querySelector(".play") ?? s.lastElementChild),
       dock: box(s.querySelector(".dock") ?? s.lastElementChild),
     };
   });
@@ -160,10 +165,15 @@ try {
         assert.ok(near(c.width, l.cards[0].width), what + ": mismo ancho");
       }
       still ??= l;
-      for (const k of ["play", "dock"])
-        assert.ok(near(l[k].top, still[k].top), what + ": se movió " + k);
+      assert.ok(near(l.dock.bottom, still.dock.bottom), what + ": el dock");
+      assert.equal(l.faces.length, 3, what);
+      for (const f of l.faces)
+        assert.ok(f.width >= 60 && f.top >= 0, what + ": chapa muy chica");
+      const gold = await page.locator("section .gold").allInnerTexts();
+      assert.equal(gold.length, 1, what + ": una sola dorada");
+      assert.match(gold[0], how.gold ?? /^jugar$/i, what);
       const text = () => page.locator("section").innerText();
-      const secret = want.length === 1 || want.includes(CARTA);
+      const secret = want.length < 2 || want.includes(CARTA);
       if (secret) assert.doesNotMatch(await text(), /club|examen/i, what);
       assert.doesNotMatch(await text(), /tazo/i, what);
       await page.locator("h1").getByRole("img", { name: "Volteazo" }).waitFor();
@@ -171,7 +181,9 @@ try {
       fits(await layout(page), size[1], what + " · A jugar");
       if (secret) assert.doesNotMatch(await text(), /club|examen/i, what);
       assert.doesNotMatch(await text(), /tazo/i, what);
-      assert.equal(await page.locator(".modo").count(), 4 + want.length, what);
+      // Canal 99 sigue ahí para quien es nuevo, aunque el inicio no lo diga.
+      const listed = how.gold === APRENDE ? want.length + 1 : want.length;
+      assert.equal(await page.locator(".modo").count(), 4 + listed, what);
       assert.deepEqual(errors, [], what);
       await context.close();
     }
@@ -191,7 +203,7 @@ try {
   ]) {
     const { context, page, errors } = await visit(save, [390, 844], how);
     const card = page.locator(".campana").nth(at);
-    // La parada anterior: el lanzador o la otra tarjeta.
+    // La parada anterior: el lanzador, o lo que va antes de la tarjeta.
     await page.locator(".hero, .campana").nth(at).focus();
     await page.keyboard.press("Tab");
     assert.ok(await card.evaluate((e) => e === document.activeElement));

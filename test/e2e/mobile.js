@@ -245,8 +245,8 @@ try {
   );
   await page.getByText("Vibración en menús: no", { exact: true }).tap();
   await page.getByText("Volver", { exact: true }).tap();
-  // First visit: the warm-up leads the menu.
-  assert.ok(await page.getByText("Calentar · aprende a tirar").isVisible());
+  // Three good throws: no longer new, so the warm-up left the menu.
+  assert.equal(await page.getByText(/Calentar|Aprende a tirar/).count(), 0);
   await page.getByText("Jugar", { exact: true }).tap();
   await page.getByText("De a devis", { exact: true }).tap();
   // A real stake never starts filled in.
@@ -284,15 +284,14 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")));
   const onAir = async () => (await read()).progress.canal99;
   await tap("Menú principal");
-  // The menu keeps one big action; places to visit wait in the dock.
-  assert.equal(await page.locator("section > button:not(.gear)").count(), 2);
+  // The menu keeps one golden action; places to visit wait in the dock.
+  assert.equal(await page.locator("section > button:not(.gear)").count(), 1);
+  assert.equal(await page.locator("section .gold").count(), 1);
   await page.locator(".hero").tap();
   await page.locator(".shelf .next").tap();
   await tap("Menú principal");
-  await tap("Logros");
-  // Logros por modo: abre en Calle (lo demás, test/e2e/logros.js).
-  assert.equal(await page.locator(".feat:visible").count(), 6);
-  await tap("Menú principal");
+  // Logros waits for a first match (its page, test/e2e/logros.js).
+  assert.equal(await page.getByText("Logros", { exact: true }).count(), 0);
   await page.locator(".dock .ready").tap();
   assert.equal((await read()).bag.length, 11);
   assert.ok(await page.getByText("Ver álbum").isHidden());
@@ -744,13 +743,13 @@ try {
   const waiting = page.locator(".campana.canal");
   assert.match(
     await waiting.locator("small").innerText(),
-    /A medio programa: 07:00 Súper Pancho/,
+    /Programa 1 de \d, a medias: Súper Pancho/,
   );
   assert.deepEqual((await onAir()).parked.table, rematch.table);
   assert.deepEqual(seedOf((await onAir()).parked), seedOf(rematch));
   assert.equal((await onAir()).tour.again, 0, "la revancha sigue en curso");
   const told = await waiting.innerText();
-  assert.match(told, /PROGRAMA 1 DE/);
+  assert.match(told, /Seguir · Canal 99/);
   // One datum, one place: the show already says who you play against.
   assert.doesNotMatch(told, /Contra/);
   assert.equal(told.match(/Pancho/g).length, 1);

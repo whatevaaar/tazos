@@ -45,7 +45,12 @@ function rig(state = { ...account(), warmed: true }, left = "", welcome = 0) {
     packs: {
       wait: () => left,
       countdown: (b, show) => (show(left, welcome), (b.onclick = go("sobre"))),
-      gift: () => {},
+      gift(dock) {
+        const b = document.createElement("button");
+        b.innerHTML = "<b>Aqua</b>";
+        b.onclick = go("regalo");
+        dock.append(b);
+      },
     },
     album: { open: go("album"), inspect: (d) => log.push("ver " + d.uid) },
     entries: () => shells(state, s, log).map((m) => m.entry()),
@@ -57,26 +62,76 @@ function rig(state = { ...account(), warmed: true }, left = "", welcome = 0) {
   return { ...s, log, state, front };
 }
 
-test("inicio: Jugar lleva la mano; a alguien nuevo, Calentar", () => {
+test("inicio: una sola acción dorada, la que toca", () => {
+  const gold = (t) =>
+    t.panel.querySelectorAll(".gold").map((b) => b.textContent.trim());
   const old = rig();
   old.front.menu("");
+  assert.deepEqual(gold(old), ["Jugar"]);
   assert.equal(old.button("Jugar").className, "gold play");
-  assert.equal(old.button("Calentar"), undefined);
+  assert.equal(old.button("Aprende a tirar"), undefined);
+  assert.equal(old.button("Calentar"), undefined, "vive en «A jugar»");
   assert.ok(!old.panel.classList.contains("novato"));
-  const first = old.panel.querySelectorAll("button")[1];
-  assert.match(first.textContent, /Canal 99/, "la campaña, antes de Jugar");
 
   const neu = rig(account());
   neu.front.menu("");
-  assert.equal(neu.button("Calentar").className, "gold");
-  assert.equal(neu.button("Jugar").className, "play");
+  assert.deepEqual(gold(neu), ["Aprende a tirar"]);
+  assert.equal(neu.button("Jugar").className, "otra");
   assert.ok(neu.panel.classList.contains("novato"));
-  neu.press("Calentar");
+  neu.press("Aprende a tirar");
   assert.deepEqual(neu.log, ["calentar"]);
+
+  const mid = rig(tuned(veteran()));
+  mid.front.menu("");
+  assert.equal(gold(mid).length, 1);
+  assert.match(gold(mid)[0], /^Seguir · Canal 99\s+Programa 1 de 2: /);
+  assert.equal(mid.button("Jugar").className, "otra");
+  mid.panel.querySelector(".gold").click();
+  assert.deepEqual(mid.log, ["canal99"]);
+});
+
+test("inicio: lo demás se descubre por etapas", () => {
+  const names = (state) => {
+    const t = rig(state);
+    t.front.menu("");
+    const dock = t.panel.querySelector(".dock"),
+      list = dock.querySelectorAll("b").map((b) => b.textContent);
+    assert.equal(dock.classList.contains("dos"), list.length === 2);
+    return list;
+  };
+  assert.deepEqual(names(account()), ["Álbum", "Sobre"]);
+  assert.deepEqual(names(veteran()), ["Álbum", "Sobre"]);
+  assert.deepEqual(names({ ...veteran(), last: 1 }), [
+    "Álbum",
+    "Sobre",
+    "Aqua",
+  ]);
+  const s = veteran();
+  s.mastery = { stats: { row: 0 }, earned: {}, packs: [], news: [] };
+  assert.deepEqual(names(s), ["Álbum", "Sobre", "Logros", "Aqua"]);
+});
+
+test("inicio: la entrada, una vez; luego solo se anuncia lo nuevo", () => {
+  const t = rig(account()),
+    fresh_ = () =>
+      t.panel.querySelectorAll(".estreno").map((b) => b.dataset.que);
+  t.front.menu("");
+  const hero = () => t.panel.querySelector(".hero").classList;
+  assert.ok(hero().contains("entra"));
+  t.panel.onpointerdown();
+  assert.ok(!hero().contains("entra"), "un toque la termina");
+  assert.equal(t.panel.onpointerdown, null);
+  assert.deepEqual(fresh_(), []);
+  t.state.warmed = true;
+  t.front.menu("");
+  assert.ok(!hero().contains("entra"));
+  assert.deepEqual(fresh_(), ["canal"]);
+  t.front.menu("");
+  assert.deepEqual(fresh_(), []);
 });
 
 test("inicio: cada cosa lleva a su lugar, y el lanzador, a su página", () => {
-  const t = rig();
+  const t = rig(played());
   t.front.menu("Se reparó tu guardado");
   assert.match(t.panel.textContent, /Se reparó tu guardado/);
   assert.match(t.button("Álbum").textContent, /5\/97/);
@@ -100,12 +155,13 @@ test("inicio: cada cosa lleva a su lugar, y el lanzador, a su página", () => {
     "album",
     "sobre",
     "logros",
+    "regalo",
     "ajustes",
   ]);
 });
 
 test("inicio: el sobre en espera y los logros nuevos se ven", () => {
-  const t = rig(undefined, "5 h");
+  const t = rig(played(), "5 h");
   progress(t.state).packs.push(0);
   t.front.menu("");
   assert.equal(t.button("Sobre").className, "later");
@@ -117,12 +173,12 @@ test("inicio: el sobre en espera y los logros nuevos se ven", () => {
   assert.match(t.button("Logros").textContent, /¡Nuevo!/);
 });
 
-test("inicio: el botón Sobre anuncia los de bienvenida, sin mover a Calentar", () => {
+test("inicio: el botón Sobre anuncia los de bienvenida, sin quitarle el oro a tirar", () => {
   const t = rig(account(), "", 3);
   t.front.menu("");
   assert.match(t.button("Sobre").textContent, /3 de bienvenida\s*$/);
   assert.equal(t.button("Sobre").className, "ready welcome");
-  assert.equal(t.button("Calentar").className, "gold");
+  assert.equal(t.button("Aprende a tirar").className, "gold play");
 });
 
 test("Canal 99 aporta su tarjeta: campaña, programa al aire y a medias", () => {
@@ -141,6 +197,7 @@ test("Canal 99 aporta su tarjeta: campaña, programa al aire y a medias", () => 
   s.progress.canal99.parked = {};
   assert.match(card(s).note, /^A medio programa: /);
   assert.match(card(s).way, /^A medio programa: /);
+  assert.match(card(s).lead.note, /^Programa 1 de 2, a medias: .*Pancho/);
 });
 
 test("A jugar: cada renglón con lo que significa, si lo trae", () => {
@@ -175,6 +232,11 @@ const invited = (state, at = "opened") => (
   state
 );
 const veteran = () => ({ ...account(), warmed: true });
+// Con una partida perdida: ya jugó.
+const played = () => ({
+  ...veteran(),
+  mastery: { stats: { row: 0 }, earned: {}, packs: [], news: [] },
+});
 const examined = (s, at = 0) => {
   modes.club.run.begin(s, { seed: 5, now: 1 }).at = at;
   return s;
@@ -199,8 +261,7 @@ test("antes de la invitación, nada delata al Club", () => {
   for (const state of [account(), veteran(), pending]) {
     const t = rig(state);
     t.front.menu("");
-    assert.deepEqual(titles(t), [CANAL]);
-    assert.equal(t.panel.querySelector(".campanas").childNodes.length, 1);
+    assert.deepEqual(titles(t), state.warmed ? [CANAL] : []);
     const home = t.panel.textContent;
     t.front.modes();
     assert.equal(t.panel.querySelectorAll(".modo").length, 5);
@@ -221,13 +282,18 @@ test("la carta sin abrir ocupa su lugar, sin decir de quién es", () => {
   assert.deepEqual(t.log, ["club", "club"]);
 });
 
+test("la carta va arriba de la dorada, y no lo es", () => {
+  const t = rig(invited(account(), "delivered"));
+  t.front.menu("");
+  assert.deepEqual(titles(t), ["Una carta para ti"]);
+  const order = t.panel.querySelectorAll("button").map((b) => b.className);
+  assert.deepEqual(order.slice(1, 4), ["campana correo", "gold play", "otra"]);
+});
+
 test("la carta va antes que una campaña a medias; en «A jugar», no", () => {
   const t = rig(tuned(invited(veteran(), "delivered")));
   t.front.menu("");
-  assert.deepEqual(titles(t), [
-    "Una carta para ti",
-    "Canal 99 · Programa 1 de 2",
-  ]);
+  assert.deepEqual(titles(t), ["Una carta para ti", "Seguir · Canal 99"]);
   t.front.modes();
   const rows = t.panel.querySelectorAll(".modo span").map((b) => b.textContent);
   assert.deepEqual(rows.slice(0, 2), ["Canal 99", "Una carta para ti"]);
@@ -252,13 +318,23 @@ test("Canal 99 presume lo ganado solo sin programación en curso", () => {
 test("orden: primero lo que está a medias; si no, el de siempre", () => {
   const open = () => invited(veteran()),
     halfway = "El Club · Prueba 2 de 4",
-    aired = "Canal 99 · Programa 1 de 2";
+    aired = "Seguir · Canal 99";
   assert.deepEqual(cards(open()), [CANAL, CLUB]);
-  assert.deepEqual(cards(examined(open(), 1)), [halfway, CANAL]);
+  assert.deepEqual(cards(examined(open(), 1)), ["Seguir · El Club", CANAL]);
   const both = tuned(examined(open(), 1));
-  assert.deepEqual(cards(both), [aired, halfway]);
+  assert.deepEqual(cards(both), [aired, halfway], "una sola en dorado");
   both.progress.club.run = null;
   assert.deepEqual(cards(both), [aired, CLUB]);
+  // Sin nada a medias, Jugar va antes que las campañas.
+  const idle = rig(open());
+  idle.front.menu("");
+  assert.deepEqual(
+    idle.panel
+      .querySelectorAll("button")
+      .map((b) => b.className)
+      .slice(1, 4),
+    ["gold play", "campana canal", "campana club"],
+  );
   // «A jugar» sigue el mismo orden.
   const t = rig(examined(open(), 1));
   t.front.modes();
@@ -281,7 +357,9 @@ test("un tercer modo entra con la misma entrada, sin tocar el inicio", () => {
     ],
   });
   front.menu("");
+  // Sin `lead` propio, la dorada dice lo de su tarjeta.
   assert.deepEqual(titles(s), ["Tercero", CANAL]);
+  assert.match(s.panel.querySelector(".gold").textContent, /Tercero/);
   s.panel.querySelector(".campana").click();
   front.modes();
   s.press("Tercero");
@@ -303,6 +381,10 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
     assert.equal(c.note, "Sigue: " + name + "\u00a0· te queda 1 chapa");
     for (const other of names)
       if (other !== name) assert.ok(!all.includes(other));
+    assert.deepEqual(c.lead, {
+      title: "El Club",
+      note: "Prueba " + (at + 1) + " de 4: " + name,
+    });
     // Sin el paquete: la marca, y una <img> sin src que espera su retrato.
     const id = modes.club.config.ORDER[at];
     assert.ok(c.art.includes('data-activo="assets/club/fichas/' + id));
@@ -310,6 +392,7 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
   }
   assert.match(card(p, { art: (k) => "blob:" + k }).art, / src="blob:/);
   p.run.match = {};
+  assert.match(card(p, kit).lead.note, /^Prueba 4 de 4, a medias: /);
   assert.match(card(p, kit).note, /^A media prueba: .*\s· 1 chapa$/);
   p.run = null;
   p.last = { enc: "fortuna", outcome: "fail" };
@@ -323,6 +406,7 @@ test("el Club dice en qué va, y no destapa a quien sigue cubierto", () => {
   );
   p.run = { at: 4, done: true, pool: [] };
   assert.match(card(p, kit).title, /Aprobado/);
+  assert.match(card(p, kit).lead.note, /elige la chapa/);
 });
 
 function knobs({ available = true, ua } = {}) {

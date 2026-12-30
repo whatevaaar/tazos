@@ -354,8 +354,11 @@ Sale del primer tester: soltaba la chapa en vez de lanzarla y no sabía del cant
 
 ### Inicio, sobres y álbum
 
-- **El inicio** (`src/ui/home.js`) no conoce modos: cada shell da su `entry()` (tarjeta, renglones y grupo) y `game.js` las junta. Primero la carta sin abrir, luego lo que está a medias; si no, Canal 99 y después el Club, el orden en que se descubren. Con las dos a medias tampoco se sabe cuál fue la última: el guardado no lleva esa fecha.
-- **Jugador nuevo** (`ui.novato`): Calentar es el único llamado dorado; después Canal 99, atenuada, y Jugar (orden decidido por el PO).
+- **El inicio** (`src/ui/home.js` pinta, `src/cuenta/etapas.js` decide) no conoce modos: cada shell da su `entry()` (tarjeta, renglones y grupo) y `game.js` las junta.
+- **Una sola acción dorada por visita:** «Aprende a tirar» (Calentar) a quien nunca ha tirado, «Seguir · …» si hay una campaña a medias, y si no, «Jugar». La carta sin abrir va arriba, nunca en dorado. Con dos campañas a medias manda el orden de los modos: el guardado no dice cuál fue la última.
+- **Se descubre por etapas**, sin guardar nada nuevo. A quien nunca ha tirado (`novato`) solo se le muestran Álbum y Sobre; Canal 99 le espera en «A jugar». Tras entrar a Calentar o tirar en cualquier modo aparece Canal 99 y Calentar se va a «A jugar» → Práctica. Logros, con rastro de una partida (`jugo`); el regalo Aqua, con eso o con el primer sobre. Lo que aparece durante la sesión entra con una animación breve.
+- **Las chapas junto a tu lanzador son tuyas** (`acompanan`): a la izquierda la más especial, a la derecha la última que te llegó; si faltan, las iniciales, que ya vienen en la primera descarga.
+- **El héroe mide lo que dejan los botones** (`src/ui/inicio.css`, con unidades de contenedor): una opción más o menos no pide medidas nuevas. En el inicio nada se anima sin fin.
 - **Sobre gratis:** tres chapas cada 24 h, no se acumulan. Se confirma y se guarda al abrirlo, antes de rasgarlo. Si el reloj retrocede, la espera nunca pasa de 24 h. Los sobres de logros y los de bienvenida son aparte. Un guardado viejo sin `timer` respeta su última apertura.
 - **Bienvenida** (`src/welcome.js`): solo una cuenta nueva recibe tres sobres; si en los dos primeros no salió algo especial, el tercero lo asegura. No adelantan la invitación del Club (decisión del PO): sus diseños no suman a `designs.new`.
 - **Repetidos en De a devis** (`src/modes/calle/repes.js`): el filtro abre en lo que te sobra y siempre conservas una de cada chapa. Una edición de maestría no cuenta como copia.

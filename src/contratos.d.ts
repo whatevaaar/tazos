@@ -516,6 +516,8 @@ export interface Save extends Progress {
     news: string[];
   };
   aquaSeen?: boolean;
+  /** Entró a Calentar. */
+  warmed?: boolean;
   /** Lo que ya enseñó la ayuda (src/ayuda.js). */
   coach?: number;
   ayuda?: { canto: number };

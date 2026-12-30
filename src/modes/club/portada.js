@@ -23,7 +23,9 @@ import { ID } from "./match.js";
 import { opened, status } from "./unlock.js";
 import { esc, ficha, TOTAL } from "./view.js";
 
-const NAME = "El Club de la Última Chapa";
+const NAME = "El Club de la Última Chapa",
+  // Con su intento en curso, tras «Seguir ·».
+  CORTO = "El Club";
 // El punto nunca abre el segundo renglón.
 const NB = "\u00a0";
 const tazos = (n) => n + (n === 1 ? " chapa" : " chapas");
@@ -54,6 +56,7 @@ export function card(p, kit) {
     return {
       ...{ title: "El Club · Aprobado", note: "Elige la chapa que te llevas" },
       ...{ way: "Aprobado · falta elegir tu chapa", art: emblema },
+      lead: { title: CORTO, note: "Aprobado: elige la chapa que te llevas" },
     };
   if (id) {
     const n = "Prueba " + (run.at + 1) + " de " + TOTAL,
@@ -69,6 +72,10 @@ export function card(p, kit) {
           left,
       way: n + (run.match ? " · a medias con " : " · sigue ") + name,
       art: foto(id, kit),
+      lead: {
+        title: CORTO,
+        note: n + (run.match ? ", a medias" : "") + ": " + name,
+      },
     };
   }
   if (p?.member) {

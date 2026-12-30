@@ -2056,9 +2056,6 @@
         font-size: min(9vh, 19vw);
         margin: 1.5vh auto;
       }
-      section:has(> .dock) > .grow {
-        flex: 1;
-      }
       section:has(> .dock) .hero {
         position: relative;
         isolation: isolate;
@@ -2125,19 +2122,10 @@
             #fff8 50%,
             transparent 64%
           );
-          animation: metalSweep 6s infinite;
-        }
-        .hero .face {
-          animation: hoverDisc 3.6s ease-in-out infinite alternate;
-        }
-        .hero .face:nth-child(2) {
-          animation-delay: -2s;
-        }
-        .hero .face:nth-child(3) {
-          animation-delay: -4s;
+          animation: metalSweep 6s 2;
         }
         .dock .ready svg {
-          animation: shakePack 4s infinite;
+          animation: shakePack 4s 3;
         }
       }
       @keyframes metalSweep {
@@ -2148,12 +2136,6 @@
         92%,
         100% {
           transform: translateX(110%);
-        }
-      }
-      @keyframes hoverDisc {
-        to {
-          translate: 0 -4%;
-          rotate: 3deg;
         }
       }
       @keyframes shakePack {
@@ -2237,7 +2219,7 @@
       }
       .dock .ready {
         border-color: var(--sun);
-        animation: glow 1.6s ease-in-out infinite alternate;
+        box-shadow: 0 0 14px #ffd34d88;
       }
       .dock .ready span {
         color: var(--sun);
@@ -2255,17 +2237,6 @@
         opacity: 1;
         background: #b9b2a0;
         box-shadow: none;
-      }
-      @keyframes glow {
-        to {
-          box-shadow: 0 0 18px #ffd34daa;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .dock .ready {
-          animation: none;
-          box-shadow: 0 0 14px #ffd34d88;
-        }
       }
       section > button.gear {
         position: absolute;

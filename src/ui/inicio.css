@@ -1,0 +1,219 @@
+/* El inicio (src/ui/home.js): una sola acción dorada por visita, lo demás en
+   voz baja, y tus chapas al centro. La forma de las tarjetas y del dock sigue
+   en home-css.js y en index.html. */
+
+/* La campaña a medias, cuando es la dorada: su arte se queda, el papel no. */
+section .campana.sigue {
+  --id-fondo: var(--sun);
+  --id-texto: var(--ink);
+  --id-acento: var(--ink);
+  --id-sombra: var(--oro-sombra);
+  min-height: 88px;
+}
+.campana.sigue strong {
+  font:
+    clamp(21px, 6.4vw, 27px) / 1.15 Anton,
+    sans-serif;
+  letter-spacing: 0.3px;
+  text-transform: none;
+}
+.campana.sigue i {
+  font-size: 36px;
+}
+
+/* «Jugar» cuando el oro lo lleva otra cosa: se lee, no compite. */
+section > button.otra {
+  min-height: 52px;
+  background: none;
+  border-color: var(--crema);
+  box-shadow: none;
+  color: var(--crema);
+  font-size: 19px;
+}
+section > button.otra:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* «Aprende a tirar» y lo que es, en su propio renglón. */
+section.novato > button.play {
+  min-height: clamp(76px, 12vh, 96px);
+  font-size: clamp(25px, 4vh, 33px);
+  line-height: 1.15;
+}
+section.novato > button.play::after {
+  font-size: 16px;
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* Los botones y las tarjetas van a la misma distancia uno de otro. */
+section:has(> .dock) {
+  --aire: 11px;
+}
+section:has(> .dock) > :is(.play, .otra, .campanas) {
+  margin: 0 auto var(--aire);
+}
+section:has(> .dock) > .campanas {
+  gap: var(--aire);
+  width: 100%;
+}
+section:has(> .dock) > .dock {
+  margin-top: 2px;
+}
+
+/* El aire es de las chapas: el héroe se queda con el alto que dejan los
+   botones y las chapas se miden con él, así que con pocas opciones crecen y
+   con muchas ceden, sin una medida por caso. 1.3 es lo que el lanzador
+   sobresale de las otras; --pie, su nombre y el aire que lleva. */
+section:has(> .dock) .hero {
+  container-type: size;
+  flex: 1 1 0;
+  align-content: center;
+  min-height: 120px;
+  margin: 0 auto 6px;
+}
+section:has(> .dock) .hero > * {
+  --pie: 92px;
+  --ancho: min(44cqw, calc((100cqh - var(--pie)) / 1.3));
+}
+section:has(> .dock) .hero .face {
+  box-sizing: border-box;
+  width: var(--ancho);
+  margin: 0 calc(var(--ancho) * -0.125);
+}
+/* Bajo el canto del lanzador, que va ampliado. */
+section .hero small.caption {
+  margin-top: calc(var(--ancho) * 0.135 + 9px) !important;
+}
+/* Mucho alto: tu lanzador se adelanta. */
+@container (min-height: 370px) {
+  section:has(> .dock) .hero .face:nth-child(2) {
+    transform: translateY(-4%) scale(1.46);
+  }
+  section .hero small.caption {
+    margin-top: calc(var(--ancho) * 0.23 + 9px) !important;
+  }
+}
+/* Poco alto: el nombre y lo demás, en un renglón. */
+@container (max-height: 190px) {
+  section:has(> .dock) .hero > * {
+    --pie: 54px;
+  }
+  section .hero small.caption {
+    margin-top: calc(var(--ancho) * 0.135 + 3px) !important;
+  }
+  .hero .caption strong {
+    display: inline;
+    margin-right: 5px;
+    font-size: 17px;
+  }
+}
+
+/* Con dos lugares, el dock va de lado: el dibujo junto a su nombre. */
+.dock.dos button {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  column-gap: 12px;
+  text-align: left;
+}
+.dock.dos button svg,
+.dock.dos .ready.welcome svg {
+  width: clamp(31px, 5.4vh, 50px);
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+
+/* Tu lanzador responde al dedo; las otras dos le abren paso. Se toca en las
+   chapas y en su nombre, no en el aire de alrededor. */
+section .hero {
+  pointer-events: none;
+}
+.hero > * {
+  pointer-events: auto;
+}
+section .hero:active {
+  transform: none;
+}
+.hero .face {
+  transition:
+    translate 0.16s ease-out,
+    scale 0.16s ease-out,
+    rotate 0.16s ease-out;
+}
+.hero:active .face:nth-child(2) {
+  scale: 0.93;
+  rotate: -6deg;
+}
+.hero:active .face:nth-child(1) {
+  translate: -6% 2%;
+}
+.hero:active .face:nth-child(3) {
+  translate: 6% 2%;
+}
+
+/* La entrada, una vez por sesión: cae tu lanzador y las otras se abren desde
+   atrás. 640 ms en total; no estorba ningún toque. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero.entra .face:nth-child(2) {
+    animation: inicio-cae 0.42s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+  }
+  .hero.entra .face:nth-child(1) {
+    --desde: 62% 0;
+    animation: inicio-abre 0.36s 0.28s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+  }
+  .hero.entra .face:nth-child(3) {
+    --desde: -62% 0;
+    animation: inicio-abre 0.36s 0.28s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+  }
+  /* Lo que no estaba la última vez que viste el inicio. */
+  .estreno {
+    animation: inicio-estreno 0.5s 0.12s cubic-bezier(0.3, 1.3, 0.5, 1)
+      backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero .face {
+    transition: none;
+  }
+}
+@keyframes inicio-cae {
+  from {
+    opacity: 0;
+    translate: 0 -34%;
+    rotate: -24deg;
+  }
+}
+@keyframes inicio-abre {
+  from {
+    opacity: 0;
+    translate: var(--desde);
+    scale: 0.8;
+  }
+}
+@keyframes inicio-estreno {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.94;
+  }
+}
+
+@media (max-height: 700px) {
+  section:has(> .dock) {
+    --aire: 9px;
+  }
+  section .campana.sigue {
+    min-height: 68px;
+  }
+  section > button.otra {
+    min-height: 46px;
+    font-size: 17px;
+  }
+  section.novato > button.play {
+    min-height: 70px;
+    font-size: 25px;
+  }
+}

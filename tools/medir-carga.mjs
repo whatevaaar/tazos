@@ -93,7 +93,7 @@ try {
       await page.goto(base, { waitUntil: "commit" });
       await page.locator(".dock").waitFor({ timeout: 240000 });
       const dock = Date.now() - t0;
-      await page.getByText("Calentar · aprende a tirar").tap();
+      await page.getByText("Aprende a tirar").tap();
       await page.waitForSelector("footer:not([hidden])", { timeout: 120000 });
       const tiro = Date.now() - t0,
         primeros = bytes;
