@@ -65,7 +65,7 @@ const ACABADOS = [0, 1, 2, 3, 6, 7];
 test("cupos: cada rival pone a lo más las nuevas de su día, del mismo acabado y sin repetir personaje", () => {
   assert.deepEqual(
     LADDER.map((who) => rivals[who].trato.nuevas),
-    [0, 1, 1, 1, 2],
+    [1, 1, 1, 1, 2],
   );
   for (let n = 0; n < 30; n++) {
     const s = migrate(fresh(seeded(n)), seeded(n));
@@ -106,6 +106,22 @@ test("cupo: se gasta al ganar la nueva; perder o abandonar no lo toca", () => {
   assert.equal(brings(s, "lola", NOW + 1).text, "Hoy ya no trae nuevas");
   // Nadie más paga por ella.
   assert.equal(left(s, "tono", NOW), 1);
+});
+
+test("cupo de cero: iguala siempre con repetidas y lo dice", (t) => {
+  const { trato } = rivals.memo,
+    { nuevas: cupo } = trato;
+  t.after(() => (trato.nuevas = cupo));
+  trato.nuevas = 0;
+  const s = cuenta(),
+    suyas = offer(s, tres(s, 0), "memo", { now: NOW });
+  assert.equal(nuevas(s, suyas).length, 0);
+  assert.ok(suyas.every((d) => d.rid && !d.play));
+  assert.equal(left(s, "memo", NOW), 0);
+  assert.equal(brings(s, "memo", NOW).text, "Pone repetidas");
+  assert.match(deal("memo"), /Nunca trae nuevas/);
+  juega(s, "memo", tres(s, 0));
+  assert.equal(s.rivals.memo.nuevas, undefined, "no abre la ventana");
 });
 
 test("cupo: liquidar es una sola vez y lo ofrecido no cambia al reabrir ni recargar", () => {
@@ -208,7 +224,7 @@ test("acabados: lo que no acepta, las especiales y las protegidas", () => {
   assert.equal(refusal({ id: 70, k: 0 }), "No acepta Malditos");
   assert.equal(taste("lola"), "plástico y jumbo");
   assert.equal(taste("chuy"), "de todo");
-  assert.match(deal("memo"), /Nunca trae nuevas/);
+  assert.match(deal("memo"), /una nueva/);
   assert.match(deal("rebe"), /una nueva/);
   assert.match(deal("chuy"), /2 nuevas/);
 });
@@ -252,7 +268,7 @@ test("la ficha: cuántas trae, o por qué no", () => {
   const s = cuenta(),
     textos = () => LADDER.map((who) => brings(s, who, NOW).text);
   assert.deepEqual(textos(), [
-    "Pone repetidas",
+    "Trae 1 que te falta",
     "Trae 1 que te falta",
     "Trae 1 que te falta",
     "Trae 1 que te falta",
@@ -302,7 +318,7 @@ test("un guardado de antes: se liquida, llega Rebe y lo tuyo que ya no aceptan c
     s.rivals.memo.bag.some((d) => d.id === 58 && d.from),
     "con la partida a medias no se mueve nada",
   );
-  // Termina: te llevas todo lo suyo, aunque hoy Memo no traiga nuevas.
+  // Termina: te llevas todo lo suyo, aunque pase del cupo de Memo.
   s.active.won[0].push(...s.active.table.filter((d) => d.rid));
   s.active.table = [];
   const r = finish(s, false, NOW);

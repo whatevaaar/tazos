@@ -52,7 +52,7 @@ export const rivals = {
     launcher: { id: 1, k: 0 },
     style: { aim: 0.7, power: [0.35, 0.7], tilt: [0.3, 1.1] },
     restack: "always",
-    trato: { nuevas: 0, acepta: [plain] },
+    trato: { nuevas: 1, acepta: [plain] },
     lines: {
       start: ["¿Así se juega? Va.", "Me las prestó mi primo."],
       capture: ["¡Volteé! ¿Sí cuenta?", "¡Órale, salió!"],
