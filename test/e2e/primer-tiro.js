@@ -60,6 +60,8 @@ async function open(save) {
       if (!localStorage.getItem("tazos.v1"))
         localStorage.setItem("tazos.v1", save);
       Math.random = () => still;
+      window.pulsos = [];
+      navigator.vibrate = (p) => (window.pulsos.push(p), true);
     },
     { save: JSON.stringify(save), still: STILL },
   );
@@ -80,6 +82,8 @@ async function open(save) {
     errors,
     text,
     until,
+    // Sin los avisos de parar (0).
+    pulses: () => page.evaluate(() => window.pulsos.filter(Array.isArray)),
     read: () =>
       page.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1")).active),
     // Del borde cercano, a medio canto y a fuerza media: voltea dos de la torre.
@@ -122,6 +126,16 @@ try {
       await t.until("#turno", /Tu turno/);
       await t.flip();
       await t.until("p", /^El primer tiro no repite · \+\d$/);
+      // Agarra, suelta, golpea, cae tu lanzador y captura: un pulso cada uno.
+      const pulses = await t.pulses(),
+        [, , hit, land] = pulses;
+      console.log("  pulsos " + JSON.stringify(pulses));
+      assert.equal(pulses.length, 5, "nada más vibra en el tiro");
+      assert.equal(land.length, 1);
+      assert.ok(
+        land[0] >= 12 && land[0] < hit[0],
+        "cae, más suave que el golpe",
+      );
       assert.equal(await t.text("#turno"), "Su turno");
       const m = await t.read();
       assert.equal(m.turn, 1);
@@ -146,6 +160,7 @@ try {
         { timeout: 30000 },
       );
       const m = await t.read();
+      if (m.turn === 1) assert.deepEqual(await t.pulses(), [], "no vibra");
       assert.equal(m.won[0].length > 0, true);
       assert.equal(m.won[1].length > 0 || m.turn === 1, true);
       assert.equal("opening" in m, false);

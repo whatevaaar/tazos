@@ -1,4 +1,5 @@
 import { returnSpot, slide, readImpact, columnTarget } from "./impact.js";
+import { descent, touches } from "./contact.js";
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
@@ -198,6 +199,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
       floorHit = false,
       rubbed = false;
     let back,
+      comeDown,
       // Where the launcher was heading the step before it met anything.
       heading = { x: dx, z: dz };
     // A bank shot's read: how square it came in, then tilt and force.
@@ -415,7 +417,11 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         b.collider(0).setCollisionGroups(REBOUND);
         airborne.push({ d: b, from: age, until: age + 240 });
+        comeDown = descent(w, b, sides, (speed) =>
+          feedback?.("land", speed * b.mass(), type),
+        );
       }
+      comeDown?.();
       if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
         const v = b.linvel(),
           speed = Math.hypot(v.x, v.z);
@@ -469,13 +475,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           resting.delete(d);
           continue;
         }
-        let grounded = false;
-        w.contactPairsWith(d.collider(0), (other) => {
-          w.contactPair(d.collider(0), other, (m) => {
-            if (m.numSolverContacts()) grounded = true;
-          });
-        });
-        if (!grounded) {
+        if (!touches(w, d)) {
           resting.delete(d);
           continue;
         }
@@ -500,11 +500,9 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           d.setAngvel({ x: 0, y: 0, z: 0 }, true);
           continue;
         }
-        if (grounded) {
-          d.setLinearDamping(12);
-          d.setAngularDamping(18);
-          d.collider(0).setRestitution(0);
-        }
+        d.setLinearDamping(12);
+        d.setAngularDamping(18);
+        d.collider(0).setRestitution(0);
       }
     }
     if (feedback)

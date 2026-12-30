@@ -146,7 +146,8 @@ export function open(
 
   // The physics reports contacts while it steps: the launcher's first piece
   // ("strike", at: that body), the first touch of the pile ("hit", at: the
-  // point), and landings and rubs ("fall", "floor", "roll", "slide").
+  // point), the launcher coming down after it ("land"), and landings and
+  // rubs ("fall", "floor", "roll", "slide").
   // onContact may answer a blast ({ r, s }): the engine pushes the pieces.
   /**
    * @param {string} event

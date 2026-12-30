@@ -6,7 +6,9 @@ export const patterns = {
   "impact-jumbo": { pulses: [33], priority: 3 },
   "impact-metal": { pulses: [29, 23, 10], priority: 3 },
   floor: { pulses: [17], priority: 2 },
-  landing: { pulses: [10], priority: 1 },
+  "land-plastic": { pulses: [13], priority: 2 },
+  "land-jumbo": { pulses: [17], priority: 2 },
+  "land-metal": { pulses: [15], priority: 2 },
   grip: { pulses: [9], priority: 1 },
   release: { pulses: [14], priority: 2 },
   capture: { pulses: [19], priority: 4 },
@@ -52,22 +54,41 @@ export function webPattern(pulses, level, strength = 1) {
   );
 }
 
+const MATERIALS = ["plastic", "jumbo", "metal"];
+// Your tazo coming down after the hit. full: the impulse of a hard fall, by
+// material (its mass times 16). least (ms): the shortest pulse a hand notices.
+const LAND = { full: [16, 25, 40], least: 12 };
+// Never stronger than the hit it comes from, except to stay noticeable. On
+// iPhone (src/nativo/vibra.js) that is one tap softer: HEAVY, then MEDIUM;
+// MEDIUM, then LIGHT.
+function landCue(impulse, kind, hit) {
+  const k = MATERIALS[kind] ? kind : 0,
+    event = "land-" + MATERIALS[k],
+    fall = Math.sqrt(Math.min(1, impulse / LAND.full[k]));
+  return {
+    event,
+    strength: Math.max(
+      LAND.least / patterns[event].pulses[0],
+      Math.min(hit, fall),
+    ),
+  };
+}
 // The impulse already comes from Rapier. Visual finishes don't alter it.
 // Square-root compression keeps small meaningful contacts perceptible.
-export function contactCue(event, impulse, kind, hit = false) {
+// hit: the strength of this shot's hit, 0 until there is one. The other
+// pieces' falls ("fall") don't vibrate: the first comes with the hit itself,
+// and the rest would blur your own landing.
+export function contactCue(event, impulse, kind, hit = 0) {
   if (!Number.isFinite(impulse) || impulse <= 0) return null;
   const strength = Math.sqrt(Math.min(1, impulse / 65));
   if (event === "hit")
     return {
-      event:
-        ["impact-plastic", "impact-jumbo", "impact-metal"][kind] ??
-        "impact-plastic",
+      event: "impact-" + (MATERIALS[kind] ?? MATERIALS[0]),
       strength: Math.max(0.35, strength),
     };
   if (event === "floor" && !hit)
     return { event: "floor", strength: Math.max(0.4, strength) };
-  if (event === "fall" && hit && impulse >= 7)
-    return { event: "landing", strength: Math.max(0.55, strength) };
+  if (event === "land" && hit) return landCue(impulse, kind, hit);
   return null;
 }
 export function captureCue(count) {

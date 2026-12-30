@@ -21,8 +21,14 @@ Los eventos de replay son silenciosos, incluso al contabilizar las capturas.
 
 - `feedback` lee impulso y tipo físico (plástico, jumbo, metal); acabados
   holográfico/lenticular no cambian el contacto. Un impacto decisivo,
-  un fallo si toca piso primero y hasta una caída secundaria por tiro;
+  un fallo si toca piso primero y, tras el golpe, la caída del lanzador;
   no se emiten pulsos durante roll/slide ni contactos persistentes.
+- La caída del lanzador (`land`) es una por tiro, en el paso en que toca el
+  piso u otra chapa; un roce con la pared no cuenta. Su fuerza sale de la
+  velocidad real de caída y del material, con tope en la del golpe y un mínimo
+  de 12 ms en normal. Prioridad: captura y poderes, golpe, caída. Las demás
+  piezas no vibran al caer: la primera cae junto con el golpe y las otras
+  taparían la tuya. El tiro del rival se siente igual, salvo si lo apuras.
 - Captura: uno a tres pulsos según las capturas reales, después de escudos
   y pegamento; no por un vuelco transitorio. Los patrones de poder importantes
   pueden reemplazar un pulso menor si coinciden.

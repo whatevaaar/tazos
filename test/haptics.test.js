@@ -44,6 +44,16 @@ test("prioridad y cooldown: la captura interrumpe el golpe, no al revés", () =>
   assert.deepEqual(calls, [[18], [19], [18]]);
 });
 
+test("la caída del lanzador cede ante el golpe y la captura", () => {
+  const { h, advance } = fixture();
+  h.play("impact-plastic");
+  assert.equal(h.play("land-plastic"), false);
+  advance(80);
+  assert.equal(h.play("land-plastic"), true);
+  assert.equal(h.play("capture"), true);
+  assert.equal(h.play("land-plastic"), false);
+});
+
 test("preferencias independientes y cancelación", () => {
   const { h, calls } = fixture();
   h.configure({ level: "soft", ui: false });
@@ -96,11 +106,15 @@ test("contactos: material físico, fuerza comprimida y caídas no continuas", ()
   }
   assert.equal(contactCue("hit", 5, 99).event, "impact-plastic");
   assert.equal(contactCue("floor", 8, 0).event, "floor");
-  assert.equal(contactCue("floor", 8, 0, true), null);
-  assert.equal(contactCue("fall", 6, 0, true), null);
-  assert.equal(contactCue("fall", 8, 0, false), null);
-  assert.equal(contactCue("fall", 8, 0, true).event, "landing");
-  assert.equal(contactCue("roll", 8, 0, true), null);
+  // Tras el golpe se siente caer a tu lanzador ("land"), no el piso otra vez
+  // ni las demás piezas.
+  assert.equal(contactCue("land", 14, 0, 0.7).event, "land-plastic");
+  assert.equal(contactCue("land", 14, 1, 0.7).event, "land-jumbo");
+  assert.equal(contactCue("land", 14, 2, 0.7).event, "land-metal");
+  assert.equal(contactCue("land", 14, 0), null);
+  assert.equal(contactCue("floor", 8, 0, 0.7), null);
+  assert.equal(contactCue("fall", 8, 0, 0.7), null);
+  assert.equal(contactCue("roll", 8, 0, 0.7), null);
   assert.equal(contactCue("slide", 8, 0), null);
   assert.equal(contactCue("strike", 8, 0), null);
   assert.equal(contactCue("hit", 0, 0), null);
