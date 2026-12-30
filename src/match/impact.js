@@ -75,3 +75,57 @@ export function returnSpot(b, pieces, types, ring) {
   }
   return null;
 }
+
+const SPACE = {
+  max: 9,
+  angles: [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.45, -1.45],
+  path: [0.15, 0.3],
+  slack: 0.6,
+  gap: 0.35,
+};
+// Picks where a kicked piece comes down: as close to straight away from
+// the hit as possible, clear of every resting piece and every landing
+// already promised, so nothing ends up stacked or interpenetrating.
+export function landing(
+  pieces,
+  done,
+  types,
+  landed,
+  d,
+  h,
+  near,
+  far,
+  bias = 0,
+) {
+  const r = types[d.kind][0],
+    from = d.translation(),
+    still = pieces.filter((o) => o !== d && !done.has(o)),
+    clear = (x, z) =>
+      Math.min(
+        ...still.map(
+          (o) =>
+            Math.hypot(o.translation().x - x, o.translation().z - z) -
+            types[o.kind][0] -
+            r,
+        ),
+        ...landed.map((l) => Math.hypot(l.x - x, l.z - z) - l.r - r),
+        SPACE.max,
+      );
+  let best = null;
+  for (const a of SPACE.angles)
+    for (const dist of [near, (near + far) / 2, far]) {
+      const t = a + bias;
+      const x = from.x + (h.x * Math.cos(t) - h.z * Math.sin(t)) * dist,
+        z = from.z + (h.x * Math.sin(t) + h.z * Math.cos(t)) * dist,
+        // The early, low part of the flight must not skim a neighbour.
+        path = Math.min(
+          ...SPACE.path.map((f) =>
+            clear(from.x + (x - from.x) * f, from.z + (z - from.z) * f),
+          ),
+        ),
+        room = Math.min(clear(x, z), path + SPACE.slack);
+      if (room > SPACE.gap) return { x, z };
+      if (!best || room > best.room) best = { x, z, room };
+    }
+  return best;
+}
