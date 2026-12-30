@@ -26,8 +26,8 @@
 //             game.js (hub.js); (C2) la entrega de la carta y el acceso
 // unlock      (C2) la invitación: la condición que vigila el registro
 //             (unlock.js, con src/progress/conditions.js)
-// carta       (C2) la carta: su vista, el gesto del lacre y su CSS
-//             (carta.js)
+// carta       (C2) la carta: su vista y el gesto del lacre (carta.js); su
+//             CSS va en carta*.css (ADR 0014)
 // portada     su tarjeta en el inicio y su renglón en «A jugar»
 //             (portada.js: vista pura y su CSS)
 //
@@ -95,7 +95,6 @@ export default {
     cero +
     ficha +
     socio.css +
-    carta.css +
     portada.css +
     ambiente +
     ritual,

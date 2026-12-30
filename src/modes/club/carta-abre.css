@@ -1,0 +1,252 @@
+/* La carta al moverse. Los estados quietos son las reglas de las otras hojas;
+   aquí las animaciones solo dicen de dónde se viene, así que con movimiento
+   reducido basta con no ponerlas. Solo se animan transform y opacity (y un
+   salto de z-index, cuando la hoja pasa al frente). Al cambiar un tiempo,
+   revisar ABRE y COMPAS en carta.js. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Cerrada: cae sobre el escritorio y, cada tanto, algo empuja la solapa. */
+  .carta[data-estado="cerrada"] :is(.atras, .frente) {
+    animation: carta-cae 0.42s cubic-bezier(0.3, 0, 0.4, 1) backwards;
+  }
+  .carta[data-estado="cerrada"]:not(.tirando) .solapa {
+    animation: carta-late 3.4s 0.9s ease-in-out infinite;
+  }
+  .carta[data-estado="cerrada"] .brillo {
+    animation: carta-brillo 3.4s 0.9s ease-in-out infinite;
+  }
+
+  /* Abierta. 0: truena el lacre. 90: la solapa. 330: sale la hoja y el sobre
+     se hunde. 880: la hoja ya libró el sobre y pasa al frente; se despliega.
+     1560: el folio. */
+  .carta[data-estado="abierta"] :is(.atras, .frente) {
+    animation: carta-hunde 1.38s backwards;
+  }
+  .carta[data-estado="abierta"] :is(.entero, .grietas) {
+    animation: carta-truena 0.06s steps(1) backwards;
+  }
+  .carta[data-estado="abierta"] .mitad {
+    animation: carta-parte 0.16s 0.05s cubic-bezier(0.1, 0.8, 0.3, 1) backwards;
+  }
+  .carta[data-estado="abierta"] .esquirlas {
+    animation: carta-vuela 0.9s linear;
+  }
+  .carta[data-estado="abierta"] .esquirlas > .cera {
+    animation: carta-lado 0.85s 0.05s cubic-bezier(0.1, 0.5, 0.6, 0.9) both;
+  }
+  .carta[data-estado="abierta"] .esquirla {
+    animation: carta-peso 0.85s 0.05s both;
+  }
+  .carta[data-estado="abierta"] .fogonazo {
+    animation: carta-fogonazo 0.26s ease-out backwards;
+  }
+  .carta[data-estado="abierta"] .solapa {
+    animation: carta-solapa 0.5s 0.09s backwards;
+  }
+  .carta[data-estado="abierta"] .forro {
+    animation: carta-forro 0.5s 0.09s backwards;
+  }
+  .carta[data-estado="abierta"] .sombra {
+    animation: carta-truena 0.16s backwards;
+  }
+  .carta[data-estado="abierta"] .hoja {
+    animation:
+      carta-sale 1.2s 0.33s backwards,
+      carta-al-frente 0.88s steps(1);
+  }
+  .carta[data-estado="abierta"] .pliego {
+    animation: carta-pliego 0.68s 0.86s backwards;
+  }
+  .carta[data-estado="abierta"] .reverso {
+    animation: carta-reverso 0.68s 0.86s backwards;
+  }
+  .carta[data-estado="abierta"] :is(.pliego, .reverso)::after {
+    animation: carta-sombrea 0.5s 0.86s backwards;
+  }
+  .carta[data-estado="abierta"] .penumbra {
+    animation: carta-apaga 0.6s 0.8s backwards;
+  }
+  .carta[data-estado="abierta"] .registro {
+    animation: carta-folio 0.24s 1.56s backwards;
+  }
+  section.carta-club:has(.carta[data-estado="leida"]) > button {
+    animation: carta-boton 0.28s ease-out backwards;
+  }
+}
+@keyframes carta-cae {
+  from {
+    transform: translateY(-3%) rotate(-7deg) scale(1.28);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes carta-late {
+  0%,
+  70%,
+  84%,
+  100% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(0deg);
+  }
+  77% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(13deg);
+  }
+  91% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(8deg);
+  }
+}
+@keyframes carta-brillo {
+  50% {
+    opacity: 0.42;
+  }
+}
+@keyframes carta-truena {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes carta-parte {
+  from {
+    transform: none;
+  }
+}
+@keyframes carta-vuela {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes carta-lado {
+  to {
+    transform: translateX(calc(var(--dx) * var(--u)));
+  }
+}
+/* Sube frenando y cae acelerando: ahí está el peso. */
+@keyframes carta-peso {
+  from {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  28% {
+    transform: translateY(calc(var(--sube) * var(--u)))
+      rotate(calc(var(--giro) * 0.35)) scale(1.35);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  to {
+    transform: translateY(calc(var(--u) * 125)) rotate(var(--giro)) scale(1.1);
+  }
+}
+@keyframes carta-fogonazo {
+  from {
+    opacity: 1;
+    transform: scale(0.3, 0.8);
+  }
+}
+@keyframes carta-hunde {
+  from {
+    transform: translateY(calc(var(--t) * var(--u) * -3)) rotate(-1.5deg);
+  }
+  5% {
+    transform: translateY(calc(var(--u) * 1.4)) rotate(-1deg);
+  }
+  12%,
+  32% {
+    transform: rotate(-1.5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+  }
+}
+@keyframes carta-solapa {
+  from {
+    transform: perspective(calc(var(--u) * 160)) rotateX(calc(var(--t) * 24deg));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.8);
+  }
+  64% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(180deg);
+  }
+}
+@keyframes carta-forro {
+  from {
+    transform: perspective(calc(var(--u) * 160))
+      rotateX(calc(var(--t) * 24deg - 180deg));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.8);
+  }
+  64% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(0deg);
+    animation-timing-function: ease-out;
+  }
+  80% {
+    transform: perspective(calc(var(--u) * 160)) rotateX(-13deg);
+    animation-timing-function: ease-in;
+  }
+}
+@keyframes carta-sale {
+  from {
+    transform: translateY(calc(var(--u) * -25.5)) rotate(-1.5deg) scale(0.8);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  46% {
+    transform: translateY(calc(var(--u) * -53)) rotate(1.2deg) scale(0.84);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+}
+@keyframes carta-al-frente {
+  from,
+  to {
+    z-index: 2;
+  }
+}
+@keyframes carta-pliego {
+  from {
+    transform: rotateX(-180deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  74% {
+    transform: rotateX(0deg);
+    animation-timing-function: ease-out;
+  }
+  86% {
+    transform: rotateX(-7deg);
+    animation-timing-function: ease-in;
+  }
+}
+@keyframes carta-reverso {
+  from {
+    transform: rotateX(0deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  74% {
+    transform: rotateX(180deg);
+  }
+}
+@keyframes carta-sombrea {
+  55% {
+    opacity: 0.3;
+  }
+}
+@keyframes carta-apaga {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes carta-folio {
+  from {
+    opacity: 0;
+    transform: rotate(-13deg) scale(2.4);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  38% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.92);
+  }
+}
+@keyframes carta-boton {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta * {
+    transition: none !important;
+  }
+}

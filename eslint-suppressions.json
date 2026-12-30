@@ -131,7 +131,7 @@
   },
   "src/modes/club/hub.js": {
     "tazos/no-magic-numbers": {
-      "count": 14
+      "count": 10
     }
   },
   "src/modes/club/match.js": {
