@@ -1,6 +1,16 @@
 /* Loader (#boot): lo primero que se pinta. build.js lo mete en <head> de
    Tazos.html y dist/index.html; la barra la mueve src/cargador.js. */
 #boot {
+  /* La chapa: las medidas y los colores de la de la mesa (src/render/discs.js
+     y finishes.js), en partes de su diámetro. */
+  --carga-d: min(44vw, 24vh);
+  --carga-canto: #268076;
+  --carga-canto-luz: #2f9488;
+  --carga-canto-sombra: #1b6159;
+  /* La trama del fondo del inicio. */
+  --carga-punto: #ffd34d14;
+  --carga-hueco: #0000003d;
+  --carga-piso: #0009;
   position: fixed;
   inset: 0;
   z-index: 99;
@@ -8,67 +18,120 @@
   place-content: center;
   justify-items: center;
   gap: 26px;
-  background: radial-gradient(at 40% 15%, var(--vidrio), var(--noche) 80%);
+  padding-top: 5vh;
+  background:
+    radial-gradient(circle, var(--carga-punto) 1.3px, transparent 1.8px) 0 0 /
+      10px 10px,
+    radial-gradient(circle, var(--carga-hueco) 1.3px, transparent 1.8px) 5px
+      5px / 10px 10px,
+    var(--deep);
   transition: opacity 0.35s;
 }
 #boot.out {
   opacity: 0;
   pointer-events: none;
 }
-#boot .toss {
-  width: 132px;
-  height: 132px;
-  perspective: 600px;
-  animation: toss 1.4s cubic-bezier(0.3, 0, 0.7, 1) infinite;
+/* Donde el inicio lo va a poner. */
+#boot .logo {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  width: min(66vw, 31vh);
+  transform: translateX(-50%);
 }
+#boot .toss {
+  width: var(--carga-d);
+  height: var(--carga-d);
+  -webkit-perspective: 700px;
+  perspective: 700px;
+  animation: toss 1.8s infinite;
+}
+/* Quieta (en la mano, sin movimiento o sin señal) se ve de frente y apenas
+   echada, con el canto abajo a la derecha, como en el inicio. */
 #boot .disc {
   position: relative;
   width: 100%;
   height: 100%;
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
-  animation: spin 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform: rotateY(-9deg) rotateX(18deg);
+  animation: spin 1.8s infinite;
 }
-#boot .disc i {
+/* El grueso son discos apilados: siete del canto entre dos de tinta, que
+   asoman como el contorno. Todo se mueve con un solo transform. */
+#boot .disc :is(i, b) {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
-  border: 6px solid #e8c15a;
-  box-shadow:
-    inset 0 0 0 3px #7a5a17,
-    inset 0 0 22px #0006;
-  backface-visibility: hidden;
-  font-style: normal;
+  background: var(--carga-canto);
+  transform: translateZ(calc(var(--carga-d) * var(--z)));
 }
-#boot .front {
-  background: radial-gradient(
-    circle at 38% 32%,
-    #ffe58a,
-    var(--sun) 40%,
-    var(--oro-sombra)
+#boot .disc i:nth-child(1) {
+  --z: -0.056;
+}
+#boot .disc i:nth-child(2) {
+  --z: -0.045;
+}
+#boot .disc i:nth-child(3) {
+  --z: -0.03;
+}
+#boot .disc i:nth-child(4) {
+  --z: -0.015;
+}
+#boot .disc i:nth-child(5) {
+  --z: 0;
+}
+#boot .disc i:nth-child(6) {
+  --z: 0.015;
+}
+#boot .disc i:nth-child(7) {
+  --z: 0.03;
+}
+#boot .disc i:nth-child(8) {
+  --z: 0.045;
+}
+#boot .disc i:nth-child(9) {
+  --z: 0.056;
+}
+#boot .disc i:is(:nth-child(1), :nth-child(9)) {
+  inset: -3%;
+  background: var(--ink);
+}
+/* De perfil exacto un disco no tiene alto: el canto lo da esta tira, que va
+   por dentro y en las demás posiciones queda tapada. */
+#boot .disc b {
+  inset: 43.5% -3%;
+  border: solid var(--ink);
+  border-width: calc(var(--carga-d) * 0.02) calc(var(--carga-d) * 0.03);
+  border-radius: 0;
+  background: linear-gradient(
+    90deg,
+    var(--carga-canto-luz),
+    var(--carga-canto) 40%,
+    var(--carga-canto-sombra)
   );
+  transform: rotateX(90deg);
 }
-#boot .logo {
-  width: 108px;
+/* La luz viene de arriba: al ladearse, la cara deja ver la tinta de abajo. */
+#boot .disc :is(.front, .back) {
+  --z: 0.0655;
+  background: url("../assets/marca/carga-frente.webp") center / 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  animation: luz 1.8s infinite;
 }
-#boot .back {
-  transform: rotateX(180deg);
-  background: repeating-conic-gradient(var(--vidrio) 0 15deg, #263633 0 30deg);
-  color: var(--sun);
-  font:
-    800 17px "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 2px;
+#boot .disc .back {
+  background-image: url("../assets/marca/carga-reverso.webp");
+  transform: rotateX(180deg) translateZ(calc(var(--carga-d) * var(--z)));
 }
 #boot .shadow {
-  width: 110px;
+  width: calc(var(--carga-d) * 0.84);
   height: 14px;
-  margin-top: -14px;
+  margin-top: -10px;
   border-radius: 50%;
-  background: #0009;
+  background: var(--carga-piso);
   filter: blur(3px);
-  animation: shadow 1.4s cubic-bezier(0.3, 0, 0.7, 1) infinite;
+  animation: shadow 1.8s infinite;
 }
 #boot span {
   font:
@@ -78,42 +141,66 @@
   color: #d6dfd6;
   text-transform: uppercase;
 }
-#boot.failed .toss,
-#boot.failed .shadow {
+#boot.failed :is(.toss, .disc, .front, .back, .shadow) {
   animation: none;
 }
+/* Un volado: descansa de frente (hasta el 20 %), sale, da una vuelta entera y
+   cae en la mano. Las curvas del salto son las de una caída libre. */
 @keyframes toss {
   0%,
-  100% {
-    transform: translateY(0);
+  20% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
   }
-  50% {
-    transform: translateY(-70px);
+  60% {
+    transform: translateY(-45%);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  100% {
+    transform: none;
   }
 }
 @keyframes spin {
-  0% {
-    transform: rotateX(0);
+  0%,
+  20% {
+    transform: rotateY(-9deg) rotateX(18deg);
+    animation-timing-function: linear;
   }
   100% {
-    transform: rotateX(360deg);
+    transform: rotateY(-9deg) rotateX(378deg);
+  }
+}
+@keyframes luz {
+  0%,
+  20%,
+  56%,
+  100% {
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  36%,
+  76% {
+    opacity: 0.6;
+    animation-timing-function: linear;
   }
 }
 @keyframes shadow {
   0%,
+  20%,
   100% {
-    transform: scale(1);
+    transform: none;
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
   }
-  50% {
-    transform: scale(0.55);
-    opacity: 0.4;
+  60% {
+    transform: scale(0.6);
+    opacity: 0.45;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #boot .toss,
-  #boot .disc,
-  #boot .shadow {
+  #boot :is(.toss, .disc, .shadow),
+  #boot .disc :is(.front, .back) {
     animation: none;
   }
   #boot span {

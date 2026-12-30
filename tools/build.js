@@ -182,7 +182,7 @@ function manifiesto(url, js) {
 // el resultado va en el HTML, donde estaba. Solo se quitan espacios y
 // comentarios: ningún valor ni regla cambia. Primero los componentes; luego,
 // en el orden del registro, los modos que traen src/modes/<id>/estilos.css.
-const hojas = async (files) =>
+const hojas = async (files, loader) =>
   (
     await build({
       stdin: {
@@ -190,12 +190,12 @@ const hojas = async (files) =>
         resolveDir: ".",
         loader: "css",
       },
-      bundle: true,
-      write: false,
-      minifyWhitespace: true,
+      ...{ bundle: true, write: false, minifyWhitespace: true, loader },
     })
   ).outputFiles[0].text.trim();
 const colores = await hojas(["src/ui/colores.css"]);
+// La chapa del loader va en línea: se pinta antes de que baje nada más.
+const carga = await hojas(["src/carga.css"], { ".webp": "dataurl" });
 const estilos = await hojas([
   "src/ui/estilos.css",
   ...Object.keys(modes)
@@ -220,7 +220,7 @@ const page = fs
   )
   .replace("/*COLORES_CSS*/", () => colores)
   .replace("/*ESTILOS_CSS*/", () => estilos)
-  .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
+  .replace("/*CARGA_CSS*/", () => carga);
 const LOGO = /<!--LOGO:([\w-]+)-->/g;
 const html = (m, js) =>
   page
