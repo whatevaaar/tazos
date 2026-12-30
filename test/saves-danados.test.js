@@ -6,7 +6,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { clone, dana, DANOS, fixture, nombre, rutas, sanos } from "./danos.js";
 import { primeras } from "./primeras.js";
-import { offer, stock } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 import { open } from "../src/match/engine.js";
 import { play } from "../src/modes/index.js";
 import { seeded } from "../src/rng.js";

@@ -132,7 +132,8 @@ export const roster = [
   sodas,
   dungeon,
 ];
-const eligible = roster
+// The designs any pack or rival may carry.
+export const eligible = roster
   .flat()
   .filter((id) => !exclusive(id) && !cursed(id))
   .sort((a, b) => a - b);
@@ -153,6 +154,16 @@ export const finish4 = (d) =>
         : d.k === 0
           ? 0
           : d.k + 1;
+// The finishes by name: what a rival accepts and puts down
+// (src/modes/calle/apuesta.js).
+export const FINISH = {
+  plain: 0,
+  holo: 1,
+  jumbo: 2,
+  metal: 3,
+  aqua: AQUA_FILTER,
+  cursed: malditoFilter,
+};
 // A repe has a twin of the same character and finish; an único is the only copy of its character.
 export function label(bag, d) {
   const twins = bag.filter((o) => o.id === d.id);
@@ -193,13 +204,13 @@ export const fresh = (rand = Math.random) => ({
   ],
   rivals: crew(rand),
 });
-export const crew = (rand = Math.random) =>
-  Object.fromEntries(
-    ["lola", "tono", "memo", "chuy"].map((who) => [
-      who,
-      { next: 9, bag: rivalBag(rand) },
-    ]),
-  );
+// ids: the rivals of the street; save.js asks for all of today's, so one that
+// came later is added to any account.
+export const crew = (
+  rand = Math.random,
+  ids = ["lola", "tono", "memo", "chuy"],
+) =>
+  Object.fromEntries(ids.map((who) => [who, { next: 9, bag: rivalBag(rand) }]));
 // Pack odds (ADR 0007: tuning has a name). One roll decides the finish:
 // below metal it is metálico (10 %), below jumbo it is jumbo (the next 20 %),
 // plástico otherwise. A plástico is holographic with odds holo, but the Yeti
@@ -287,62 +298,15 @@ export function pack(s, now, instant = false) {
     ),
   );
 }
-// A category without id (a plain finish) is never a cursed one.
-const same = (a, b) =>
-  a.k === b.k &&
-  !!a.holo === !!b.holo &&
-  !!a.aqua === !!b.aqua &&
-  cursed(a.id) === cursed(b.id);
-// The rival always holds at least three of every category she may have to match.
-export function stock(s, who = "lola", rand = Math.random) {
-  const r = s.rivals[who];
-  const required = 3;
-  for (let i = r.bag.filter((d) => d.aqua).length; i < required; i++)
-    r.bag.push({
-      ...aquaCopy(sodas[Math.floor(rand() * sodas.length)]),
-      rid: r.next++,
-    });
-  for (const [k, holo] of [
-    [0, false],
-    [0, true],
-    [1, false],
-    [2, false],
-  ]) {
-    let n = r.bag.filter((d) => same(d, { k, holo })).length;
-    for (; n < required; n++)
-      r.bag.push({ ...rollAs(k, holo, rand), rid: r.next++ });
-  }
-  // Malditos, like Aqua, are matched only by their own. Last, so the draws of
-  // the others stay as they were.
-  for (let i = r.bag.filter((d) => cursed(d.id)).length; i < required; i++)
-    r.bag.push({
-      ...{ id: dungeon[Math.floor(rand() * dungeon.length)], k: 0 },
-      ...{ holo: false, rid: r.next++ },
-    });
-}
-// Each tazo at risk is matched by one of the same material, preferring pieces
-// you lack. A protected tazo is matched by a piece that never changes owner.
-export function offer(s, stake, who = "lola") {
-  const r = s.rivals[who],
-    owned = new Set(s.bag.map((d) => d.id)),
-    used = new Set(),
-    // What stands against a protected tazo is a plain one, never a Maldito.
-    plain = r.bag.filter((d) => !cursed(d.id));
-  return stake.map((mine, i) => {
-    if (mine.safe) return { id: plain[i % plain.length].id, k: 0, play: true };
-    // stock() leaves her enough to match any real piece. A damaged save can
-    // hold one of no category: any plain one stands against it.
-    const free = r.bag.filter((d) => !used.has(d.rid)),
-      alike = free.filter((d) => same(d, mine)),
-      pick = (alike.length ? alike : free.filter((d) => !cursed(d.id))).sort(
-        (a, b) =>
-          owned.has(a.id) - owned.has(b.id) ||
-          (b.from === "you") - (a.from === "you") ||
-          a.rid - b.rid,
-      )[0];
-    used.add(pick.rid);
-    return { ...pick };
-  });
+// The new characters already won from a rival (r.nuevas) in the 24 hours that
+// start with the first one, on the clock of the daily pack.
+export const newsWon = (r, now) =>
+  r.nuevas && packWait(r.nuevas, now) > 0 ? r.nuevas.n : 0;
+function countNews(r, n, now) {
+  if (!n) return;
+  if (r.nuevas) packClock(r.nuevas, now);
+  const before = newsWon(r, now);
+  r.nuevas = before ? { last: r.nuevas.last, n: before + n } : { last: now, n };
 }
 export const risk = (s, d) => !d.safe && d.uid !== s.launcher;
 // Settles a finished match once: real captures move between both collections.
@@ -361,6 +325,10 @@ export function finish(s, quit = false, now = Date.now()) {
   result.lost = mineTaken.filter((d) => risk(s, d));
   result.safe = mineTaken.filter((d) => !risk(s, d));
   result.gained = m.won[0].filter((d) => d.rid && !d.play);
+  // Before anything moves. What she had won from you never counts as new.
+  const has = owned(s.bag),
+    news = result.gained.filter((d) => d.from !== "you" && !has.has(d.id));
+  countNews(r, owned(news).size, now);
   s.bag = s.bag.filter((d) => !result.lost.some((l) => l.uid === d.uid));
   r.bag = r.bag.filter((d) => !result.gained.some((g) => g.rid === d.rid));
   const strip = ({ id, k, holo, aqua }) => ({

@@ -164,7 +164,8 @@ function normalize(d, rand, lost) {
     if (d.rivals !== undefined) lost.push("rivals");
     d.rivals = {};
   }
-  for (const [who, fallback] of Object.entries(crew(rand))) {
+  const todos = Object.keys(modes.calle.encounters);
+  for (const [who, fallback] of Object.entries(crew(rand, todos))) {
     const r = d.rivals[who];
     if (isObject(r) && Array.isArray(r.bag)) {
       r.bag = rescata(r.bag, lost, " de " + who);
@@ -179,6 +180,7 @@ function normalize(d, rand, lost) {
         if (!isCount(t.rid) || rids.has(t.rid)) t.rid = r.next++;
         rids.add(t.rid);
       }
+      modes.calle.cupo(r, lost, who);
       continue;
     }
     if (r !== undefined) lost.push("rival " + who);

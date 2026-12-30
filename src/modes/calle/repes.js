@@ -47,10 +47,12 @@ export function without(g, stake) {
 }
 
 const sobran = (n) => (n === 1 ? "Te sobra 1" : "Te sobran " + n);
-// La ficha: tocarla pone una; con alguna puesta, «−» quita una.
-export function ficha(g, stake, kit) {
+// La ficha: tocarla pone una; con alguna puesta, «−» quita una. `no`: por qué
+// el rival no la acepta.
+export function ficha(g, stake, kit, no = "") {
   const n = placed(g, stake),
-    state = n ? "Pones " + n + " de " + g.free.length : sobran(g.free.length);
+    state =
+      no || (n ? "Pones " + n + " de " + g.free.length : sobran(g.free.length));
   return (
     '<button type="button" class="pon">' +
     kit.token(g.d) +
@@ -88,10 +90,13 @@ export const filter = (view, counts) =>
   "</div>";
 
 // Junto a las fichas, si con ellas no se completan los tazos de la apuesta.
-export const hint = (n) =>
+// who: el rival, si tienes repetidas pero él no las acepta.
+export const hint = (n, who = "") =>
   n
     ? "Con tus repetidas no llegas a tres. Completa en «Todas»."
-    : "No tienes repetidas. Elige en «Todas».";
+    : who
+      ? who + " no acepta tus repetidas. Elige en «Todas»."
+      : "No tienes repetidas. Elige en «Todas».";
 
 export const css = `
 .filtro {
@@ -169,7 +174,56 @@ section:has(.filtro) #grid {
   outline: 3px solid var(--chili-text);
   outline-offset: -5px;
 }
+/* Lo que el rival no acepta: apagado, con el motivo legible. */
+#grid .no .token,
+#grid button.no .token {
+  opacity: 0.4;
+}
+#grid button.no,
+#grid button.pon.no {
+  background: none;
+  color: var(--paper);
+  border: 2px dashed var(--paper);
+  box-shadow: none;
+}
+/* Cinco rivales, cada uno con lo que trae hoy. */
+.foes.trato button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 1px;
+}
+.foes.trato small {
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.foes.trato small.fresh {
+  color: var(--chili-text);
+}
+.foes.trato .on small {
+  color: var(--ink);
+}
 @media (max-height: 660px) {
+  .foes.trato {
+    gap: 5px;
+  }
+  .foes.trato button {
+    padding-block: 3px 2px;
+  }
+  .foes.trato .face {
+    width: 3.7vh;
+    margin-bottom: 6px;
+  }
+  .foes.trato span {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+  .foes.trato button small {
+    display: block;
+    font-size: 12px;
+    line-height: 1;
+  }
   section:has(.filtro) h1 {
     margin: 0 auto 4px;
     font-size: 28px;

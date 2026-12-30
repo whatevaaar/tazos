@@ -91,10 +91,12 @@ test("una partida guardada antes de la regla repite como empezó", () => {
   const dir = new URL("./fixtures/saves/", import.meta.url);
   let seen = 0;
   for (const name of fs.readdirSync(dir).filter((n) => /^v\d/.test(n))) {
-    const s = migrate(JSON.parse(fs.readFileSync(new URL(name, dir), "utf8")));
+    const raw = JSON.parse(fs.readFileSync(new URL(name, dir), "utf8")),
+      had = !!raw.active && "opening" in raw.active,
+      s = migrate(raw);
     if (!s.active) continue;
-    seen++;
-    assert.equal("opening" in s.active, false, name);
+    if (!had) seen++;
+    assert.equal("opening" in s.active, had, name);
     if (s.active.mods) assert.ok(play(s.active).encounter, name);
   }
   assert.ok(seen >= 5);

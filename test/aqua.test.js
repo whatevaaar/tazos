@@ -50,15 +50,14 @@ test("Aqua · 50 partidas, ocho acabados, tres flotantes acotados, sin deriva a 
 import {
   albumSlots,
   discover,
-  stock,
   fresh,
-  offer,
   finish,
   roll,
   finish4,
   shownFamilies,
   family,
 } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 test("Gen III · 40 combinaciones, sin descubrir el Club", () => {
   const combos = new Set();
   for (let i = 48; i < 56; i++) {

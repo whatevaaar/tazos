@@ -18,27 +18,18 @@
 //   ended(m, outcome)  tells the progress bus (mastery.js reads the modes'
 //                  registry, so it cannot be imported from inside a mode)
 // }
-import {
-  finish,
-  label,
-  offer,
-  owned as ownedIn,
-  risk,
-  stock,
-} from "../../collection.js";
+import { finish, label, owned as ownedIn, risk } from "../../collection.js";
 import { REPEAT } from "../../match/format.js";
 import { round, toss } from "../../match/rules.js";
 import { matchEndScreen } from "../../ui/screens.js";
+import * as apuesta from "./apuesta.js";
 import * as repes from "./repes.js";
-import { rivals } from "./rivals.js";
+import { LADDER, rivals } from "./rivals.js";
 import { house, matchEnd } from "./view.js";
 
-// Tazos each side puts down.
-const STAKE = 3;
+const { STAKE } = apuesta;
 // How long a stake is held to seal it (ms).
 const HOLD = 900;
-// Rivals, easiest first.
-const LADDER = ["memo", "lola", "tono", "chuy"];
 // What to offer first: the repes, and the protected ones last.
 const RANK = { repe: 0, "": 1, unico: 2, safe: 3 };
 // A coin: shuffles the tazos of a reta.
@@ -121,9 +112,16 @@ export function shell(host) {
     table(null);
     // A first stake goes to the one still learning.
     state.foe ??= "memo";
-    for (const who in rivals) stock(state, who);
+    apuesta.handOver(state);
+    for (const who in rivals) apuesta.stock(state, who);
     save();
     const owned = ownedIn(state.bag);
+    // De a devis each rival takes only some finishes (apuesta.js).
+    const fits = (d) => !real || apuesta.fits(state.foe, d),
+      theirs = () => apuesta.offer(state, mine, state.foe, { real }),
+      // A rematch is with the same rival, unless nothing of yours is left
+      // that they take: then you pick another.
+      same = again && (!real || apuesta.wagers(state, state.foe).length > 0);
     // De a devis opens on your repes, if you have any; the filter changes
     // what you see, never what you have put down.
     const twins = real ? repes.repes(state.bag, state.launcher) : [],
@@ -138,9 +136,15 @@ export function shell(host) {
       return kit.token(d, note || "&nbsp;");
     }
     const grid = () => panel.querySelector("#grid");
+    const brings = (who) => {
+      const { text, fresh } = apuesta.brings(state, who);
+      return "<small" + (fresh ? ' class="fresh">' : ">") + text;
+    };
     // Easiest first: the order reads as a ladder.
     const foes = () =>
-      '<div class="foes">' +
+      '<div class="foes' +
+      (real ? " trato" : "") +
+      '">' +
       LADDER.map((who) => [who, rivals[who]])
         .map(
           ([who, r]) =>
@@ -152,8 +156,8 @@ export function shell(host) {
             kit.face(r.launcher) +
             "<span>" +
             r.name +
-            "</span><small>" +
-            r.tag +
+            "</span>" +
+            (real ? brings(who) : "<small>" + r.tag) +
             "</small></button>",
         )
         .join("") +
@@ -166,17 +170,23 @@ export function shell(host) {
       choose();
     }
     function choose() {
-      const theirs = offer(state, mine, state.foe);
+      const put = theirs();
       paint(
         {
           title: again ? "Revancha" : real ? "De a devis" : "De a mentís",
           body:
-            (again ? "" : foes()) +
+            (same ? "" : foes()) +
             "<small>" +
             (real
-              ? "Lo que te volteen se lo queda " +
-                foe().name +
-                ". <details><summary>¿Cómo pone?</summary>Iguala cada chapa en riesgo con una del mismo material. Contra una protegida pone una de a mentís.</details>"
+              ? foe().name +
+                " acepta " +
+                apuesta.taste(state.foe) +
+                ". " +
+                // Sin las fichas de los rivales, aquí se lee lo que trae.
+                (same ? apuesta.brings(state, state.foe).text + ". " : "") +
+                "<details><summary>¿Cómo pone?</summary>" +
+                apuesta.deal(state.foe) +
+                "</details> "
               : "Nada cambia en tu colección.<br>") +
             "Lanzas con " +
             kit.title(launcher()) +
@@ -187,7 +197,7 @@ export function shell(host) {
             '<div id="grid"></div><div class="offer"><small>' +
             foe().name +
             " pone</small><div>" +
-            [0, 1, 2].map((i) => slot(theirs[i], i)).join("") +
+            [0, 1, 2].map((i) => slot(put[i], i)).join("") +
             "</div></div>",
           actions: [
             ["Jugar con " + foe().name, "go", "gold"],
@@ -197,8 +207,8 @@ export function shell(host) {
         {
           go: () => {
             if (mine.length !== STAKE) return;
-            if (real) return (keep(), ritual());
-            start();
+            if (real) return (keep(), ritual(theirs()));
+            start(theirs());
           },
           home,
         },
@@ -209,9 +219,9 @@ export function shell(host) {
     }
     // De a devis: both stakes land on the table face to face, and the deal is
     // sealed by holding, not by a tap that could be a slip.
-    function ritual() {
-      const theirs = offer(state, mine, state.foe),
-        risk = (d) => (d.safe ? "Protegida" : "En riesgo"),
+    // put: what they put down; what you see here is what you play for.
+    function ritual(put) {
+      const risk = (d) => (d.safe ? "Protegida" : "En riesgo"),
         side = (list, cls, note) =>
           '<div class="side ' +
           cls +
@@ -234,7 +244,7 @@ export function shell(host) {
             '<div class="ritual"><small>' +
             foe().name +
             " pone</small>" +
-            side(theirs, "theirs", (d) =>
+            side(put, "theirs", (d) =>
               d.play ? "Sin valor" : owned.has(d.id) ? "&nbsp;" : "¡Te falta!",
             ) +
             '<b class="vs">VS</b><small>Tú pones</small>' +
@@ -252,7 +262,7 @@ export function shell(host) {
       let t = null;
       const go = () => {
         clearTimeout(t);
-        start();
+        start(put);
         feel("wager", { ui: true });
       };
       const stop = () => {
@@ -268,14 +278,9 @@ export function shell(host) {
       // Keyboard: Enter or Space fire a click with no pointer behind it.
       hold.onclick = (e) => e.detail === 0 && go();
     }
-    function start() {
+    function start(put) {
       if (!real) state.practice = mine.map((d) => d.uid);
-      const m = (state.active = round(
-        mine,
-        offer(state, mine, state.foe),
-        real,
-        toss(),
-      ));
+      const m = (state.active = round(mine, put, real, toss()));
       m.rival = state.foe;
       save();
       table(m);
@@ -287,9 +292,8 @@ export function shell(host) {
       // De a devis means something is at stake; otherwise it is de a mentís.
       const stakes = !real || mine.some((d) => risk(state, d));
       panel.querySelector(".gold").disabled = mine.length !== STAKE || !stakes;
-      if (mine.length === STAKE && !stakes)
-        panel.querySelector(".offer small").textContent =
-          "Arriesga al menos una: con puras protegidas es de a mentís";
+      const aviso = real && warning(stakes);
+      if (aviso) panel.querySelector(".offer small").textContent = aviso;
       if (quick && mine.length === STAKE) {
         quick = false;
         return panel.querySelector(".gold").click();
@@ -297,16 +301,29 @@ export function shell(host) {
       panel.querySelectorAll(".foes button").forEach(
         (b) =>
           (b.onclick = () => {
-            redraw(() => (state.foe = b.dataset.who));
+            // What the new rival does not take comes back to your album.
+            redraw(() => {
+              state.foe = b.dataset.who;
+              mine = mine.filter(fits);
+            });
             save();
           }),
       );
       for (const b of panel.querySelectorAll(".filtro button"))
         b.onclick = () => redraw(() => (view = b.dataset.ver));
       if (real && view === "repes") return fichas();
-      for (const d of pool) {
+      // What this rival takes, first.
+      for (const d of [...pool].sort(
+        (a, b) => Number(fits(b)) - Number(fits(a)),
+      )) {
         const b = document.createElement("button");
         b.className = mine.includes(d) ? "selected" : "";
+        if (!fits(d)) {
+          refused(b, d);
+          b.innerHTML = kit.token(d) + apuesta.refusal(d);
+          grid().append(b);
+          continue;
+        }
         b.innerHTML =
           kit.token(d) +
           (d.safe
@@ -325,17 +342,45 @@ export function shell(host) {
         grid().append(b);
       }
     }
+    // Why this stake cannot be played yet, if there is something to say.
+    function warning(stakes) {
+      if (mine.length === STAKE && !stakes)
+        return "Arriesga al menos una: con puras protegidas es de a mentís";
+      if (!pool.some((d) => risk(state, d)))
+        return "Solo tienes protegidas: abre un sobre o juega de a mentís";
+      if (!pool.some((d) => risk(state, d) && fits(d)))
+        return "No tienes nada que " + foe().name + " acepte: elige a otro";
+      return "";
+    }
+    // Dimmed, with its reason: it does not go in.
+    function refused(el, d) {
+      el.classList.add("no");
+      el.ariaDisabled = "true";
+      el.title = apuesta.refusal(d);
+    }
     function stake(list) {
       redraw(() => (mine = list));
       feel("select", { ui: true });
     }
     // Your repes: a tap puts one more down, «−» takes one back.
     function fichas() {
-      for (const g of twins) {
+      for (const g of [...twins].sort(
+        (a, b) => Number(fits(b.d)) - Number(fits(a.d)),
+      )) {
         const el = document.createElement("div"),
           on = repes.placed(g, mine);
         el.className = "repe" + (on ? " selected" : "");
-        el.innerHTML = repes.ficha(g, mine, kit);
+        el.innerHTML = repes.ficha(
+          g,
+          mine,
+          kit,
+          fits(g.d) ? "" : apuesta.refusal(g.d),
+        );
+        if (!fits(g.d)) {
+          refused(el.querySelector(".pon"), g.d);
+          grid().append(el);
+          continue;
+        }
         el.querySelector(".pon").onclick = () => {
           const d = mine.length < STAKE && repes.next(g, mine);
           if (d) stake([...mine, d]);
@@ -345,12 +390,16 @@ export function shell(host) {
             stake(repes.without(g, mine));
         grid().append(el);
       }
-      if (counts.repes >= STAKE) return;
+      const useful = repes.spare(twins.filter((g) => fits(g.d)));
+      if (useful >= STAKE) return;
       const small = document.createElement("small");
       small.className = "aviso";
-      small.style.gridColumn = twins.length + 1 + " / -1";
-      small.textContent = repes.hint(counts.repes);
-      grid().append(small);
+      // Beside the fichas if there is room in their row; if not, on top.
+      const beside = twins.length < STAKE;
+      small.style.gridColumn = (beside ? twins.length + 1 : 1) + " / -1";
+      small.textContent = repes.hint(useful, counts.repes ? foe().name : "");
+      if (beside) grid().append(small);
+      else grid().prepend(small);
     }
     choose();
   }

@@ -26,7 +26,7 @@
 //                leen src/mastery.js y src/progress/bus.js.
 import * as progress from "./progress.js";
 import { encounters, of } from "./encounters.js";
-import { gustos, partida } from "./repara.js";
+import { cupo, gustos, partida } from "./repara.js";
 import * as view from "./view.js";
 import { shell } from "./hub.js";
 import { css } from "./repes.js";
@@ -52,6 +52,7 @@ export default {
     espera: "Juntando las chapas…",
   },
   progress,
+  cupo,
   gustos,
   partida,
   view,

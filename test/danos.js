@@ -3,7 +3,7 @@
 // usa saves-danados.test.js.
 import fs from "node:fs";
 import { mesas } from "./e2e/canal-mesas.js";
-import { offer, stock } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 import { open } from "../src/match/engine.js";
 import { ready } from "../src/match/physics.js";
 import { round } from "../src/match/rules.js";

@@ -13,14 +13,13 @@ import {
   aquaCopy,
   finish,
   fresh,
-  offer,
-  stock,
   family,
   albumSlots,
   names,
   albumFinish,
   roster,
 } from "../src/collection.js";
+import { offer, stock } from "../src/modes/calle/apuesta.js";
 import { campaignRoll, roll } from "../src/collection.js";
 import { cursed } from "../src/dungeon.js";
 import {
@@ -69,15 +68,20 @@ test("Mazmorra · una pareja de caras por personaje y filtro propio", () => {
 const own = (uid, id, o = {}) => ({ uid, id, k: 0, ...o });
 const table = () => {
   const s = fresh(seeded(3));
-  stock(s, "lola", seeded(4));
+  // Lo que se arriesga abajo, en el álbum: contra ello se iguala.
+  for (const [i, id] of [66, 70, 90].entries()) s.bag.push(own(100 + i, id));
+  for (let id = 20; id < 24; id++) s.bag.push(own(90 + id, id));
+  s.bag.push(own(120, 58, aquaCopy(58)));
+  stock(s, "chuy", seeded(4));
   return s;
 };
-const cursedIn = (s) => s.rivals.lola.bag.filter((d) => cursed(d.id));
+const cursedIn = (s) => s.rivals.chuy.bag.filter((d) => cursed(d.id));
 test("De a devis · Maldito contra Maldito, y lo demás nunca saca uno", () => {
   const s = table();
-  assert.equal(cursedIn(s).length, 3);
+  // Tres que tienes, para igualar, y las dos nuevas de su cupo.
+  assert.equal(cursedIn(s).length, 5);
   const [m1, m2, m3] = [66, 70, 90].map((id, i) => own(100 + i, id));
-  const got = offer(s, [m1, m2, m3]);
+  const got = offer(s, [m1, m2, m3], "chuy");
   assert.ok(got.every((d) => cursed(d.id)));
   assert.equal(new Set(got.map((d) => d.rid)).size, 3, "tres distintos");
   // Plástico, holográfico, jumbo, metálico y Aqua: del suyo, aunque no los
@@ -86,27 +90,28 @@ test("De a devis · Maldito contra Maldito, y lo demás nunca saca uno", () => {
     for (const d of offer(
       s,
       [1, 2, 3].map((i) => own(i, 20 + i, o)),
+      "chuy",
     ))
       assert.ok(!cursed(d.id) && d.k === (o.k ?? 0) && !!d.holo === !!o.holo);
-  assert.ok(offer(s, [own(1, 58, aquaCopy(58))])[0].aqua);
+  assert.ok(offer(s, [own(1, 58, aquaCopy(58))], "chuy")[0].aqua);
   // Contra un protegido, uno de a mentís común.
-  s.rivals.lola.bag.unshift(...cursedIn(s).map((d) => ({ ...d })));
+  s.rivals.chuy.bag.unshift(...cursedIn(s).map((d) => ({ ...d })));
   const safe = [1, 2, 3].map((i) => own(i, i, { safe: true }));
-  assert.ok(offer(s, safe).every((d) => d.play && !cursed(d.id)));
+  assert.ok(offer(s, safe, "chuy").every((d) => d.play && !cursed(d.id)));
 });
-test("De a devis · un guardado de antes recibe sus tres, una sola vez", () => {
+test("De a devis · un guardado de antes recibe los suyos, una sola vez", () => {
   const s = table(),
-    r = s.rivals.lola;
+    r = s.rivals.chuy;
   r.bag = r.bag.filter((d) => !cursed(d.id));
   // Uno que perdiste cuando se igualaba como plástico.
   r.bag.push({ id: 77, k: 0, holo: false, from: "you", rid: r.next++ });
   const rest = JSON.stringify(r.bag);
-  stock(s, "lola", seeded(9));
-  assert.equal(JSON.stringify(r.bag.slice(0, -2)), rest, "lo suyo, igual");
-  assert.equal(cursedIn(s).length, 3);
+  stock(s, "chuy", seeded(9));
+  assert.equal(JSON.stringify(r.bag.slice(0, -5)), rest, "lo suyo, igual");
+  assert.equal(cursedIn(s).length, 6);
   assert.equal(new Set(r.bag.map((d) => d.rid)).size, r.bag.length);
   const full = r.bag.length;
-  stock(s, "lola", seeded(10));
+  stock(s, "chuy", seeded(10));
   assert.equal(r.bag.length, full);
 });
 test("De a devis · el Maldito que pierdes se puede recuperar", () => {
@@ -114,7 +119,7 @@ test("De a devis · el Maldito que pierdes se puede recuperar", () => {
     mine = own(100, 77);
   s.bag.push(mine, own(101, 66));
   const play = (stake, won) => {
-    s.active = { real: true, rival: "lola", table: [], won };
+    s.active = { real: true, rival: "chuy", table: [], won };
     return finish(s);
   };
   const lost = play([mine], [[], [mine]]).lost;
@@ -122,7 +127,7 @@ test("De a devis · el Maldito que pierdes se puede recuperar", () => {
   assert.ok(cursedIn(s).some((d) => d.id === 77 && d.from === "you"));
   // Ya no lo tienes: es lo primero que ella pone contra otro Maldito.
   for (const d of cursedIn(s)) if (d.from !== "you") d.id = 66;
-  const [back] = offer(s, [own(101, 66)]);
+  const [back] = offer(s, [own(101, 66)], "chuy");
   assert.equal(back.id, 77);
   const { gained } = play([], [[back], []]);
   assert.deepEqual([gained[0].id, gained[0].got.back], [77, true]);

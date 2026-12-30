@@ -136,6 +136,7 @@ export const kinds = {
   tono: 2,
   memo: 0,
   chuy: 0,
+  rebe: 0,
 };
 
 // Per-shot capture rate across real match states (towers and spreads).

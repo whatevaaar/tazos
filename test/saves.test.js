@@ -28,6 +28,9 @@
 // - v5-m8f-*: la forma de v5 (M8f), con state.canal: Rocco esperando en
 //   parked («Salir y seguir después») y Tito en la mesa con un premio ya
 //   abierto; los dos con el canal ya enseñado (told). Fijan el paso 5→6.
+// - v6-antes-de-los-cupos: la forma de v6 antes de los cupos por rival y de
+//   Rebe (eff72e5). De a devis contra Memo a medio juego, con tres nuevas y
+//   acabados que hoy no acepta, y en su bolsa cinco que le ganó al jugador.
 // El arranque real en el navegador con estos fixtures está en
 // e2e/caracterizacion.js.
 import { test } from "node:test";
@@ -53,6 +56,9 @@ const raw = (name) => fs.readFileSync(new URL(name, dir), "utf8");
 const json = (name) => JSON.parse(raw(name));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const NOW = Date.UTC(2026, 11, 27, 12);
+const RIVALES = ["lola", "tono", "memo", "chuy", "rebe"];
+// Rebe llegó después de todos estos guardados: los demás no cambian.
+const conRebe = (before, { rivals: { rebe } }) => ({ ...before.rivals, rebe });
 const HISTORIC = [
   "v1-fase6.json",
   "v2-fase7-un-rival.json",
@@ -69,8 +75,10 @@ const HALF = JSON.parse(
   fs.readFileSync(new URL("./fixtures/a-medias.json", import.meta.url), "utf8"),
 );
 // M11: v5 (M8f), state.canal todavía fuera de su slot.
+// Los cupos por rival y Rebe: v6 de antes, con una de a devis a medias.
+const CUPOS = "v6-antes-de-los-cupos.json";
 const V5 = ["v5-m8f-salir-y-seguir.json", "v5-m8f-tito.json"];
-HISTORIC.push(...Object.keys(HALF), ...V5);
+HISTORIC.push(...Object.keys(HALF), ...V5, CUPOS);
 
 // localStorage en memoria, con la API que usa save.js; `writes` cuenta las
 // escrituras de KEY y `fail(k)` decide qué claves no se pueden escribir.
@@ -150,6 +158,7 @@ test("F1 · los fixtures están todos cubiertos", () => {
     "v3-m5-maestrias.json",
     ...Object.keys(HALF).sort(),
     ...V5,
+    CUPOS,
     "version-futura.json",
   ]);
 });
@@ -166,7 +175,7 @@ test("sin guardado: cuenta nueva en v4, se guarda en el primer save()", () => {
     [0, 1, 2, 4, 9, 1, 2, 4],
   );
   assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.deepEqual(Object.keys(state.rivals), RIVALES);
   // M6: la colección inicial no cuenta como diseños nuevos (decisión del PO).
   assert.deepEqual(state.stats, {
     "matches.won": 0,
@@ -189,7 +198,7 @@ test("v1 (fase 6): sube a v4, rivales nuevos, la mesa de Lola queda de a mentís
   assert.ok(store);
   assert.equal(state.version, VERSION);
   assert.deepEqual(state.bag, before.bag, "la colección no cambia");
-  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.deepEqual(Object.keys(state.rivals), RIVALES);
   // Decisión F4: sin `timer` se respeta el último sobre.
   assert.equal(state.timer, 1);
   assert.equal(state.last, before.last);
@@ -214,7 +223,7 @@ test("v2 fase 7 (`rival` sin `rivals`): su colección carga y se guarda", () => 
   assert.ok(state.bag.some((d) => d.id === 5));
   assert.deepEqual(state.rivals.lola, before.rival, "el único rival es Lola");
   assert.equal(state.rival, undefined);
-  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.deepEqual(Object.keys(state.rivals), RIVALES);
   assert.equal(state.next, before.next);
   assert.equal(state.last, before.last);
   // Persistido: la siguiente carga ya es un v4 sin cambios.
@@ -261,7 +270,7 @@ test("v2 antes del álbum: todo lo que tiene cuenta como visto", () => {
     state.albumSeen,
     before.bag.map((d) => d.uid),
   );
-  assert.deepEqual(state.rivals, before.rivals);
+  assert.deepEqual(state.rivals, conRebe(before, state));
 });
 
 test("v2 Tito sin plan (antes de la fase 69): recibe plan y la partida sigue", () => {
@@ -307,6 +316,7 @@ test("actual (fase 73): sube la versión y llega el progreso; ida y vuelta sin c
   assert.equal(warning, "");
   assert.deepEqual(state, {
     ...slotted(before),
+    rivals: conRebe(before, state),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   });
@@ -323,6 +333,7 @@ test("campos de más: se conservan tal cual", () => {
   assert.equal(warning, "");
   const after = {
     ...slotted(before),
+    rivals: conRebe(before, state),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48], 1),
   };
@@ -342,7 +353,7 @@ test("campos de menos (sin rivals, next ni launcher): se completan y la colecci�
   assert.deepEqual(state.bag, before.bag);
   assert.equal(state.next, 9);
   assert.equal(state.launcher, 1);
-  assert.deepEqual(Object.keys(state.rivals), ["lola", "tono", "memo", "chuy"]);
+  assert.deepEqual(Object.keys(state.rivals), RIVALES);
   assert.deepEqual(JSON.parse(s.getItem(KEY)), state);
 });
 
@@ -399,7 +410,7 @@ test("sin bag: arranca con la colección inicial, conserva los rivales y avisa",
     state.bag.map((d) => d.id),
     [0, 1, 2, 4, 9, 1, 2, 4],
   );
-  assert.deepEqual(state.rivals, before.rivals);
+  assert.deepEqual(state.rivals, conRebe(before, state));
   assert.deepEqual(state.albumSeen, [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(backupOf(s), [raw("sin-bag.json")]);
   assert.match(String(logged[0]), /bag/);
@@ -578,6 +589,7 @@ test("v3 (M5) → v4 (M6): rondas en 0, diseños del álbum sin variantes, progr
   // cuentan); las programaciones completas, de canal.wins (3 > tours 2).
   assert.deepEqual(state, {
     ...slotted(before),
+    rivals: conRebe(before, state),
     version: VERSION,
     ...progressOf([0, 1, 2, 4, 9, 33, 48, 52, 56], 3),
   });
