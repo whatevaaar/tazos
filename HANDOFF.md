@@ -407,12 +407,13 @@ Cuatro examinadores en orden fijo: El Coleccionista, Madame Fortuna, Don Quebran
 
 ### Mazmorra Infinita: los Malditos
 
-32 personajes (`src/dungeon.js`, ids 66–97) con dos caras: mantener el dedo en la vitrina, o un golpe en la mesa, abre la otra. El canon está en [`docs/Lore/mazmorra-infinita.md`](docs/Lore/mazmorra-infinita.md); el dibujo, en `src/render/curse.js` y `curse-match.js`.
+32 personajes (`src/dungeon.js`, ids 66–97) con dos caras: mantener el dedo en la vitrina, o un golpe en la mesa, abre la otra. El canon está en [`docs/Lore/mazmorra-infinita.md`](docs/Lore/mazmorra-infinita.md); el dibujo, en `src/render/curse*.js`.
 
 - **Dónde salen:** 10 % por pieza en el sobre diario y en los de bienvenida. Ni en el regalo Aqua, ni en los sobres de logro, ni en las campañas.
 - **Acabado propio, no plástico:** solo se iguala con otro Maldito, y cada rival tiene al menos tres. El que pierdes queda con él y es lo primero que pone. Contra un protegido nunca sale uno.
 - **La segunda cara** va en su propio paquete (`malditos`), que nadie espera: si no ha llegado, se ve la primera.
-- **La grieta costaba más que toda la mesa.** Mientras vuela el lanzador se pinta a la mitad, una pieza por cuadro; en calma, entera. Aun así, con la CPU a 6x un cuarto de los cuadros pasa de 33 ms tras el golpe.
+- **En la mesa, golpe a golpe:** cada golpe abre parte de la segunda cara en la chapa golpeada y en el lanzador, si son Malditos. Un golpe normal (impulso de 20 a 45) abre cerca de un tercio; con tres o cuatro queda entera, y ninguno la completa solo (`HIT`, en `curse-wounds.js`). Dura toda la partida; al recargar empieza limpia, porque no va en el guardado.
+- **La grieta la pinta el material de la chapa** (`curse-shader.js`): en cada cuadro solo cambian unos números. La segunda cara sube a la GPU en los ratos libres con la mesa en calma, nunca en pleno tiro. Sin WebGL, y en la chapa que vuela a su pila, la dibuja `paint` (`curse.js`) con la misma forma (`curse-cracks.js`).
 
 ### Volteazo: nombre, logo e ícono
 

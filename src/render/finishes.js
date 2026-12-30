@@ -1,3 +1,4 @@
+import { curseHeader, curseShader, curseUniforms } from "./curse-shader.js";
 import { AQUA, resting, liquidShader } from "./aqua.js";
 import { canal99 } from "../modes/index.js";
 import { twoTake } from "../collection.js";
@@ -41,7 +42,9 @@ export function updateLens(list, now = performance.now()) {
 
 // Keep Three's toon lighting. Each pool slot owns its uniforms, even when
 // two copies of the same design share both textures.
-export function surface(material) {
+// wounded: a program of its own for a Maldito that opens. The faces around it
+// do not pay for its fracture.
+export function surface(material, wounded = false) {
   const uniforms = {
     aqua: { value: [0, 0, 1, 0] },
     fruit: { value: resting() },
@@ -59,8 +62,10 @@ export function surface(material) {
     eclipse: { value: false },
     inspection: { value: [0, 0, 0] },
     rimWidth: { value: 0 },
+    ...(wounded ? curseUniforms() : {}),
   };
   material.userData.optics = uniforms;
+  material.customProgramCacheKey = () => (wounded ? "wounded" : "face");
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
@@ -80,7 +85,7 @@ export function surface(material) {
       uniform float slide, styleId, rimWidth;
       uniform vec3 rimColor;
       uniform bool pancho, eclipse;
-float facetHash(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
+${wounded ? curseHeader : ""}float facetHash(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
 float band(float x,float w){return exp(-x*x/(w*w));}
 vec3 spectrum(float z){vec3 v=.5+.5*cos(z+vec3(0.,2.094,4.189));return .025+v*v;}
 
@@ -94,7 +99,7 @@ vec3 spectrum(float z){vec3 v=.5+.5*cos(z+vec3(0.,2.094,4.189));return .025+v*v;
       float aa = max(.001, fwidth(radius));
       float ridge = vMapUv.x * 76.0;
       float footprint = fwidth(ridge);
-      if (slide > 0.0 && eclipse) {
+${wounded ? curseShader : ""}      if (slide > 0.0 && eclipse) {
         // Eclipse (Club, C5): a round shadow crosses the face from the left
         // and leaves take B behind it, with a hard ink edge and a thin gold
         // corona. No stripes, so it never reads as the lenticular.
