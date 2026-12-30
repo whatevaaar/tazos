@@ -130,7 +130,7 @@ let quiet = false,
   rivalGo = null,
   lastHit = null,
   slow = 0,
-  landedHaptic = false;
+  hitForce = 0;
 // Gallo's charge goes off on this hit: the engine says so just before it.
 // thrown: the throw event of the shot in flight.
 let charged = false,
@@ -187,16 +187,14 @@ function feedback(event, impulse, k, at) {
   if (event === "hit") {
     if (match?.mods?.shields?.broke != null) power = "shield";
   }
-  // Rapier calls this at 240 Hz. Only one incidental landing per shot,
-  // never the resting contact stream; the service also arbitrates pulses.
-  if (event !== "fall" || (!landedHaptic && !hurry)) {
-    const cue = contactCue(event, impulse, k, !!lastHit);
-    if (cue) {
-      if (event === "fall") landedHaptic = true;
-      feel(power ?? cue.event, { strength: power ? 1 : cue.strength });
-    }
+  // Rapier calls this at 240 Hz: the hit and your tazo coming down, never the
+  // resting contact stream; the service also arbitrates pulses.
+  const touch = contactCue(event, impulse, k, hitForce);
+  if (touch && !(event === "land" && hurry)) {
+    if (event === "hit") hitForce = touch.strength;
+    feel(power ?? touch.event, { strength: power ? 1 : touch.strength });
   }
-  if (event === "strike") return;
+  if (event === "strike" || event === "land") return;
   if (event === "hit") {
     lastHit = at;
     const deciding =
@@ -675,7 +673,7 @@ function launch(x, z, p, a, tilt) {
   }
   if (!rival) ayuda.tira({ power: p, tilt });
   lastHit = null;
-  landedHaptic = false;
+  hitForce = 0;
   down = new Set(eng.world.pieces.filter((b) => normal(b) < 0));
   // What you meant, in the camera's frame: the engine shakes the hand (the
   // rival's error is already inside its numbers) and runs the rules (Tito

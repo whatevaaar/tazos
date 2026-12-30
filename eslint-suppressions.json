@@ -31,7 +31,7 @@
   },
   "src/fx/haptic-patterns.js": {
     "tazos/no-magic-numbers": {
-      "count": 7
+      "count": 5
     }
   },
   "src/fx/haptics.js": {
