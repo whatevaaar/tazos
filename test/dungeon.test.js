@@ -35,7 +35,8 @@ import { modes } from "../src/modes/index.js";
 import { seeded } from "../src/rng.js";
 import { migrate } from "../src/save.js";
 import { finishName } from "../src/ui.js";
-import { localPoint, advanceCurse } from "../src/render/curse-match.js";
+import { localPoint } from "../src/render/curse-match.js";
+import { advance } from "../src/render/curse-wounds.js";
 test("Mazmorra · una pareja de caras por personaje y filtro propio", () => {
   const bag = dungeon.map((id, i) => ({ id, k: 0, holo: false, uid: i + 1 }));
   assert.equal(bag.length, 32);
@@ -186,8 +187,6 @@ test("Malditos · impacto local, giro y saturación", () => {
     translation: () => ({ x: 4, y: 2, z: -1 }),
     rotation: () => ({ x: 0, y: 1, z: 0, w: 0 }),
   };
-  assert.deepEqual(localPoint(b, { x: 4.5, y: 2, z: -1 }), [80, 160]);
-  assert.ok(advanceCurse(0, 2) < advanceCurse(0, 25));
-  assert.equal(advanceCurse(0, 65), 1);
-  assert.equal(advanceCurse(advanceCurse(0, 30), 30), 1);
+  assert.deepEqual(localPoint(b, { x: 4.5, y: 2, z: -1 }), [-0.5, 0]);
+  assert.ok(advance(0, 2) < advance(0, 25));
 });

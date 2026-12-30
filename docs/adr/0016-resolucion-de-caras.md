@@ -8,4 +8,4 @@ Para exportar con ImageMagick ejecuta `bash tools/export-faces.sh assets/mazmorr
 
 CI comprueba dimensiones y alfa. Al renovar una cara elimina su entrada de `tools/legacy-faces.json`. La excepción sólo cubre los bytes originales. La calidad se fija al exportar porque el contenedor no registra ese parámetro.
 
-La inspección y la fractura en reposo conservan la resolución de impresión. En movimiento mantenemos la previsualización reducida para limitar el coste del desenfoque.
+La inspección y la fractura conservan siempre la resolución de impresión, también en movimiento. Hasta el 29-dic-2026 la mesa pintaba en vuelo un boceto reducido, porque repintar el canvas y volver a subirlo costaba más que toda la mesa. Ahora mezcla las dos caras el sombreador de la chapa (`src/render/curse-shader.js`) y un cuadro solo cambia sus uniformes.

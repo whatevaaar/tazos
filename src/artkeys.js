@@ -28,6 +28,10 @@ function fail(field, value, where = "artKey") {
   );
 }
 
+/**
+ * @param {{ id?: number | null, edition?: number | null, holo?: boolean,
+ *   aqua?: boolean, mark?: number, take?: string }} [parts]
+ */
 export function artKey({
   id,
   edition = null,

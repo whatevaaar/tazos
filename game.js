@@ -1,4 +1,4 @@
-import { impactCurse, stains } from "./src/render/curse-match.js";
+import * as curses from "./src/render/curse-match.js";
 import { createAlbum } from "./src/ui/album.js";
 import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
@@ -15,10 +15,10 @@ import { readyMasks, printFace } from "./src/render/materials.js";
 import {
   discs,
   inHand,
-  releasePrint,
   CLUB_OUTLINE,
   hideDiscs,
   warmDiscs,
+  warmFace,
   live,
 } from "./src/render/discs.js";
 import {
@@ -79,6 +79,7 @@ const { artKey, maskId, tazoArt: art } = keys;
 const { rivals, line, restack, modes: modos } = registro;
 const { artwork, reverse } = createFaces({
   ...{ drawFront, fronts, flips, backs, statik },
+  late: () => match && !shot && redraw(),
   img: document.querySelector("img"),
   atlas: document.querySelector("#atlas"),
   editions: imagen(editionSheet),
@@ -141,7 +142,9 @@ function heard(type, d) {
   aire.heard(type, d, match, quiet);
   if (!quiet) club.heard(type, d);
   if (type === "contact") {
-    if (d.event === "hit") impactCurse(d, match, eng.world, shot, shooter());
+    // The hit that finishes one rings; the pulse is the hit's own.
+    if (curses.impactCurse(d, match, eng.world, shot, shooter()) && !quiet)
+      sound(...curses.CHIME);
     feedback(d.event, d.impulse, d.kind, d.at);
   } else if (type === "charge-blast") charged = true;
   else if (type === "throw") {
@@ -352,13 +355,13 @@ function render() {
     list.push(inHand(held, thrower, art(thrower), types[thrower.k][0]));
   }
   sonda("chapas");
-  const wet = stains(list, match, artwork, reduce.matches, releasePrint, !shot);
+  const wet = curses.stains(list, match, artwork, reduce, warmFace, !shot);
   if ((updateLens(list) || wet) && !shot) redraw();
   if (discs(c, list, W, H, S, X, Z, yaw, artwork, reverse)) c = overlay;
   else {
     hideDiscs();
-    for (let { b, r, i, slide, outline, print } of list)
-      flat(c, ...project(b.translation()), r * S, i, b, slide, outline, print);
+    for (let { b, r, i, slide, outline, curse } of list)
+      flat(c, ...project(b.translation()), r * S, i, b, slide, outline, curse);
   }
   sonda("encima");
   if (!shot && match?.mods?.fundas)
@@ -1117,7 +1120,7 @@ const { finishName } = ui;
 const title = (d) =>
   names[d.id] + " · " + (d.play ? "De a mentís" : finishName(d));
 const printStyle = (d) => (d.aqua ? AQUA : d.holo ? 3 : d.k === 2 ? 2 : 0);
-const { lightDisc, printAhead, url, faceBackground } = prints(
+const { lightDisc, printAhead, url, faceBackground, face } = prints(
   printStyle,
   artwork,
   reduce,
@@ -1151,7 +1154,7 @@ function warmUp() {
   };
   idle(next);
 }
-const face = (d) => '<i class="face k' + d.k + faceBackground(d) + '"></i>';
+const played = (d) => face(d, curses.stained(d, artwork));
 const token = (d, note = "") =>
   '<span class="token">' +
   face(d) +
@@ -1237,10 +1240,7 @@ function piles() {
       "<span>" +
       named(i).toUpperCase() +
       "</span><div>" +
-      shown
-        .slice(-4)
-        .map((d) => face(d))
-        .join("") +
+      shown.slice(-4).map(played).join("") +
       "</div>";
   });
 }
@@ -1250,7 +1250,7 @@ function fly(d, [x, y], size, who, delay) {
     box = $("main").getBoundingClientRect(),
     el = document.createElement("div");
   el.className = "fly";
-  el.innerHTML = face(d);
+  el.innerHTML = played(d);
   el.style.width = size + "px";
   $("main").append(el);
   const tx = pile.left - box.left + 4,

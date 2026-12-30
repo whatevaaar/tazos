@@ -77,8 +77,15 @@ test("caras: un Maldito sin su segunda cara muestra la primera, y no se guarda",
   globalThis.Path2D = class {
     arc() {}
   };
-  const other = { naturalWidth: 0, toString: () => "otra" },
+  const waits = [],
+    late = () => {},
+    other = {
+      naturalWidth: 0,
+      toString: () => "otra",
+      addEventListener: (...a) => waits.push(a),
+    },
     faces = createFaces({
+      late,
       fronts: Array(90).fill({ naturalWidth: 512 }),
       flips: Array(60).fill(other),
       drawFront: (c, image) => c.drawImage(image),
@@ -86,6 +93,9 @@ test("caras: un Maldito sin su segunda cara muestra la primera, y no se guarda",
     b = artKey({ id: 70, take: "b" });
   try {
     assert.equal(faces.artwork(b), faces.artwork("c70"));
+    faces.artwork(b);
+    // Avisa una vez cuando llegue, para que la mesa la vuelva a pedir.
+    assert.deepEqual(waits, [["load", late, { once: true }]]);
     // Llega el paquete: ahora sí, la otra.
     other.naturalWidth = 512;
     assert.equal(faces.artwork(b).width, 512);

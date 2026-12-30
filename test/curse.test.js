@@ -2,7 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pen } from "./dom.js";
 import { inspectCurse, seal, rim } from "../src/render/curse.js";
-import { impactCurse, stains } from "../src/render/curse-match.js";
+import {
+  impactCurse,
+  printed,
+  stained,
+  stains,
+} from "../src/render/curse-match.js";
+import { arrival, outline, veins } from "../src/render/curse-cracks.js";
+import {
+  HIT,
+  TIME,
+  WOUNDS,
+  advance,
+  covered,
+  createCurse,
+  grow,
+  step,
+  wound,
+} from "../src/render/curse-wounds.js";
 
 function canvas() {
   const el = {
@@ -32,6 +49,7 @@ function clock(t) {
   t.after(() => {
     delete globalThis.Path2D;
     delete globalThis.document;
+    delete globalThis.requestIdleCallback;
     delete globalThis.requestAnimationFrame;
   });
   return (ms) => {
@@ -43,7 +61,7 @@ function clock(t) {
   };
 }
 const art = (key) => key;
-function display(id, reduce = false, reveal = false) {
+function display(id, reduce = false, print = null) {
   let el;
   const disc = {
     querySelector: () => ({
@@ -58,7 +76,7 @@ function display(id, reduce = false, reveal = false) {
       height: 160,
     }),
   };
-  const light = inspectCurse(id, disc, art, { matches: reduce }, reveal);
+  const light = inspectCurse(id, disc, art, { matches: reduce }, print);
   light(0, 0);
   return { el, light, c: el.getContext() };
 }
@@ -91,21 +109,46 @@ test("Vitrina · un toque gira, la pulsación revela una sola vez y la cara se r
   tick(1100);
   assert.equal(el.dataset.revealed, "false");
   tick(1500);
-  assert.ok(draws(c).slice(-2).includes("c70"));
+  assert.equal(draws(c).at(-1), "c70");
   el.isConnected = false;
   assert.equal(tick(100), false);
+});
+test("Vitrina · se mueve en cada cuadro, sin saltos al soltar ni al volver a tocar", (t) => {
+  const tick = clock(t),
+    seen = [];
+  const { el, light, c } = display(77, false, (_, curse) => {
+    seen.push(curse.list[0].shown);
+    return "impresa";
+  });
+  const frames = (n) => {
+    for (let i = 0; i < n; i++) tick(1000 / 60);
+  };
+  light.press(touch, () => {});
+  frames(50);
+  light.release();
+  frames(12);
+  light.press({ clientX: 120, clientY: 40 }, () => {});
+  frames(90);
+  assert.equal(el.dataset.revealed, "true");
+  light.release();
+  frames(200);
+  assert.equal(seen.length, 352, "uno por cuadro");
+  assert.equal(seen.at(-1), 0);
+  assert.equal(draws(c).at(-1), "impresa");
+  const jumps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]));
+  assert.ok(Math.max(...jumps) < 0.07, "salto de " + Math.max(...jumps));
 });
 test("Redención · reduce movimiento, conserva el cambio y no repinta en reposo", (t) => {
   const tick = clock(t);
   const { el, c, light } = display(77, true);
   tick(50);
   tick(50);
-  assert.deepEqual(draws(c), ["c77", "c77@b"]);
+  assert.deepEqual(draws(c), ["c77"]);
   assert.equal(c.count("fillRect"), 0);
-  assert.ok(c.log.some(([k, v]) => k === "strokeStyle" && v === "#ffbd32"));
   light.press(touch, () => {});
   tick(250);
   assert.equal(el.dataset.revealed, "true");
+  assert.equal(c.count("fillRect"), 0);
   light.release();
   tick(2300);
   assert.equal(el.dataset.revealed, "false");
@@ -116,7 +159,7 @@ test("Sobre · el sello y el anillo no interceptan el toque", (t) => {
   assert.equal(back.width, 320);
   assert.equal(back.height, 320);
   assert.match(back.src, /^data:image/);
-  const { c, light } = display(77, false, true);
+  const { c, light } = display(77);
   tick(1200);
   assert.ok(draws(c).includes("c77@b"));
   light.press(touch, () => {});
@@ -127,102 +170,210 @@ test("Sobre · el sello y el anillo no interceptan el toque", (t) => {
   assert.equal(c.count("rotate"), 24);
   assert.equal(c.count("save"), c.count("restore"));
 });
-test("Mesa · se conserva la impresión por copia tras rearmar y se libera al salir", (t) => {
-  const tick = clock(t);
-  const target = { id: 70, uid: 1 },
-    other = { id: 70, uid: 2 },
-    launcher = { id: 77, rid: 1 };
-  const m = { table: [target, other] },
-    before = JSON.stringify(m);
-  const body = {
-    translation: () => ({ x: 0, y: 0, z: 0 }),
-    rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+
+// Los impulsos de una partida (HANDOFF, Mazmorra Infinita): un golpe normal va
+// de 20 a 45; el más suave ronda 2 y el más fuerte pasa de 100.
+const NORMAL = [20, 30, 45],
+  hits = (impulse) => {
+    let p = 0,
+      n = 0;
+    for (; p < 1; n++) p = advance(p, impulse);
+    return n;
   };
-  const hit = {
-    event: "hit",
-    target: 0,
-    at: { x: 0.4, y: 0, z: 0 },
-    impulse: 15,
+test("Golpes · tres o cuatro normales; ninguno completa solo y todos se notan", () => {
+  for (const impulse of NORMAL) assert.ok([3, 4].includes(hits(impulse)));
+  assert.equal(advance(0, 1e6), HIT.strongest);
+  assert.ok(hits(1e6) >= 3);
+  assert.equal(advance(0, 0), HIT.weakest);
+  assert.ok(hits(0) <= WOUNDS);
+  assert.ok(step(10) < step(30) && step(30) < step(55));
+});
+const spots = [
+  [0.88, 0],
+  [0.87, 0.05],
+  [-0.2, 0.1],
+  [0.88, 0],
+];
+test("Golpes · cada uno abre lo que le toca, aunque caiga donde el anterior", () => {
+  const s = createCurse(70);
+  let shown = 0;
+  for (const [i, at] of spots.slice(0, 3).entries()) {
+    const before = s.list.map((w) => w.to);
+    assert.equal(wound(s, at, 20, i * 5000), false);
+    s.list.forEach((w, k) => assert.ok(w.to >= (before[k] ?? 0)));
+    grow(s, i * 5000 + 4000, false);
+    const now = covered(s.list);
+    assert.ok(now - shown > HIT.weakest, "se nota: " + (now - shown));
+    assert.ok(Math.abs(now - s.progress) < 0.05);
+    shown = now;
+  }
+});
+test("Golpes · la herida arranca rápido, frena y nunca retrocede", () => {
+  const s = createCurse(70),
+    shown = [];
+  let now = 0;
+  const run = (ms) => {
+    for (const end = now + ms; now < end; now += 1000 / 60) {
+      grow(s, now, false);
+      shown.push(s.wounds[2]);
+    }
   };
-  const world = { pieces: [body, body] },
-    gone = [];
-  const frame = (match = m, reduce = false) => {
+  wound(s, spots[2], 40, now);
+  run(200);
+  // Otro golpe a media animación sigue desde lo que se ve.
+  wound(s, spots[0], 40, now);
+  run(TIME.cool + 100);
+  const steps = shown.slice(1).map((v, i) => v - shown[i]);
+  assert.ok(steps.every((d) => d >= 0));
+  assert.ok(steps[0] > 2 * steps[10]);
+  assert.ok(s.resting && s.heat === 0 && s.flash === 0 && !s.whole);
+  const { stamp } = s;
+  assert.equal(grow(s, now + 1e4, false), false);
+  assert.equal(s.stamp, stamp, "en reposo no se redibuja");
+});
+test("Golpes · el que completa destella y deja solo la otra cara", () => {
+  const s = createCurse(77);
+  let now = 0,
+    n = 0;
+  while (!wound(s, spots[n % 4], 5, (now += 2000))) {
+    grow(s, now + 1900, false);
+    assert.equal(s.flash, 0);
+    n++;
+  }
+  assert.equal(n + 1, WOUNDS);
+  assert.equal(s.list.length, WOUNDS);
+  grow(s, now + TIME.flash / 4, false);
+  assert.ok(s.flash > 0.5 && !s.whole);
+  grow(s, now + TIME.cool, false);
+  assert.ok(s.whole && s.resting && s.flash === 0);
+  assert.equal(wound(s, spots[0], 90, now + 5000), false);
+});
+test("Golpes · con movimiento reducido va directo al estado nuevo", () => {
+  const s = createCurse(70);
+  wound(s, spots[2], 40, 0);
+  assert.equal(grow(s, 0, true), false);
+  assert.equal(s.wounds[2], Math.fround(s.list[0].to));
+  assert.equal(s.heat, 0);
+  for (let i = 0; i < 3; i++) wound(s, spots[2], 90, 0);
+  grow(s, 0, true);
+  assert.ok(s.whole && s.flash === 0);
+});
+test("Grieta · el borde crece con la abertura y cubre la chapa entera", () => {
+  assert.equal(arrival(0, 0, 0), 0);
+  const size = (front) => outline(front).map(([x, y]) => Math.hypot(x, y));
+  const half = size(0.5),
+    more = size(0.6);
+  assert.ok(half.every((r, i) => r > 0.35 && r < 0.68 && r <= more[i]));
+  assert.ok(Math.max(...half) - Math.min(...half) > 0.05, "quebrado");
+  assert.ok(veins().every((s) => s.to > s.from));
+});
+
+const level = {
+  translation: () => ({ x: 0, y: 0, z: 0 }),
+  rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+};
+const hit = {
+  ...{ event: "hit", target: 0, impulse: 30 },
+  at: { x: 0.4, y: 0, z: 0 },
+};
+const world = { pieces: [level, level] };
+function table(id = 70, thrown = 77) {
+  const target = { id, uid: 1 },
+    other = { id, uid: 2 },
+    launcher = { id: thrown, rid: 1 },
+    m = { table: [target, other] },
+    up = [];
+  // Los ratos libres los da la prueba.
+  const idles = [];
+  globalThis.requestIdleCallback = (f) => idles.push(f);
+  const rest = () => (idles.length ? (idles.shift()(), true) : false);
+  // Rearmar la pila cambia el orden y los cuerpos; las copias son las mismas.
+  const frame = ({
+    match = m,
+    reduce = false,
+    calm = true,
+    faces = art,
+  } = {}) => {
     const list = [other, { ...target }, launcher, { id: 0 }].map((copy) => ({
       copy,
     }));
-    const running = stains(list, match, art, reduce, (el) => gone.push(el));
-    return { list, running };
+    const moving = stains(
+      ...[list, match, faces, { matches: reduce }, (f) => up.push(f), calm],
+    );
+    return { list, moving };
   };
-  frame();
-  impactCurse({ ...hit, event: "roll" }, m, world, body, launcher);
-  assert.equal(frame().list[1].print, undefined);
-  impactCurse(hit, m, world, body, launcher);
-  assert.equal(frame().running, true);
-  tick(400);
-  // Una impresión por cuadro: el lanzador, en el siguiente.
-  frame();
-  const { list, running } = frame();
-  assert.equal(running, false);
-  assert.equal(list[0].print, undefined);
-  const c = list[1].print.getContext();
-  assert.notEqual(list[1].print, list[2].print);
-  assert.ok(draws(c).includes("c70@b"));
-  const len = c.log.length;
-  assert.equal(frame().list[1].print, list[1].print);
-  assert.equal(c.log.length, len);
-  impactCurse({ ...hit, at: { x: -0.4, y: 0, z: 0 } }, m, world, null, null);
-  frame(m, true);
-  assert.ok(
-    draws(c).some(
-      (el) =>
-        typeof el === "object" && draws(el.getContext()).includes(c.canvas),
-    ),
-  );
-  impactCurse({ ...hit, impulse: 80 }, m, world, body, launcher);
-  frame(m, true);
-  assert.equal(draws(c).at(-1), "c70@b");
-  const full = c.log.length;
-  impactCurse(hit, m, world, body, launcher);
-  frame();
-  assert.equal(c.log.length, full);
+  return { m, launcher, frame, up, rest };
+}
+test("Mesa · cuentan la golpeada y el lanzador, y lo ganado dura la partida", (t) => {
+  const tick = clock(t),
+    { m, launcher, frame, rest } = table(),
+    before = JSON.stringify(m);
+  impactCurse({ ...hit, event: "roll" }, m, world, level, launcher);
+  while (frame().moving) rest();
+  assert.equal(frame().list[1].curse, undefined);
+  impactCurse(hit, m, world, level, launcher);
+  assert.equal(frame().moving, true);
+  tick(TIME.cool);
+  const { list, moving } = frame();
+  assert.equal(moving, false);
+  assert.equal(list[0].curse, undefined, "la otra copia sigue intacta");
+  assert.equal(list[3].curse, undefined);
+  const [target, thrown] = [list[1].curse, list[2].curse];
+  assert.equal(target.progress, step(30));
+  assert.equal(thrown.progress, step(30));
+  // Del otro lado de la mesa: la que era blanco ahora se lanza.
+  impactCurse({ ...hit, target: 1 }, m, world, level, m.table[0]);
+  assert.equal(target.progress, 2 * step(30));
+  assert.equal(thrown.progress, step(30));
+  // Salir a la práctica no la borra; otra partida empieza limpia.
+  frame({ match: null });
+  assert.equal(frame().list[1].curse, target);
   assert.equal(JSON.stringify(m), before);
-  assert.equal(frame({}).list[1].print, undefined);
-  // Cada una con su lienzo y su boceto.
-  assert.equal(gone.length, 4);
+  assert.equal(frame({ match: { table: [] } }).list[1].curse, undefined);
 });
-
-test("Mesa · en vuelo se pinta un boceto a 160 px; en calma, la impresión entera", (t) => {
-  const tick = clock(t);
-  const target = { id: 70, uid: 11 },
-    launcher = { id: 77, uid: 12 },
-    m = { table: [target] };
-  const body = {
-    translation: () => ({ x: 0, y: 0, z: 0 }),
-    rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
-  };
-  const hit = {
-    ...{ event: "hit", target: 0, impulse: 15 },
-    at: { x: 0.4, y: 0, z: 0 },
-  };
-  const frame = (calm) => {
-    const list = [target, launcher].map((copy) => ({ copy }));
-    const more = stains(list, m, art, false, () => {}, calm);
-    return { more, sides: list.map((d) => d.print?.width) };
-  };
-  frame(false);
-  impactCurse(hit, m, { pieces: [body] }, body, launcher);
-  // Uno por cuadro; el que espera no se queda en blanco.
-  assert.deepEqual(frame(false), { more: true, sides: [160, undefined] });
-  assert.deepEqual(frame(false).sides, [160, 160]);
-  tick(400);
-  frame(false);
-  frame(false);
-  assert.deepEqual(frame(false), { more: true, sides: [160, 160] });
-  // Cae el lanzador: cada una pasa a la entera, y ahí termina.
-  assert.deepEqual(frame(true), { more: true, sides: [512, 160] });
-  assert.deepEqual(frame(true).sides, [512, 512]);
-  assert.equal(frame(true).more, false);
-  // El siguiente golpe parte de lo que se veía.
-  impactCurse(hit, m, { pieces: [body] }, null, null);
-  assert.deepEqual(frame(false).sides, [160, 512]);
+test("Mesa · avisa del golpe que completa, una vez", (t) => {
+  const tick = clock(t),
+    { m, frame } = table();
+  const told = Array.from({ length: 5 }, () => {
+    tick(2000);
+    return impactCurse({ ...hit, impulse: 60 }, m, world, null, null);
+  });
+  assert.deepEqual(told, [false, false, true, false, false]);
+  assert.equal(frame({ reduce: true }).list[1].curse.whole, true);
+});
+test("Mesa · la otra cara sube en un rato libre y en calma, nunca en vuelo", (t) => {
+  const tick = clock(t),
+    { m, launcher, frame, up, rest } = table(71, 80);
+  // El paquete de las segundas caras aún no llega: art() da la primera.
+  const late = (key) => key.replace("@b", "");
+  assert.equal(frame({ faces: late }).moving, false);
+  assert.equal(rest(), false, "no hay nada que subir");
+  // Llega en calma, pero el tiro sale antes del rato libre.
+  assert.equal(frame().moving, true);
+  impactCurse(hit, m, world, level, launcher);
+  assert.equal(frame({ calm: false }).list[1].curse.other, "c71");
+  rest();
+  assert.deepEqual(up, []);
+  tick(TIME.cool);
+  while (frame().moving) rest();
+  assert.deepEqual(up, ["c71@b", "c80@b"]);
+  assert.equal(frame({ calm: false }).list[1].curse.other, "c71@b");
+});
+test("Mesa · sin WebGL y al salir de la mesa, la misma chapa en Canvas 2D", (t) => {
+  const tick = clock(t),
+    { m, frame } = table();
+  assert.equal(stained(m.table[1], art), undefined);
+  impactCurse(hit, m, world, null, null);
+  tick(100);
+  const { curse } = frame().list[1],
+    canvas = printed(curse, art),
+    c = canvas.getContext(),
+    n = c.log.length;
+  assert.deepEqual(draws(c), ["c70", "c70@b"]);
+  assert.equal(c.count("save"), c.count("restore"));
+  assert.equal(printed(curse, art), canvas);
+  assert.equal(c.log.length, n, "sin cambios no se repinta");
+  assert.match(stained(m.table[0], art), /^data:image/);
+  assert.ok(curse.resting);
+  assert.equal(stained({ id: 5, uid: 1 }, art), undefined);
 });

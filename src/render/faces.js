@@ -10,6 +10,8 @@ import { rim } from "./curse.js";
 //   editions       the mastery fronts (editions.webp, 2×2)
 //   fronts, flips  each generation's fronts, and Canal 99's second takes
 //   drawFront      paints one front (art.js)
+//   late           (optional) called when a face it gave the first one for
+//                  arrives (the Malditos')
 //   backs, statik  each family's back, and the lenticulars' second one
 // }
 import { parseArtKey, variant } from "../artkeys.js";
@@ -242,7 +244,8 @@ function cracks(c) {
 }
 
 export function createFaces(art) {
-  const faces = new Map();
+  const faces = new Map(),
+    told = new Set();
   // One cell of a built-in sheet, over the whole canvas.
   const cut = (c, image, { first, columns, pitch, gap, side }, id) =>
     c.drawImage(
@@ -270,9 +273,14 @@ export function createFaces(art) {
   }
   function pending(key) {
     const { id, take } = parseArtKey(key);
-    return (
-      take === "b" && cursed(id) && !(art.flips[id - PACKED].naturalWidth > 0)
-    );
+    if (take !== "b" || !cursed(id)) return false;
+    const image = art.flips[id - PACKED];
+    if (image.naturalWidth > 0) return false;
+    if (art.late && !told.has(image)) {
+      told.add(image);
+      image.addEventListener("load", art.late, { once: true });
+    }
+    return true;
   }
   function artwork(key) {
     if (faces.has(key)) return faces.get(key);

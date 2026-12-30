@@ -1,11 +1,18 @@
 import { PRINT_SIZE } from "./print-size.js";
 import { artKey } from "../artkeys.js";
-import { redemption } from "../dungeon.js";
+import { paletteOf } from "./curse-colors.js";
+import { LEAD, outline, veins } from "./curse-cracks.js";
+import {
+  INNER,
+  TIME,
+  createCurse,
+  ease,
+  flashAt,
+  reach,
+} from "./curse-wounds.js";
 const size = 320,
   mid = size / 2,
   tau = Math.PI * 2;
-const dark = ["#1a062b", "#ad38ff", "#ffe5ff"],
-  gold = ["#63310b", "#ffbd32", "#fffdf1"];
 // read: its pixels are read back (the seal's URL). One that is only looked at
 // stays on the GPU: in software, one print at 6x CPU lost frames.
 function surface(read = true) {
@@ -23,18 +30,18 @@ export function rim(c, id) {
     band = 10,
     marks = 24,
     step = tau / marks;
-  const color = redemption(id) ? gold : dark;
+  const { glow, light } = paletteOf(id);
   c.save();
   c.scale(c.canvas.width / size, c.canvas.height / size);
   c.translate(mid, mid);
   const ring = new Path2D();
   ring.arc(0, 0, radius, 0, tau);
   line(c, ring, "#110e1d", band);
-  line(c, ring, color[1], 1);
+  line(c, ring, glow, 1);
   const rune = new Path2D("M-5 -152L0 -158L4 -152M0 -158V-151");
   for (let i = 0; i < marks; i++) {
     c.rotate(step);
-    line(c, rune, color[2], 1);
+    line(c, rune, light, 1);
   }
   c.restore();
 }
@@ -56,134 +63,13 @@ export function seal() {
   // A canvas is ready synchronously for WebGL and the fallback. The album uses its URL.
   return Object.assign(c.canvas, { src: c.canvas.toDataURL() });
 }
-const teeth = 44,
-  span = tau / teeth,
-  golden = 2.399963,
-  rays = 7,
-  steps = 15;
-// Fixed irregular paths in face space. Reveal more segments instead of
-// stretching the visible ones when the finger stays down.
-function veinsAt(x, y, reach, p) {
-  const path = new Path2D();
-  const jitter = 0.27,
-    twist = 0.38,
-    lead = 1.26,
-    spacing = 4,
-    spread = 0.56;
-  for (let i = 0; i < rays; i++) {
-    const a = (i * tau) / rays + jitter * Math.cos(i * golden);
-    let u = x,
-      v = y;
-    path.moveTo(x, y);
-    const length = reach / steps,
-      end = steps * p * lead;
-    for (let j = 0; j < end; j++) {
-      const seed = golden * (i * steps + j);
-      const dir = a + twist * Math.sin(seed) + jitter * Math.cos(seed * golden);
-      const d = length * Math.min(1, end - j);
-      u += Math.cos(dir) * d;
-      v += Math.sin(dir) * d;
-      path.lineTo(u, v);
-      if (j % spacing !== i % spacing || j === 0) continue;
-      const fork = dir + (i % 2 ? 1 : -1) * spread;
-      const extent = length * Math.min(2, end - j);
-      const bx = u + extent * Math.cos(fork),
-        by = v + extent * Math.sin(fork);
-      path.lineTo(bx, by);
-      path.lineTo(bx + d * Math.cos(a), by + d * Math.sin(a));
-      path.moveTo(u, v);
-    }
-  }
-  return path;
-}
-function fracture(x, y, p, reach) {
-  const path = new Path2D();
-  const spike = 0.26,
-    variation = 0.09;
-  for (let i = 0; i < teeth; i++) {
-    const a = i * span;
-    const noise = (i % 2 ? spike : -spike) + variation * Math.sin(i * golden);
-    const r = reach * p * (1 + (1 - p) * noise);
-    path.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
-  }
-  path.closePath();
-  return path;
-}
-// Works in units of `size`; a smaller canvas gets the same print, smaller.
-export function paint(c, id, art, x, y, p, pulse = 0, underlay = null) {
-  const scale = (c.canvas.width || size) / size;
-  c.setTransform(scale, 0, 0, scale, 0, 0);
-  const color = redemption(id) ? gold : dark;
-  const base = underlay ?? art(artKey({ id })),
-    other = art(artKey({ id, take: "b" }));
-  c.clearRect(0, 0, size, size);
-  c.drawImage(p === 1 ? other : base, 0, 0, size, size);
-  if (p === 1) return;
-  const innerScale = 0.93,
-    idle = 0.34,
-    inner = 149,
-    ink = 10,
-    stripe = 6,
-    depth = 5,
-    opacity = 0.28;
-  const reach = mid + Math.hypot(x - mid, y - mid),
-    boundary = fracture(x, y, p || idle, reach),
-    veins = veinsAt(x, y, reach, p || idle);
-  c.save();
-  c.beginPath();
-  c.arc(mid, mid, inner, 0, tau);
-  c.clip();
-  if (p) {
-    c.save();
-    c.clip(boundary);
-    c.drawImage(other, depth, 0, size, size);
-    c.clip(fracture(x, y, p * innerScale, reach));
-    c.drawImage(other, 0, 0, size, size);
-    c.restore();
-    // Offset a narrow strip of the alternate print at the fracture lip.
-    c.save();
-    c.clip(boundary);
-    line(c, boundary, color[0], depth);
-    c.restore();
-    line(c, boundary, "#160f20", ink);
-    line(c, boundary, color[1], stripe);
-    line(c, boundary, color[2], 1);
-  } else {
-    c.globalAlpha = pulse * opacity;
-    c.save();
-    c.clip(boundary);
-    c.drawImage(other, 0, 0, size, size);
-    c.restore();
-    c.globalAlpha = opacity + pulse * opacity;
-  }
-  if (p) c.globalAlpha = 1 - p;
-  c.save();
-  c.translate(2, 1);
-  line(c, veins, color[0], depth);
-  c.restore();
-
-  line(c, veins, color[1], 2);
-  line(c, veins, color[2], 1);
-  c.restore();
-}
-const delay = 190,
-  duration = 1150,
-  linger = 1900,
-  heal = 970,
-  // A print every other frame at 60, and every frame at 30 (iOS saving
-  // battery): at 40 ms it fell to 15 a second there.
-  interval = 30,
-  wait = 750,
-  sample = 1050,
-  fraction = 0.29,
-  offset = 54;
 function motes(c, id, t) {
   const count = 12,
     travel = 110,
     step = 37,
     rate = 2600;
   c.save();
-  c.fillStyle = redemption(id) ? gold[2] : dark[2];
+  c.fillStyle = paletteOf(id).light;
   for (let i = 0; i < count; i++) {
     const phase = (i / count + t / rate) % 1;
     c.globalAlpha = Math.sin(phase * Math.PI);
@@ -196,48 +82,153 @@ function motes(c, id, t) {
   }
   c.restore();
 }
-export function inspectCurse(id, disc, art, reduce) {
+// How wide each layer is (as in curse-shader.js, in units of `size`), and how
+// much of the veins shows inside the opening.
+const INSIDE = 0.3,
+  WIDE = { ink: 10, glow: 5, thread: 1, vein: 5, core: 2 };
+function wounds2D({ x, y, shown, turn }) {
+  const far = 1 + Math.hypot(x, y),
+    front = shown / far,
+    cos = Math.cos(turn),
+    sin = Math.sin(turn),
+    edge = new Path2D(),
+    cracks = new Path2D(),
+    // From the wound to the canvas, whose y goes down.
+    to = (path, step, u, v) =>
+      path[step](
+        mid * (1 + x + far * (u * cos - v * sin)),
+        mid * (1 - y - far * (u * sin + v * cos)),
+      );
+  for (const [u, v] of outline(front)) to(edge, "lineTo", u, v);
+  edge.closePath();
+  const ahead = front * LEAD.by + LEAD.from;
+  for (const s of veins()) {
+    const t = Math.min(1, (ahead - s.from) / (s.to - s.from));
+    if (t <= 0) continue;
+    to(cracks, "moveTo", s.x, s.y);
+    to(cracks, "lineTo", s.x + t * (s.u - s.x), s.y + t * (s.v - s.y));
+  }
+  return { edge, cracks };
+}
+// A cursed face in Canvas 2D, for where there is no WebGL and for the pieces
+// that are drawn once, off the table. Same wounds and same cracks as the shader.
+export function paint(c, art, { id, list, whole, flash }) {
+  const scale = (c.canvas.width || size) / size,
+    { ink, glow, light } = paletteOf(id),
+    base = art(artKey({ id })),
+    other = art(artKey({ id, take: "b" }));
+  c.setTransform(scale, 0, 0, scale, 0, 0);
+  c.clearRect(0, 0, size, size);
+  c.drawImage(whole ? other : base, 0, 0, size, size);
+  const open = whole ? [] : list.filter((w) => w.shown > 0).map(wounds2D);
+  if (open.length || flash) {
+    c.save();
+    c.beginPath();
+    c.arc(mid, mid, mid * INNER, 0, tau);
+    c.clip();
+    for (const { cracks } of open) {
+      line(c, cracks, ink, WIDE.vein);
+      line(c, cracks, glow, WIDE.core);
+    }
+    // Every edge first and every opening over them: what is left of the edges
+    // is the outline of them all together.
+    for (const [color, width] of [
+      [ink, WIDE.ink],
+      [glow, WIDE.glow],
+      [light, WIDE.thread],
+    ])
+      for (const { edge } of open) line(c, edge, color, 2 * width);
+    for (const { edge, cracks } of open) {
+      c.save();
+      c.clip(edge);
+      c.drawImage(other, 0, 0, size, size);
+      c.globalAlpha = INSIDE;
+      line(c, cracks, glow, WIDE.thread);
+      c.restore();
+    }
+    if (flash) {
+      c.globalAlpha = flash * FLOOD;
+      c.fillStyle = glow;
+      c.fillRect(0, 0, size, size);
+    }
+    c.restore();
+  }
+}
+const FLOOD = 0.6;
+
+// The finger: how long it takes to count as a hold, to open the whole face,
+// how long that stays and how long it takes to heal (ms).
+const delay = 190,
+  duration = 1150,
+  linger = 1900,
+  heal = 820,
+  // The glimpse when the piece comes in: when, how long, how far and where.
+  GLIMPSE = { wait: 750, lasts: 1250, open: 0.42, at: [0.34, -0.34] };
+// print: the WebGL printer (discs.js cursePrint); without it, Canvas 2D.
+export function inspectCurse(id, disc, art, reduce, print = null) {
   const c = surface(false),
     el = c.canvas;
   el.style.cssText =
     "display:block;width:100%;height:100%;border-radius:50%;pointer-events:none";
   disc.querySelector(".front").prepend(el);
+  // One wound, under the finger. p: how open it is, from `from` since `since`.
+  const curse = createCurse(id),
+    mine = { x: GLIMPSE.at[0], y: GLIMPSE.at[1], shown: 0, turn: 0 };
+  curse.list.push(mine);
+  curse.count = 1;
   let preview = true,
     start = null,
-    x = mid,
-    y = mid,
+    since = 0,
+    from = 0,
     p = 0,
-    released = 0,
-    peak = 0,
+    full = -Infinity,
     signal,
-    last = -interval,
+    drawn = false,
     active = false;
   const born = performance.now();
+  function show() {
+    const now = performance.now();
+    mine.shown = p * reach(mine);
+    curse.wounds.set([mine.x, mine.y, mine.shown, mine.turn]);
+    curse.whole = p === 1;
+    curse.flash = reduce.matches ? 0 : flashAt((now - full) / TIME.flash);
+    // Hot while it moves; cooling down as it gets to the end.
+    curse.heat = reduce.matches ? 0 : Math.min(1, HOT * p * (1 - p));
+    const printed = print?.(art, curse);
+    if (printed) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(printed, 0, 0, el.width, el.height);
+      c.setTransform(el.width / size, 0, 0, el.height / size, 0, 0);
+    } else paint(c, art, curse);
+  }
   function tick(t) {
     if (!el.isConnected) return;
-    const steady = reduce.matches && last >= 0 && start === null && !p;
-    if (!steady && t - last >= interval && !document.hidden) {
-      last = t;
+    const still = reduce.matches && drawn && start === null && !p;
+    if (!still && !document.hidden) {
+      drawn = true;
       if (start !== null && t - start >= delay) {
-        active = true;
-        p = reduce.matches ? 1 : Math.min(1, (t - start - delay) / duration);
+        if (!active) [active, since, from] = [true, start + delay, p];
+        p = reduce.matches
+          ? 1
+          : from + (1 - from) * ease((t - since) / duration, HAND);
         if (p === 1 && signal) {
+          full = t;
           signal();
           signal = null;
         }
-      } else if (start === null && p) {
-        const dt = Math.max(0, t - released - (peak === 1 ? linger : 0));
-        p = reduce.matches && dt ? 0 : Math.max(0, peak - dt / heal);
+      } else if (start === null && p && !preview) {
+        const k = (t - since) / heal;
+        p = reduce.matches ? +(k <= 0) * from : from * (1 - smooth(k));
       }
-      const phase = (t - born - wait) / sample;
-      const peek =
-        preview && !reduce.matches && phase > 0 && phase < 1
-          ? fraction * Math.sin(phase * Math.PI)
-          : 0;
-      if (peek) paint(c, id, art, mid + offset, mid + offset, peek);
-      else paint(c, id, art, x, y, p);
-      if (el.dataset.revealed !== String(p === 1))
-        el.dataset.revealed = String(p === 1);
+      const k = (t - born - GLIMPSE.wait) / GLIMPSE.lasts;
+      if (preview)
+        p =
+          reduce.matches || k <= 0 || k >= 1
+            ? 0
+            : GLIMPSE.open * Math.sin(k * Math.PI) ** 2;
+      show();
+      const revealed = String(p === 1);
+      if (el.dataset.revealed !== revealed) el.dataset.revealed = revealed;
       if (!reduce.matches) motes(c, id, t);
     }
     requestAnimationFrame(tick);
@@ -246,22 +237,38 @@ export function inspectCurse(id, disc, art, reduce) {
   const light = () => {};
   light.press = (e, done) => {
     const rect = disc.getBoundingClientRect();
-    x = ((e.clientX - rect.left) * size) / rect.width;
-    y = ((e.clientY - rect.top) * size) / rect.height;
-    preview = false;
+    // A wound still closing opens again from where it is: no jump.
+    if (p < BARELY) {
+      p = 0;
+      mine.x = ((e.clientX - rect.left) * 2) / rect.width - 1;
+      mine.y = 1 - ((e.clientY - rect.top) * 2) / rect.height;
+      mine.turn = mine.x + mine.y;
+    }
+    preview = active = false;
     start = performance.now();
-    active = false;
+    // Until it counts as a hold, it stays as it was.
+    from = p;
+    since = Infinity;
     signal = done;
-    p = 0;
   };
   light.release = () => {
     if (start === null) return false;
-    const held = active || performance.now() - start >= delay;
+    const now = performance.now(),
+      held = active || now - start >= delay;
     start = null;
-    released = performance.now();
-    peak = p;
+    from = p;
+    since = now + (p === 1 ? linger : 0);
     signal = null;
     return held;
   };
   return light;
 }
+// Softer than a hit: it follows a finger.
+const HAND = 2,
+  BARELY = 0.04,
+  HOT = 5,
+  STEP = { a: 3, b: 2 };
+const smooth = (k) => {
+  const t = Math.min(1, Math.max(0, k));
+  return t * t * (STEP.a - STEP.b * t);
+};
