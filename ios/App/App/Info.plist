@@ -2,8 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSMotionUsageDescription</key>
-	<string>La inclinación del teléfono mueve el líquido de las chapas Aqua en la vitrina.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es-MX</string>
 	<key>CFBundleDisplayName</key>
