@@ -7,7 +7,7 @@
   "src/fx/effects.js": 1,
   "src/mastery.js": 2,
   "src/match/impact.js": 3,
-  "src/match/physics.js": 7,
+  "src/match/physics.js": 6,
   "src/match/rules.js": 2,
   "src/modes/calle/hub.js": 2,
   "src/modes/calle/view.js": 1,

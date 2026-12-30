@@ -64,6 +64,8 @@ import {
 } from "./src/match/camera.js";
 import { ready, dt, types, normal } from "./src/match/physics.js";
 import { prompt as installPrompt, onChange as onInstall } from "./install.js";
+import { drill } from "./src/match/practice.js";
+import { pitch, stroke } from "./src/match/stroke.js";
 import { flick, aim, grip, release, slip } from "./src/match/gesture.js";
 import { regroup, stranded } from "./src/match/rules.js";
 import { open as openMatch, uncovered } from "./src/match/engine.js";
@@ -293,11 +295,7 @@ function hold() {
   // Winding up: the rival's tazo rises and pulls back to where it throws.
   const pos =
     windup?.(performance.now()) ??
-    handSpot(view, cpuTurn(), view.floorX(origin()));
-  // Fase 72: face and material come from the same tazo, the one about to
-  // be thrown. The body used the global `kind`, which only catches up in
-  // turnReady(): between a manga that closes and the next one, your tazo
-  // was drawn on Tito's metal body (and his on your plastic one).
+    handSpot(view, cpuTurn(), view.floorX(origin()), drag ? motion() : 0);
   const thrower = shooter();
   if (!held || held.kind !== thrower.k) {
     if (held) eng.world.w.removeRigidBody(held);
@@ -305,7 +303,7 @@ function hold() {
   }
   held.setTranslation(pos, true);
   held.setRotation(
-    handTurn(view, target?.angle || 0, drag ? hand.tilt : 0),
+    handTurn(view, target?.angle || 0, drag ? pitch(hand.tilt, motion()) : 0),
     true,
   );
   return thrower;
@@ -451,6 +449,7 @@ function status() {
 }
 // What the pieces on screen show while a Canal 99 pile is being replaced.
 let shown = null;
+let exercise = 0;
 function reset() {
   resolving = false;
   haptics.stop();
@@ -467,7 +466,7 @@ function reset() {
   reveal = null;
   eng?.close();
   eng = openMatch(match ?? CALENTAR(), {
-    ...(match && registro.play(match)),
+    ...(match ? registro.play(match) : drill(exercise)),
     on: heard,
   });
   escena.play(themeOf(match));
@@ -477,7 +476,9 @@ function reset() {
   if (!match) {
     challenge = { streak: challenge?.streak ?? 0 };
     pickTarget();
-    $("p").textContent = "Reto: voltea " + names[(challenge.target + 2) % 3];
+    $("p").textContent = exercise
+      ? drill(exercise).label
+      : "Reto: voltea " + names[(challenge.target + 2) % 3];
   }
   view.fit(eng.world.pieces);
   status();
@@ -622,7 +623,7 @@ let windup = null,
   wound = false,
   ghost = null;
 const WIND = 320;
-function launch(x, z, p, a, tilt) {
+function launch(x, z, p, a, tilt, style) {
   if (shot || windup || resolving) return;
   $("#stack").hidden = $("#ad").hidden = true;
   $("p").textContent = "";
@@ -634,8 +635,6 @@ function launch(x, z, p, a, tilt) {
     !wound &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
-    // It throws from across the circle (engine.fire), 15 out along its
-    // angle: the lift leans a touch away from there.
     const from = held.translation(),
       pt = turn({ x, z }, -view.yaw),
       to = {
@@ -659,8 +658,6 @@ function launch(x, z, p, a, tilt) {
       render();
       if (now - t0 < WIND) return requestAnimationFrame(tick);
       windup = null;
-      // Fase 67: a restart inside the windup leaves `held` null: check
-      // before touching it (it read held.rotation() first: TypeError).
       if (match !== m || shot || !held) return;
       const end = lift(t0 + WIND),
         turnTo = held.rotation(),
@@ -668,7 +665,7 @@ function launch(x, z, p, a, tilt) {
       const b = { translation: () => end, rotation: () => turnTo, kind: k };
       ghost = { b, r: types[k][0], i: art(shooter()) };
       wound = true;
-      launch(x, z, p, a, tilt);
+      launch(x, z, p, a, tilt, style);
       wound = false;
     };
     requestAnimationFrame(tick);
@@ -678,11 +675,8 @@ function launch(x, z, p, a, tilt) {
   lastHit = null;
   hitForce = 0;
   down = new Set(eng.world.pieces.filter((b) => normal(b) < 0));
-  // What you meant, in the camera's frame: the engine shakes the hand (the
-  // rival's error is already inside its numbers) and runs the rules (Tito
-  // hears it, Rayos X steadies it, Dinamita and the charge go in). Yours
-  // leaves from the tazo in your hand; the rival's, from across the circle.
   const intent = { x, z, p, angle: a, tilt, yaw: view.yaw, kind };
+  if (style) intent.stroke = style;
   if (!rival && held)
     Object.assign(intent, { pos: held.translation(), rot: held.rotation() });
   // Canal 99: the side you threw from, for Tito to copy.
@@ -782,7 +776,10 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     );
     buttons[0].click();
     if (state.quiet) settings.sfx(false);
-    $("#reset").onclick = reset;
+    $("#reset").onclick = () => {
+      exercise++;
+      reset();
+    };
     $("#home").onclick = menu;
     $("#stack").onclick = () =>
       (!shot && aire.charge(match)) ||
@@ -902,8 +899,6 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       const t = target,
         up = drag.clientY - e.clientY,
         slipped = slip(t, armed, up, view.H);
-      // A finger that stops, or never pushes, is not a throw: it costs
-      // nothing and the game says what was missing.
       if (!t || slipped) {
         cancel();
         if (slipped) ayuda.falla(slipped);
@@ -911,7 +906,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
       }
       hold();
       drag = target = null;
-      launch(view.floorX(t.x), view.floorZ(t.y), t.power, t.angle, t.tilt);
+      const { power, angle, tilt } = t;
+      launch(view.floorX(t.x), view.floorZ(t.y), power, angle, tilt, motion());
     };
     cv.onpointercancel = cv.onlostpointercapture = (e) => {
       if (e.pointerId === drag?.pointerId || orbit?.id === e.pointerId)
@@ -936,6 +932,9 @@ let hand,
   // This drag has aimed at something: letting go below is a change of mind.
   armed = false,
   velocity = 0;
+function motion() {
+  return stroke(hand.tilt, samples);
+}
 function origin() {
   return (drag || shot) && hand ? hand.origin : view.W / 2;
 }
@@ -1288,6 +1287,7 @@ const launcher = () =>
 const shooter = () =>
   cpuTurn() ? foe().launcher : match ? launcher() : { id: kind, k: kind };
 function warm() {
+  exercise = 0;
   state.warmed = true;
   save();
   board();
@@ -1402,7 +1402,7 @@ function turnReady(resume = false, wait = hurry ? 120 : 850) {
       // The host announces the throw: Pancho's cannon is the tell. The
       // throw is picked first: Mugre or Pelusa is named by who throws.
       if (at.tv) say("throw");
-      launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt);
+      launch(plan.x, plan.z, plan.p, plan.angle, plan.tilt, plan.stroke);
     };
     timer = setTimeout(rivalGo, wait);
   }
