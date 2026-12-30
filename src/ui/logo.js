@@ -1,6 +1,6 @@
 // El logo de Volteazo (A1, «arco»): las letras de Anton ya deformadas, en
 // trazos, así que no espera a la fuente. Es el único lugar donde vive; lo usan
-// el inicio, el sobre y, por tools/build.js (<!--LOGO:id-->), la moneda de
+// el inicio, el sobre y, por tools/build.js (<!--LOGO:id-->), la pantalla de
 // carga y la esquina de Calentar.
 const LETTERS =
   "M35.3 57.2L30.7 58.1L26.2 59L21.6 59.9L17 60.8L12.4 61.8L7.9 62.8L7.3 " +

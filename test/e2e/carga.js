@@ -99,6 +99,16 @@ const cacheNueva = /const CACHE = "(tazos-[0-9a-f]+)"/.exec(
   fs.readFileSync(path.join(dist, "sw.js"), "utf8"),
 )[1];
 
+// La chapa que gira al cargar es del juego y no espera a la red: sus dos caras
+// van en el HTML.
+assert.equal(
+  fs
+    .readFileSync(path.join(dist, "index.html"), "utf8")
+    .split("url(data:image/webp;base64,").length - 1,
+  2,
+  "el frente y el reverso de la chapa de carga van en línea",
+);
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
