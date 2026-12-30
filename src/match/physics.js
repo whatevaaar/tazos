@@ -1,4 +1,5 @@
 import { returnSpot, slide, readImpact, columnTarget } from "./impact.js";
+import { descent, touches } from "./contact.js";
 import R from "@dimforge/rapier3d-compat";
 export const ready = R.init();
 export const types = [
@@ -76,10 +77,11 @@ const LAUNCH = {
 // spots: optional { x, z, level } per piece; one tower at the centre by default.
 // walls: two low walls just outside the circle, far and near (Rocco's show).
 export const WALL = 3.7;
-export function lab(n = 5, stack = [], feedback, spots, walls = false) {
+// Steps a fresh pile takes to rest; later: the caller asks for them (settle).
+export const SETTLE = 160;
+export function lab(n = 5, stack = [], feedback, spots, walls, later) {
   const w = new R.World({ x: 0, y: -70, z: 0 });
-  w.timestep = dt;
-  w.numSolverIterations = 8;
+  Object.assign(w, { timestep: dt, numSolverIterations: 8 });
   w.maxCcdSubsteps = 4;
   const floor = w.createCollider(
     R.ColliderDesc.cuboid(100, 0.5, 100)
@@ -126,7 +128,12 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       stack[i],
     ),
   );
-  for (let i = 0; i < 160; i++) w.step();
+  let left = SETTLE;
+  const settle = (most = left) => {
+    for (; most > 0 && left > 0; most--, left--) w.step();
+    return !left;
+  };
+  if (!later) settle();
   function hold(type, pos) {
     const b = disc(pos.x, pos.y, pos.z, type);
     b.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
@@ -192,6 +199,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
       floorHit = false,
       rubbed = false;
     let back,
+      comeDown,
       // Where the launcher was heading the step before it met anything.
       heading = { x: dx, z: dz };
     // A bank shot's read: how square it came in, then tilt and force.
@@ -398,7 +406,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         if (kicks[i].at <= age) launchKick(kicks.splice(i, 1)[0]);
       if (hitAt && !struck) {
         struck = true;
-        feedback?.("hit", total, type, hitAt);
+        feedback?.("hit", total, type, hitAt, touched);
         // The launcher bounces off instead of plowing through: up and back
         // over the pile, solid again only once it comes down clear of it.
         const k = back ?? { x: 0, z: 0 };
@@ -409,7 +417,11 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         b.collider(0).setCollisionGroups(REBOUND);
         airborne.push({ d: b, from: age, until: age + 240 });
+        comeDown = descent(w, b, sides, (speed) =>
+          feedback?.("land", speed * b.mass(), type),
+        );
       }
+      comeDown?.();
       if (struck && !rubbed && age > 120 && b.translation().y < 1.1) {
         const v = b.linvel(),
           speed = Math.hypot(v.x, v.z);
@@ -463,13 +475,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           resting.delete(d);
           continue;
         }
-        let grounded = false;
-        w.contactPairsWith(d.collider(0), (other) => {
-          w.contactPair(d.collider(0), other, (m) => {
-            if (m.numSolverContacts()) grounded = true;
-          });
-        });
-        if (!grounded) {
+        if (!touches(w, d)) {
           resting.delete(d);
           continue;
         }
@@ -494,11 +500,9 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
           d.setAngvel({ x: 0, y: 0, z: 0 }, true);
           continue;
         }
-        if (grounded) {
-          d.setLinearDamping(12);
-          d.setAngularDamping(18);
-          d.collider(0).setRestitution(0);
-        }
+        d.setLinearDamping(12);
+        d.setAngularDamping(18);
+        d.collider(0).setRestitution(0);
       }
     }
     if (feedback)
@@ -527,7 +531,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls = false) {
     }
     return moved;
   }
-  return { w, pieces, shoot, advance, hold, corral, sides };
+  return { w, pieces, shoot, advance, hold, corral, sides, settle };
 }
 
 // A pack poured onto the floor: the same gravity, discs and floor as the

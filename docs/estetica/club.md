@@ -1,4 +1,4 @@
-# El Club del Último Tazo · Dirección de arte
+# El Club de la Última Chapa · Dirección de arte
 
 Referencia aprobada en conversación, tercera lámina de cuatro discos sin marco. Adjuntarla al encargo de ilustración. Esta guía describe el objetivo, la lámina es referencia de estilo y no un atlas de producción.
 
@@ -28,7 +28,7 @@ Las transformaciones son propuestas. Mantener encuadre y anclas para superponer 
 
 Cada examinador recibe una ficha con retrato, frase corta y apuesta, una cortinilla propia, una superficie jugable, un motivo que reacciona durante el duelo, un remate visual al resolverlo y una firma sonora y háptica. El motivo puede subrayar un cambio de turno, nunca simular un impacto ni cubrir la trayectoria. Propuestas respectivas de sonido y movimiento: clic de lupa y barrido, roce de ala y pliegue, tintineo y fisura, golpe amortiguado y cierre de iris. Respetar ajustes. Sin espera obligatoria para jugar.
 
-La carta tiene dos mitades que giran sobre el doblez y un folio estampado. El pacto ocupa tres líneas. Las reglas completas se consultan en pausa. Cero anuncia su condición de victoria antes de entrar. La mesa muestra saldo y una señal breve por evento. El expediente acumula marcas y la primera admisión reúne los sellos con la cerradura. Con movimiento reducido aparecen los estados finales directamente. No revelar a los cuatro examinadores en la pantalla de inicio.
+La carta descansa en el linóleo de la sala de admisión, bajo una sola lámpara. Al romperse el lacre, media pieza se va con la solapa, la otra queda en el sobre y las esquirlas caen: nada se desvanece. La hoja sale por delante de la solapa, gira en dos mitades sobre el doblez y queda encima del sobre. Es papelería impresa, centrada: filete borgoña, la cerradura de membrete, las tres líneas con «Ven solo.» como la más grande, la firma, la huella incompleta y el folio estampado al final. El pacto ocupa tres líneas. Las reglas completas se consultan en pausa. Cero anuncia su condición de victoria antes de entrar. La mesa muestra saldo y una señal breve por evento. El expediente acumula marcas y la primera admisión reúne los sellos con la cerradura. Con movimiento reducido aparecen los estados finales directamente. No revelar a los cuatro examinadores en la pantalla de inicio.
 
 ## Revisión de arte
 

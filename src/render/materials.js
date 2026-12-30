@@ -1,3 +1,4 @@
+import { ICE, iceLayers } from "./ice.js";
 import { AQUA, drink, stillAqua } from "./aqua.js";
 import { count, columns, size, data } from "./masks.js";
 
@@ -13,6 +14,12 @@ export function printFace(original, id, style) {
   const canvas = document.createElement("canvas");
   const w = (canvas.width = canvas.height = original.width);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (style === AQUA && id === ICE) {
+    const layers = iceLayers(original);
+    stillAqua(ctx, layers.background, drink(id), w);
+    ctx.drawImage(layers.foreground, 0, 0);
+    return canvas;
+  }
   ctx.drawImage(
     atlas,
     (id % columns) * size,

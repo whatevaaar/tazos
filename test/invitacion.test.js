@@ -324,7 +324,7 @@ test("C2 · mail: sin el paquete del Club la carta espera (y lo pide)", () => {
   assert.equal(shell.mail(), false);
   assert.equal(status(s), "pending", "sin entregar");
   assert.ok(log.some(([k]) => k === "precarga"));
-  assert.deepEqual(shell.menu(), [], "nada en «Jugar» todavía");
+  assert.equal(shell.entry(), null, "ni tarjeta ni renglón todavía");
   setReady(true);
   assert.equal(shell.mail(), true);
   assert.equal(last().page.tone, club.carta.TONE);
@@ -337,7 +337,12 @@ test("C2 · sin carta ni socio, el paquete del Club no se pide", () => {
   assert.equal(shell.mail(), false);
   assert.ok(!log.some(([k]) => k === "precarga"));
   assert.equal(shell.visible(), false);
-  assert.deepEqual(shell.menu(), []);
+  assert.equal(shell.entry(), null);
+  run.begin(s, { seed: 1 });
+  shell.mail();
+  assert.equal(log.filter(([k]) => k === "precarga").length, 1, "a medias, sí");
+  log.length = 0;
+  s.progress.club.run = null;
   run.slot(s).member = { number: "0001" };
   shell.mail();
   assert.ok(
@@ -398,7 +403,7 @@ test("C2 · la carta: entregada antes de pintar, abierta antes de animar", () =>
   assert.equal(log.filter(([k]) => k === "sound").length, 1);
   // El Club queda en «Jugar».
   assert.equal(shell.visible(), true);
-  assert.equal(shell.menu()[0][0], "El Club del Último Tazo");
+  assert.equal(shell.entry().rows[0][0], "El Club de la Última Chapa");
 });
 
 test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente", async () => {
@@ -415,9 +420,9 @@ test("C2 · la alternativa: «Abrir la carta» y «Presentarse» al expediente",
   assert.match(last().page.body, /data-estado="leida"/);
   assert.doesNotMatch(last().page.body, /class="lacre"/);
   assert.match(last().page.body, /Hemos estado observando tus partidas\./);
-  assert.match(last().page.body, /Trae un tazo\./);
+  assert.match(last().page.body, /Trae una sola chapa\./);
   assert.match(last().page.body, /Ven solo\./);
-  assert.match(last().page.body, /El Club del Último Tazo/);
+  assert.match(last().page.body, /El Club de la Última Chapa/);
   last().on.enter();
   assert.ok(
     log.some(([k]) => k === "puerta"),
@@ -435,7 +440,7 @@ test("C2 · «Más tarde»: entregada, en «Jugar» y no vuelve sola en la sesi�
   last().on.later();
   assert.deepEqual(log.at(-1), ["home"]);
   assert.equal(shell.mail(), false);
-  const [[label, fn]] = shell.menu();
+  const [[label, fn]] = shell.entry().rows;
   assert.equal(label, "Una carta para ti");
   assert.equal(shell.visible(), false, "el Club todavía no");
   fn();
@@ -453,10 +458,42 @@ test("C2 · ?club sigue siendo el flag de desarrollo", () => {
   try {
     const shell = club.shell(h);
     assert.equal(shell.visible(), true);
-    assert.equal(shell.menu()[0][0], "El Club del Último Tazo");
+    assert.equal(shell.entry().rows[0][0], "El Club de la Última Chapa");
   } finally {
     globalThis.location = was;
   }
+});
+
+test("C2 · al abrirse, los golpes caen en su momento y solo con movimiento", () => {
+  const { COMPAS, ABRE, UMBRAL, wire } = club.carta;
+  const abre = (reduced) => {
+    const el = fakeCarta(),
+      log = [];
+    const root = {
+      querySelector: (q) =>
+        q === ".carta" ? el : q === ".lacre" ? el.lacre : null,
+    };
+    wire(root, {
+      reduced,
+      broke: () => log.push(["broke"]),
+      creak: () => log.push(["creak"]),
+      beat: (id) => log.push([id]),
+      shown: () => log.push(["shown"]),
+      wait: (fn, ms) => (fn(), log.at(-1).push(ms)),
+    });
+    el.lacre.onpointerdown({ clientY: 100 });
+    // La cera cruje una vez, aunque el dedo dude.
+    for (const t of [0.7, 0.5, 0.8, 1])
+      el.lacre.onpointermove({ clientY: 100 - UMBRAL * t });
+    return log;
+  };
+  assert.deepEqual(abre(false), [
+    ["creak"],
+    ["broke"],
+    ...Object.entries(COMPAS),
+    ["shown", ABRE],
+  ]);
+  assert.deepEqual(abre(true), [["broke"], ["shown", 0]]);
 });
 
 test("C2 · la página de la carta: arte entregado y movimiento reducido", () => {
@@ -469,10 +506,18 @@ test("C2 · la página de la carta: arte entregado y movimiento reducido", () =>
     p.body,
     /<button class="lacre" type="button" aria-label="Romper el lacre y abrir la carta">/,
   );
-  const css = club.carta.css;
-  const reduced = css.split("@media (prefers-reduced-motion: reduce)")[1];
-  assert.match(reduced, /animation: none !important/);
-  assert.match(reduced, /transition: none !important/);
+  // Toda animación va dentro de no-preference: sin ella queda el estado final.
+  const css = (f) => fs.readFileSync("src/modes/club/" + f + ".css", "utf8");
+  for (const f of ["carta", "carta-lacre", "carta-hoja"])
+    assert.doesNotMatch(css(f), /animation/, f);
+  const [antes, resto] = css("carta-abre").split(
+    "@media (prefers-reduced-motion: no-preference)",
+  );
+  assert.doesNotMatch(antes, /animation:/);
+  assert.match(
+    resto.split("@media (prefers-reduced-motion: reduce)")[1],
+    /transition: none !important/,
+  );
   // El gesto con movimiento reducido no mueve nada, pero rompe igual.
   const el = fakeCarta();
   const root = {

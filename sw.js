@@ -68,6 +68,8 @@ self.addEventListener("fetch", (e) => {
     new URL(e.request.url).origin !== location.origin
   )
     return;
+  // La página de privacidad no es el juego: siempre de la red, sin guardarla.
+  if (new URL(e.request.url).pathname.endsWith("/privacidad.html")) return;
   const opcional = OPCIONALES.some((f) => e.request.url.endsWith("/" + f));
   e.respondWith(
     caches

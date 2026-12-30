@@ -12,6 +12,7 @@ import { migrate } from "../src/save.js";
 import { seeded } from "../src/rng.js";
 import { slot as fmt } from "../src/match/format.js";
 import { problems } from "../src/present/stage.js";
+import { element, stage } from "./dom.js";
 import { cerradura, marcas } from "../src/modes/club/arte.js";
 
 const club = modes.club,
@@ -23,6 +24,8 @@ const kit = {
   lenti: () => "",
   icon: () => "",
   art: (key) => "art:" + key,
+  face: (d) => `<i class="face k${d.k}"></i>`,
+  backs: [{ src: "reverso" }],
 };
 const account = () => migrate(fresh(seeded(1)), seeded(1));
 // Cierra la prueba en curso sin física (como test/club.test.js).
@@ -71,7 +74,7 @@ test("C3 · el expediente: portada, pestañas cubiertas, ficha y credencial", ()
   v = view.hub(p, kit);
   assert.equal((v.body.match(/Cubierto/g) ?? []).length, 2);
   assert.match(v.body, /Prueba 2 de 4 · Ahora/);
-  assert.match(v.body, /Tazos disponibles · \d+ tazos/);
+  assert.match(v.body, /Chapas disponibles · \d+ chapas/);
   assert.equal(v.actions[0][1], "sheet");
   // Otra pestaña abierta (la pasada).
   assert.match(view.hub(p, kit, 0).body, /Prueba 1 de 4 · Aprobada/);
@@ -103,8 +106,8 @@ test("C3 · la hoja entre pruebas: reglas una vez, saldo y próximo", () => {
   let v = view.between(run.between(s), run.slot(s));
   assert.equal(v.once, "rules");
   assert.equal(v.rules.items.length, 3);
-  assert.equal(v.pool.label, "Saldo 1 tazo");
-  assert.deepEqual(v.rows[0], ["Prueba 1 de 4", "Rival · 2 tazos"]);
+  assert.equal(v.pool.label, "Saldo 1 chapa");
+  assert.deepEqual(v.rows[0], ["Prueba 1 de 4", "Rival · 2 chapas"]);
   assert.match(v.next.name, /El Coleccionista/);
   assert.equal(v.next.portrait, "assets/club/fichas/coleccionista.webp");
   const page = screens.runSheet(v, kit);
@@ -131,8 +134,8 @@ test("C3 · la hoja de cada prueba: diálogo y las dos apuestas", () => {
   assert.match(page.body, /class="retrato"/);
   assert.doesNotMatch(page.body, /La regla|Cómo se gana/);
   assert.match(page.body, /Puedes mirar/);
-  assert.match(page.body, /Tú apuestas · 1 tazo/);
-  assert.match(page.body, /El Coleccionista pone · 2 tazos/);
+  assert.match(page.body, /Tú apuestas · 1 chapa/);
+  assert.match(page.body, /El Coleccionista pone · 2 chapas/);
   // La misma apuesta que pone la prueba al entrar.
   const theirs = run.rivalStake(r).map((d) => d.id),
     m = run.match(s);
@@ -149,10 +152,10 @@ test("C3 · REPROBADO y APROBADO: folio, última prueba, saldos y credencial", (
   const fail = view.failed(run.slot(s).last);
   assert.equal(fail.stamp, "REPROBADO");
   assert.deepEqual(fail.rows, [
+    ["Motivo", "Te rendiste"],
     ["Última prueba", "1 de 4 · El Coleccionista"],
-    ["Al empezar esa prueba", "1 tazo"],
-    ["Saldo final", "0 tazos"],
-    ["Nota", "Te rendiste"],
+    ["Al empezar esa prueba", "1 chapa"],
+    ["Saldo final", "0 chapas"],
   ]);
   assert.deepEqual(
     fail.actions.map((a) => a[1]),
@@ -199,13 +202,18 @@ test("C3 · el HUD: la cuenta del formato y el saldo a la vista", () => {
 function host(s) {
   const log = [],
     doc = { documentElement: { style: { setProperty() {} } } },
-    panel = { ownerDocument: doc, querySelectorAll: () => [] };
+    panel = Object.assign(element(), { ownerDocument: doc });
+  stage();
   let pages = [];
   const h = {
     state: () => s,
     save: () => log.push(["save", JSON.parse(JSON.stringify(s))]),
     paint: (page, on) => {
       log.push(["paint", page.title]);
+      // Solo la ficha de una prueba busca en su HTML.
+      panel.innerHTML = page.body.includes('class="duelo"')
+        ? page.body + '<button class="gold"></button>'
+        : "";
       pages.push({ page, on });
     },
     panel,
@@ -233,11 +241,14 @@ test("C3 · el shell: la llave de las reglas se guarda antes de pintar la hoja",
     ([k, v]) => k === "save" && v.progress.club.once.includes("rules"),
   );
   const painted = log.findIndex(
-    ([k, v], i) => i > at && k === "paint" && v === "Expediente abierto",
+    ([k, v], i) => i > at && k === "paint" && v === "El Coleccionista",
   );
   assert.ok(at >= 0 && painted > at, "once guardado antes de pintar");
-  last().on.intro();
-  assert.equal(last().page.title, "El Coleccionista");
+  assert.match(last().page.body, /class="meta">Vacía su pila/);
+  // Volver a ella: lo de la primera vez ya no sale.
+  last().on.hub();
+  last().on.sheet();
+  assert.doesNotMatch(last().page.body, /class="meta"/);
   last().on.enter();
   const p = s.progress.club;
   assert.ok(p.run.match && p.run.live);
@@ -288,8 +299,8 @@ test("C3 · el shell: al terminar, liquida y guarda antes de la hoja; rendirse r
       // Reintentar: otro folio, de inmediato.
       last().on.retry();
       assert.equal(s.progress.club.run.folio, "0002");
-      assert.equal(last().page.title, "Expediente abierto");
-      assert.doesNotMatch(last().page.body, /class="reglas"/);
+      assert.equal(last().page.title, "El Coleccionista");
+      assert.doesNotMatch(last().page.body, /class="meta"/);
       ok();
     }, 5),
   );
@@ -311,10 +322,10 @@ test("C5 · la iniciación: APROBADO, el tazo del Club y luego el saldo", () => 
   assert.match(last().page.body, /credencial-socio/);
   assert.deepEqual(
     last().page.actions.map((a) => a[0]),
-    ["Recibir el tazo del Club"],
+    ["Recibir la chapa del Club"],
   );
   last().on.tazo();
-  assert.equal(last().page.title, "El tazo del Club");
+  assert.equal(last().page.title, "La chapa del Club");
   assert.match(last().page.body, /Eclipse/);
   assert.equal(s.bag.length, bag, "revelar no entrega nada: ya entró");
   last().on.pick();
@@ -365,7 +376,7 @@ test("C5 · la credencial: número, rango, fecha, permanente y nadie la firma", 
   );
 });
 
-test("la iniciación se sella una sola vez y el socio vuelve directo a elegir", () => {
+test("la iniciación se sella una sola vez y cada victoria revela su Eclipse", () => {
   const s = account(),
     { h, last } = host(s),
     shell = club.shell(h);
@@ -382,7 +393,11 @@ test("la iniciación se sella una sola vez y el socio vuelve directo a elegir", 
       shell.open();
       assert.doesNotMatch(last().page.body, /visados iniciacion/);
       last().on.tazo();
-    } else assert.equal(last().page.actions[0][1], "pick");
+    } else {
+      assert.equal(last().page.actions[0][1], "tazo");
+      last().on.tazo();
+      assert.match(last().page.body, /El Coleccionista/);
+    }
     last().on.pick();
     last().on.keep(0);
   }

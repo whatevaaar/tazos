@@ -1,0 +1,3 @@
+/* Las hojas de los componentes que comparten los modos, en orden de cascada
+   (ADR 0014). El build las pone en el HTML antes de las de cada modo. */
+@import "./cortinilla.css";

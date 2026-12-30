@@ -10,18 +10,26 @@
 //                cumple gana; lo que no cumple ninguna va a `inicio`).
 // assets.llaves  (opcional) los WebP de assets/ que el modo nombra por su
 //                ruta sin importarlos; entran a su paquete igual.
+// assets.tarde   (opcional) los paquetes que no espera el arranque con
+//                guardado, aunque el modo sí: llegan en segundo plano.
 // assets.usa     los paquetes que esta pantalla necesita antes de abrir:
 //                la puerta (src/activos.js) los espera con avance.
 // assets.espera  el texto de la puerta.
 //
 // view           (M10) las vistas puras de sus pantallas (view.js, para
 //                src/ui/screens.js): matchEnd, el fin de una partida.
+// css            las fichas de repetidos de la apuesta (repes.js)
+// shell(host)     (hub.js) sus pantallas: la apuesta, la reta, el resultado y
+//                lo que dice su pausa. game.js lo crea una vez.
 // progress       (M6) los eventos que la partida avisa al terminar
 //                (`ended`) y cómo los anotan sus logros (`logros`); los
 //                leen src/mastery.js y src/progress/bus.js.
 import * as progress from "./progress.js";
 import { encounters, of } from "./encounters.js";
+import { gustos, partida } from "./repara.js";
 import * as view from "./view.js";
+import { shell } from "./hub.js";
+import { css } from "./repes.js";
 
 export default {
   id: "calle",
@@ -33,11 +41,20 @@ export default {
     // rivales y la reta.
     grupos: {
       calle:
-        /^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+        /^assets\/mazmorra-infinita\/(?!.*-maldito\.webp$)|^assets\/gen3\/|^assets\/gen\d+\/fronts\/|^assets\/gen(?!1\/)\d+\/backs\//,
+      // La segunda cara de los Malditos: solo se ve al revelar uno.
+      malditos: /^assets\/mazmorra-infinita\/.*-maldito\.webp$/,
     },
+    // Ni el arranque ni la puerta la esperan: llega tras el primer cuadro.
+    tarde: ["malditos"],
+    llaves: /^assets\/mazmorra-infinita\/[a-z-]+\.webp$/,
     usa: ["calle"],
-    espera: "Juntando los tazos…",
+    espera: "Juntando las chapas…",
   },
   progress,
+  gustos,
+  partida,
   view,
+  css,
+  shell,
 };

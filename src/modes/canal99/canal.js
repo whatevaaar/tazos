@@ -6,10 +6,11 @@ import { cpu } from "../../match/rules.js";
 import { turn } from "../../match/camera.js";
 import { draw, stream } from "../../rng.js";
 import { grant } from "../../progress/bus.js";
-import { makeFormat } from "../../match/format.js";
+import { makeFormat, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { snapshot, restore } from "./tape.js";
-import { canalOf } from "./save.js";
+import { canalOf } from "./slot.js";
+import { ads, fits, why } from "./comerciales.js";
 
 // The eight prizes, IDs 48–55, one per show. The family page also holds
 // MEMENTO, the farewell piece, which is never drawn as a prize.
@@ -22,8 +23,8 @@ export const MEMENTO = 56;
 // half the match with one streak before the other side threw.
 export const SIDE = 6;
 export const RUN = 3;
-// How a show counts (src/match/format.js, M7): the budget of every show
-// but Tito's, and his mangas (BOSS, below), bound to the match's mods.
+/** @import { BudgetConfig, MangasConfig } from "../../contratos.d.ts" */
+/** @type {BudgetConfig} How a show counts (match/format.js, M7): all but Tito's, which is BOSS. */
 export const PLAY = {
   kind: "budget",
   side: SIDE,
@@ -45,9 +46,9 @@ export function lens({ x, y, z, w }) {
     k = (Math.min(1, sin) - FLAT) / (SHARP - FLAT);
   return Math.max(0, Math.min(1, k));
 }
-// Tito: best of three mangas, three shots a side each.
 export const MANGAS = 3;
 export const PER_MANGA = 3;
+/** @type {MangasConfig} Tito: best of three mangas, three shots a side each. */
 export const BOSS = {
   kind: "mangas",
   mangas: MANGAS,
@@ -109,7 +110,7 @@ export const shows = {
       throw: ["¡Me toca a mí!", "¡Quítate, cucaracha!"],
       capture: ["¡Pa' mi torre!", "¡Toma, mugroso!"],
       miss: ["¡Fue culpa de Pelusa!", "¡Me empujaste!"],
-      yours: ["¡Oye, ese era de mi torre!", "¡Nos estás despeinando!"],
+      yours: ["¡Oye, esa era de mi torre!", "¡Nos estás despeinando!"],
       win: ["¡Ganamos! Ahora sí, a bañarse… no."],
       lose: ["Esto pasa por compartir marcador."],
       bye: "—¡No limpies nada! —Por favor, sí limpia.",
@@ -122,7 +123,7 @@ export const shows = {
     host: "Itzel",
     team: "Las Chicas",
     quote: "¡Por el poder de faltar a matemáticas!",
-    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala los tazos al centro.",
+    rule: "Cada ronda manda otra chica, con poder para los dos: Itzel baja la gravedad, Vicky deja repetir un tiro y Nina jala las chapas al centro.",
     discs: 7,
     style: { aim: 0.88, power: [0.5, 0.8], tilt: [0.45, 1] },
     lines: {
@@ -143,7 +144,7 @@ export const shows = {
     name: "Capitán Mandíbula",
     host: "Mandíbula",
     quote: "¡A morder el pavimento!",
-    rule: "Tres tazos traen escudo de acero: el primer golpe solo lo estrella. Ya estrellado, cuenta como cualquiera.",
+    rule: "Tres chapas traen escudo de acero: el primer golpe solo lo estrella. Ya sin escudo, cuentan como cualquiera.",
     discs: 7,
     shields: 3,
     style: { aim: 1.2, power: [0.7, 0.9], tilt: [0.4, 0.9] },
@@ -164,10 +165,10 @@ export const shows = {
     name: "Rocco de Barrio Bestial",
     host: "Rocco",
     quote: "¡Aquí se rueda con estilo, carnal!",
-    rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar un tazo, lo que voltees vale doble.",
+    rule: "Hay una pared al fondo. Si tu lanzador rebota en ella antes de tocar una chapa, lo que voltees vale doble.",
     discs: 7,
     walls: true,
-    style: { aim: 1.15, power: [0.6, 0.85], tilt: [0.4, 0.95] },
+    style: { aim: 1.35, power: [0.6, 0.85], tilt: [0.4, 0.95] },
     lines: {
       start: ["¡Aquí se rueda con estilo, carnal!", "¡A rodar!"],
       throw: ["¡Kickflip!", "¡Ollie, carnal!"],
@@ -185,7 +186,7 @@ export const shows = {
     name: "Profesor Desastre",
     host: "Profesor",
     quote: "¡Estadísticamente insignificante!",
-    rule: "Cada ronda, el duplicador marca un tazo con la diana. Si sigue en la mesa al cerrar la ronda, sale una copia que también cuenta.",
+    rule: "Cada ronda, el duplicador marca una chapa con la diana. Si sigue en la mesa al cerrar la ronda, sale una copia que también cuenta.",
     discs: 7,
     copies: 3,
     style: { aim: 1.15, power: [0.55, 0.75], tilt: [0.5, 0.95] },
@@ -206,7 +207,7 @@ export const shows = {
     name: "Ultra Gallo Z",
     host: "Gallo",
     quote: "¡Todavía me queda el 97 % de mi poder!",
-    rule: "En vez de tirar puedes cargar, hasta dos veces. Tu siguiente tiro suelta la carga y los tazos cercanos salen volando.",
+    rule: "En vez de tirar puedes cargar, hasta dos veces. Tu siguiente tiro suelta la carga y las chapas cercanas salen volando.",
     discs: 7,
     style: { aim: 0.85, power: [0.6, 0.85], tilt: [0.45, 0.95] },
     lines: {
@@ -232,10 +233,10 @@ export const shows = {
     // Fase 69: the final boss throws the heaviest launcher there is, metal
     // (types[2] in physics.js: the radius of a plastic one, 2.5 times its
     // mass, little bounce), with the steadiest hand on the channel.
-    // Aim 0.7 -> 0.55 with it: the aprendiz beat him ~69% at the first try
-    // (fase 66); now about half (`npm run campaign`).
+    // Aim 0.7 -> 0.55 with it, and 0.42 with the calmer pulse (ADR 0009): the
+    // aprendiz beats him about half the time (`npm run campaign`).
     launcher: 2,
-    style: { aim: 0.55, power: [0.55, 0.72], tilt: [0.45, 1] },
+    style: { aim: 0.42, power: [0.55, 0.72], tilt: [0.45, 1] },
     lines: {
       start: ["¡Bienvenidos al show!", "¡Qué emoción, ya llegaste!"],
       throw: ["¡A ver si me sale como a ti!", "¡Mira, mira!"],
@@ -276,7 +277,7 @@ export const repaso = {
   pancho: { name: "Súper Pancho", note: "Tito tira con todo" },
   mugre: { name: "Mugre y Pelusa", note: "dos torres" },
   chicas: { name: "Las Chicas", note: "Itzel y Nina se pasan el poder" },
-  mandibula: { name: "Capitán Mandíbula", note: "tres tazos con escudo" },
+  mandibula: { name: "Capitán Mandíbula", note: "tres chapas con escudo" },
   rocco: { name: "Rocco", note: "de rebote vale doble" },
   gallo: { name: "Ultra Gallo Z", note: "todos los tiros salen cargados" },
   [FIN]: { name: "Fin de transmisión", note: "la tele se va apagando" },
@@ -333,7 +334,7 @@ export const worth = (m, n) =>
 // reload replays the same choices (a revancha has its own seed: seedOf).
 export { draw, stream };
 
-export { slotOf, canalOf } from "./save.js";
+export { slotOf, canalOf } from "./slot.js";
 
 // The five shows a seed puts on the air, without tuning in: the guide shows
 // them before you press Sintonizar. Only 12 schedules can open an account
@@ -396,12 +397,7 @@ export function format(ep) {
       PER_MANGA +
       " tiros por lado, uno y uno, sin repetir."
     );
-  return (
-    SIDE +
-    " tiros por lado. Si volteas, repites, hasta " +
-    RUN +
-    " seguidos. Gana quien voltee más."
-  );
+  return `${SIDE} tiros por lado, hasta ${RUN} seguidos. ${REPEAT} Gana quien voltee más.`;
 }
 // Tito's HUD: which shot of the manga the side to throw is on.
 export const titoTurn = (m) => titoFmt.shotOf(m);
@@ -606,7 +602,7 @@ export const girls = [
     lines: {
       throw: ["¡Rayo de recreo!", "¡Que flote!"],
       miss: ["¡Se me fue volando!", "¡Sin gravedad no se vale!"],
-      capture: ["¡Victoria escolar!", "¡Flotó y cayó volteado!"],
+      capture: ["¡Victoria escolar!", "¡Flotó y cayó volteada!"],
     },
   },
   {
@@ -621,12 +617,12 @@ export const girls = [
   },
   {
     name: "Nina",
-    note: "los tazos se jalan al centro",
+    note: "las chapas se jalan al centro",
     tag: "imán al centro",
     lines: {
-      throw: ["¡Todos al centro!", "¡Imán de recreo!"],
+      throw: ["¡Todas al centro!", "¡Imán de recreo!"],
       miss: ["¡El imán no me hizo caso!", "¡Fue la profe!"],
-      capture: ["¡Imantados!", "¡Se vinieron solitos!"],
+      capture: ["¡Imantadas!", "¡Se vinieron solitas!"],
     },
   },
 ];
@@ -793,90 +789,9 @@ export function voice(m, k, event, r) {
   return lines ? speak({ [event]: lines }, event, r) : null;
 }
 
-// Commercials: after each win before Tito, two sponsors to pick from, or
-// skip. One slot for the whole schedule: a new pick replaces the old. Using
-// one is a tap on your turn; it lasts until it fires, and one that never got
-// to fire comes back to the slot when the show ends.
-// Each does one thing no other does (fase 64):
-// - Dinamita: the shot blows up on its first piece (physics BLAST): that one
-//   flips however it was hit (fase 66: no longer the one under it too).
-// - Pegatodo: the rival's next flip stays glued to the table.
-// - Relámpago: your next turn is on the house: its shot spends nothing.
-// - Rayos X: no shake: the shot lands exactly on the gold ring.
-// - Rebobín: a miss is rewound, table and count, and thrown again.
-export const ads = {
-  dinamita: {
-    name: "Cereales Dinamita",
-    short: "Dinamita",
-    note: "Tu próximo tiro voltea el primer tazo que toque.",
-    on: "estalla en tu próximo tiro",
-  },
-  pegatodo: {
-    name: "Chicles Pegatodo",
-    short: "Pegatodo",
-    note: "El próximo tazo que voltee tu rival no cuenta.",
-    on: "espera el próximo volteo del rival",
-  },
-  refresco: {
-    name: "Refresco Relámpago",
-    short: "Relámpago",
-    note: "¡Tu próximo turno es gratis!",
-    on: "tu próximo turno no se descuenta",
-  },
-  rayos: {
-    name: "Lentes Rayos X",
-    short: "Rayos X",
-    note: "Tu próximo tiro cae justo en el aro dorado.",
-    on: "tu próximo tiro va exacto",
-  },
-  rebobin: {
-    name: "Videoclub Rebobín",
-    short: "Rebobín",
-    note: "Si fallas, se rebobina la jugada y repites.",
-    on: "espera tu próximo fallo",
-  },
-};
-// Sponsors that clash with a show's own rule: Vicky already rewinds,
-// Tito's mangas are one and one, Mandíbula's shields already eat a flip.
-const clash = { rebobin: "chicas", refresco: "tito", pegatodo: "mandibula" };
-const why = {
-  chicas: "Vicky ya rebobina",
-  tito: "con Tito es un tiro y un tiro",
-  mandibula: "los escudos de Mandíbula ya lo hacen",
-};
-export const fits = (ad, ep) => clash[ad] !== ep;
-// The order the sponsors take turns in for a whole schedule: shuffled once
-// from its seed, two per break, so the four breaks show all five brands and
-// none comes back more than twice (fase 64: one run offered Dinamita in four
-// breaks out of five and Refresco never).
-export function reel(t) {
-  const box = { s: Math.imul(t.seed | 0, 0x2c1b3c6d) ^ 0x5eed99 },
-    out = Object.keys(ads);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(draw(box) * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-// The two offered after winning the show before `t.at`: the next two on the
-// reel that fit the show coming up, never the one you hold. Seeded by the
-// schedule, so a reload offers the same two.
-export function offer(t) {
-  const order = reel(t),
-    n = order.length,
-    out = [];
-  for (let k = 0; k < n && out.length < 2; k++) {
-    const ad = order[(2 * (t.at - 1) + k + n) % n];
-    if (ad !== t.ad && fits(ad, t.eps[t.at])) out.push(ad);
-  }
-  return out;
-}
-// A break is due after every win before Tito, once.
-export const due = (t) => !!t && t.at > 0 && t.seen !== t.at;
-export function tuneIn(t, ad = null) {
-  if (ad) t.ad = ad;
-  t.seen = t.at;
-}
+// Commercials: comerciales.js (what each one does, which two you are offered
+// and what you keep). Here, only what they do on the table.
+export * from "./comerciales.js";
 // Sponsors stay off the air in a tiebreak and in Tito's last manga.
 const live = (m) => !m.fmt.duel && !(boss(m) && series(m).manga === MANGAS - 1);
 // Why the one you hold cannot be used right now, or null when it can. The

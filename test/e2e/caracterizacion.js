@@ -130,6 +130,9 @@ try {
     await page.goto(url);
     await page.waitForSelector("#boot", { state: "detached" });
     assert.deepEqual(errors, [], name);
+    // Un error al armar la mesa no llega a pageerror: game.js lo dice aquí.
+    const roto = page.getByText("No se pudo cargar el juego");
+    assert.equal(await roto.count(), 0, name + ": arranca");
     assert.deepEqual(
       await saved(page),
       [save],
@@ -312,7 +315,7 @@ try {
     await page.goto(url);
     await page.waitForSelector("footer[hidden]", { state: "attached" });
     await page.locator("#home").tap();
-    await page.getByText("Salir y seguir después").tap();
+    await page.getByText("Guardar y salir").tap();
     await page.getByText("Jugar", { exact: true }).waitFor();
     await page.setViewportSize({ width: 400, height: 844 });
     // Dos cuadros después del resize: render() ya corrió.

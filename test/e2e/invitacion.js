@@ -204,7 +204,7 @@ try {
     await snap(page, `carta-${W}x${H}-4-abierta`);
     assert.match(
       await page.locator(".hoja").innerText(),
-      /Hemos estado observando tus partidas\.\s*Trae un tazo\.\s*Ven solo\.\s*El Club del Último Tazo/i,
+      /Hemos estado observando tus partidas\.\s*Trae una sola chapa\.\s*Ven solo\.\s*El Club de la Última Chapa/i,
     );
     // La hoja cabe en la pantalla, sobre los botones.
     const [hoja, boton] = await Promise.all([
@@ -220,10 +220,10 @@ try {
     await page.waitForTimeout(800);
     assert.equal(await page.locator(".carta").count(), 0);
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".expediente-hub").waitFor({ timeout: 30000 });
     await tap("Presentarse al examen");
-    await page.locator(".hoja .reglas").waitFor();
+    await page.locator(".corta .meta").waitFor();
     assert.equal(letters(await read()), 1, "el examen no repite la carta");
     assert.deepEqual(errors, []);
     await context.close();
@@ -243,7 +243,9 @@ try {
     assert.equal(await page.locator(".carta").count(), 0);
     assert.equal(letter(await read()).state, "opened");
     await tap("Jugar");
-    await page.getByText("El Club del Último Tazo", { exact: true }).waitFor();
+    await page
+      .getByText("El Club de la Última Chapa", { exact: true })
+      .waitFor();
     assert.deepEqual(errors, []);
     await context.close();
     done("recargar a media apertura: abierta, sin repetir");
@@ -262,10 +264,7 @@ try {
     await page.waitForTimeout(800);
     assert.equal(await page.locator(".carta").count(), 0, "no vuelve sola");
     await tap("Jugar");
-    assert.equal(
-      await page.getByText("El Club del Último Tazo", { exact: true }).count(),
-      0,
-    );
+    assert.doesNotMatch(await page.locator("section").innerText(), /club/i);
     await tap("Una carta para ti");
     await carta(page);
     // Con movimiento reducido el lacre no sigue al dedo.

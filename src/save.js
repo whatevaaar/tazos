@@ -13,8 +13,22 @@
 //   se pisa nunca: se juega en memoria hasta que el juego se actualice.
 // - Nada de lo que hay aquí lanza hacia el arranque: cualquier error deja
 //   una partida nueva en memoria (modo seguro) y se registra en la consola.
-import { crew, fresh, names, STARTER } from "./collection.js";
-import { modes } from "./modes/index.js";
+import { crew, fresh, STARTER } from "./collection.js";
+import { editions } from "./mastery.js";
+import { modes, play } from "./modes/index.js";
+import {
+  isCount,
+  isObject,
+  jugable,
+  mesa,
+  pierde,
+  rescata,
+} from "./cuenta/repara.js";
+import { newcomer, valid, welcomed } from "./welcome.js";
+
+/** @import { ModeSave, Rand, Save, Slot } from "./contratos.d.ts" */
+/** @typedef {Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">} Store */
+/** @typedef {"nueva" | "ok" | "migrada" | "reparada" | "corrupto" | "futura" | "segura"} Status */
 
 export const KEY = "tazos.v1";
 export const VERSION = 6;
@@ -23,12 +37,11 @@ export const BACKUP = "tazos.backup.";
 // una sola vez, así que un guardado del futuro no los llena al recargar.
 export const KEEP = 5;
 
-const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-const isCount = (n) => Number.isInteger(n) && n >= 0;
-
 // Un paso por versión: steps[v] lleva un guardado de v a v + 1. Cada paso
 // hace solo lo que cambió en esa versión; los valores por defecto de cada
-// campo los pone normalize(), que corre siempre.
+// campo los pone normalize(), que corre siempre. `d` es any a propósito:
+// cada versión tuvo su forma, y ninguna es la de hoy.
+/** @type {Record<number, (d: any, rand?: Rand) => void>} */
 const steps = {
   // v1 → v2 (fase 7, 271248a): llegan los rivales; en una partida a medias
   // los tazos de Lola (sin uid) se juegan de a mentís.
@@ -65,9 +78,17 @@ const steps = {
   // el estado de cada modificador a m.mods[id] (el reshape de su modo). La
   // que está en la mesa y la que espera a medio programa.
   4(d) {
-    for (const m of [d.active, d.canal?.parked])
-      if (isObject(m))
-        for (const mode of Object.values(modes)) mode.reshape?.(m);
+    for (const [o, k] of [
+      [d, "active"],
+      [d.canal, "parked"],
+    ])
+      if (isObject(o?.[k]))
+        try {
+          for (const mode of Object.values(modes)) mode.reshape?.(o[k]);
+        } catch {
+          // Dañada: normalize() la quita y avisa.
+          o[k] = "ilegible";
+        }
   },
   // v5 → v6 (M11, ADR 0005 §3.10): el progreso de cada modo va a su slot
   // en d.progress (el adopt de su save): state.canal pasa a
@@ -82,12 +103,14 @@ const steps = {
 // verificar en él: `designs` son los diseños que ya pasaron por el álbum, y
 // `designs.new` cuenta los que no son de la colección inicial (decisión del
 // PO: `STARTER` nunca cuenta, ni en cuentas nuevas ni en perfiles viejos;
-// los iniciales que un perfil viejo perdió tampoco se restan de más). Los
+// los iniciales que un perfil viejo perdió tampoco se restan de más), ni
+// los de los sobres de bienvenida (welcome.js). Los
 // iniciales cuentan como vistos en toda cuenta: recuperar uno nunca es
 // nuevo. Las programaciones de Canal 99 completas salen de las ganadas en
 // su slot (o de la maestría `tours`, la mayor). No se infieren
 // rondas ganadas de partidas empezadas: `matches.won` empieza en 0. Corre
 // con la colección ya reparada.
+/** @param {Save} d */
 function history(d) {
   const designs = [...new Set([...STARTER, ...d.bag.map((t) => t.id)])].sort(
     (a, b) => a - b,
@@ -99,7 +122,9 @@ function history(d) {
   return {
     stats: {
       "matches.won": 0,
-      "designs.new": designs.filter((id) => !STARTER.includes(id)).length,
+      "designs.new": designs.filter(
+        (id) => !STARTER.includes(id) && !welcomed(d).includes(id),
+      ).length,
       ["runs." + modes.canal99.id]: Math.max(0, ...runs),
     },
     designs,
@@ -110,16 +135,25 @@ function history(d) {
 // guardado entero. Lo que se completa (un rival que llegó después, el álbum
 // visto, el lanzador) no se reporta; lo que se pierde o se reemplaza va a
 // `lost`, que pide avisar al jugador (el original queda en el respaldo).
+/**
+ * @param {any} d Lo que sea que traía el guardado: aquí se comprueba.
+ * @param {Rand} rand
+ * @param {string[]} lost
+ * @returns {Save}
+ */
 function normalize(d, rand, lost) {
-  if (!Array.isArray(d.bag)) {
+  d.bag = Array.isArray(d.bag) ? rescata(d.bag, lost) : [];
+  // Sin una sola chapa no hay lanzador: vuelve la colección inicial.
+  if (!d.bag.length) {
     lost.push("bag");
     d.bag = fresh(rand).bag;
   }
-  const bag = d.bag.filter(
-    (t) => isObject(t) && isCount(t.id) && t.id < names.length,
-  );
-  if (bag.length !== d.bag.length) lost.push("tazos ilegibles");
-  d.bag = bag;
+  const { bag } = d;
+  for (const t of bag)
+    if (t.edition != null && !Object.hasOwn(editions, t.edition)) {
+      lost.push("edición");
+      delete t.edition;
+    }
   const top = Math.max(0, ...bag.map((t) => (isCount(t.uid) ? t.uid : 0)));
   if (!isCount(d.next) || d.next <= top) d.next = top + 1;
   for (const t of bag) if (!isCount(t.uid) || t.uid === 0) t.uid = d.next++;
@@ -133,11 +167,18 @@ function normalize(d, rand, lost) {
   for (const [who, fallback] of Object.entries(crew(rand))) {
     const r = d.rivals[who];
     if (isObject(r) && Array.isArray(r.bag)) {
+      r.bag = rescata(r.bag, lost, " de " + who);
       const top = Math.max(
         0,
-        ...r.bag.map((t) => (isCount(t?.rid) ? t.rid : 0)),
+        ...r.bag.map((t) => (isCount(t.rid) ? t.rid : 0)),
       );
       if (!isCount(r.next) || r.next <= top) r.next = top + 1;
+      // Cada una con su número: la apuesta las distingue por él.
+      const rids = new Set();
+      for (const t of r.bag) {
+        if (!isCount(t.rid) || rids.has(t.rid)) t.rid = r.next++;
+        rids.add(t.rid);
+      }
       continue;
     }
     if (r !== undefined) lost.push("rival " + who);
@@ -146,14 +187,9 @@ function normalize(d, rand, lost) {
 
   // Lo que ya tenías cuando llegó el álbum cuenta como visto.
   if (!Array.isArray(d.albumSeen)) d.albumSeen = bag.map((t) => t.uid);
-  if (
-    d.active != null &&
-    !(
-      isObject(d.active) &&
-      Array.isArray(d.active.table) &&
-      Array.isArray(d.active.won)
-    )
-  ) {
+  slots(d, lost);
+  // Quitarla no cuesta chapas: cambian de dueño al terminar, no antes.
+  if (d.active != null && !juega(d, d.active, lost)) {
     lost.push("partida en curso");
     d.active = null;
   }
@@ -161,21 +197,78 @@ function normalize(d, rand, lost) {
     lost.push("canal");
     delete d.canal;
   }
+  // Los sobres de bienvenida (welcome.js): solo los trae una cuenta nueva.
+  if (d.welcome !== undefined && !valid(d.welcome)) {
+    lost.push("sobres de bienvenida");
+    delete d.welcome;
+  }
+  modes.calle.gustos(d, lost);
+  logros(d, lost);
   progress(d, lost);
-  slots(d, lost);
+  for (const [save, p] of propios(d)) save.fill?.(p, d);
   return d;
+}
+
+// ¿Se puede seguir esta partida, sola (cuenta/repara.js jugable) y con lo que su modo
+// guarda (mode.partida)?
+/** @type {(d: Save, m: any, lost: string[]) => boolean} */
+function juega(d, m, lost) {
+  mesa(m, lost);
+  return jugable(m, (m) => {
+    const mode = Object.values(modes).find((x) => x.of(m));
+    return mode?.partida(m, d.progress?.[mode.id]) ? play(m) : null;
+  });
+}
+
+// Los logros (mastery.js progress). Un contador que falta es 0.
+/**
+ * @param {Save} d
+ * @param {string[]} lost
+ */
+function logros(d, lost) {
+  const m = d.mastery;
+  if (m == null) return;
+  if (!isObject(m)) {
+    lost.push("mastery");
+    delete d.mastery;
+    return;
+  }
+  const packs = (x) => Array.isArray(x) && x.every((n) => isCount(n) && n);
+  for (const [k, ok, value] of /** @type {const} */ ([
+    ["stats", isObject, {}],
+    ["earned", isObject, {}],
+    ["packs", packs, []],
+    ["news", Array.isArray, []],
+  ])) {
+    if (ok(m[k])) continue;
+    pierde(lost, m[k], "mastery " + k);
+    /** @type {any} */ (m)[k] = value;
+  }
+  for (const [k, n] of Object.entries(m.stats))
+    if (!isCount(n)) {
+      lost.push("mastery " + k);
+      delete m.stats[k];
+    }
 }
 
 // El progreso del bus (v4), campo por campo. Lo que falta se completa
 // desde el historial; un campo con otra forma se reemplaza y se avisa.
+/**
+ * @param {Save} d
+ * @param {string[]} lost
+ */
 function progress(d, lost) {
   const h = history(d);
-  for (const [k, ok, value] of [
+  for (const [
+    k,
+    ok,
+    value,
+  ] of /** @type {[string, (x: unknown) => boolean, unknown][]} */ ([
     ["stats", isObject, h.stats],
     ["designs", (x) => Array.isArray(x) && x.every(isCount), h.designs],
     ["inbox", Array.isArray, []],
     ["granted", Array.isArray, []],
-  ]) {
+  ])) {
     if (ok(d[k])) continue;
     if (d[k] !== undefined) lost.push(k);
     d[k] = value;
@@ -192,10 +285,15 @@ function progress(d, lost) {
 
 // Los slots de cada modo en d.progress (ADR 0005 §3.10, C1): cada modo
 // con `save` ({ version, init, steps, fill? }) migra el suyo, un paso por
-// versión, y lo completa. Un slot que no existe no se crea aquí (lo crea su
-// modo al entrar por primera vez: ningún guardado cambia de forma por un
-// modo que no se ha jugado); uno del futuro, o de un modo que este código
+// versión, lo repara por dentro (mode.repara) y al final, con la partida en
+// curso ya revisada, lo completa. Un slot que no existe no se crea aquí (lo
+// crea su modo al entrar por primera vez: ningún guardado cambia de forma por
+// un modo que no se ha jugado); uno del futuro, o de un modo que este código
 // no conoce, se conserva intacto. Uno ilegible se quita y se avisa.
+/**
+ * @param {Save} d
+ * @param {string[]} lost
+ */
 function slots(d, lost) {
   if (d.progress === undefined) return;
   if (!isObject(d.progress)) {
@@ -217,13 +315,28 @@ function slots(d, lost) {
       save.steps[at](p);
       p.v = at + 1;
     }
-    save.fill?.(p, d);
+    mode.repara?.(p, {
+      d,
+      lost,
+      juega: (m) => !!mode.of?.(m) && juega(d, m, lost),
+    });
   }
 }
+// Los slots de esta versión: [[save, slot]].
+/** @type {(d: Save) => [ModeSave, Slot][]} */
+const propios = (d) =>
+  Object.values(modes).flatMap(({ id, save }) => {
+    const p = d.progress?.[id];
+    return save && p && p.v <= save.version ? [[save, p]] : [];
+  });
 
 // Un error de carga con su motivo: "corrupto" (no es JSON o no tiene forma
 // de guardado) o "futura" (version mayor que VERSION).
 class SaveError extends Error {
+  /**
+   * @param {"corrupto" | "futura"} reason
+   * @param {string} message
+   */
   constructor(reason, message) {
     super(message);
     this.reason = reason;
@@ -234,6 +347,12 @@ class SaveError extends Error {
 // `data`. Idempotente: migrar lo migrado no cambia nada. Lanza SaveError si
 // no se puede leer o es de una versión más nueva. Lo que se perdió al
 // reparar se agrega a `lost`.
+/**
+ * @param {any} data
+ * @param {Rand} [rand]
+ * @param {string[]} [lost]
+ * @returns {Save}
+ */
 export function migrate(data, rand = Math.random, lost = []) {
   if (!isObject(data)) throw new SaveError("corrupto", "No es un guardado");
   const v = data.version;
@@ -249,6 +368,12 @@ export function migrate(data, rand = Math.random, lost = []) {
 
 // Copia el texto crudo a BACKUP + fecha, salvo que ese mismo texto ya esté
 // respaldado. Deja solo los KEEP más nuevos. Devuelve la clave o lanza.
+/**
+ * @param {Store} storage
+ * @param {string} raw
+ * @param {number} [now]
+ * @returns {string}
+ */
 export function backup(storage, raw, now = Date.now()) {
   const keys = backups(storage);
   const same = keys.find((k) => storage.getItem(k) === raw);
@@ -265,6 +390,10 @@ export function backup(storage, raw, now = Date.now()) {
 // Fecha ISO en la clave: el orden de los textos es el orden en el tiempo.
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Las claves de respaldo, de la más vieja a la más nueva.
+/**
+ * @param {Store} storage
+ * @returns {string[]}
+ */
 export function backups(storage) {
   const keys = [];
   for (let i = 0; i < storage.length; i++) {
@@ -274,9 +403,11 @@ export function backups(storage) {
   return keys.sort(byText);
 }
 
+/** @param {Store} storage */
 const repository = (storage) => ({
   // Relee el guardado sin escribir nada (otra pestaña pudo cambiarlo).
   read: () => migrate(JSON.parse(storage.getItem(KEY))),
+  /** @param {Save} data */
   write: (data) => storage.setItem(KEY, JSON.stringify(data)),
 });
 
@@ -294,12 +425,18 @@ export const WARN = {
 // corrupto, futura o segura (algo falló: partida nueva en memoria).
 // `storage` puede ser una función: leer `localStorage` lanza en algunos
 // modos privados.
+/**
+ * @param {Store | (() => Store)} storage
+ * @param {{ rand?: Rand, now?: number, log?: Partial<Pick<Console, "warn" | "error">> }} [options]
+ * @returns {{ state: Save, store: ReturnType<typeof repository> | null, warning: string, status: Status }}
+ */
 export function loadSave(
   storage,
   { rand = Math.random, now = Date.now(), log = console } = {},
 ) {
   // Modo seguro: con Math.random, por si lo que falló fue `rand`.
-  const safe = (status, warning = WARN.none) => ({
+  /** @returns {ReturnType<typeof loadSave>} */
+  const safe = (/** @type {Status} */ status, warning = WARN.none) => ({
     state: migrate(fresh()),
     store: null,
     warning,
@@ -317,7 +454,7 @@ export function loadSave(
     const store = repository(storage);
     if (raw == null)
       return {
-        state: migrate(fresh(rand), rand),
+        state: newcomer(migrate(fresh(rand), rand)),
         store,
         warning: "",
         status: "nueva",
@@ -328,7 +465,7 @@ export function loadSave(
       data = migrate(JSON.parse(raw), rand, lost);
     } catch (e) {
       if (!(e instanceof SyntaxError || e instanceof SaveError)) throw e;
-      const reason = e.reason ?? "corrupto";
+      const reason = /** @type {SaveError} */ (e).reason ?? "corrupto";
       let key = null;
       try {
         key = backup(storage, raw, now);
@@ -340,7 +477,7 @@ export function loadSave(
       if (reason === "futura") return safe("futura", WARN.futura);
       if (!key) return safe("segura");
       // Dañado: se empieza de nuevo y se guarda ya, con el original a salvo.
-      const state = migrate(fresh(rand), rand);
+      const state = newcomer(migrate(fresh(rand), rand));
       store.write(state);
       return { state, store, warning: WARN.corrupto, status: "corrupto" };
     }

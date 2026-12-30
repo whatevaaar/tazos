@@ -1,9 +1,10 @@
 {
   "$comment": [
     "Reglas del repo que verifica tools/check-repo.js (npm run check:repo).",
-    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md).",
-    "size.baseline, root.exceptions y modes.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
-    "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune."
+    "Por qué y cómo pedir una excepción: docs/adr/0003-reglas-del-repo.md (modes: docs/adr/0005-modos-de-progresion.md; numeros: docs/adr/0007-sin-numeros-magicos.md; ci: docs/adr/0011-main-siempre-en-verde.md; capas: docs/adr/0013-capas-y-estado.md; colores: docs/adr/0014-css-y-colores.md).",
+    "size.baseline, root.exceptions, modes.baseline y colores.baseline solo bajan con --update-baseline; subirlos es una edición a mano, visible en el PR.",
+    "numeros: la línea base de números mágicos es eslint-suppressions.json (por archivo); solo baja con npm run lint:prune.",
+    "capas.baseline baja con --update-baseline; capas.puros.baseline la cuenta ESLint y se baja a mano."
   ],
   "markdown": {
     "adr": "0003",
@@ -13,6 +14,7 @@
     ],
     "patterns": [
       "^docs/adr/\\d{4}-[a-z0-9-]+\\.md$",
+      "^docs/Lore/[a-z0-9-]+\\.md$",
       "^docs/estetica/[a-z0-9-]+\\.md$"
     ],
     "temporary": []
@@ -24,6 +26,8 @@
       ".gitignore",
       ".prettierignore",
       ".prettierrc.json",
+      "capacitor.config.json",
+      "codemagic.yaml",
       "eslint-suppressions.json",
       "eslint.config.js",
       "HANDOFF.md",
@@ -34,13 +38,16 @@
       "README.md",
       "sonar-project.properties",
       "sw.js",
+      "tsconfig.json",
       "vercel.json"
     ],
     "dirs": [
       ".github",
+      "android",
       "assets",
       "docs",
       "icons",
+      "ios",
       "src",
       "test",
       "tools"
@@ -68,9 +75,28 @@
     ],
     "bytes": [
       {
+        "label": "el HANDOFF, solo lo vigente",
+        "match": "^HANDOFF\\.md$",
+        "max": 61440,
+        "fix": "Quita lo que ya no es cierto o ya se cumplió: git guarda la historia. Una decisión de arquitectura va en su ADR; lo de un PR, en el PR."
+      },
+      {
+        "label": "ícono de la App Store, 1024 RGB sin alfa (ADR 0010)",
+        "match": "^ios/App/App/Assets\\.xcassets/AppIcon\\.appiconset/.*\\.png$",
+        "max": 2097152
+      },
+      {
         "label": "cualquier archivo versionado",
         "match": ".",
         "max": 614400
+      }
+    ],
+    "waits": [
+      {
+        "label": "los recorridos e2e",
+        "match": "^test/e2e/",
+        "max": 0,
+        "fix": "Espera una condición (waitForFunction, waitForSelector o un expect), no un tiempo: el tiempo fijo falla en una máquina lenta y sobra en una rápida."
       }
     ],
     "baseline": {
@@ -78,25 +104,50 @@
         "bytes": 850635
       },
       "game.js": {
-        "lines": 4432
+        "lines": 1580
       },
       "index.html": {
-        "lines": 4767
+        "lines": 3340
       },
       "src/modes/canal99/canal.js": {
-        "lines": 1022
+        "lines": 937
+      },
+      "test/e2e/ayuda.js": {
+        "waits": 1
+      },
+      "test/e2e/bienvenida.js": {
+        "waits": 1
+      },
+      "test/e2e/club.js": {
+        "waits": 3
+      },
+      "test/e2e/cuadros.js": {
+        "waits": 3
+      },
+      "test/e2e/devis.js": {
+        "waits": 2
+      },
+      "test/e2e/invitacion.js": {
+        "waits": 11
+      },
+      "test/e2e/ios.js": {
+        "waits": 3
       },
       "test/e2e/mobile.js": {
-        "lines": 1509
+        "lines": 1482,
+        "waits": 16
+      },
+      "test/e2e/pausa-turno.js": {
+        "waits": 7
+      },
+      "test/e2e/pausa.js": {
+        "waits": 2
       },
       "test/physics.test.js": {
-        "lines": 2773
-      },
-      "tools/balance.js": {
-        "lines": 693
+        "lines": 2709
       },
       "tools/campaign.js": {
-        "lines": 743
+        "lines": 670
       }
     }
   },
@@ -116,7 +167,7 @@
         "label": "sitio completo, lo que precachea el service worker",
         "dir": "dist",
         "match": ".",
-        "max": 14680064
+        "max": 20971520
       }
     ]
   },
@@ -163,23 +214,11 @@
     },
     "baseline": {
       "game.js": {
-        "chuy": 1,
-        "gallo": 1,
-        "lola": 3,
-        "memo": 2,
-        "profesor": 2,
-        "tito": 4,
-        "tono": 1
+        "lola": 2,
+        "tito": 1
       },
       "index.html": {
-        "chicas": 13,
-        "gallo": 11,
-        "lola": 1,
-        "mandibula": 9,
-        "mugre": 15,
-        "pancho": 7,
-        "profesor": 10,
-        "rocco": 7
+        "lola": 1
       },
       "package.json": {
         "club": 1
@@ -199,5 +238,227 @@
     "adr": "0007",
     "suppressions": "eslint-suppressions.json",
     "rule": "tazos/no-magic-numbers"
+  },
+  "ci": {
+    "adr": "0011",
+    "workflow": ".github/workflows/ci.yml",
+    "required": "regression",
+    "parts": "tools/ci-partes.json",
+    "e2e": "test/e2e/"
+  },
+  "capas": {
+    "adr": "0013",
+    "files": "^(src/.*|game|art|install)\\.js$",
+    "registro": "registro",
+    "mapa": [
+      {
+        "id": "juego",
+        "match": "^game\\.js$",
+        "usa": [
+          "registro",
+          "modos",
+          "interfaz",
+          "plataforma",
+          "dibujo",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "registro",
+        "match": "^src/modes/index\\.js$",
+        "usa": [
+          "modos",
+          "interfaz",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "modos",
+        "match": "^src/modes/[^/]+/",
+        "usa": [
+          "interfaz",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "interfaz",
+        "match": "^src/(ui|present)/|^src/(ui|ui-css|hud|hud-css|ayuda|aqua-gift)\\.js$",
+        "usa": [
+          "registro",
+          "plataforma",
+          "dibujo",
+          "efectos",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "dibujo",
+        "match": "^src/render/|^art\\.js$",
+        "usa": [
+          "plataforma",
+          "cuenta",
+          "partida",
+          "base"
+        ]
+      },
+      {
+        "id": "plataforma",
+        "match": "^src/nativo/|^src/(activos|cargador)\\.js$|^install\\.js$",
+        "usa": [
+          "registro",
+          "efectos",
+          "cuenta",
+          "base"
+        ]
+      },
+      {
+        "id": "base",
+        "match": "^src/base/|^src/(artkeys|cuadro|medidor|privacidad|rng|suma)\\.js$|^src/fx/haptic-patterns\\.js$",
+        "usa": []
+      },
+      {
+        "id": "efectos",
+        "match": "^src/fx/",
+        "usa": [
+          "base"
+        ]
+      },
+      {
+        "id": "cuenta",
+        "match": "^src/(cuenta|progress)/|^src/(collection|dungeon|mastery|pase|save|welcome)\\.js$",
+        "usa": [
+          "registro",
+          "base"
+        ]
+      },
+      {
+        "id": "partida",
+        "match": "^src/match/",
+        "usa": [
+          "base"
+        ]
+      }
+    ],
+    "estado": {
+      "duena": "cuenta"
+    },
+    "puros": {
+      "files": [
+        "^src/(base|cuenta|match|progress|modes)/",
+        "^src/(artkeys|collection|dungeon|mastery|medidor|pase|privacidad|rng|save|suma|welcome)\\.js$",
+        "^src/fx/haptic-patterns\\.js$"
+      ],
+      "salvo": [
+        "^src/modes/index\\.js$",
+        "^src/modes/[^/]+/(index|hub|live)\\.js$",
+        "^src/modes/canal99/(entrada|fin|instantes|poder|regalo)\\.js$",
+        "^src/modes/club/(ficha|mostrador)\\.js$"
+      ],
+      "baseline": {
+        "src/match/camera.js": 2,
+        "src/pase.js": 1,
+        "src/progress/conditions.js": 1
+      }
+    },
+    "baseline": {
+      "imports": {
+        "src/render/finishes.js": [
+          "src/modes/index.js"
+        ],
+        "src/render/sparks.js": [
+          "src/fx/effects.js"
+        ]
+      },
+      "estado": {
+        "game.js": 2,
+        "src/aqua-gift.js": 1,
+        "src/modes/calle/hub.js": 6,
+        "src/modes/canal99/hub.js": 4,
+        "src/modes/canal99/live.js": 1,
+        "src/ui/album.js": 2
+      }
+    }
+  },
+  "colores": {
+    "adr": "0014",
+    "files": "^(?:game|art|install|sw)\\.js$|^index\\.html$|^src/.*\\.(?:js|css|html)$",
+    "compartidos": "src/ui/colores.css",
+    "cadenas": {
+      "match": "(?:^|[/-])css\\.js$",
+      "lista": [
+        "src/hud-css.js",
+        "src/modes/canal99/css.js",
+        "src/modes/canal99/entrada-css.js",
+        "src/modes/canal99/instantes-css.js",
+        "src/modes/canal99/poder-css.js",
+        "src/modes/canal99/regalo-css.js",
+        "src/modes/club/css.js",
+        "src/modes/club/ficha-css.js",
+        "src/ui-css.js",
+        "src/ui/ayuda-css.js",
+        "src/ui/home-css.js",
+        "src/ui/logros-css.js",
+        "src/ui/minis-css.js"
+      ]
+    },
+    "baseline": {
+      "game.js": 3,
+      "index.html": 287,
+      "src/aqua-gift.js": 4,
+      "src/carga.css": 5,
+      "src/hud-css.js": 6,
+      "src/hud.js": 13,
+      "src/modes/calle/repes.js": 1,
+      "src/modes/canal99/css.js": 3,
+      "src/modes/canal99/entrada-css.js": 6,
+      "src/modes/canal99/instantes-css.js": 10,
+      "src/modes/canal99/poder-css.js": 8,
+      "src/modes/canal99/regalo-css.js": 50,
+      "src/modes/club/ambiente.js": 68,
+      "src/modes/club/arte.js": 13,
+      "src/modes/club/css.js": 37,
+      "src/modes/club/ficha-css.js": 39,
+      "src/modes/club/mesa.js": 30,
+      "src/modes/club/mostrador.js": 3,
+      "src/modes/club/portada.js": 13,
+      "src/modes/club/profundidad.js": 12,
+      "src/modes/club/ritual.js": 55,
+      "src/modes/club/socio.js": 2,
+      "src/modes/club/temas/cero.js": 2,
+      "src/modes/club/temas/coleccionista.js": 12,
+      "src/modes/club/temas/comun.js": 4,
+      "src/modes/club/temas/fortuna.js": 4,
+      "src/modes/club/temas/quebranto.js": 1,
+      "src/nativo/ios.css": 1,
+      "src/privacidad.html": 7,
+      "src/render/aim.js": 4,
+      "src/render/aqua.js": 9,
+      "src/render/compare.js": 7,
+      "src/render/curse.js": 12,
+      "src/render/discs.js": 1,
+      "src/render/faces.js": 12,
+      "src/render/pack.js": 3,
+      "src/render/sparks.js": 16,
+      "src/render/table.js": 7,
+      "src/ui-css.js": 20,
+      "src/ui/ayuda-css.js": 11,
+      "src/ui/home-css.js": 2,
+      "src/ui/home.js": 9,
+      "src/ui/logros-css.js": 19,
+      "src/ui/medidor.js": 4,
+      "src/ui/minis-css.js": 25,
+      "src/ui/minis-dibujos.js": 31,
+      "src/ui/pase.js": 2
+    }
   }
 }

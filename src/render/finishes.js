@@ -49,6 +49,7 @@ export function surface(material) {
     drinkColor: { value: material.color.clone() },
     wave: { value: 0.044 },
     fizz: { value: 0 },
+    layered: { value: false },
     subject: { value: null },
     cell: { value: null },
     alternate: { value: null },
@@ -75,7 +76,7 @@ export function surface(material) {
       `
       varying vec2 eyeTilt;
       uniform vec3 inspection;uniform vec4 aqua;uniform vec2 fruit[3];uniform sampler2D floaters;uniform vec3 drinkColor;uniform float wave,fizz;
- uniform sampler2D alternate, subject;
+ uniform bool layered;uniform sampler2D alternate, subject;
       uniform vec4 cell;
       uniform float slide, styleId, rimWidth;
       uniform vec3 rimColor;

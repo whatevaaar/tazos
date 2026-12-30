@@ -26,8 +26,10 @@
 //             game.js (hub.js); (C2) la entrega de la carta y el acceso
 // unlock      (C2) la invitación: la condición que vigila el registro
 //             (unlock.js, con src/progress/conditions.js)
-// carta       (C2) la carta: su vista, el gesto del lacre y su CSS
-//             (carta.js)
+// carta       (C2) la carta: su vista y el gesto del lacre (carta.js); su
+//             CSS va en carta*.css (ADR 0014)
+// portada     su tarjeta en el inicio y su renglón en «A jugar»
+//             (portada.js: vista pura y su CSS)
 //
 // Assets (M12, §3.11; C3): el arte se nombra por su llave (la ruta,
 // «assets/club/…»), no con import, y entra con `llaves`: tools/build.js lo
@@ -36,8 +38,8 @@
 // de la calle (`tambien`). `arranque: false`: el arranque con guardado no
 // espera este paquete (~2.3 MB); solo lo espera la puerta del Club.
 // `precarga: false` (C2): tampoco se baja en segundo plano tras el primer
-// cuadro para todos. Lo pide el shell cuando hay una carta por mostrar o
-// el jugador es socio (unlock.js `wanted`), y la puerta al entrar.
+// cuadro para todos. Lo pide el shell cuando hay una carta por mostrar,
+// un intento en curso o el jugador es socio (unlock.js `wanted`), y la puerta al entrar.
 //
 // C5: el tazo del socio es del catálogo (collection.js MEMBER) y se ve en
 // el álbum sin pasar por la puerta, así que sus dos tomas y el reverso de
@@ -51,9 +53,11 @@ import { encounters } from "./encounters.js";
 import { modifiers } from "./mods/index.js";
 import { ID, rules, of, trial } from "./match.js";
 import * as run from "./run.js";
+import { partida, repara } from "./repara.js";
 import { save } from "./save.js";
 import { themes } from "./themes.js";
 import { css as papel } from "./css.js";
+import { css as ficha } from "./ficha-css.js";
 import { css as coleccionista } from "./temas/coleccionista.js";
 import * as socio from "./socio.js";
 import { css as fortuna } from "./temas/fortuna.js";
@@ -63,12 +67,13 @@ import * as view from "./view.js";
 import { shell } from "./hub.js";
 import { invitation } from "./unlock.js";
 import * as carta from "./carta.js";
+import * as portada from "./portada.js";
 
 const PAQUETE = /^assets\/club\/(?!fronts\/|eclipse\/|papel\/forro\.webp$)/;
 
 export default {
   id: ID,
-  title: "El Club del Último Tazo",
+  title: "El Club de la Última Chapa",
   encounters,
   rules,
   modifiers,
@@ -76,6 +81,8 @@ export default {
   trial,
   run,
   save,
+  partida,
+  repara,
   config,
   themes,
   // El papel del expediente (C3), el de cada examinador (C4, temas/) y la
@@ -86,8 +93,9 @@ export default {
     fortuna +
     quebranto +
     cero +
+    ficha +
     socio.css +
-    carta.css +
+    portada.css +
     ambiente +
     ritual,
   view,
@@ -95,6 +103,7 @@ export default {
   shell,
   unlock: invitation,
   carta,
+  portada,
   assets: {
     grupos: { club: PAQUETE },
     llaves: PAQUETE,

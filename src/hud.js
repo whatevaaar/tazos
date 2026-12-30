@@ -9,12 +9,14 @@
 //
 // Vista: {
 //   turn: { text, mine },            letrero («Tu turno», amarillo si tiras tú)
-//   sides: [{ name, short?, value, on, extra? }, …],   tú y el rival
+//   sides: [{ name, short?, value, on, extra?, fichas? }, …],   tú y el
+//          rival; fichas: { left, of }, los tiros que le quedan
 //   count,                           la línea bajo el marcador
 //   chip?,                           poder activo (etiqueta de regla)
 // }
 // `short` es el nombre en pantallas bajas, donde la etiqueta no cabe: lleva
 // el poder como ícono junto al nombre («ITZEL 0 ⬇75 %»).
+import { NO_REPEAT } from "./match/format.js";
 import { canal99 as tv, play } from "./modes/index.js";
 import "./hud-css.js";
 
@@ -82,9 +84,26 @@ export function street(m, named, view = count(m)) {
   };
 }
 
+// La línea tras un tiro que volteó en la calle: quién repite o, en el primer
+// tiro de la partida, por qué no (ADR 0009). En la reta, a quién se le pasa.
+export const told = (m, n, opening, named) =>
+  (opening
+    ? NO_REPEAT
+    : m.duo || m.turn
+      ? named(m.turn) + " repite"
+      : "Vuelves a tirar") +
+  " · +" +
+  n +
+  (opening && m.duo
+    ? " · Le toca a " + named(m.turn) + " · pásale el teléfono"
+    : "");
+
 // Canal 99: el turno sabe de pilas que llegan (`airing`), de Vicky y del
 // desempate; la cuenta (tiros, mangas y desempates) es la del formato.
-export function onAir(m, { airing, offering, named, view = count(m) }) {
+export function onAir(
+  m,
+  { airing, offering, last = false, named, view = count(m) },
+) {
   const c = m.fmt,
     ep = m.enc,
     over = view.over,
@@ -99,6 +118,7 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
   return {
     turn: {
       mine: mine && !over,
+      last: last && !over && !airing && !offering,
       text: over
         ? "Fin del programa"
         : offering
@@ -112,9 +132,13 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
             : c.duel
               ? "Desempate · " + (!m.turn ? "tú" : "rival")
               : mine
-                ? "Tu turno"
+                ? last
+                  ? "¡Último tiro!"
+                  : "Tu turno"
                 : // Fase 68: el rival se nombra una vez, en el marcador.
-                  "Su turno",
+                  last && !offering
+                  ? "Su último tiro"
+                  : "Su turno",
     },
     sides: [0, 1].map((i) => ({
       // Fase 68: el lado de las Chicas es del equipo; la que manda se
@@ -130,6 +154,11 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
       power: i && girl >= 0 && !c.duel ? powers[girl] : null,
       value: view.score[i],
       on: m.turn === i,
+      // Los tiros como fichas que se gastan; en el de Tito, además, las
+      // mangas ganadas.
+      fichas: view.shots[i],
+      gratis: view.free && m.turn === i,
+      mangas: t ? t.mangas[i] : null,
       // Ultra Gallo Z: la carga va junto al marcador de cada lado, solo si
       // hay (fase 68).
       extra: m.mods.charge?.charge[i]
@@ -137,6 +166,9 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
         : "",
     })),
     count: view.count,
+    // La cuenta completa se queda para el lector de
+    // pantalla, y se ve solo cuando dice algo más (mangas y desempates).
+    calla: girl >= 0 || !(t || c.tied || c.duel),
     // Fase 68: la etiqueta es solo para un poder que cambia de ronda (las
     // Chicas); fase 65: quién sigue y cuándo.
     chip:
@@ -153,10 +185,32 @@ export function onAir(m, { airing, offering, named, view = count(m) }) {
   };
 }
 
-const side = (s) =>
-  '<span class="' +
-  (s.on ? "on" : "") +
-  '">' +
+const mangasPara = 2;
+const mangas = (s) =>
+  s.mangas == null
+    ? ""
+    : '<span class="mangas">' +
+      Array.from({ length: mangasPara }, (_, i) =>
+        i < s.mangas ? "★" : "☆",
+      ).join("") +
+      "</span>";
+function fichas(s) {
+  const { left, of } = s.fichas;
+  return (
+    '<span class="fichas" role="img" aria-label="Le quedan ' +
+    left +
+    " de " +
+    of +
+    (s.mangas == null ? "" : ". Mangas ganadas: " + s.mangas) +
+    '">' +
+    mangas(s) +
+    "</span>"
+  );
+}
+const lado = (s) =>
+  '<span class="lado' +
+  (s.on ? " on" : "") +
+  '"><span class="quien"><span class="nombre">' +
   (s.short
     ? '<span class="team">' +
       s.name +
@@ -164,16 +218,58 @@ const side = (s) =>
       s.short +
       "</span>"
     : s.name) +
+  "</span>" +
+  (s.gratis
+    ? '<span class="libre" role="img" aria-label="Tiro extra">+1</span>'
+    : "") +
+  (s.extra ? '<span class="carga">' + s.extra + "</span>" : "") +
+  (s.power ? poder(s.power) : "") +
+  '</span> <span class="puntos' +
+  (String(s.value).length > 1 ? " dos" : "") +
+  '">' +
+  s.value +
+  "</span> " +
+  fichas(s) +
+  "</span>";
+// UX-4: el ícono se toca y saca la etiqueta completa como globo.
+const poder = ([icon, text]) =>
+  '<button type="button" class="poder" aria-expanded="false">' +
+  icon +
+  "<span>" +
+  text +
+  "</span></button>";
+// El aviso comparte el letrero. Repintar el mismo tiro no reinicia el reloj.
+const AVISO_MS = 1700;
+const avisos = new WeakMap();
+function aviso(sign, v) {
+  const left = v?.sides[0].fichas?.left;
+  const key =
+    v?.turn.text === "Tu turno" && left && !v.sides[0].gratis ? left : null;
+  const prev = avisos.get(sign);
+  if (prev && prev.key === key) return;
+  clearTimeout(prev?.timer);
+  if (!key) {
+    avisos.delete(sign);
+    if (v) sign.textContent = v.turn.text;
+    return;
+  }
+  sign.textContent = "Tu turno · " + left + (left === 1 ? " tiro" : " tiros");
+  const current = {
+    key,
+    timer: setTimeout(() => {
+      sign.textContent = v.turn.text;
+    }, AVISO_MS),
+  };
+  avisos.set(sign, current);
+}
+
+const side = (s) =>
+  '<span class="' +
+  (s.on ? "on" : "") +
+  '">' +
+  s.name +
   " " +
   s.value +
-  (s.extra ? " " + s.extra : "") +
-  // UX-4: el ícono se toca y saca la etiqueta completa como globo.
-  (s.power
-    ? '<button type="button" class="poder" aria-expanded="false">' +
-      s.power[0] +
-      s.power[1] +
-      "</button>"
-    : "") +
   "</span>";
 
 // Pinta la vista en el letrero y el marcador. Sin vista (Calentar) no hay
@@ -181,20 +277,25 @@ const side = (s) =>
 export function paint(v, sign, out) {
   sign.hidden = !v;
   if (!v?.chip) globo(out, false);
+  aviso(sign, v);
   if (!v) return;
-  sign.textContent = v.turn.text;
+  sign.classList.toggle("ultimo", !!v.turn.last);
   sign.classList.toggle("mine", !!v.turn.mine);
   // Nombres largos (la reta, Mugre y Pelusa): el marcador se aprieta en
   // teléfonos angostos en lugar de cortarse.
   out.classList?.toggle(
     "apretado",
-    v.sides.map((s) => (s.short ?? s.name) + " " + s.value).join(" · ").length >
-      16,
+    v.sides.map((s) => s.name + " " + s.value).join(" · ").length > 16,
   );
+  const tablero = !!v.sides[0].fichas;
+  out.classList?.toggle("tablero", tablero);
   out.innerHTML =
     '<span class="marca">' +
-    v.sides.map(side).join(" · ") +
-    '</span><br><span class="cuenta">' +
+    (tablero ? v.sides.map(lado).join(" ") : v.sides.map(side).join(" · ")) +
+    "</span><br>" +
+    '<span class="cuenta' +
+    (v.calla ? " callada" : "") +
+    '">' +
     v.count +
     "</span>" +
     (v.chip ? '<br><span class="activa">' + v.chip + "</span>" : "");

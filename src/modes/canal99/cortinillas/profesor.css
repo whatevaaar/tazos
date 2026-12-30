@@ -1,0 +1,126 @@
+/* Profesor Desastre: a blueprint chalkboard. Grid paper, a compass
+   circle and a curve; the title is written in chalk letter by letter
+   and underlined, and the cut erases the board. */
+.c-profesor {
+  --profesor-velo: #0d2e66c8;
+  --profesor-velo-hondo: #061637ee;
+  --profesor-cuadricula: #eaf4ff1c;
+  --profesor-compas: #eaf4ff55;
+  --profesor-curva: #b6e34a77;
+  --profesor-verde: #b6e34a;
+  --profesor-gis: #f2f8ff;
+  --profesor-polvo: #ffffff40;
+  --profesor-polvo-fino: #ffffff30;
+  --profesor-borrador: #f2f8ffcc;
+  --profesor-rastro: #f2f8ff22;
+  --profesor-pizarra-velo: #0d2e66aa;
+  --profesor-pizarra: #0d2e66;
+}
+section.c-profesor {
+  --a: var(--profesor-verde);
+  --rb: #1f5fb8;
+  --glow: #b6e34a99;
+  --tint: linear-gradient(var(--profesor-velo), var(--profesor-velo-hondo));
+}
+.c-profesor .motivo {
+  background:
+    linear-gradient(var(--profesor-cuadricula) 1px, #0000 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, var(--profesor-cuadricula) 1px, #0000 1px) 0 0 / 22px
+      22px;
+  animation: c-aparece 0.4s ease-out backwards;
+}
+.c-profesor .motivo2::before,
+.c-profesor .motivo2::after {
+  content: "";
+  position: absolute;
+}
+.c-profesor .motivo2::before {
+  left: 50%;
+  top: 40%;
+  width: min(84vw, 46vh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px dashed var(--profesor-compas);
+  animation: c-compas 0.6s ease-out backwards;
+}
+.c-profesor .motivo2::after {
+  left: 6%;
+  right: 6%;
+  top: 74%;
+  height: 18%;
+  border: 2px solid var(--profesor-curva);
+  border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  animation: c-traza 0.5s 0.2s steps(8) backwards;
+}
+section.c-profesor h1 {
+  color: var(--profesor-gis);
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-size: clamp(40px, 8.6vh, 78px);
+  -webkit-text-stroke: 0;
+  text-shadow:
+    0 0 1px var(--brillo),
+    1px 1px 0 var(--profesor-polvo),
+    -1px 0 0 var(--profesor-polvo-fino);
+  transform: rotate(-2deg);
+  animation: c-gis 0.6s steps(10) backwards;
+}
+section.c-profesor h1 span {
+  text-decoration: underline wavy var(--profesor-verde) 3px;
+  text-underline-offset: 10px;
+}
+section.c-profesor .lenti {
+  animation:
+    c-pop 0.4s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) backwards,
+    tele 2.8s ease-in-out 0.7s infinite alternate;
+}
+@keyframes c-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes c-compas {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-180deg) scale(0.6);
+  }
+}
+@keyframes c-traza {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes c-gis {
+  from {
+    clip-path: inset(-30% 100% -40% -5%);
+  }
+  to {
+    clip-path: inset(-30% -5% -40% -5%);
+  }
+}
+#corte.c-profesor {
+  right: -30px;
+  background:
+    linear-gradient(
+      90deg,
+      var(--profesor-borrador),
+      var(--profesor-rastro) 18px,
+      #0000 30px
+    ),
+    linear-gradient(var(--profesor-pizarra-velo), var(--profesor-pizarra-velo)),
+    var(--piso, none) center / cover,
+    var(--profesor-pizarra);
+  animation: c-borra 0.42s ease-in forwards;
+}
+@keyframes c-borra {
+  to {
+    transform: translateX(105%);
+  }
+}

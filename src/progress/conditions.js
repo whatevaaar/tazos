@@ -22,22 +22,33 @@
 // sin `s.inbox` (las cuentas de tools/campaign.js) no encola nada.
 import { inbox, on, stat } from "./bus.js";
 
+/** @import { Condition, Mail, Progress, ProgressType } from "../contratos.d.ts" */
+
 // Los eventos que mueven un contador (bus.js `counters`).
+/** @type {ProgressType[]} */
 export const EVENTS = ["match:end", "run:complete", "tazo:added"];
+/** @type {Mail["state"][]} */
 export const STATES = ["pending", "delivered", "opened"];
 
 // ¿Se cumple? (la primera regla que llega a su umbral basta).
+/** @type {(s: Progress, cond: Condition) => boolean} */
 export const met = (s, cond) =>
   !cond.unless?.(s) &&
   cond.any.some((r) => Number.isFinite(r.gte) && stat(s, r.stat) >= r.gte);
 
 // La entrada de la condición en el buzón, o null.
+/** @type {(s: Pick<Progress, "inbox">, id: string) => Mail | null} */
 export const entry = (s, id) =>
   inbox(s).find((e) => e && typeof e === "object" && e.id === id) ?? null;
 
 // Su estado: null (no ha llegado), o uno de STATES. Un estado que no se
 // reconoce (un guardado editado) cuenta como pendiente: se vuelve a
 // entregar en lugar de perderse.
+/**
+ * @param {Pick<Progress, "inbox">} s
+ * @param {string} id
+ * @returns {Mail["state"] | null}
+ */
 export function status(s, id) {
   const e = entry(s, id);
   if (!e) return null;
@@ -46,15 +57,27 @@ export function status(s, id) {
 
 // Encola la condición si se cumple y no estaba. Devuelve la entrada nueva
 // o null. Idempotente.
+/**
+ * @param {Progress} s
+ * @param {Condition} cond
+ * @param {number} now
+ * @returns {Mail | null}
+ */
 export function check(s, cond, now) {
   if (!Array.isArray(s.inbox) || !s.stats) return null;
   if (entry(s, cond.id) || !met(s, cond)) return null;
+  /** @type {Mail} */
   const e = { id: cond.id, state: "pending", at: now };
   s.inbox.push(e);
   return e;
 }
 
 // Pendiente → entregada (se guarda antes de animarla). Devuelve la entrada.
+/**
+ * @param {Pick<Progress, "inbox">} s
+ * @param {string} id
+ * @param {number} now
+ */
 export function deliver(s, id, now) {
   const e = entry(s, id);
   if (e && status(s, id) === "pending") {
@@ -65,6 +88,11 @@ export function deliver(s, id, now) {
 }
 
 // → abierta (se guarda antes de pasar a lo que abre). Devuelve la entrada.
+/**
+ * @param {Pick<Progress, "inbox">} s
+ * @param {string} id
+ * @param {number} now
+ */
 export function open(s, id, now) {
   const e = entry(s, id);
   if (e && e.state !== "opened") {
@@ -76,6 +104,10 @@ export function open(s, id, now) {
 
 // Evalúa las condiciones después de cada evento que mueve un contador.
 // Devuelve la función que las da de baja.
+/**
+ * @param {Condition[]} conds
+ * @returns {() => void}
+ */
 export function watch(conds) {
   const offs = EVENTS.map((type) =>
     on(type, (s, e) => {

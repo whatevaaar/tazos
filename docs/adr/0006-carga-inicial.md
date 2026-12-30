@@ -23,7 +23,7 @@ Restricciones: offline completo tras la primera visita, instalable como PWA, `Ta
 7. **Tope del build (enmienda la fila «Build» del ADR 0003):** `npm run check:repo -- --bundle` revisa tres cosas en `tools/repo-rules.json` (`bundle`):
    - `dist/index.html` ≤ 400 KB: el HTML vuelve a ser un cascarón; si crece, se coló arte o JS en línea.
    - Primera descarga (`index.html` + `juego` + `rapier` + `inicio`) ≤ 6 MiB sin comprimir (hoy ~4.95 MB). Es lo que espera un jugador nuevo; arte nuevo de una generación nueva va a `calle` por la regla del build, no aquí.
-   - Sitio completo (todo `dist/`, lo que precachea el service worker) ≤ 14 MiB, el mismo tope de antes con el mismo sentido: al alcanzarlo hay que decidir, no seguir sumando.
+   - Sitio completo (todo `dist/`, lo que precachea el service worker) ≤ 20 MiB (eran 14 hasta la enmienda del 2026-12-29): al alcanzarlo hay que decidir, no seguir sumando.
 
 ## Consecuencias
 
@@ -34,6 +34,19 @@ Restricciones: offline completo tras la primera visita, instalable como PWA, `Ta
 - Riesgo aceptado: si un jugador nuevo pierde la señal antes de que lleguen `calle` o `canal`, esas pantallas muestran «Sin señal · toca para reintentar» (recarga). El resto del juego sigue.
 - Riesgo aceptado: una página vieja abierta durante un deploy que todavía no bajó `calle`/`canal` encuentra los archivos viejos borrados; el aviso recarga a la versión nueva.
 - `Tazos.html` pesa lo mismo que antes (sigue en base64); no es lo que baja un jugador.
+
+## Enmiendas
+
+### 2026-12-28 · Un paquete puede llegar tarde
+
+Un modo puede declarar en `assets.tarde` paquetes que el arranque con guardado no espera, aunque espere los demás del modo. Tampoco van en `usa`, así que ninguna puerta los espera: se bajan tras el primer cuadro y el service worker los precachea. Es para arte que tiene un sustituto digno mientras llega. El primero es `malditos`, la segunda cara de los Malditos (901 KB).
+
+### 2026-12-29 · El sitio completo sube a 20 MiB
+
+El tope del sitio completo pasa de 14 a 20 MiB (20 971 520 bytes). Ya no cabía arte nuevo: quedaban unos 23 KB. Lo aprobó el dueño. El límite de la primera descarga se queda en 6 MiB y el del HTML en 400 KB.
+
+- **Por qué se puede.** Quien entra siente la primera descarga, y esa no cambia. El resto llega después del primer cuadro. En la app de iOS (ADR 0010) todo viene incluido.
+- **Qué cuesta.** El service worker precachea el sitio completo: en la web, un arte nuevo también se baja en segundo plano y ocupa espacio en el teléfono. Por eso sigue habiendo tope, y al alcanzarlo hay que volver a decidir.
 
 ## Verificación
 

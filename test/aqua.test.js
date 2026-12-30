@@ -148,9 +148,13 @@ test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correct
     let clipped = false,
       rim = false;
     const ctx = {
+      save() {},
+      restore() {},
+      moveTo() {},
+      lineTo() {},
       beginPath() {},
       arc(x, y, r) {
-        assert.deepEqual([x, y, r], [147, 147, 147]);
+        if (!clipped) assert.deepEqual([x, y, r], [147, 147, 147]);
       },
       clip() {
         clipped = true;
@@ -158,7 +162,7 @@ test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correct
       stroke() {
         rim = true;
       },
-      fillRect() {
+      fill() {
         assert.ok(clipped);
         fills.push(this.fillStyle);
       },
@@ -169,7 +173,8 @@ test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correct
     const spec = drink(58 + n);
     stillAqua(ctx, front, spec, 294);
     assert.ok(rim && ctx.lineWidth > 0);
-    assert.deepEqual(fills, [spec.color + "55", "#ffffffbb"]);
+    assert.equal(fills[0], spec.color + "ed");
+    assert.equal(fills.length, 3);
     assert.deepEqual(draws.shift(), [front, 0, 0, 294, 294]);
     assert.equal(draws.length, 3);
     for (const [image, x, y, w, h, left, top, width, height] of draws) {
@@ -183,4 +188,38 @@ test("Aqua · Canvas2D recorta la bebida y toma tres objetos de la celda correct
       );
     }
   }
+});
+
+test("Aqua · la viscosidad amortigua el golpe y ralentiza la onda", () => {
+  const [thin, thick] = [0, 1].map((viscosity) => {
+    const spec = { ...drinks[0], viscosity };
+    const s = liquid(spec);
+    advance(s, spec, 0, 0, 0, 0);
+    return advance(s, spec, 50, 4, 0, 0);
+  });
+  assert.ok(thick.wave < thin.wave);
+  assert.ok(thick.time < thin.time);
+});
+test("Aqua · los flotantes conservan sus huecos al asentarse", () => {
+  for (const spec of drinks) {
+    const s = liquid(spec),
+      initial = s.fruit.slice();
+    for (let t = 0; t <= 4000; t += 16) advance(s, spec, t, 0, 0, 0);
+    for (let i = 0; i < initial.length; i++)
+      assert.ok(Math.abs(s.fruit[i] - initial[i]) < 0.09);
+  }
+});
+test("Aqua · la superficie se rezaga, rebota y se estabiliza al inclinar", () => {
+  const spec = drinks[0],
+    s = liquid(spec);
+  advance(s, spec, 0, 0, 0, 0);
+  advance(s, spec, 16, 0, 0, 0.5);
+  assert.ok(s.roll < 0);
+  let overshoot = false;
+  for (let t = 32; t < 2000; t += 16) {
+    advance(s, spec, t, 0, 0, 0.5);
+    if (s.roll > 0) overshoot = true;
+  }
+  assert.ok(overshoot);
+  assert.ok(Math.abs(s.roll) < 0.001);
 });

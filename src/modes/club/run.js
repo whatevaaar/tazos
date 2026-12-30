@@ -19,12 +19,12 @@ import { iniciar, VERSION_VIDAS, INICIO, APUESTAS } from "./vidas.js";
 // Las piezas del pool llevan `play: true` (sin dueño en el álbum: ni
 // collection.finish ni el álbum las leen) y nunca `uid`. El álbum (s.bag)
 // solo cambia por grant(): el tazo Eclipse al aprobar (pay, una vez por
-// cuenta) y el tazo del saldo al elegirlo (choose, una vez por folio).
+// victoria) y el tazo del saldo al elegirlo (choose, una vez por folio).
 //
 // Flujo: begin → [between → match → (el motor juega m) → commit] × 4 →
 // choose. commit y choose se guardan antes de mostrar nada: recargar en
 // cualquier punto retoma donde iba, y ninguna recompensa se repite.
-import { campaignRoll, MEMBER } from "../../collection.js";
+import { campaignRoll, eclipses, MEMBER } from "../../collection.js";
 import { grant, emit } from "../../progress/bus.js";
 import { seeded } from "../../rng.js";
 import { ORDER, START, STAKE, RARITY, REWARD } from "./config.js";
@@ -42,33 +42,48 @@ export function slot(s) {
   return s.progress[ID];
 }
 
-// El tazo del socio con acabado Eclipse (C5): entra al álbum por grant, una
-// sola vez por cuenta (llave ECLIPSE) aunque se apruebe otra vez o se
-// recargue, y marca `paid`. Un socio de antes de C5 (aprobó con la deuda,
-// `paid: false`) lo cobra aquí, al entrar al Club. Devuelve lo que entró.
+// La primera llave conserva las credenciales de C5. El contador de
+// aprobados permite saldar revanchas anteriores sin repetirlas al cargar.
 export const ECLIPSE = ID + ":eclipse";
 export function pay(s, p, now = 0) {
   const e = p.member?.eclipse;
-  if (!e || e.paid) return [];
-  const got = grant(
-    s,
-    [
-      {
-        id: MEMBER,
-        k: 0,
-        safe: true,
-        got: {
-          how: "socio",
-          number: p.member.number,
-          at: now || p.member.since,
-        },
-      },
-    ],
-    ECLIPSE,
-  );
-  e.paid = true;
-  return got;
+  if (!e) return [];
+  const added = [];
+  const at = now || p.member.since;
+  if (!e.paid) {
+    const got = { how: "socio", number: p.member.number, at };
+    const card = { id: MEMBER, k: 0, safe: true, got };
+    added.push(...grant(s, [card], ECLIPSE));
+    e.paid = true;
+  }
+  // Hasta cuál victoria está cobrada: `through`, o lo que digan las llaves.
+  const start =
+      e.through >= 1 && e.through <= p.passed && Number.isInteger(e.through)
+        ? e.through
+        : Math.max(1, cobradas(s)),
+    hasta = Math.min(p.passed, start + REWARD.atrasadas);
+  for (let win = start + 1; win <= hasta; win++) {
+    const missing = eclipses.find((id) => !s.bag.some((d) => d.id === id));
+    const id = missing ?? eclipses[(win - 1) % eclipses.length];
+    const got = { how: "eclipse", at };
+    const card = { id, k: 0, safe: missing != null, got };
+    const nueva = grant(s, [card], ECLIPSE + ":" + win);
+    added.push(...nueva);
+    e.through = win;
+    if (nueva.length) e.latest = id;
+  }
+  return added;
 }
+// La última victoria con su Eclipse entregada, según las llaves de grant: 0
+// si ninguna.
+export const cobradas = (s) =>
+  (Array.isArray(s.granted) ? s.granted : []).reduce((top, k) => {
+    if (k === ECLIPSE) return Math.max(top, 1);
+    const n = String(k).startsWith(ECLIPSE + ":")
+      ? Number(k.slice(ECLIPSE.length + 1))
+      : 0;
+    return Number.isInteger(n) ? Math.max(top, n) : top;
+  }, 0);
 
 // Una pieza del pool: solo lo que la define (sin `owner`, `funda`…).
 const piece = (d) => ({
@@ -264,16 +279,20 @@ export function commit(s, { now = 0 } = {}) {
   run.match = null;
   // El formato separa los volteos del desempate de los del marcador.
   const flips = res.score[0] + (res.tb?.[0] ?? 0);
-  if (
+  const failed =
     !pool.length ||
     (run.revision === VERSION_VIDAS
       ? res.winner !== 0
       : run.revision === 2
         ? enc !== "cero" && !volteo
         : !flips) ||
-    (enc === "cero" && res.winner !== 0)
-  )
-    return close(p, "fail", now);
+    (enc === "cero" && res.winner !== 0);
+  // Ganar la prueba es una ronda ganada, como un programa de Canal 99 (en las
+  // revisiones viejas se avanza aun perdiendo por puntos: eso no cuenta). Una
+  // sola vez: la partida ya salió del run y se guarda junto con el contador.
+  const won = !failed && res.winner === 0;
+  emit(s, { type: "match:end", mode: ID, at: now, won });
+  if (failed) return close(p, "fail", now);
   run.at++;
   if (run.at < ORDER.length) return "next";
   run.done = true;
@@ -282,7 +301,7 @@ export function commit(s, { now = 0 } = {}) {
 }
 
 // APROBADO: la membresía (una vez), el rango por el saldo final, el récord
-// y el tazo Eclipse (una vez, pay). El tazo del saldo se elige después
+// y el tazo Eclipse (por victoria, pay). El tazo del saldo se elige después
 // (choose).
 function approve(s, p, run, now) {
   const n = run.pool.length;

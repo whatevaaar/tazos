@@ -749,6 +749,20 @@ C2 implementa §3.9 para el Club y lo abre a los jugadores. Golden de calle, Can
 
 Verificación: `test/invitacion.test.js`, `test/e2e/invitacion.js` (nuevo en `test:e2e`) y `test/e2e/carga.js` (sección 5); golden de calle, Canal 99 y el Club idéntico; `balance:quick` igual a `main`; e2e `mobile.js`, `caracterizacion.js`, `pausa.js`, `carga.js` y `club.js` en verde; capturas de la carta (cerrada, gesto y abierta) a 320×568 y 390×844 fuera del repo. Con C2 se retiró la guía temporal `docs/preproduccion/club-integracion.md` (ADR 0003, `markdown.temporary`); lo vigente pasó al HANDOFF (§4.1).
 
+### 2026-12-28 · Canal 99 tiene su shell
+
+La decisión no cambia; se completa lo que M11 dejó al hub. `modes.canal99.shell(host)` (`hub.js`) lleva sus pantallas sobre `run`, y `modes.canal99.live(host)` (`live.js`), el programa en la mesa. `modes.calle.shell(host)` (`calle/hub.js`), las de la calle. game.js busca qué shell es dueño de la partida (`owns(m)`) y le pregunta en los mismos puntos: `foe`, `line`, `heard`, `settled(res, silent, m)`, `pause(m)`. Un modo no importa `src/mastery.js` ni `src/ui.js` (leen el registro): recibe `ended(m, outcome)` en su `host`.
+
+### 2026-12-28 · La entrada de cada modo al inicio
+
+La decisión no cambia; `shell.menu()` pasa a `shell.entry()`, igual en los tres modos: `{ group, ongoing, card?, rows }`, o `null` si el modo todavía no se muestra (el contrato completo, en `src/ui/home.js`). El inicio ordena por `ongoing` y pinta; no conoce modos. Canal 99 declara `css` con su identidad en el inicio. §3.11: el Club pide su paquete en segundo plano también con un intento en curso, para el retrato de su tarjeta.
+
+Verificación: `test/home-screen.test.js` (con un tercer modo de prueba), `test/e2e/inicio.js` y `test/e2e/carga.js` (4d).
+
+### 2026-12-29 · `onAim` puede corregir el tiro
+
+La decisión no cambia. `onAim(m, intent, who, pieces)` recibe también las chapas como están en la mesa y puede cambiar el `intent` (`x`, `z`, `tilt`, en el marco de la cámara) antes del temblor. Lo usa Rayos X (`mods/rayos.js`): si el tiro va cerca de la marca lo lleva a ella, y solo entonces `steady` quita el temblor. Lo que se guarda en `pending` ya va corregido, así que un tiro repetido al recargar cae igual. La mesa y el tiro piden la marca a la misma función pura (`marca.js`).
+
 ## Enmienda · Examen del Club v2 (27 dic 2026)
 
 La liquidación en `run.commit` exige saldo positivo y al menos un volteo del aspirante por mesa. Se suman marcador y desempate. En las primeras tres mesas se admite perder por puntos. Ante Cero solo se admite la victoria. El saldo de un intento reprobado puede ser positivo y queda en el historial. La colección permanente permanece intacta.
@@ -756,3 +770,14 @@ La liquidación en `run.commit` exige saldo positivo y al menos un volteo del as
 Cero fija la precisión al iniciar la prueba. Con siete piezas propias o más se guarda `fullStake` en la partida y se aplica la variante de puntería precisa. Con menos piezas se emplea la variante normal. Las partidas antiguas sin esa marca usan la variante normal. Las pruebas liquidadas no se vuelven a evaluar. En la muestra determinista de 100 intentos por perfil, las aprobaciones fueron 9, 34 y 78 para novato, aprendiz y experto. El simulador registra el veredicto del motor para cada mesa.
 
 El sello de primera iniciación se guarda en `once` antes de pintar la ceremonia. La entrega del Eclipse conserva su llave independiente. Una recarga deja disponible la elección y las victorias siguientes omiten el revelado. Las animaciones carecen de autoridad sobre el inventario.
+
+## Enmienda · Una Eclipse por victoria (29 dic 2026)
+
+C5 entregaba la chapa Eclipse una sola vez por cuenta y dejaba las recompensas de repetición para el PO (§6 B8). Desde el #218, cada victoria en el Club entrega una:
+
+- **Orden.** La primera es la credencial (57, El Número Cero). Después, los examinadores que falten en el álbum (98, 99 y 100), todos con `safe`. Con los cuatro, copias sin protección, en rotación: se pueden apostar y perder.
+- **Catálogo.** Los ids 98–100 se agregan al final de `names` y `eclipses` los reúne con el 57 en la familia «El Club». Son exclusivos: ni sobres ni rivales los sortean, y la familia sigue oculta hasta tener la credencial.
+- **Una sola vez por victoria.** `run.pay` usa la llave `club:eclipse` para la primera y `club:eclipse:<n>` para la victoria `n`. `member.eclipse.through` dice hasta cuál está pagada y `latest`, qué chapa se revela. Las victorias anteriores al #218 se cobran al entrar al Club.
+- **Un contador dañado no regala ni congela.** `src/modes/club/repara.js` baja `passed` a los intentos empezados, nunca por debajo de las llaves ya entregadas. Un `through` imposible se vuelve a contar de esas llaves. Además se cobran a lo más `REWARD.atrasadas` (12) por entrada; las demás quedan para la siguiente, así que ningún socio pierde una.
+
+El slot no cambia de versión: `through` y `latest` son opcionales. Verificación: `test/club.test.js` y `test/saves-danados.test.js`.

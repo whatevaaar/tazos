@@ -20,6 +20,22 @@ import { makeFormat, KINDS, TIEBREAKS, LEFTOVERS } from "./format.js";
 import { problems as opponentProblems } from "./opponent.js";
 import { stack, parse } from "./modifiers.js";
 
+/** @import { Encounter, Match, Modifier, ModifierEntry, ModifierRef, Side, Tazo } from "../contratos.d.ts" */
+/**
+ * Lo que no esté aquí (`ctx`) llega tal cual al init de los modificadores.
+ * @typedef {{
+ *   seed?: number,
+ *   first?: Side | null,
+ *   table?: Tazo[] | null,
+ *   stake?: { player?: Tazo[], rival?: Tazo[] } | null,
+ *   real?: boolean,
+ *   mods?: Modifier[],
+ *   registry?: Record<string, ModifierEntry>,
+ *   extraMods?: ModifierRef[],
+ *   [ctx: string]: any,
+ * }} MatchOptions
+ */
+
 export const FIRST = ["toss", "player", "rival"];
 export const PILES = ["borrowed", "stake"];
 
@@ -41,6 +57,7 @@ export const PILES = ["borrowed", "stake"];
 // in m: the mode gives them again when the match is reopened (play(m) in
 // src/modes/index.js). Returns plain JSON, the same shape a mode always
 // saved.
+/** @type {(encounter: Encounter, options?: MatchOptions) => Match} */
 export function createMatch(
   encounter,
   {

@@ -66,7 +66,11 @@ const onAir = (ep, ctx = {}) => {
 
 test("Canal 99: la misma vista, con tiros y el poder de las Chicas", () => {
   const [, v] = onAir("pancho");
-  assert.deepEqual(v.turn, { text: "Tu turno", mine: true });
+  assert.deepEqual(v.turn, {
+    text: "Tu turno",
+    mine: true,
+    last: false,
+  });
   assert.match(v.count, /^TIRO 1\/6/);
   assert.equal(v.chip, "");
   assert.equal(onAir("pancho", { airing: true })[1].turn.text, "Mesa nueva");
@@ -240,4 +244,24 @@ test("globo del poder: en altas y bajas y se cierra solo a los 3 s", async () =>
     hud.globo(out, false);
   }
   assert.equal(waited, 3000);
+});
+
+test("Canal 99 anuncia el saldo sin tapar el turno siguiente", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const [, v] = onAir("pancho");
+  const sign = { classList: { toggle() {} } };
+  const out = {};
+  hud.paint(v, sign, out);
+  assert.equal(sign.textContent, "Tu turno · 6 tiros");
+  t.mock.timers.tick(1000);
+  hud.paint(v, sign, out);
+  t.mock.timers.tick(750);
+  assert.equal(sign.textContent, "Tu turno");
+  v.sides[0].fichas.left--;
+  hud.paint(v, sign, out);
+  assert.equal(sign.textContent, "Tu turno · 5 tiros");
+  v.turn.text = "Su turno";
+  hud.paint(v, sign, out);
+  t.mock.timers.tick(2000);
+  assert.equal(sign.textContent, "Su turno");
 });

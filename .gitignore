@@ -5,6 +5,8 @@ dist/
 lcov.info
 !icons/*.png
 !assets/**/*.png
+!ios/**/AppIcon*.png
+!android/**/ic_launcher_*.png
 
 .venv/
 __pycache__/

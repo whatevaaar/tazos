@@ -276,6 +276,7 @@ test("M7 · budget por configuración: el caso del Club", () => {
       "turn",
       "first",
       "fmt",
+      "opening",
     ]);
     assert.deepEqual(m.fmt.shots, [0, 0]);
     const all = [...m.table],
@@ -446,6 +447,7 @@ test("M8a · createMatch: stake y extraMods", () => {
     "turn",
     "first",
     "fmt",
+    "opening",
   ]);
   // Una mesa que trae quien llama gana a la apuesta; una pila prestada no
   // se arma con la apuesta.
@@ -652,7 +654,7 @@ test("M8c · Canal 99: torres, copias, carga y anfitrión son modificadores", ()
   // Rebobín, Rayos X, Dinamita y el comercial.
   for (const k of ["cpu", "onContact", "onNext", "reach", "shot", "setup"])
     assert.equal(c.rules[k], undefined, k);
-  assert.deepEqual(Object.keys(c.rules.actions), ["ad"]);
+  assert.deepEqual(Object.keys(c.rules.actions), ["ad", "quita"]);
   // setup marca la pila (dress): torres, escudos, la primera diana, y la
   // misma pila en cada recarga.
   const mugre = on("mugre"),
@@ -707,9 +709,8 @@ test("M8d · Canal 99: los cinco comerciales son extraMods", () => {
   assert.deepEqual(dyn.onThrow(m, 0), { blast: true, spent: "dinamita" });
   assert.equal(m.mods.canal99.ad, null);
   m.mods.canal99.ad = "rayos";
-  assert.equal(c.modifiers.rayos.steady(m, 0), true);
-  assert.deepEqual(c.modifiers.rayos.onThrow(m, 0), { spent: "rayos" });
-  assert.equal(c.modifiers.rayos.steady(m, 0), false);
+  assert.equal(c.modifiers.rayos.steady(m, 0), false, "en canal-marca");
+  assert.equal(c.modifiers.rayos.onThrow(m, 0).spent, "rayos");
 });
 
 // ADR 0005 §5, M8e: Tito (las mangas y el plan) y las líneas (lines).

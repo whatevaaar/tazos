@@ -30,7 +30,7 @@ test("matchEndScreen: el orden fijo y las líneas vacías fuera", () => {
       haul: [
         {
           label: "Te llevas",
-          items: [{ tazo: d(1), note: "¡Nuevo!" }],
+          items: [{ tazo: d(1), note: "¡Nueva!" }],
           tone: "won",
         },
         { label: "Vacío", items: [], tone: "lost" },
@@ -103,8 +103,9 @@ test("calle: de a devis, el titular es la colección y lo nuevo va primero", () 
     },
   );
   assert.equal(v.title, "Ganaste");
+  assert.equal(v.why, "Le ganaste 2 a Memo y te ganó 0.");
   assert.equal(v.star.tazo.id, 2);
-  assert.equal(v.star.note, "¡Nuevo! · Plástico · ahora es tuyo");
+  assert.equal(v.star.note, "¡Nueva! · Plástico · ahora es tuya");
   assert.equal(v.note.text, "+2 en tu colección");
   assert.deepEqual(
     v.haul.map((g) => [g.label, g.items.length]),
@@ -115,7 +116,7 @@ test("calle: de a devis, el titular es la colección y lo nuevo va primero", () 
       ["Regresan a salvo", 1],
     ],
   );
-  assert.equal(v.haul[0].items[1].note, "¡Nuevo!");
+  assert.equal(v.haul[0].items[1].note, "¡Nueva!");
   assert.match(v.lines[1].text, /^Memo: “/);
   assert.equal(v.cue, "victory");
   assert.deepEqual(v.actions[0], ["Revancha", "again", "gold"]);
@@ -132,7 +133,8 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
   );
   assert.equal(tie.title, "Empate");
   assert.equal(tie.star, null);
-  assert.equal(tie.note.text, "De a mentís · Tú 1 · Lola 1");
+  assert.equal(tie.why, "Cada quien volteó 1.");
+  assert.equal(tie.note.text, "De a mentís · no cambian de dueño");
   assert.equal(tie.lines.filter(Boolean).length, 0, "sin ventaja no habla");
   assert.equal(tie.cue, "draw");
   const duo = calle.matchEnd(
@@ -142,6 +144,7 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
     { ...ctx, who: ["Ana", "Beto"] },
   );
   assert.equal(duo.title, "Ganó Beto");
+  assert.equal(duo.why, "Ana volteó 0 y Beto, 1.");
   assert.equal(duo.star.note, "Reta · nadie se lleva nada");
   assert.equal(duo.haul[1].tone, "won");
   const quit = calle.matchEnd(
@@ -151,6 +154,7 @@ test("calle: de a mentís y la reta cuentan; abandonar es derrota", () => {
     ctx,
   );
   assert.equal(quit.title, "Abandonaste");
+  assert.match(quit.why, /Lola se queda con lo que apostaste/);
   assert.equal(quit.cue, "defeat");
   assert.equal(quit.actions[0][0], "Revancha");
 });
@@ -165,25 +169,28 @@ const early = () => {
   return m;
 };
 
-test("Canal 99: ganar un programa dice cómo se cerró y la guía", () => {
+test("Canal 99: ganar el sábado dice cómo se cerró y la guía", () => {
   const m = early();
-  const slot = { tour: { eps: ["pancho", "tito"], at: 1 } };
-  const v = tv.matchEnd(m, "next", { slot, rand: () => 0 });
-  assert.equal(v.title, "¡Ya es tuyo!");
+  const slot = { prize: { eps: ["pancho", "tito"] } };
+  const v = tv.matchEnd(m, "prize", { slot, rand: () => 0 });
+  assert.equal(v.title, "¡Ganaste el sábado!");
   assert.deepEqual(v.score, {
     mine: 4,
     theirs: 0,
     label: "Pancho",
     mangas: false,
   });
-  assert.equal(v.note.text, tv.closing(m).note);
+  assert.equal(
+    v.why,
+    "Iban 4 a 0 y en la mesa quedaban 3 chapas: ya no le alcanzaba a Pancho.",
+  );
   assert.deepEqual(
     v.guide.map((n) => n.state),
-    ["done", "now"],
+    ["done", "done"],
   );
   assert.deepEqual(
     v.actions.map((a) => a[1]),
-    ["next", "home"],
+    ["prize"],
   );
   const p = screens.matchEndScreen(v, kit);
   assert.match(p.body, /aria-label="Tú 4 · Pancho 0"/);
@@ -195,7 +202,7 @@ test("Canal 99: rendirse, la señal cortada y el sábado", () => {
   m.lost = "dinamita";
   const quit = tv.matchEnd(m, "rematch", { slot: { tour: {} }, quit: true });
   assert.equal(quit.title, "Te rendiste");
-  assert.equal(quit.note, false, "rendirse no explica el cierre");
+  assert.equal(quit.why, "Dejaste el programa y se lo quedó Pancho.");
   assert.deepEqual(
     quit.lines.filter(Boolean).map((l) => l.icon?.sponsor),
     [undefined, "rayos", "dinamita"],
@@ -208,7 +215,11 @@ test("Canal 99: rendirse, la señal cortada y el sábado", () => {
     2,
     "sin programación no se conserva",
   );
-  assert.match(screens.matchEndScreen(off, kit).body, /^\{lenti null off\}/);
+  assert.match(
+    screens.matchEndScreen(off, kit).body,
+    /^<small class="porque">[^<]+<\/small>\{lenti null off\}/,
+    "la causa va primero",
+  );
   const prize = tv.matchEnd(m, "prize", {
     slot: { prize: { eps: ["pancho", "tito"] } },
   });
@@ -229,7 +240,7 @@ test("rewardReveal: la bolsa cerrada y el premio abierto", () => {
   assert.equal(open.cue, "reward");
   assert.equal(
     screens.rewardReveal(open, kit).body,
-    "{lenti 48 spin big}<small>¡Nuevo en tu álbum! · Lenticular · solo sale en Canal 99</small>",
+    "{lenti 48 spin big}<small>¡Nueva en tu álbum! · Lenticular · solo sale en Canal 99</small>",
   );
   assert.deepEqual(tv.prizeOpen(d(48), { farewell: true }).actions, [
     ["Seguir", "farewell", "gold"],
@@ -241,7 +252,7 @@ test("rewardReveal: la bolsa cerrada y el premio abierto", () => {
 test("rewardReveal: elegir un tazo del saldo (el Club al aprobar)", () => {
   const p = screens.rewardReveal(
     {
-      title: "Elige tu tazo",
+      title: "Elige tu chapa",
       container: null,
       items: [0, 1, 2].map((i) => ({ tazo: d(i), name: "N" + i, note: "" })),
       pick: "keep",
@@ -270,7 +281,7 @@ test("runSheet: la primera hoja explica las reglas y avisa su llave", () => {
         title: "Las reglas",
         items: ["Apuestas todo.", "Cero termina."],
       },
-      rows: [["Saldo", "1 tazo"]],
+      rows: [["Saldo", "1 chapa"]],
       next: { name: "Examinador", portrait: "club/fichas/x", note: "regla" },
       once: "club:rules",
       actions: [["Entrar", "go", "gold"]],
@@ -295,7 +306,7 @@ test("runSheet: REPROBADO y APROBADO con saldo y rango", () => {
       stamp: "REPROBADO",
       rows: [
         ["Última prueba", "2 de 4"],
-        ["Al empezar", "3 tazos"],
+        ["Al empezar", "3 chapas"],
         ["Saldo final", "0"],
       ],
       actions: [

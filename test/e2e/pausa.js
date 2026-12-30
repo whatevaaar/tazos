@@ -11,6 +11,7 @@
 // node test/e2e/pausa.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { fresh } from "../../src/collection.js";
 
@@ -40,11 +41,7 @@ async function open(save) {
   }, JSON.stringify(save));
   await page.goto(url);
   const session = await context.newCDPSession(page);
-  const touch = (type, x, y) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-    });
+  const touch = dedo(session);
   const swipe = async () => {
     const x = W / 2,
       y = H * 0.74;
@@ -113,7 +110,7 @@ try {
     // La de Canal 99: la regla en su tarjeta y la misma fila de acciones.
     assert.match(
       await page.locator("section .regla").innerText(),
-      /Tres tazos por lado[\s\S]*Gana quien se lleve más/,
+      /Tres chapas por lado[\s\S]*Gana quien se lleve más/,
     );
     // De a mentís no hay nada en juego (de a devis: ui.test.js).
     assert.doesNotMatch(
@@ -136,10 +133,14 @@ try {
       "0px",
       "Sonido es un ícono",
     );
-    await page.getByText("Sonido: sí").tap();
+    // El DOM y no un tap: ver club.js (Chromium descarta a veces el clic que
+    // sigue a un tiro por CDP).
+    await page.getByText("Sonido: sí").evaluate((b) => b.click());
     assert.equal((await read()).quiet, true);
     await page.locator("section .actions button.sound.off").waitFor();
-    await tap("Continuar");
+    await page
+      .getByText("Continuar", { exact: true })
+      .evaluate((b) => b.click());
     assert.equal(await page.locator("section").isHidden(), true);
     assert.deepEqual(errors, []);
     await context.close();

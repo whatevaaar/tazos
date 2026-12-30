@@ -1,0 +1,139 @@
+/* Ultra Gallo Z: anime. Speed lines on his burning crater, a flash,
+   lightning; the title slams in from the side and the tazo zooms in
+   powered up. The cut is a lightning strike. */
+.c-gallo {
+  --gallo-halo: #ffd40040;
+  --gallo-velo: #6a1606c8;
+  --gallo-velo-hondo: #2a0702ee;
+  --gallo-lineas: #fff3;
+  --gallo-fulgor: #fff8;
+  --gallo-rojo: #d8261f;
+  --gallo-flash: #fff6c8;
+}
+section.c-gallo {
+  --a: #ff7a1a;
+  --rb: var(--gallo-rojo);
+  --glow: #ffd400cc;
+  --tint:
+    radial-gradient(circle at 50% 40%, var(--gallo-halo), #0000 40%),
+    linear-gradient(var(--gallo-velo), var(--gallo-velo-hondo));
+}
+.c-gallo .motivo {
+  background: repeating-conic-gradient(
+    from 0deg at 50% 40%,
+    var(--gallo-lineas) 0 1.4deg,
+    #0000 1.4deg 7deg
+  );
+  -webkit-mask: radial-gradient(circle at 50% 40%, #0000 22%, #000 46%);
+  mask: radial-gradient(circle at 50% 40%, #0000 22%, #000 46%);
+  animation: c-zoom 0.45s ease-out backwards;
+}
+.c-gallo .motivo2::before,
+.c-gallo .motivo2::after {
+  content: "";
+  position: absolute;
+  width: 20vmin;
+  height: 34vmin;
+  background: var(--canal-amarillo);
+  clip-path: polygon(
+    55% 0,
+    20% 50%,
+    48% 50%,
+    25% 100%,
+    85% 40%,
+    56% 40%,
+    80% 0
+  );
+  filter: drop-shadow(0 0 6px var(--gallo-fulgor));
+  animation: c-rayo 0.3s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.c-gallo .motivo2::before {
+  left: 3%;
+  top: 34%;
+}
+.c-gallo .motivo2::after {
+  right: 3%;
+  top: 22%;
+  transform: scaleX(-1) rotate(-8deg);
+  animation-delay: 0.2s;
+}
+section.c-gallo h1 {
+  color: var(--canal-amarillo);
+  text-transform: uppercase;
+  -webkit-text-stroke: 3px var(--ink);
+  text-shadow:
+    3px 4px 0 var(--gallo-rojo),
+    6px 8px 0 var(--ink);
+  font-size: min(20vw, 10vh, 92px);
+  line-height: 0.9;
+  transform: skew(-18deg) rotate(-4deg);
+  animation: c-golpe 0.45s 0.08s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+section.c-gallo h1 span:first-child {
+  display: block;
+  font-size: 0.55em;
+  letter-spacing: 6px;
+}
+section.c-gallo .lenti {
+  animation:
+    c-poder 0.5s 0.15s cubic-bezier(0.2, 1.2, 0.4, 1) backwards,
+    tele 2.8s ease-in-out 0.65s infinite alternate;
+}
+@keyframes c-zoom {
+  from {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+@keyframes c-rayo {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+@keyframes c-golpe {
+  from {
+    opacity: 0;
+    transform: translateX(80vw) skew(-45deg);
+  }
+}
+@keyframes c-poder {
+  from {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(0.94) rotate(3deg);
+  }
+}
+#corte.c-gallo {
+  background: var(--gallo-flash);
+  animation: c-relampago 0.38s ease-in forwards;
+}
+#corte.c-gallo::before {
+  left: 50%;
+  top: -5%;
+  width: 60%;
+  height: 110%;
+  margin-left: -30%;
+  background: var(--canal-amarillo);
+  clip-path: polygon(
+    58% 0,
+    22% 52%,
+    46% 52%,
+    30% 100%,
+    80% 40%,
+    55% 40%,
+    78% 0
+  );
+}
+/* One flash, never a strobe. */
+@keyframes c-relampago {
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

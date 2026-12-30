@@ -1,3 +1,6 @@
+import { followTilt } from "./tilt.js";
+import { cursed } from "../dungeon.js";
+import { inspectCurse } from "./curse.js";
 import { artKey } from "../artkeys.js";
 import { liquid, advance, drink } from "./aqua.js";
 import { finishPrint } from "./discs.js";
@@ -5,14 +8,16 @@ const HALF_TURN = 180;
 export const lighting =
   (printStyle, artwork, reduce) =>
   (d, disc, reveal = false) =>
-    inspectorLight(
-      d,
-      disc,
-      printStyle(d),
-      artwork(artKey({ id: d.id })),
-      reduce,
-      reveal,
-    );
+    cursed(d.id)
+      ? inspectCurse(d.id, disc, artwork, reduce)
+      : inspectorLight(
+          d,
+          disc,
+          printStyle(d),
+          artwork(artKey({ id: d.id })),
+          reduce,
+          reveal,
+        );
 function inspectorLight(d, disc, style, image, reduce, reveal = false) {
   const id = d.id;
   let angle = 0,
@@ -62,11 +67,11 @@ function inspectorLight(d, disc, style, image, reduce, reveal = false) {
   }
   if (bath && !reduce.matches) {
     const interval = 33;
-    const orientation = (event) => {
-      if (Number.isFinite(event.gamma))
-        bank = Math.sin((event.gamma * Math.PI) / HALF_TURN);
-    };
-    if (!reveal) window.addEventListener("deviceorientation", orientation);
+    let stop;
+    if (!reveal)
+      stop = followTilt(disc, (value) => {
+        bank = value;
+      });
     else {
       bath.wave = 0.24;
       bath.velocity[0] = 2;
@@ -75,7 +80,7 @@ function inspectorLight(d, disc, style, image, reduce, reveal = false) {
     let last = 0;
     function refresh(now) {
       if (!disc.isConnected || !preview) {
-        window.removeEventListener("deviceorientation", orientation);
+        stop?.();
         return;
       }
       if (now - last >= interval) {

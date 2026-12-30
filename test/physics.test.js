@@ -10,7 +10,6 @@ import {
   depth,
   RING,
 } from "../src/match/physics.js";
-import { scatter, wobble } from "../src/match/rules.js";
 await ready;
 function run(n, k, z, x = 0, p = 0.7) {
   const { w, pieces, shoot, advance } = lab(n);
@@ -135,17 +134,6 @@ test("calidad: borde, medio canto y fuerza; el centro nunca", () => {
   assert.equal(quality(0.85, 0.75, 0.25), 0);
   assert.ok(quality(0.6, 0.75, 1) < quality(0.8, 0.75, 1));
   assert.ok(depth(1) > depth(0.6));
-});
-test("la fuerza cuesta precisión", () => {
-  assert.ok(wobble(1) > 3 * wobble(0.5));
-  let seed = 3;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const miss = (p) => {
-    let sum = 0;
-    for (let i = 0; i < 400; i++) sum += Math.hypot(...scatter(0, 0, p, rand));
-    return sum / 400;
-  };
-  assert.ok(miss(1) > 2 * miss(0.5));
 });
 test("feedback de impacto único", () => {
   let hits = 0;
@@ -448,14 +436,14 @@ test("un tiro comprometido se repite idéntico desde la foto guardada", () => {
 });
 test("mentís no cambia inventario y la partida sobrevive recarga", () => {
   const s = migrate(fresh());
-  s.active = round(s.bag.slice(1, 4), [{}, {}, {}]);
+  s.active = round(s.bag.slice(1, 4), s.rivals.lola.bag.slice(0, 3));
   assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))), s);
   finish(s, true);
   assert.equal(s.bag.length, 8);
 });
 import { names, roll } from "../src/collection.js";
-test("66 diseños únicos, el Yeti holográfico es excepcional", () => {
-  assert.equal(new Set(names).size, 66);
+test("101 diseños únicos, el Yeti holográfico es excepcional", () => {
+  assert.equal(new Set(names).size, 101);
   const sample = (a, v) => {
     let rolls = [a, 0.8, v];
     return roll(() => rolls.shift());
@@ -575,13 +563,13 @@ test("una partida guardada recibe a Chuy sin tocar a los demás", async () => {
   assert.equal(JSON.stringify(m.rivals.lola), lola);
 });
 
-test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y los de Gen I no se mueven", async () => {
+test("Diez familias, con los índices de Gen I intactos", async () => {
   const { roster, family, members, names, families } =
     await import("../src/collection.js");
-  assert.equal(names.length, 66);
-  assert.equal(families.length, 9);
+  assert.equal(names.length, 101);
+  assert.equal(families.length, 10);
   const all = roster.flat().sort((a, b) => a - b);
-  assert.deepEqual(all, [...Array(66).keys()]); // C5: el Club, [57]
+  assert.deepEqual(all, [...Array(101).keys()]);
   for (let f = 0; f < 6; f++) assert.equal(members(f).length, 8);
   // Canal 99: the eight prizes and the farewell piece.
   assert.equal(members(6).length, 9);
@@ -590,7 +578,7 @@ test("Gen II y Canal 99: siete familias de ocho (Canal 99 con su despedida) y lo
   for (let id = 0; id < 24; id++) assert.equal(family(id), (id % 12) >> 2);
   for (let id = 24; id < 48; id++)
     assert.equal(family(id), 3 + ((id - 24) >> 3));
-  assert.equal(new Set(names).size, 66);
+  assert.equal(new Set(names).size, 101);
   // Printed on the art itself; Gen I keeps the plain Medusa.
   assert.ok(names.includes("Medusa") && names.includes("Medusa Abisal"));
 });
@@ -617,10 +605,10 @@ test("cada tazo recuerda de dónde salió", async () => {
   };
   s.rivals.lola.bag.push(...s.active.won[0]);
   const r = finish(s, false, Date.UTC(2026, 11, 24, 18));
-  assert.match(provenance(r.gained[0], rivals), /^Se lo recuperaste a Lola/);
+  assert.match(provenance(r.gained[0], rivals), /^Se la recuperaste a Lola/);
   assert.match(
     provenance(r.gained[1], rivals),
-    /^Se lo ganaste a Lola · 24 dic/,
+    /^Se la ganaste a Lola · 24 dic/,
   );
   assert.equal(provenance({ id: 1, k: 0 }, rivals), "De tu colección");
 });
@@ -756,9 +744,11 @@ import { edge } from "../src/render/finishes.js";
 const freshState = async () =>
   (await import("../src/collection.js")).fresh(() => 0.4);
 // A match on the given show, as the game builds it.
+// The first shot, which never repeats, is already gone (opening.test.js).
 const onAir = (ep, seed = 7) =>
-  episode({ id: 1, seed, eps: [ep], at: 0, rematch: true });
-// Resolves a shot the way game.js does: take() first, then the canal.
+  spent(episode({ id: 1, seed, eps: [ep], at: 0, rematch: true }));
+const spent = (m) => (delete m.opening, m);
+// Resolves a shot as game.js does: take() first, then the canal.
 const shoot = (m, n) => {
   const who = m.turn;
   take(m, [...Array(Math.min(n, m.table.length)).keys()]);
@@ -2285,24 +2275,6 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   assert.equal(tv.thrown(m), "dinamita");
   assert.equal(tv.boost(m), null);
   assert.equal(tv.thrown(m), null, "ya se gastó");
-  // Refresco Relámpago (fase 64): your next turn spends nothing, hit or miss.
-  m = on("refresco");
-  m.turn = 1; // take() hands the turn over on a miss
-  tv.resolve(m, 0, 0);
-  assert.equal(m.mods.refresco.gift, true);
-  assert.equal(m.turn, 1, "un fallo sí pasa el turno: no es Rebobín");
-  assert.equal(m.mods.canal99.ad, null);
-  assert.deepEqual(m.fmt.shots, [0, 0], "ese turno no se descontó");
-  m.turn = 0;
-  tv.resolve(m, 0, 0);
-  assert.equal(m.mods.refresco.gift, false);
-  assert.deepEqual(m.fmt.shots, [1, 0], "el siguiente ya cuenta");
-  // On a free shot it waits for the next turn of yours.
-  m = on("refresco");
-  m.fmt.free = true;
-  tv.resolve(m, 0, 1);
-  assert.equal(m.mods.canal99.ad, "refresco");
-  assert.equal(m.mods.refresco.gift, false);
   // Pegatodo: the rival's first flip stays; yours are untouched.
   m = on("pegatodo");
   assert.deepEqual(tv.glue(m, 0, [2, 3]), { ids: [2, 3], back: null });
@@ -2337,7 +2309,7 @@ test("Canal 99: cada marca se usa una vez, en tu turno, y hace lo suyo", () => {
   assert.ok(!tv.canAd(gallo, t));
 });
 
-test("Canal 99: el sorteo de comerciales reparte las cinco marcas entre los cortes", () => {
+test("Canal 99: el sorteo de comerciales reparte las cinco marcas entre las victorias", () => {
   const eps = ["pancho", "mugre", "rocco", "gallo", "tito"],
     seen = Object.fromEntries(Object.keys(tv.ads).map((k) => [k, 0]));
   for (let seed = 1; seed <= 400; seed++) {
@@ -2435,31 +2407,6 @@ test("Canal 99: un comercial gris dice por qué, y el que no se usó se conserva
   assert.equal(tv.thrown(tito), null);
   t.ad = null;
   assert.equal(tv.unspent(s, tito), "dinamita");
-});
-
-test("Canal 99: Relámpago te da un turno de más y el cierre anticipado lo respeta", () => {
-  const t = { id: 1, seed: 9, eps: ["pancho", "tito"], at: 0 },
-    m = episode(t),
-    thrown = [0, 0];
-  m.turn = 0;
-  m.mods.canal99.ad = "refresco";
-  // Nobody ever flips: you get one turn more than the rival.
-  for (let i = 0; i < 40; i++) {
-    const who = m.turn;
-    thrown[who]++;
-    m.turn = 1 - who; // take() hands the turn over on a miss
-    if (tv.resolve(m, who, 0) !== "go") break;
-  }
-  assert.deepEqual(thrown, [tv.SIDE + 1, tv.SIDE]);
-  // While you still have a turn, the whole table is within reach; with
-  // none left, nothing is, gift or not: it needs a shot to go off.
-  const e = episode(t);
-  e.turn = 1;
-  e.mods.canal99.ad = "refresco";
-  e.fmt.shots = [tv.SIDE - 1, 2];
-  assert.equal(tv.reach(e, 0), e.table.length);
-  e.fmt.shots = [tv.SIDE, 2];
-  assert.equal(tv.reach(e, 0), 0);
 });
 
 test("Dinamita: con la misma puntería, el tiro que estalla voltea más", () => {
@@ -2643,22 +2590,11 @@ test("Lenticulares: transición continua, independiente por cuerpo y por FPS", (
   }
 });
 
-test("Acabados: el atlas cubre el catálogo y está incrustado en WebP", () => {
-  assert.equal(maskCount, names.length);
+test("Acabados: el atlas cubre el catálogo con máscaras y está incrustado en WebP", () => {
+  assert.equal(maskCount, names.indexOf("Aldren"));
   const bytes = Buffer.from(maskData.split(",")[1], "base64");
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
-});
-
-test("Fase 67: Relámpago con volteo nunca dice «TIRO 0/6»", () => {
-  const m = onAir("pancho");
-  m.turn = 0;
-  m.mods.canal99.ad = "refresco";
-  // The turn on the house flips one: the free shot is still your first turn.
-  assert.equal(shoot(m, 1), "go");
-  assert.ok(m.mods.refresco.gift);
-  assert.deepEqual(m.fmt.shots, [0, 0]);
-  assert.deepEqual(tv.turnOf(m), { n: 1, free: true, extra: 1 });
 });
 
 test("Fase 67: el Profesor deja de anunciar copias tras la tercera", () => {
@@ -2743,7 +2679,7 @@ test("Álbum: huecos por acabado, familias y orden de las copias", () => {
   ];
   assert.deepEqual(bag.map(albumFinish), [0, 3, 1, 2, 4, 3]);
   const all = albumSlots(bag);
-  assert.equal(all.length, 65);
+  assert.equal(all.length, 97);
   assert.deepEqual(
     all.slice(0, 4).map((s) => s.id),
     [0, 48, 1, 2],

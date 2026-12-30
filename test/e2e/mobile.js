@@ -2,8 +2,10 @@ import { checkVitrina } from "./vitrina.js";
 import { checkRims, waitForPending } from "./rims.js";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { dedo } from "./dedo.js";
 import { mkdirSync } from "node:fs";
-import { family, members, finish4, names } from "../../src/collection.js";
+import { family, members, finish4, catalog } from "../../src/collection.js";
+import { fresh as newAccount } from "../../src/collection.js";
 import {
   lineup,
   plan,
@@ -13,6 +15,8 @@ import {
 } from "../../src/modes/canal99/canal.js";
 import { episode } from "../../src/modes/canal99/encounters.js";
 import { draw } from "../../src/rng.js";
+import { migrate } from "../../src/save.js";
+import { url } from "./sitio.js";
 mkdirSync("artifacts", { recursive: true });
 const capture = (name) => "artifacts/" + name;
 // A first schedule whose Pancho you open (fase 65): the walk used to wait up
@@ -79,23 +83,14 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(
-    new URL("../../Tazos.html", import.meta.url).href + "?prueba#practica",
-  );
+  await page.goto(url + "?prueba#practica");
   await page.waitForSelector("[aria-pressed=true]");
   const session = await page.context().newCDPSession(page);
-  // `at` (seconds since the epoch) fixes the event times, and with them the
-  // flick speed, for a throw that has to land the same on any runner.
-  const touch = (type, x, y, at) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      ...(at && { timestamp: at }),
-    });
+  const touch = dedo(session);
   const lesson = page.locator("#coach");
   assert.equal(
     await lesson.locator("span").textContent(),
-    "Desliza hacia arriba para tirar.",
+    "Agárrala, impúlsala y suéltala sin frenar.",
   );
   await page.touchscreen.tap(195, 610);
   await touch("touchStart", 195, 610);
@@ -113,7 +108,8 @@ try {
     "cancelar solo puede emitir el agarre, nunca el lanzamiento",
   );
 
-  assert.ok(await lesson.isVisible(), "cancelar recupera la pista");
+  // Cancelar recupera la pista, tras un momento quieto.
+  await lesson.waitFor({ state: "visible" });
   await page.screenshot({ path: capture("start.png") });
   assert.ok(await page.locator("#tv").isHidden(), "la calle no es tele");
   // Fase 68: sound lives in the menus (Ajustes, the pause), not over the
@@ -126,10 +122,11 @@ try {
     await touch("touchMove", 195, 310);
     await touch("touchEnd");
     await touch("touchStart", 195, 620);
-    await touch("touchMove", 195, 451);
+    await touch("touchMove", 195, 480);
     assert.ok(await lesson.isHidden(), "sin pista al apuntar");
     if (label === "Plástico")
       await page.screenshot({ path: capture("aim.png") });
+    await touch("touchMove", 195, 451);
     await touch("touchEnd");
     await page.waitForTimeout(80);
     assert.ok(await lesson.isHidden(), "sin pista durante el vuelo");
@@ -140,7 +137,9 @@ try {
       { timeout: 30000 },
     );
     assert.match(await page.locator("output").innerText(), /VOLTEADOS [0-5]/);
-    assert.ok(await lesson.isHidden(), "no hay consejos después del tiro");
+    // Al tercer tiro bueno ya sabe lanzar: toca el canto. Antes, nada.
+    if (label === "Metálico") assert.match(await lesson.innerText(), /canto/);
+    else assert.ok(await lesson.isHidden(), "nada recién caído el tiro");
     assert.equal(await page.locator("#read").count(), 0);
     console.log(await page.locator("output").innerText());
     await page.screenshot({ path: capture(label + ".png") });
@@ -160,7 +159,7 @@ try {
   // The page gets rng.js's draw as source: page.evaluate can't import.
   await page.evaluate((source) => {
     const step = new Function(`return ${source}`)(),
-      box = { s: 7 };
+      box = { s: 3 };
     Math.unseeded = Math.random;
     Math.random = () => step(box);
   }, draw.toString());
@@ -170,8 +169,8 @@ try {
   const at = await page.evaluate(
     () => (performance.timeOrigin + performance.now()) / 1000,
   );
-  await touch("touchStart", 195, 660, at);
-  await touch("touchMove", 180, 470, at + 0.01);
+  await touch("touchStart", 195, 665, at);
+  await touch("touchMove", 195, 550, at + 0.01);
   await touch("touchEnd", 0, 0, at + 0.02);
   await page.getByText("¡Volteaste a Yeti!").waitFor({ timeout: 30000 });
   assert.ok(await lesson.isHidden(), "sin pista mientras sube el premio");
@@ -221,7 +220,7 @@ try {
   await page.locator("#home").click();
   assert.deepEqual(errors, [], "abrir el inicio desde práctica");
   await page
-    .locator(".channel button")
+    .locator(".campana.canal")
     .waitFor({ timeout: 5000 })
     .catch(async (error) => {
       console.log(errors, page.url(), await page.locator("body").innerText());
@@ -374,7 +373,7 @@ try {
   assert.equal(await page.locator("#grid .missing").count(), 0);
   assert.ok(await page.locator("#grid .new-copy").count());
   await page.locator('[data-view="1"]').tap();
-  assert.equal(await page.locator("#grid button").count(), names.length - 1); // C5: sin el del Club
+  assert.equal(await page.locator("#grid button").count(), catalog(bag));
   await page.locator('[data-key="group"]').selectOption(String(f));
   assert.equal(await page.locator("#grid button").count(), members(f).length);
   await page.locator('[data-view="2"]').tap();
@@ -393,7 +392,7 @@ try {
       0.28 * 568,
   );
   await page.screenshot({ path: capture("inspeccion.png") });
-  await page.getByText(/^Lanzar con (este|la copia \d+)$/).tap();
+  await page.getByText(/^Lanzar con (esta|la copia \d+)$/).tap();
   await tap("Volver al álbum");
   assert.equal(
     await page.locator('[data-key="kind"]').inputValue(),
@@ -505,7 +504,7 @@ try {
   // De a devis: the stake is sealed by holding, and quitting says what it cost.
   await tap("Jugar");
   await tap("De a devis");
-  for (let i = 0; i < 3; i++) await page.locator("#grid button").nth(i).tap();
+  for (let i = 0; i < 3; i++) await page.locator("#grid .pon").nth(i).tap();
   await page.getByText(/^Jugar con /).tap();
   assert.equal(await page.locator(".ritual .side > span").count(), 6);
   await tap("Cambiar");
@@ -528,7 +527,7 @@ try {
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.real, true);
   await page.locator("#home").tap();
-  await tap("Abandonar y ceder los restantes");
+  await tap("Abandonar y ceder las restantes");
   await page.getByText("Abandonaste").waitFor();
   assert.equal((await read()).active, null);
   await page.screenshot({ path: capture("abandono.png") });
@@ -570,7 +569,7 @@ try {
   // The name is the same text; its lettering is the show's (fase 70).
   assert.equal(await page.locator("section h1").textContent(), "Súper Pancho");
   // The account's first cortinilla says how a show is won, once (fase 68).
-  assert.match(await page.locator(".regla").innerText(), /6 tiros por lado/);
+  assert.match(await page.locator(".regla").innerText(), /más chapas que/);
   assert.equal((await onAir()).flags.told, true);
   // Fase 70: Pancho's own cortinilla, still in the channel's frame, with
   // its one haptic (impact-jumbo, a menu haptic).
@@ -606,14 +605,14 @@ try {
   assert.ok(ep.table.every((d) => d.play));
   assert.match(
     await page.locator("output").innerText(),
-    /PANCHO 0\s+TIRO 1\/6/,
+    /PANCHO\s+0\s+TIRO 1\/6/,
   );
   // Whose turn it is has its own place, where the corner logo was.
   assert.ok(await page.locator("header b").isHidden());
   // Fase 68: the sign never names the rival; the score does, once.
   assert.match(
     await page.locator("#turno").innerText(),
-    /^(TU TURNO|SU TURNO)$/i,
+    /^(TU TURNO( · 6 TIROS)?)$/i,
   );
   // No «?» and no SFX chip over the table: both live in the pause.
   assert.equal(await page.locator("#help, #tip, #mute").count(), 0);
@@ -653,7 +652,8 @@ try {
   // You open this one (seeded above): the pause is open right away.
   assert.equal(ep.turn, 0);
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -710,30 +710,23 @@ try {
     await page.locator("section").innerText(),
     /tiene revancha/,
   );
-  // Without motion the cortinilla keeps its dress but nothing moves, and the
-  // cut is a plain fade (fase 70).
+  // La regla ya se conoce: la revancha va directo a la mesa y la franja del
+  // anfitrión pasa encima sin quitarle el toque.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap("Revancha");
-  assert.equal(
-    await page
-      .locator("section h1")
-      .evaluate((el) => getComputedStyle(el).animationName),
-    "none",
-  );
-  // Fase 68: the format was told once; this cortinilla only has the rule.
-  assert.doesNotMatch(
-    await page.locator(".regla").innerText(),
-    /tiros por lado/,
-  );
-  assert.match(await page.locator(".regla").innerText(), /con todo/);
-  await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
-  assert.equal(
+  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
+  assert.match(await page.locator("#franja").textContent(), /Yo me encargo/);
+  assert.deepEqual(
     await page
-      .locator("#corte")
-      .evaluate((el) => getComputedStyle(el).animationName),
-    "c-funde",
+      .locator("#franja")
+      .evaluate((el) => [
+        el.getAnimations().length,
+        getComputedStyle(el).pointerEvents,
+      ]),
+    [0, "none"],
   );
+  await page.locator("#franja").waitFor({ state: "hidden", timeout: 4000 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // Fase 73: the revancha is a new pile (its own seed, not a rerun of the
   // one that beat you), and you open it.
@@ -742,28 +735,26 @@ try {
   assert.notEqual(seedOf(rematch), seedOf(ep));
   assert.deepEqual(rematch.table, episode((await onAir()).tour).table);
   assert.equal((await read()).active.turn, 0);
-  assert.match(await page.locator("p").innerText(), /Revancha · abres tú/);
   // Leaving for later keeps the show as it stood, apart from state.active,
   // and spends nothing; Canal 99 picks it up again.
   await page.locator("#home").tap();
-  await tap("Salir y seguir después");
+  await tap("Guardar y salir");
   assert.equal((await read()).active, null);
   // Fase 67: the main menu says a show is waiting, not only Jugar.
+  const waiting = page.locator(".campana.canal");
   assert.match(
-    await page.locator("small.pendiente").innerText(),
+    await waiting.locator("small").innerText(),
     /A medio programa: 07:00 Súper Pancho/,
   );
   assert.deepEqual((await onAir()).parked.table, rematch.table);
   assert.deepEqual(seedOf((await onAir()).parked), seedOf(rematch));
   assert.equal((await onAir()).tour.again, 0, "la revancha sigue en curso");
-  assert.match(await page.locator(".channel").innerText(), /PROGRAMA 1\//);
+  const told = await waiting.innerText();
+  assert.match(told, /PROGRAMA 1 DE/);
   // One datum, one place: the show already says who you play against.
-  assert.doesNotMatch(await page.locator(".channel").innerText(), /Contra/);
-  assert.equal(
-    (await page.locator(".channel").innerText()).match(/Pancho/g).length,
-    1,
-  );
-  await page.locator(".channel button").tap();
+  assert.doesNotMatch(told, /Contra/);
+  assert.equal(told.match(/Pancho/g).length, 1);
+  await waiting.tap();
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.deepEqual((await read()).active.table, rematch.table);
   assert.equal((await onAir()).parked, null);
@@ -804,51 +795,46 @@ try {
   );
   await page.screenshot({ path: capture("programacion.png") });
   await tap("Seguir viendo");
-  await page.getByText("Corte comercial").waitFor();
+  await page.locator("section.regalo").waitFor();
   assert.equal(
     await page
-      .locator(".comerciales")
+      .locator(".regalo")
       .evaluate((el) => el.getAnimations({ subtree: true }).length),
     0,
+    "sin movimiento, todo en su lugar",
   );
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Fase 64: the product itself is the button; one button below confirms.
-  assert.equal(await page.locator(".ads button.ad").count(), 2);
-  assert.ok(await page.locator("section button.gold").isDisabled());
-  const card = page.locator(".ads button.ad").first(),
+  // El producto es el botón: un toque y es tuyo, otro lo cambia, y solo
+  // entonces hay con qué seguir.
+  const products = page.locator(".ads button.ad"),
+    card = products.first(),
+    secondAd = products.last(),
     kept = await card.getAttribute("data-ad");
-  const secondAd = page.locator(".ads button.ad").last();
+  assert.equal(await products.count(), 2);
+  assert.ok(await page.locator("section button.gold").isHidden());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await secondAd.tap();
-  const backdrop = page.locator(".spot-set");
   assert.equal(
-    await backdrop.getAttribute("data-ad"),
+    (await onAir()).tour.ad,
     await secondAd.getAttribute("data-ad"),
+    "guardado en el toque",
   );
   await card.tap();
-  assert.equal(await backdrop.getAttribute("data-ad"), kept);
   assert.equal(await secondAd.getAttribute("aria-pressed"), "false");
   assert.equal(await card.getAttribute("aria-pressed"), "true");
   await page.screenshot({ path: capture("patrocinador.png") });
-  assert.match(
-    await page.locator("section button.gold").innerText(),
-    /^Llevarme/i,
-  );
-  assert.equal((await onAir()).tour.seen, undefined, "aún sin confirmar");
+  assert.equal((await onAir()).tour.seen, undefined, "aún se puede cambiar");
   await page.locator("section button.gold").tap();
   assert.equal((await onAir()).tour.seen, 1);
-  assert.equal(await page.locator("#corte").getAttribute("class"), "regreso");
   assert.equal((await onAir()).tour.ad, kept);
   await tap("¡A jugar!");
   await page.waitForSelector("footer[hidden]", { state: "attached" });
   assert.equal((await read()).active.turn, 0);
   assert.match(await page.locator("#ad").getAttribute("class"), /ready/);
-  await page.locator("#ad .sponsor-art").evaluate((img) => img.decode());
+  await page.locator("#ad img").evaluate((img) => img.decode());
   await page.locator("#ad").tap();
-  await page.locator("#ask .yes").tap();
   assert.equal((await read()).active.mods.canal99.ad, kept);
   assert.equal((await onAir()).tour.ad, null);
-  assert.equal(await page.locator("#ad").getAttribute("aria-disabled"), "true");
-  assert.match(await page.locator("#ad").innerText(), /al aire/i);
+  assert.equal(await page.locator("#ad").getAttribute("aria-pressed"), "true");
   assert.ok(
     await page.evaluate(() =>
       window.hapticCalls.some(
@@ -857,10 +843,6 @@ try {
     ),
     "patrocinador confirmado",
   );
-  // Tapping it again says what it waits for instead of doing nothing
-  // (aria-disabled still takes the tap; Playwright needs force for it).
-  await page.locator("#ad").tap({ force: true });
-  assert.match(await page.locator("p").innerText(), /al aire/);
   await page.screenshot({ path: capture("comercial.png") });
   // Gallo: el poder solo vibra cuando se carga, incluso con movimiento reducido.
   const galloTour = { id: 100, seed: 5, eps: ["gallo", "tito"], at: 0 };
@@ -881,7 +863,7 @@ try {
   await page.getByRole("button", { name: /^Cargar/ }).tap();
   assert.equal((await read()).active.mods.charge.charge[0], 1);
   // Fase 68: the charge shows once, by your score; no chip, no read line.
-  assert.match(await page.locator("output").innerText(), /TÚ 0 1\/2/);
+  assert.match(await page.locator("output").innerText(), /TÚ\s+1\/2\s+0/);
   assert.doesNotMatch(await page.locator("output").innerText(), /CARGA/);
   assert.equal(await page.locator("#read").count(), 0);
   assert.ok(
@@ -947,7 +929,10 @@ try {
   const resolved = (await read()).active;
   assert.equal(resolved.positions.length, resolved.table.length);
   assert.equal(resolved.table.length + resolved.won[0].length, 7);
-  assert.match(await page.locator("header").innerText(), /TÚ [1-7]/i);
+  assert.match(
+    await page.locator("header").innerText(),
+    /TÚ\s+(\+1\s+)?[1-7]\s/i,
+  );
   // Profesor Desastre: a tie with copies on the table becomes a smaller pile
   // for the tiebreak; the pieces still on screen must not lose their faces.
   await page.evaluate((m) => {
@@ -964,7 +949,8 @@ try {
   }, tied());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -999,7 +985,8 @@ try {
   }, settled());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1009,12 +996,12 @@ try {
   await touch("touchEnd");
   await page.getByText("¡Ya es tuyo!").first().waitFor({ timeout: 30000 });
   await page.waitForFunction(
-    () => document.querySelector("section h1")?.innerText === "¡Ya es tuyo!",
+    () => document.querySelector("section h1")?.textContent === "¡Ganaste!",
     null,
     { timeout: 10000 },
   );
   assert.equal(
-    await page.locator(".marcador").getAttribute("aria-label"),
+    await page.locator(".placa").getAttribute("aria-label"),
     "Tú 4 · Pancho 0",
   );
   assert.equal((await onAir()).tour.at, 1);
@@ -1032,7 +1019,8 @@ try {
   }, manga());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1050,7 +1038,8 @@ try {
   assert.doesNotMatch(await page.locator("#turno").innerText(), /TU TURNO/i);
   await page.screenshot({ path: capture("manga.png") });
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1099,7 +1088,7 @@ try {
         .evaluateAll((li) => li.map((e) => e.firstChild.textContent)),
       rules.map((r) => repaso[r].name),
     );
-    assert.match(await page.locator("section").innerText(), /EN VIVO/i);
+    assert.equal(await page.locator(".trio i").count(), 3);
     await page.screenshot({ path: capture("tito-show.png") });
     await tap("¡Que empiece el show!");
     await page.waitForSelector("#flash.manga:not([hidden])");
@@ -1111,7 +1100,8 @@ try {
     assert.ok(await page.locator("#tv.tito").isVisible(), "set de estudio");
     assert.deepEqual((await read()).active.mods.tito.plan, rules);
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 15000 },
     );
@@ -1123,9 +1113,10 @@ try {
     // The audience has no number: the score is the score.
     assert.doesNotMatch(await page.locator("#rating").innerText(), /\d/);
     await page.screenshot({ path: capture("tito-publico.png") });
-    // Salir y seguir después keeps the review as it stood.
+    // Guardar y salir keeps the review as it stood.
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 30000 },
     );
@@ -1135,7 +1126,7 @@ try {
     await page.locator("#home").tap();
     assert.equal(await page.locator(".repaso li").count(), 3);
     assert.equal(await page.locator(".repaso .now").count(), 1);
-    await tap("Salir y seguir después");
+    await tap("Guardar y salir");
     assert.deepEqual((await onAir()).parked.mods.tito.plan, rules);
     await page.reload();
     await tap("Jugar");
@@ -1191,7 +1182,10 @@ try {
       }, fin(shots));
       await page.reload();
       await page.waitForFunction(
-        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        () =>
+          /Tu turno|¡Último/i.test(
+            document.querySelector("#turno").textContent,
+          ),
         null,
         { timeout: 15000 },
       );
@@ -1233,7 +1227,10 @@ try {
       }, m);
       await page.reload();
       await page.waitForFunction(
-        () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+        () =>
+          /Tu turno|¡Último/i.test(
+            document.querySelector("#turno").textContent,
+          ),
         null,
         { timeout: 15000 },
       );
@@ -1251,7 +1248,7 @@ try {
       );
       await page.waitForFunction(
         () =>
-          /Tu turno|Desempate · tú/i.test(
+          /Tu turno|¡Último|Desempate · tú/i.test(
             document.querySelector("#turno").textContent,
           ),
         null,
@@ -1302,7 +1299,8 @@ try {
     assert.notDeepEqual(rematch.table, firstTry.table);
     await page.reload();
     await page.waitForFunction(
-      () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+      () =>
+        /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
       null,
       { timeout: 15000 },
     );
@@ -1331,7 +1329,8 @@ try {
   }, finale());
   await page.reload();
   await page.waitForFunction(
-    () => /Tu turno/i.test(document.querySelector("#turno").textContent),
+    () =>
+      /Tu turno|¡Último/i.test(document.querySelector("#turno").textContent),
     null,
     { timeout: 15000 },
   );
@@ -1362,7 +1361,9 @@ try {
   assert.match(await notice.innerText(), /logros? desbloquead/i);
   assert.ok(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: capture("sabado.png") });
-  await tap("Abrir tu premio");
+  // El DOM y no un tap: tras un tiro por CDP, Chromium descarta a veces el
+  // clic sintético (ver club.js).
+  await page.getByText("Abrir tu premio").evaluate((b) => b.click());
   assert.equal(await notice.count(), 0);
   await page.getByText("¡Tu premio!").waitFor();
   await tap("Saltar");
@@ -1373,9 +1374,9 @@ try {
       d = s.bag.find((o) => o.uid === s.progress.canal99.prize.uid);
     assert.ok([48, 55].includes(d.id), "premio de lo jugado: " + d.id);
   }
-  // A prize decided but never opened waits in its bag, even after a reload.
   const finishIds = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tazos.v1"));
+    s.bag.push({ id: 70, k: 0, uid: s.next++, got: { how: "pack", at: 0 } });
     const ids = [s.next, s.next + 1];
     for (const copy of [{ k: 2 }, { k: 0, holo: true }]) {
       s.bag.push({
@@ -1401,47 +1402,17 @@ try {
   await checkVitrina(page, tap, finishIds);
   assert.deepEqual(errors, []);
   await page.close();
-  // A new player can opt out before the very first throw.
-  const intro = await browser.newPage({
-    viewport: { width: 320, height: 568 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  intro.on("pageerror", (e) => errors.push(e.message));
-  await intro.goto(
-    new URL("../../Tazos.html", import.meta.url).href + "?prueba",
-  );
-  await intro.getByText("Calentar · aprende a tirar").tap();
-  await intro.getByRole("button", { name: "Apagar tutorial" }).tap();
-  assert.ok(await intro.locator("#coach").isHidden());
-  await intro.reload();
-  await intro.getByText("Jugar", { exact: true }).tap();
-  await intro.getByText("Calentar", { exact: true }).tap();
-  await intro.waitForSelector("footer:not([hidden])");
-  assert.ok(
-    await intro.locator("#coach").isHidden(),
-    "se recuerda al recargar",
-  );
-  await intro.reload();
-  await intro.locator(".gear").tap();
-  await intro.getByText("Tutorial: no", { exact: true }).tap();
-  await intro.getByText("Volver", { exact: true }).tap();
-  await intro.getByText("Jugar", { exact: true }).tap();
-  await intro.getByText("Calentar", { exact: true }).tap();
-  await intro.locator("#tip-next").tap();
-  assert.equal(await intro.locator("#coach").getAttribute("data-step"), "1");
-  await intro.close();
-  // The free pack's 24 h wait, without ?prueba, on a fake clock so the
-  // countdown can be run forward.
+  const finger = { hasTouch: true, isMobile: true };
+  // The free pack's 24 h wait, without ?prueba, on a clock we run forward.
   const start = Date.UTC(2026, 11, 26, 18),
-    timed = await browser.newPage({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true,
-    });
+    tall = { width: 390, height: 844 },
+    timed = await browser.newPage({ viewport: tall, ...finger });
   timed.on("pageerror", (e) => errors.push(e.message));
   await timed.clock.install({ time: start });
-  await timed.goto(new URL("../../Tazos.html", import.meta.url).href);
+  // Una cuenta de antes: la nueva abre con los de bienvenida (bienvenida.js).
+  const veteran = JSON.stringify(migrate(newAccount()));
+  await timed.addInitScript((s) => (localStorage["tazos.v1"] ??= s), veteran);
+  await timed.goto(url);
   const saved = () =>
       timed.evaluate(() => JSON.parse(localStorage.getItem("tazos.v1"))),
     // Rewrites the save against the page's (fake) clock, then reloads.
@@ -1461,10 +1432,12 @@ try {
   assert.match(await free.innerText(), /¡Gratis!/);
   await free.tap();
   await timed.locator(".packet").waitFor();
-  assert.ok((await saved()).last - start < 60000);
+  const opened = await saved();
+  assert.ok(opened.last >= start && opened.last - start < 60000);
   // Reloading while the pack is still sealed does not give it back.
   await timed.reload();
   await timed.locator(".dock").waitFor();
+  assert.deepEqual(await saved(), opened, "el sobre abierto quedó guardado");
   assert.equal(await free.getAttribute("class"), "later");
   assert.match(await free.innerText(), /en 24 h/);
   assert.equal(

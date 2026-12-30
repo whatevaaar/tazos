@@ -1,4 +1,5 @@
 import clips from "./clips.json" with { type: "json" };
+import { sonda } from "../medidor.js";
 // The AudioContext can stop at any moment: iOS "interrupts" it on a call, the
 // lock screen, another app's audio or a Bluetooth switch; any browser suspends
 // it in the background or after bfcache. A browser only lets it play again
@@ -63,6 +64,9 @@ function wake() {
     broken = true;
   }
 }
+// La app de iOS (ADR 0010): callar al salir, volver al regresar.
+export const hush = () => void ctx?.suspend?.().catch?.(() => {});
+export const rouse = () => wake();
 export function unlock() {
   if (enabled && open()) wake();
 }
@@ -98,7 +102,12 @@ export function setSound(on) {
   enabled = on;
   if (enabled) unlock();
 }
-export function sound(i, volume, rate = 1) {
+export function sound(...args) {
+  const antes = sonda("sonido");
+  play(...args);
+  sonda(antes);
+}
+function play(i, volume, rate = 1) {
   if (!live() || !bank[i]) return;
   const s = ctx.createBufferSource(),
     gain = ctx.createGain();
@@ -115,7 +124,12 @@ export function cue(event, k) {
 }
 
 // A short resonant layer over the recorded contact. No music or voices.
-export function impact(kind, foil, strength) {
+export function impact(...args) {
+  const antes = sonda("sonido");
+  ring(...args);
+  sonda(antes);
+}
+function ring(kind, foil, strength) {
   if (!live()) return;
   const pitch = foil ? 2100 : ([650, 135, 1280][kind] ?? 650);
   const duration = foil ? 0.09 : ([0.032, 0.105, 0.14][kind] ?? 0.04);

@@ -1,0 +1,31 @@
+{
+  "$comment": [
+    "En qué trabajo del CI corre cada cosa (ADR 0011). Las partes son las de la matriz de .github/workflows/ci.yml, repartidas por duración.",
+    "e2e: scripts de test/e2e (tools/e2e.js). balance: bloques de tools/balance-bloques.js. Uno nuevo sin parte pone el CI en rojo."
+  ],
+  "e2e": {
+    "a": ["mobile", "canal99", "invitacion", "privacidad", "android"],
+    "b": [
+      "pausa-turno",
+      "caracterizacion",
+      "audio",
+      "devis",
+      "primer-tiro",
+      "dibujo",
+      "ios",
+      "pausa",
+      "repetidos",
+      "logros"
+    ],
+    "c": ["club", "ayuda", "inicio", "carga", "cuadros", "pase", "bienvenida"]
+  },
+  "balance": {
+    "mesa": ["fisica", "manos", "calle", "rocco"],
+    "aire": ["aire"],
+    "pulso": ["pulso"],
+    "racha": ["racha"],
+    "recto": ["recto"],
+    "retas": ["retas"],
+    "sabados": ["sabados"]
+  }
+}

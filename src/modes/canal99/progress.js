@@ -5,8 +5,11 @@
 // "prize" al ganarlo, "rematch" u "off" al perderlo o rendirse). Ganar el
 // programa es una ronda ganada, y cada manga de Tito que ganaste, otra
 // (aunque el programa se pierda). El premio cierra la programación.
+/** @import { ProgressEvent } from "../../contratos.d.ts" */
+/** @returns {ProgressEvent[]} */
 export function ended(m, outcome) {
   const won = outcome === "next" || outcome === "prize",
+    /** @type {ProgressEvent[]} */
     out = [
       {
         type: "match:end",

@@ -1,0 +1,190 @@
+/* Mugre y Pelusa: the screen split in two, his green tiles against
+   her pink fluff. Each name comes from its side and they bump. */
+.c-mugre {
+  --mugre-velo: #2a1450b8;
+  --mugre-velo-hondo: #160a2ce8;
+  --mugre-azulejo-alto: #a6d93a4d;
+  --mugre-azulejo-bajo: #a6d93a1a;
+  --mugre-pelusa-alta: #ff8fc84d;
+  --mugre-pelusa-baja: #ff8fc81a;
+  --mugre-morado: #5a2d91;
+  --mugre-verde: #b5e83a;
+  --mugre-rosa: #ff8fc8;
+  --mugre-moho: #6d8f1f;
+  --mugre-azulejo: #a6d93a;
+  --mugre-pelo: #ffffff80;
+}
+section.c-mugre {
+  --a: #8fd12f;
+  --rb: #b0287a;
+  --glow: #ff8fc8aa;
+  --tint: linear-gradient(var(--mugre-velo), var(--mugre-velo-hondo));
+}
+.c-mugre .motivo::before,
+.c-mugre .motivo::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+}
+.c-mugre .motivo::before {
+  left: 0;
+  background: linear-gradient(
+    var(--mugre-azulejo-alto),
+    var(--mugre-azulejo-bajo)
+  );
+  animation: c-izq 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+.c-mugre .motivo::after {
+  right: 0;
+  background: linear-gradient(
+    var(--mugre-pelusa-alta),
+    var(--mugre-pelusa-baja)
+  );
+  animation: c-der 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+.c-mugre .motivo2 {
+  left: calc(50% - 7px);
+  right: auto;
+  width: 16px;
+  background: var(--ink);
+  clip-path: polygon(
+    40% 0,
+    100% 8%,
+    30% 18%,
+    90% 30%,
+    20% 42%,
+    85% 54%,
+    25% 66%,
+    95% 78%,
+    35% 90%,
+    75% 100%,
+    0 100%,
+    60% 90%,
+    0 78%,
+    65% 66%,
+    0 54%,
+    55% 42%,
+    0 30%,
+    60% 18%,
+    0 8%
+  );
+  opacity: 0.85;
+}
+section.c-mugre h1 {
+  transform: none;
+  text-shadow:
+    3px 4px 0 var(--mugre-morado),
+    5px 7px 0 var(--ink);
+}
+section.c-mugre h1 span:first-child {
+  color: var(--mugre-verde);
+  transform: rotate(-6deg);
+  animation: c-izq 0.5s 0.05s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+section.c-mugre h1 span:nth-child(2) {
+  width: 1.4em;
+  line-height: 1.4em;
+  border-radius: 50%;
+  vertical-align: 0.3em;
+  background: var(--ink);
+  color: var(--canal-crema);
+  font-size: 0.45em;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  box-shadow:
+    -3px 0 0 var(--mugre-verde),
+    3px 0 0 var(--mugre-rosa);
+  animation: c-pop 0.3s 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+section.c-mugre h1 span:last-child {
+  color: var(--mugre-rosa);
+  transform: rotate(4deg);
+  animation: c-der 0.5s 0.05s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+section.c-mugre .lenti {
+  animation:
+    c-pelea 0.35s 0.4s steps(6) backwards,
+    tele 2.8s ease-in-out 0.75s infinite alternate;
+}
+@keyframes c-izq {
+  from {
+    transform: translateX(-110vw);
+  }
+}
+@keyframes c-der {
+  from {
+    transform: translateX(110vw);
+  }
+}
+@keyframes c-pelea {
+  0% {
+    transform: translate(-6px, 2px) rotate(-4deg);
+  }
+  25% {
+    transform: translate(6px, -3px) rotate(5deg);
+  }
+  50% {
+    transform: translate(-4px, -2px) rotate(-3deg);
+  }
+  75% {
+    transform: translate(5px, 2px) rotate(3deg);
+  }
+}
+#corte.c-mugre::before,
+#corte.c-mugre::after {
+  top: 0;
+  bottom: 0;
+  width: 54%;
+}
+#corte.c-mugre::before {
+  left: 0;
+  background:
+    radial-gradient(circle, var(--mugre-moho) 2px, #0000 2.5px) 0 0 / 14px 14px,
+    var(--mugre-azulejo);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    88% 12%,
+    100% 25%,
+    88% 38%,
+    100% 50%,
+    88% 62%,
+    100% 75%,
+    88% 88%,
+    100% 100%,
+    0 100%
+  );
+  animation: c-sale-izq 0.4s ease-in forwards;
+}
+#corte.c-mugre::after {
+  right: 0;
+  background:
+    radial-gradient(circle, var(--mugre-pelo) 3px, #0000 3.5px) 0 0 / 16px 16px,
+    var(--mugre-rosa);
+  clip-path: polygon(
+    12% 0,
+    100% 0,
+    100% 100%,
+    12% 100%,
+    0 88%,
+    12% 75%,
+    0 62%,
+    12% 50%,
+    0 38%,
+    12% 25%,
+    0 12%
+  );
+  animation: c-sale-der 0.4s ease-in forwards;
+}
+@keyframes c-sale-izq {
+  to {
+    transform: translateX(-105%);
+  }
+}
+@keyframes c-sale-der {
+  to {
+    transform: translateX(105%);
+  }
+}

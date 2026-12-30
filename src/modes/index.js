@@ -26,6 +26,8 @@ const tambien = (modo, ...otros) => ({
 });
 
 // El orden es el de la precarga en segundo plano (src/activos.js).
+/** @import { Mode } from "../contratos.d.ts" */
+/** @satisfies {Record<string, Mode>} */
 export const modes = {
   calle,
   canal99: tambien(canal, calle),
@@ -72,5 +74,4 @@ export function play(m) {
 }
 
 export * as canal99 from "./canal99/canal.js";
-export { commercial, spots } from "./canal99/themes.js";
 export { rivals, line, restack } from "./calle/rivals.js";

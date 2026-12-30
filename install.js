@@ -29,6 +29,8 @@ if (typeof window !== "undefined") {
 }
 
 export function offer() {
+  // Ya es la app (ADR 0010 y 0015): no hay nada que instalar.
+  if (globalThis.__nativo) return "app";
   return platform({
     ua: navigator.userAgent,
     touch: navigator.maxTouchPoints,

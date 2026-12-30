@@ -2,6 +2,7 @@
 // src/ui/screens.js. Sin DOM ni state: se prueban en Node.
 import { names } from "../../collection.js";
 import * as tv from "./canal.js";
+import { porque } from "./cuenta.js";
 
 // La guía de una programación como nodos: lo ya pasado, lo que está al aire.
 export const guide = (t) =>
@@ -14,8 +15,50 @@ export const guide = (t) =>
     };
   });
 
+// Las programaciones ganadas (el slot) y, de ellas, las que salieron sin
+// gastar una revancha (Logros, «Sin revancha»): la mejor marca que se guarda.
+const won = (n, perfect) =>
+  !n
+    ? "Cinco programas por ganar"
+    : n +
+      (n === 1 ? " programación ganada" : " programaciones ganadas") +
+      (perfect ? "\u00a0· " + perfect + " sin revancha" : "");
+
+// Su tarjeta en el inicio (title, note y el tazo del programa, o null: la
+// mosca del canal) y su renglón en «A jugar» (way). ongoing: hay una
+// programación al aire. Sin ella, presume lo ganado. s: el guardado.
+export function card(s) {
+  const slot = tv.slotOf(s),
+    tour = slot?.tour;
+  if (!tour)
+    return {
+      ongoing: false,
+      title: "Canal 99 · TeleChapas",
+      note: won(slot?.wins, s.mastery?.stats?.perfect),
+      way: "Un canal que ayer no existía · su premio no sale en sobres",
+      tazo: null,
+    };
+  const show = tv.showing(tour),
+    parked = tv.canalOf(s).parked && "A medio programa: ",
+    next = show.hour + " " + show.name;
+  return {
+    ongoing: true,
+    title: `Canal 99 · Programa ${tour.at + 1} de ${tour.eps.length}`,
+    note: (parked || "Sigue: ") + next,
+    way: (parked || "Sigues en: ") + next,
+    tazo: { id: show.id, k: 0 },
+  };
+}
+
+// Rendirse en Canal 99: con la revancha pendiente, perder te lleva a ella
+// (canal.js, lose); sin revancha, el sábado se acaba.
+export const surrender = (retry) =>
+  retry
+    ? "Si te rindes, vas a la revancha."
+    : "Si te rindes, se corta la señal.";
+
 // Un programa que se decidió antes de su último tiro: a quién se fue, en
-// palabras.
+// palabras, mientras caen las chapas (la causa completa: cuenta.js, porque).
 export function closing(m) {
   const c = m.fmt,
     mine = c.early === 0,
@@ -23,53 +66,27 @@ export function closing(m) {
     host = tv.team(m.enc),
     many = !!tv.shows[m.enc].team;
   if (c.series) {
-    const [a, b] = c.series.mangas;
-    return c.winner == null
-      ? {
-          title: "",
-          line: mine
-            ? "¡Manga para ti! A Tito ya no le alcanzan"
-            : "Manga para Tito: ya no te alcanzan",
-        }
-      : {
-          title: mine ? "¡Ya es tuyo!" : "¡Ya no te alcanzan!",
-          line:
-            (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
-            "Mangas " +
-            a +
-            "–" +
-            b,
-        };
+    if (c.winner == null)
+      return mine
+        ? "¡Manga para ti! A Tito ya no le alcanzan"
+        : "Manga para Tito: ya no te alcanzan";
+    return (
+      (mine ? "¡Ya es tuyo! " : "¡Ya no te alcanzan! ") +
+      "Mangas " +
+      c.series.mangas.join("–")
+    );
   }
   // Fase 67: dicho por su causa. Quedarse sin tiros no es «ya no alcanzan
   // los tazos» (lo decía después del sexto turno de Mugre y Pelusa).
   const dry = tv.throws(m, mine ? 1 : 0) <= 0;
   return mine
-    ? {
-        title: "¡Ya es tuyo!",
-        line:
-          "¡Ya es tuyo! A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry ? " quedan tiros" : " alcanzan los tazos"),
-        note:
-          "A " +
-          host +
-          (many ? " ya no les" : " ya no le") +
-          (dry
-            ? " quedaban tiros para alcanzarte."
-            : " alcanzaban los tazos de la mesa."),
-      }
-    : {
-        title: dry ? "¡Se acabaron tus tiros!" : "¡Ya no te alcanzan!",
-        line:
-          (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
-          host +
-          (many ? " ya ganaron" : " ya ganó"),
-        note: dry
-          ? "Ya no te quedaban tiros para alcanzar."
-          : "Ya no te alcanzaban los tazos de la mesa.",
-      };
+    ? "¡Ya es tuyo! A " +
+        host +
+        (many ? " ya no les" : " ya no le") +
+        (dry ? " quedan tiros" : " alcanzan las chapas")
+    : (dry ? "¡Se acabaron tus tiros! " : "¡Ya no te alcanzan! ") +
+        host +
+        (many ? " ya ganaron" : " ya ganó");
 }
 
 const leave = ["Salir · tu programación se guarda", "home", "small"];
@@ -81,17 +98,15 @@ const leave = ["Salir · tu programación se guarda", "home", "small"];
 // Acciones: "next" (siguiente programa), "prize" (abrir el premio),
 // "rematch" (la cortinilla de la revancha), "guide" (la guía) y "home".
 export function matchEnd(m, outcome, { slot, quit = false, rand }) {
-  const c = m.fmt,
-    // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
-    host = tv.team(m.enc),
-    won = outcome === "next" || outcome === "prize",
+  // El otro lado con su nombre de equipo: Las Chicas, Mugre y Pelusa.
+  const host = tv.team(m.enc),
+    won = outcome === "prize",
     // El marcador como quedó; un desempate se dice aparte, nunca se suma.
     {
       score: [a, b],
       tb,
       mangas,
     } = tv.tally(m),
-    early = !quit && c.early != null && c.winner != null,
     ad = (id, text) => ({
       cls: "kept",
       icon: { sponsor: id },
@@ -100,7 +115,7 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
   const view = {
     score: { mine: a, theirs: b, label: host, mangas: !!mangas },
     tiebreak: tb ?? null,
-    note: early && !mangas && { text: closing(m).note },
+    why: porque(m, { quit, last: !won && outcome !== "rematch" }),
     lines: [
       {
         cls: "quote",
@@ -120,25 +135,17 @@ export function matchEnd(m, outcome, { slot, quit = false, rand }) {
       ...view,
       title: "¡Ganaste el sábado!",
       guide: eps ? guide({ eps, at: eps.length }) : null,
-      foot: [{ text: "Tu premio: el lenticular de uno de ellos." }],
+      foot: [{ text: "Tu premio: la lenticular de uno de ellos." }],
       actions: [["Abrir tu premio", "prize", "gold"]],
       tone: "envivo",
       cue: "victory",
       cheer: true,
     };
   }
-  if (outcome === "next")
-    return {
-      ...view,
-      title: early ? closing(m).title : "¡Ganaste!",
-      guide: guide(slot.tour),
-      actions: [["Siguiente programa", "next", "gold"], leave],
-      cue: "victory",
-    };
   if (outcome === "rematch")
     return {
       ...view,
-      title: quit ? "Te rendiste" : early ? closing(m).title : "Perdiste",
+      title: quit ? "Te rendiste" : "Perdiste",
       // Fase 68: el botón Revancha es la oferta; ninguna línea la explica.
       actions: [["Revancha", "rematch", "gold"], leave],
       cue: "defeat",
@@ -166,7 +173,7 @@ export const prizeBag = () => ({
   container: {
     kind: "bolsa",
     brand: "CANAL 99",
-    label: "TeleTazos · 1 pieza lenticular",
+    label: "TeleChapas · 1 pieza lenticular",
     hint: "Desliza el dedo sobre la tira para abrirla",
   },
   actions: [["Saltar", "open", "small"]],
@@ -189,7 +196,7 @@ export const prizeOpen = (d, { first, fresh, farewell }) => ({
       lenti: d.id,
       cls: "spin big",
       note:
-        (first ? "¡Nuevo en tu álbum! · " : "") +
+        (first ? "¡Nueva en tu álbum! · " : "") +
         "Lenticular · solo sale en Canal 99",
     },
   ],
@@ -204,7 +211,7 @@ export const keepsake = (d, { fresh }) => ({
     {
       lenti: d.id,
       cls: "spin big",
-      note: "¡Nuevo en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga",
+      note: "¡Nueva en tu álbum! · Recuerdo de Canal 99 · Nunca se arriesga",
     },
   ],
   actions: after,

@@ -135,7 +135,7 @@ test("C4 · el arte de cada examinador es el entregado, con su medida", () => {
     // Los WebP entran al paquete del Club (M12, §3.11).
     for (const key of [t.floor, t.portrait, t.border])
       assert.ok(llaves.test(key), key);
-    // La medida de la spec de arte (HANDOFF, «El Club: arte entregado»).
+    // La medida de la spec de arte (HANDOFF §4.1, «El arte entregado»).
     assert.deepEqual(webp(t.floor), { w: 1024, h: 1024, alpha: false });
     assert.deepEqual(webp(t.border), { w: 1024, h: 1024, alpha: true });
     assert.deepEqual(webp(t.portrait), { w: 1024, h: 1280, alpha: true });
@@ -173,7 +173,7 @@ test("C4 · el CSS de cada examinador viste ficha, corte, motivo y remates", () 
     // El borde entregado, por la variable que pone hub.js.
     assert.match(css, new RegExp(`var\\(--club-borde-${id}\\b`));
     // Nada del motivo ni del corte recibe un toque: el corte es de
-    // index.html (#corte) y el motivo lleva pointer-events en línea
+    // src/ui/cortinilla.css (#corte) y el motivo lleva pointer-events en línea
     // (stage.js); aquí no se les da ninguno.
     for (const r of [...own(`#corte.${c}`), ...own(`.motivo-mesa.${c}`)])
       assert.doesNotMatch(r.body, /pointer-events:\s*(auto|all)/, r.sel);
@@ -208,9 +208,12 @@ test("C4 · con movimiento reducido no se mueve nada y el corte es un fundido", 
       assert.ok(reduced.includes(sel), id + ": " + sel);
     assert.match(reduced, /animation: none !important/);
   }
-  // El fundido existe en index.html.
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /@keyframes c-funde/);
+  // El fundido es de la cortinilla de todos.
+  const hoja = readFileSync(
+    new URL("../src/ui/cortinilla.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(hoja, /@keyframes c-funde/);
 });
 
 test("C4 · solo se animan transform y opacity", () => {

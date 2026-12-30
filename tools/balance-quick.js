@@ -1,5 +1,6 @@
-// `npm run balance:quick`: the balance harness on a small, seeded sample, as
-// a PR gate (about a minute). It reuses balance.js and campaign.js as they
+// `npm run balance:quick`: the balance harness on a small, seeded sample,
+// for your own machine (about a minute): the CI runs the full one, in PRs too
+// (ADR 0011). It reuses balance.js and campaign.js as they
 // are, with the same seeds, only with fewer games; `npm run balance` stays
 // the full run.
 //
@@ -17,15 +18,25 @@ import {
   tidiness,
   fairness,
   skill,
-  duel,
   launcherClip,
   onAir,
   bank,
 } from "./balance.js";
-import { slice, PROFILES } from "./campaign.js";
+import { PROFILES } from "./campaign.js";
+import { slice } from "./sabados.js";
+import { duel } from "./duels.js";
+import { weight, against, opener } from "./pulse.js";
 import { shows } from "../src/modes/canal99/canal.js";
 
 const t0 = Date.now();
+// Games to watch the launcher bounce: with 6, one shot moved it 3 points.
+const CLIP = 12;
+// The pulse on a small sample: its limit is the full run's plus the noise.
+const PULSE = {
+  games: 16,
+  sample: { tables: 8, strokes: 6, shakes: 4 },
+  luck: 0.5,
+};
 let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "✔" : "✖"} ${name}${detail ? " · " + detail : ""}`);
@@ -70,7 +81,7 @@ info(
     " tiros por partida",
 );
 
-const sink = launcherClip(6);
+const sink = launcherClip(CLIP);
 check(
   "el lanzador rebota, no se mete en la torre",
   sink < 0.05,
@@ -100,9 +111,31 @@ info(
     .join(" · "),
 );
 
+// ADR 0009, through the real gesture (pulse.js, its own seeds). The share of
+// the shake is held to its full-run limit plus the noise of this sample.
+const luck = weight("bueno", PULSE.sample),
+  good = against("bueno", PULSE.games),
+  best = against("experto", PULSE.games);
+check(
+  "a fuerza media manda la mano, no el temblor",
+  luck < PULSE.luck,
+  pct(luck),
+);
+check(
+  "el experto acierta más que el bueno, con el gesto real",
+  best.hit > good.hit,
+  `bueno ${pct(good.hit)} · experto ${pct(best.hit)}`,
+);
+check(
+  "quien va segundo siempre tira",
+  good.unthrown + best.unthrown === 0,
+  good.unthrown + best.unthrown + " partidas sin tirar",
+);
+info("entre dos buenos gana quien abre", pct(opener("bueno", PULSE.games)));
+
 // Campaign slice: worker threads, each job with its own seed, so it does not
 // depend on the stream above.
-const sat = await slice({ accounts: 4, each: 2 });
+const sat = await slice({ accounts: 4, others: 2, each: 2, frames: 6 });
 info(
   "Canal 99, programaciones completas",
   PROFILES.map((w) => w + " " + pct(sat[w])).join(" · "),

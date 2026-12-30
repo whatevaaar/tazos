@@ -238,6 +238,240 @@ main.mesa output .poder svg {
     display: none;
   }
 }
+main.mesa output.tablero {
+  overflow: visible;
+  text-shadow: none;
+}
+output.tablero br {
+  display: none;
+}
+main.mesa output.tablero .marca {
+  display: flex;
+  gap: 5px;
+}
+output.tablero .lado {
+  --f: 18px;
+  display: grid;
+  grid-template: 14px auto / auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 4px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 93px;
+  height: 48px;
+  padding: 2px 5px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #d9d0b8;
+  color: var(--ink);
+  text-align: left;
+}
+output.tablero .lado.on {
+  background: var(--sun);
+  box-shadow: 3px 3px 0 var(--chili);
+}
+output.tablero .quien {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font: 800 13px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+output.tablero .nombre {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+output.tablero .puntos {
+  grid-area: 2 / 2;
+  font: 23px/1 Anton, sans-serif;
+  text-align: right;
+}
+output.tablero .fichas {
+  grid-area: 2 / 1;
+}
+output.tablero .mangas {
+  grid-column: 1 / -1;
+  height: var(--f);
+  color: var(--chili-text);
+  font: 21px / var(--f) "Barlow Condensed", sans-serif;
+  letter-spacing: 1px;
+}
+/* Junto al nombre: el tiro extra, que no gasta ficha, y la carga de Gallo. */
+output.tablero .libre,
+output.tablero .carga {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #07091d;
+  color: #fff;
+  font-size: 12px;
+  line-height: 14px;
+}
+output.tablero .libre {
+  background: #1c7350;
+  font-size: 14px;
+}
+main.mesa output.tablero .cuenta:not(.callada) {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 1px 7px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+output.tablero .callada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* El letrero cede el ancho: si no cabe en un renglón, usa dos. */
+main.mesa header:has(output.tablero) #turno {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 8px;
+  font-size: 16px;
+  letter-spacing: 0;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+main.mesa header:has(output.tablero) output {
+  flex-shrink: 0;
+}
+/* El último tiro: el letrero cambia de color y entra de golpe, una vez. */
+main.mesa #turno.ultimo {
+  background: var(--chili-text);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--sun);
+}
+/* Tu último tiro, dicho en grande: entre la torre y tu chapa. */
+#flash.ultimo {
+  top: 59%;
+  background: var(--chili-text);
+  color: #fff;
+  box-shadow: 5px 5px 0 var(--sun);
+}
+#flash.ultimo small {
+  color: var(--sun);
+}
+/* Por qué se ganó o se perdió: la primera línea de cada resultado. */
+section small.porque {
+  display: block;
+  max-width: 340px;
+  margin: 0 auto 1.4vh;
+  color: var(--paper);
+  font: 700 21px/1.18 "Barlow Condensed", sans-serif;
+  text-wrap: balance;
+}
+/* Pantallas bajas: en un renglón, para que el botón siga a la vista. */
+@media (max-height: 640px) {
+  section small.porque {
+    margin-bottom: 0.4vh;
+    font-size: 17px;
+  }
+  section:has(.porque) .marcador {
+    padding-block: 3px;
+  }
+  section:has(.porque) h1 {
+    margin-block: 0 0.6vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #turno.ultimo {
+    animation: ultimo 0.45s ease-out;
+  }
+}
+@keyframes ultimo {
+  40% {
+    transform: scale(1.18) rotate(-4deg);
+  }
+}
+@media (max-height: 749px) {
+  main.mesa output.tablero .cuenta:not(.callada) {
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 380px) {
+  main.mesa header:has(output.tablero) {
+    gap: 7px;
+  }
+  main.mesa output.tablero .marca {
+    gap: 3px;
+  }
+  output.tablero .lado {
+    --f: 15px;
+    column-gap: 1px;
+    width: 77px;
+    height: 44px;
+    padding: 1px 3px 2px;
+    row-gap: 1px;
+  }
+  output.tablero .quien {
+    font-size: 11.5px;
+    letter-spacing: -0.2px;
+  }
+  output.tablero .puntos {
+    font-size: 22px;
+  }
+  output.tablero .puntos.dos {
+    font-size: 15px;
+  }
+  output.tablero .carga {
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  main.mesa header:has(output.tablero) #turno {
+    padding: 0 6px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+/* El poder de la chica, en la caja, es su ícono: al tocar sale completo. */
+main.mesa output.tablero .poder {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1;
+}
+main.mesa output.tablero .poder span {
+  display: none;
+}
+/* El tablero es más alto que la fila: con espacio crece hacia abajo, y su
+   etiqueta con él; en pantallas bajas se reparte y no llega a la fila 2. */
+@media (min-height: 750px) {
+  main.mesa output.tablero {
+    align-self: flex-start;
+    margin-bottom: -16px;
+  }
+  main.mesa output.tablero .activa,
+  main.mesa output.tablero .cuenta:not(.callada) {
+    top: calc(100% + 18px);
+  }
+  /* En la app, bajo el notch: la fila 2 sigue al tablero. */
+  main.mesa:has(output.tablero) nav,
+  main.mesa:has(output.tablero) #say {
+    top: max(13%, calc(env(safe-area-inset-top) + 68px));
+  }
+}
+@media (max-height: 749px) {
+  main.mesa output.tablero {
+    margin-block: -8px;
+  }
+}
 @media (max-height: 640px), (max-width: 340px) {
   main.mesa output .marca {
     font-size: 15px;

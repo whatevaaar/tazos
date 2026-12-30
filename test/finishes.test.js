@@ -153,6 +153,8 @@ test("Aqua · la impresión tapa agua y flotantes y conserva el fondo mojado", a
   const shader = program.fragmentShader,
     sprite = shader.indexOf("textureGrad(floaters");
   assert.ok(
-    sprite > 0 && shader.indexOf("mix(diffuseColor.rgb,inkLayer") > sprite,
+    sprite > 0 &&
+      shader.indexOf("mix(diffuseColor.rgb,foreground.rgb,foreground.a") >
+        sprite,
   );
 });

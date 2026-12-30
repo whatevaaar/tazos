@@ -1,7 +1,7 @@
 {
   "game.js": {
     "tazos/no-magic-numbers": {
-      "count": 609
+      "count": 72
     }
   },
   "src/activos.js": {
@@ -31,7 +31,7 @@
   },
   "src/fx/haptic-patterns.js": {
     "tazos/no-magic-numbers": {
-      "count": 7
+      "count": 5
     }
   },
   "src/fx/haptics.js": {
@@ -76,7 +76,7 @@
   },
   "src/match/gesture.js": {
     "tazos/no-magic-numbers": {
-      "count": 31
+      "count": 28
     }
   },
   "src/match/impact.js": {
@@ -86,17 +86,17 @@
   },
   "src/match/physics.js": {
     "tazos/no-magic-numbers": {
-      "count": 135
+      "count": 134
     }
   },
   "src/match/rules.js": {
     "tazos/no-magic-numbers": {
-      "count": 7
+      "count": 4
     }
   },
   "src/modes/canal99/canal.js": {
     "tazos/no-magic-numbers": {
-      "count": 28
+      "count": 26
     }
   },
   "src/modes/canal99/mods/magnet.js": {
@@ -126,12 +126,12 @@
   },
   "src/modes/club/examen.js": {
     "tazos/no-magic-numbers": {
-      "count": 20
+      "count": 18
     }
   },
   "src/modes/club/hub.js": {
     "tazos/no-magic-numbers": {
-      "count": 14
+      "count": 10
     }
   },
   "src/modes/club/match.js": {
@@ -241,12 +241,12 @@
   },
   "tools/balance-quick.js": {
     "tazos/no-magic-numbers": {
-      "count": 16
+      "count": 15
     }
   },
   "tools/balance.js": {
     "tazos/no-magic-numbers": {
-      "count": 160
+      "count": 104
     }
   },
   "tools/build.js": {
@@ -256,7 +256,7 @@
   },
   "tools/campaign.js": {
     "tazos/no-magic-numbers": {
-      "count": 63
+      "count": 47
     }
   },
   "tools/check-repo.js": {
@@ -267,11 +267,6 @@
   "tools/club.js": {
     "tazos/no-magic-numbers": {
       "count": 6
-    }
-  },
-  "tools/icons.js": {
-    "tazos/no-magic-numbers": {
-      "count": 5
     }
   },
   "tools/impactos.js": {

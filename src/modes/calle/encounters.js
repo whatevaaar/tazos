@@ -4,6 +4,8 @@
 // collection.finish, no el motor.
 import { rivals } from "./rivals.js";
 
+/** @import { Encounter } from "../../contratos.d.ts" */
+/** @type {(id: string) => Encounter} */
 const encounter = (id) => ({
   id,
   opponent: rivals[id],

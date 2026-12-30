@@ -4,12 +4,20 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { modes } from "../src/modes/index.js";
+import { PRIVACIDAD, VIGENTE } from "../src/privacidad.js";
+import { logo } from "../src/ui/logo.js";
 // Las rutas son de la raíz del repo, se corra desde donde se corra.
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 // Ganchos que solo leen las pruebas de Playwright. Tazos.html (lo que abren
 // las pruebas) los lleva; dist/ (producción) no: esbuild cambia cada uno por
 // undefined y el minificador borra la línea entera.
 const TEST_HOOKS = { "globalThis.__discs": "undefined" };
+// `--ios` y `--android` (npm run build:ios y build:android, ADR 0010 y 0015):
+// el mismo sitio, el que va dentro de la app, con
+// src/nativo/arranque.js y sin service worker, manifiesto ni íconos. Sin él,
+// `globalThis.__nativo` se borra igual que los ganchos y la web no lo lleva.
+const APP = ["--ios", "--android"].some((a) => process.argv.includes(a));
+const NATIVO = APP ? {} : { "globalThis.__nativo": "undefined" };
 const hash = (buf) =>
   createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
@@ -82,16 +90,15 @@ const bundle = async (define) =>
     })
   ).outputFiles[0].text;
 const solo = await bundle();
-const site = await bundle(TEST_HOOKS);
-const cargador = (
-  await build({
-    entryPoints: ["src/cargador.js"],
-    bundle: true,
-    write: false,
-    minify: true,
-    format: "iife",
-  })
-).outputFiles[0].text;
+const site = await bundle({ ...TEST_HOOKS, ...NATIVO });
+const enHead = async (file, define) =>
+  (
+    await build({
+      entryPoints: [file],
+      ...{ bundle: true, write: false, minify: true, format: "iife", define },
+    })
+  ).outputFiles[0].text;
+const cargador = await enHead("src/cargador.js", NATIVO);
 
 // Los dos fondos que ya eran base64 (assets/art.txt y assets/atlas.txt).
 for (const k of ["art", "atlas"])
@@ -131,11 +138,15 @@ for (const g of ["inicio", ...Object.keys(GRUPOS)]) {
 // Los de los modos, en el orden en que se bajan tras el primer cuadro.
 const diferidos = Object.keys(paquetes).filter((g) => g !== "inicio");
 // Los que el arranque con guardado espera (C3): todos menos los de un modo
-// que declara `assets.arranque: false` (el Club: solo lo espera su puerta).
+// que declara `assets.arranque: false` (el Club: solo lo espera su puerta) y
+// los que un modo deja para después (`assets.tarde`: la segunda cara de los
+// Malditos).
 const tarde = new Set(
-  Object.values(modes)
-    .filter((m) => m.assets.arranque === false)
-    .flatMap((m) => Object.keys(m.assets.grupos)),
+  Object.values(modes).flatMap((m) =>
+    m.assets.arranque === false
+      ? Object.keys(m.assets.grupos)
+      : (m.assets.tarde ?? []),
+  ),
 );
 const arranque = diferidos.filter((g) => !tarde.has(g));
 // Los que no se precargan para todos (C2): los de un modo que declara
@@ -167,6 +178,30 @@ function manifiesto(url, js) {
     aPedido,
   };
 }
+// El CSS (ADR 0014): esbuild junta los @import de cada hoja, en ese orden, y
+// el resultado va en el HTML, donde estaba. Solo se quitan espacios y
+// comentarios: ningún valor ni regla cambia. Primero los componentes; luego,
+// en el orden del registro, los modos que traen src/modes/<id>/estilos.css.
+const hojas = async (files, loader) =>
+  (
+    await build({
+      stdin: {
+        contents: files.map((f) => `@import "./${f}";`).join("\n"),
+        resolveDir: ".",
+        loader: "css",
+      },
+      ...{ bundle: true, write: false, minifyWhitespace: true, loader },
+    })
+  ).outputFiles[0].text.trim();
+const colores = await hojas(["src/ui/colores.css"]);
+// La chapa del loader va en línea: se pinta antes de que baje nada más.
+const carga = await hojas(["src/carga.css"], { ".webp": "dataurl" });
+const estilos = await hojas([
+  "src/ui/estilos.css",
+  ...Object.keys(modes)
+    .map((id) => `src/modes/${id}/estilos.css`)
+    .filter((f) => fs.existsSync(f)),
+]);
 const fuente = (f) => fs.readFileSync(f, "base64");
 const barlow = (w) =>
   fuente(
@@ -180,13 +215,20 @@ const page = fs
   )
   .replace("BARLOW6", barlow(600))
   .replace("BARLOW8", barlow(800))
-  .replace("/*CARGA_CSS*/", () => fs.readFileSync("src/carga.css", "utf8"));
+  .replace("<!--COMPARTIR-->", () =>
+    fs.readFileSync("src/compartir.html", "utf8"),
+  )
+  .replace("/*COLORES_CSS*/", () => colores)
+  .replace("/*ESTILOS_CSS*/", () => estilos)
+  .replace("/*CARGA_CSS*/", () => carga);
+const LOGO = /<!--LOGO:([\w-]+)-->/g;
 const html = (m, js) =>
   page
     .replace(
       "/*CARGA*/",
       () => `globalThis.TAZOS=${JSON.stringify(m)};${cargador}`,
     )
+    .replace(LOGO, (_, id) => logo(id))
     .replace("/*SCRIPT*/", () => js);
 
 const MIME = { bin: "application/octet-stream", wasm: "application/wasm" };
@@ -219,6 +261,24 @@ const index = html(
   "",
 );
 const version = hash(index);
+if (APP) {
+  const css = fs.readFileSync("src/nativo/ios.css", "utf8"),
+    nativo = await enHead("src/nativo/arranque.js"),
+    una = (s, a, b) => {
+      if (s.split(a).length !== 2)
+        throw new Error("build de la app: falta " + a);
+      return s.replace(a, () => b);
+    };
+  let app = una(index, cargador, `arrancaNativo(()=>{${cargador}});`);
+  app = una(app, "globalThis.TAZOS=", `${nativo};globalThis.TAZOS=`);
+  app = una(app, "<title>", `<style>${css}</style><title>`);
+  fs.writeFileSync(
+    "dist/index.html",
+    app.replace(/\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g, ""),
+  );
+  fs.rmSync("dist/icons", { recursive: true });
+  process.exit();
+}
 fs.writeFileSync("dist/index.html", index);
 fs.writeFileSync(
   "dist/sw.js",
@@ -230,6 +290,19 @@ fs.writeFileSync(
       "const OPCIONALES = [];",
       `const OPCIONALES = ${JSON.stringify(opcionales)};`,
     ),
+);
+// La política de privacidad, para la App Store (ADR 0010): una página suelta que
+// el service worker no guarda. En la app el mismo texto está en Ajustes.
+fs.writeFileSync(
+  "dist/privacidad.html",
+  fs
+    .readFileSync("src/privacidad.html", "utf8")
+    .replace(LOGO, (_, id) => logo(id))
+    .replace("<!--TEXTO-->", () =>
+      PRIVACIDAD.map((p) => `<p>${p}</p>`).join("\n      "),
+    )
+    .replace("<!--VIGENTE-->", () => VIGENTE)
+    .replace(/\s*<!--[\s\S]*?-->/g, ""),
 );
 fs.copyFileSync("manifest.webmanifest", "dist/manifest.webmanifest");
 for (const f of fs.readdirSync("icons"))

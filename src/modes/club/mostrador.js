@@ -13,24 +13,24 @@ import { ORDER } from "./config.js";
 
 function indicacion(tipo, o, limite, final) {
   if (tipo === "retiro")
-    return "Elige el único tazo que llevarás al álbum. Termina el intento.";
+    return "Elige la única chapa que llevarás al álbum. Termina el intento.";
   if (tipo === "apuesta")
     return final
-      ? "Elige " + limite + " para empezar. Los demás quedan de reserva."
+      ? "Elige " + limite + " para empezar. Las demás quedan de reserva."
       : "Elige tus vidas. La primera pieza va abajo. Perder acaba el intento.";
   if (o.seguro)
     return "Primero elige la pieza a proteger y luego la que entregas. La protegida vuelve si ganas.";
   if (o.pacto)
-    return "Recibe un metálico. Apuestas todo y renuncias a retirarte hasta ganar la siguiente mesa.";
+    return "Recibe una metálica. Apuestas todo y renuncias a retirarte hasta ganar la siguiente mesa.";
   if (o.racha)
     return "Entrega dos piezas para encadenar un tercer tiro en la siguiente mesa.";
   const efecto = o.k
     ? "Dura todo el intento."
     : o.sobre
-      ? "Recibes un holográfico."
+      ? "Recibes una holográfica."
       : o.firme
         ? "El tiro va donde apuntas durante una mesa."
-        : "Repite tu primer fallo en la siguiente mesa.";
+        : "Repite un fallo tuyo en la siguiente mesa, salvo el primer tiro.";
   return "Arrastra o elige " + limite + " para " + o.nombre + ". " + efecto;
 }
 
@@ -49,7 +49,7 @@ export function mostrador(host, s, paint, sheet, now) {
       on[key] = () => elegir(i);
     }
     if (opciones.length) {
-      actions.push(["Retirarme con un tazo", "salir"]);
+      actions.push(["Retirarme con una chapa", "salir"]);
       on.salir = () => elegir("retiro");
     }
     actions.push(["Volver a la hoja", "sheet", "small"]);
@@ -92,7 +92,7 @@ export function mostrador(host, s, paint, sheet, now) {
     host.panel.querySelectorAll("button.oferta-club").forEach((el, i) => {
       const o = visibles[i];
       el.dataset.precio = o.precio
-        ? o.precio + (o.precio === 1 ? " tazo" : " tazos")
+        ? o.precio + (o.precio === 1 ? " chapa" : " chapas")
         : "Sin costo";
       el.setAttribute("aria-label", o.nombre + " · " + el.dataset.precio);
     });

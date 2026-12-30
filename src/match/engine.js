@@ -24,6 +24,13 @@ import { makeFormat } from "./format.js";
 // pure, so the registry can read it without Rapier).
 export { createMatch } from "./encounter.js";
 
+/** @import { Blast, Body, Emit, Encounter, EngineContext, EngineEvents, Intent, Match, Modifier, Pose, Rand, Result, Seen, Settled, Side, Spot, Throw, Vec } from "../contratos.d.ts" */
+/** @import { RigidBody } from "@dimforge/rapier3d-compat" */
+/** The physics of a table (physics.js lab), whose bodies carry their `kind`. */
+/** @typedef {Omit<ReturnType<typeof lab>, "pieces"> & { pieces: Body[] }} World */
+/** @typedef {(...args: Parameters<typeof lab>) => World} Physics */
+/** @typedef {ReturnType<typeof open>} Engine */
+
 const ZERO = { x: 0, y: 0, z: 0 };
 const FACE_UP = { x: 0, y: 0, z: 0, w: 1 };
 // When a shot is over: the launcher rests for good after LAUNCHER s at
@@ -33,11 +40,16 @@ export const LAUNCHER = 0.42,
   LIMIT = 14;
 
 // Pieces as the CPU and the player see them: where they are and how big.
+/** @type {(pieces: Body[]) => Seen[]} */
 export const where = (pieces) =>
   pieces.map((d) => ({ ...d.translation(), r: types[d.kind][0] }));
 
 // Indices of the pieces with nothing on top (game.js uncovered(), the
 // Profesor's marks).
+/**
+ * @param {Body[]} pieces
+ * @returns {number[]}
+ */
 export function uncovered(pieces) {
   const at = pieces.map((b) => b.translation());
   return at.flatMap((a, i) =>
@@ -54,6 +66,11 @@ export function uncovered(pieces) {
 }
 
 // A radial push from `at` (Gallo's charge going off).
+/**
+ * @param {Body[]} pieces
+ * @param {Vec} at
+ * @param {Blast} blast
+ */
 export function burst(pieces, at, { r, s }) {
   for (const b of pieces) {
     const p = b.translation(),
@@ -70,6 +87,7 @@ export function burst(pieces, at, { r, s }) {
 // match is (its format counts the shots and closes it, its opponent throws
 // when no mod does; none for Calentar); mods: hook objects run in order;
 // on(type, data): every event (see EVENTS); physics: lab, swappable in tests.
+/** @type {(keyof EngineEvents)[]} */
 export const EVENTS = [
   "turn",
   "throw",
@@ -78,66 +96,123 @@ export const EVENTS = [
   "bank",
   "capture",
   "miss",
+  "opening",
   "settle",
   "round-end",
   "early",
   "refill",
   "end",
 ];
+/**
+ * @param {Match} m
+ * @param {object} [options]
+ * @param {Encounter | null} [options.encounter]
+ * @param {Modifier[]} [options.mods]
+ * @param {Emit} [options.on]
+ * @param {Physics} [options.physics]
+ */
 export function open(
   m,
-  { encounter = null, mods = [], on = () => {}, physics = lab } = {},
+  {
+    encounter = null,
+    mods = [],
+    on = () => {},
+    physics = /** @type {Physics} */ (lab),
+  } = {},
 ) {
-  const emit = (type, data = {}) => on(type, data);
-  const each = (hook, ...args) => {
-    for (const mod of mods) mod[hook]?.(m, ...args, emit);
+  /** @type {Emit} */
+  const emit = (type, data = /** @type {any} */ ({})) => on(type, data);
+  // hook: a hook's name; its arguments and its answer are the hook's own.
+  const each = (/** @type {keyof Modifier} */ hook, ...args) => {
+    for (const mod of /** @type {any[]} */ (mods))
+      mod[hook]?.(m, ...args, emit);
   };
-  const first = (hook, ...args) => {
-    for (const mod of mods) {
+  const first = (/** @type {keyof Modifier} */ hook, ...args) => {
+    for (const mod of /** @type {any[]} */ (mods)) {
       const v = mod[hook]?.(m, ...args, emit);
       if (v != null) return v;
     }
     return null;
   };
+  /** @returns {{ gravity?: number, walls?: boolean, spots?: Spot[] }} */
   const world = () => Object.assign({}, ...mods.map((x) => x.world?.(m)));
   const format = encounter
     ? makeFormat(encounter.format, { mods, pile: encounter.table?.pile?.n })
     : null;
-  let g = null,
-    shot = null,
+  let /** @type {World} */ g = null,
+    /** @type {RigidBody} */ shot = null,
     el = 0,
     fl = 0;
 
   // The physics reports contacts while it steps: the launcher's first piece
   // ("strike", at: that body), the first touch of the pile ("hit", at: the
-  // point), and landings and rubs ("fall", "floor", "roll", "slide").
+  // point), the launcher coming down after it ("land"), and landings and
+  // rubs ("fall", "floor", "roll", "slide").
   // onContact may answer a blast ({ r, s }): the engine pushes the pieces.
-  function feedback(event, impulse, kind, at) {
+  /**
+   * @param {string} event
+   * @param {number} impulse
+   * @param {number} kind
+   * @param {any} [at] The body ("strike") or the point ("hit").
+   * @param {Body} [touched]
+   */
+  function feedback(event, impulse, kind, at, touched) {
     if (event === "strike") {
       const i = g.pieces.indexOf(at);
       each("onContact", { event, i });
       return emit("contact", { event, impulse, kind, i });
     }
     if (event !== "hit") return emit("contact", { event, impulse, kind });
+    /** @type {Blast | null} */
     let blast = null;
     for (const mod of mods)
-      blast = mod.onContact?.(m, { event, at }, emit) ?? blast;
-    emit("contact", { event, impulse, kind, at });
+      blast = /** @type {Blast} */ (
+        mod.onContact?.(m, { event, at }, emit) ?? blast
+      );
+    emit("contact", {
+      event,
+      impulse,
+      kind,
+      at,
+      ...(touched ? { target: g.pieces.indexOf(touched) } : {}),
+    });
     if (!blast) return;
     burst(g.pieces, at, blast);
     emit("blast", { at, ...blast });
   }
   // The world from m.positions (game.js rebuild), or a fresh pile.
-  function rebuild() {
-    g?.w.free();
+  /** @param {boolean} [later] */
+  function build(later) {
     const { spots, walls = false } = world();
-    g = physics(
+    return physics(
       m.table.length,
       m.table.map((d) => d.k),
       feedback,
       m.positions ? undefined : spots,
       walls,
+      later,
     );
+  }
+  // The world the next throw starts from, settling a little at a time while
+  // the player aims (prepare): at once it froze the frame of the release
+  // (HANDOFF §5, «Rendimiento en iPhone»). `key`: what it was built for.
+  /** @type {{ key: string, g: World } | null} */
+  let spare = null;
+  const key = () => JSON.stringify([m.table.map((d) => d.k), world().walls]);
+  function drop() {
+    spare?.g.w.free();
+    spare = null;
+  }
+  function rebuild() {
+    g?.w.free();
+    if (m.positions && spare?.key === key()) {
+      ({ g } = spare);
+      spare = null;
+      g.settle();
+    } else {
+      drop();
+      g = build();
+    }
     m.positions?.forEach(({ p, q }, i) => {
       const b = g.pieces[i];
       b.setTranslation(p, true);
@@ -146,6 +221,7 @@ export function open(
       b.setAngvel(ZERO, true);
     });
   }
+  /** @returns {Pose[]} */
   const snap = () =>
     g.pieces.map((b) => ({ p: b.translation(), q: b.rotation() }));
 
@@ -154,6 +230,7 @@ export function open(
     encounter,
     format,
     // The shot in flight (game.js saves it as m.pending), and steps taken.
+    /** @type {Throw | null} */
     pending: null,
     steps: 0,
     get world() {
@@ -175,11 +252,13 @@ export function open(
     },
     // An action of a mod (a commercial, a charge, Vicky's rewind): null when
     // it can be taken, else why not.
+    /** @type {(name: string, arg?: any) => string | null} */
     block(name, arg) {
       const a = mods.find((x) => x.actions?.[name])?.actions[name];
       if (!a) return "no action " + name;
       return a.block(m, arg) || null;
     },
+    /** @type {(name: string, arg?: any) => boolean} */
     act(name, arg) {
       if (e.block(name, arg)) return false;
       const a = mods.find((x) => x.actions?.[name]).actions[name];
@@ -187,11 +266,26 @@ export function open(
       emit("act", { name });
       return true;
     },
+    // Takes up to `most` settling steps of the next throw's world; true once
+    // there is nothing left to do. The shot is the same with or without it.
+    /** @param {number} [most] */
+    prepare(most) {
+      if (!m.positions || shot) return true;
+      if (spare?.key !== key()) {
+        drop();
+        spare = { key: key(), g: build(true) };
+      }
+      return spare.g.settle(most);
+    },
     // The rival's throw as an intent, or null when it spent the turn on an
     // action instead (Gallo's charge). A mod throws for it (a host's own
     // aim), or else its Opponent style does, with the caller's random.
     // yaw: the camera's turn (game.js); the rival reads the table as seen
     // from there and the intent comes in that frame, as a player's does.
+    /**
+     * @param {{ yaw?: number, rand?: Rand | null }} [options]
+     * @returns {Intent | null}
+     */
     cpu({ yaw = 0, rand = null } = {}) {
       const pts = where(g.pieces).map((q) =>
         yaw ? { ...turn(q, yaw), r: q.r } : q,
@@ -210,9 +304,14 @@ export function open(
     // none for the rival, whose error is already in its intent), then the
     // mods arm the throw (onThrow). Returns the params fire() takes, plain
     // JSON (game.js saves them as m.pending before firing).
+    /**
+     * @param {Intent} intent
+     * @param {Rand | null} [rand]
+     * @returns {Throw}
+     */
     throw(intent, rand) {
       const who = m.turn;
-      each("onAim", intent, who);
+      each("onAim", intent, who, e.pieces);
       let { x, z } = intent,
         angle = intent.angle ?? 0;
       if (rand && !mods.some((x) => x.steady?.(m, who)))
@@ -246,6 +345,7 @@ export function open(
     // as game.js always did: the live shot and its replay after a reload
     // start from the same world, contacts and sleep included (ADR 0005, M5).
     // With no snapshot (Calentar) the world carries on as it is.
+    /** @param {Throw} params */
     fire(params) {
       if (m.positions) rebuild();
       const { gravity = 1 } = world();
@@ -320,7 +420,9 @@ export function open(
     // What the shot did: flips read face down, the mods keep some (onSettle:
     // a broken shield, Pegatodo), take() moves the rest, the table closes
     // up, and the mods say what comes next (onResolve).
-    // → { who, ids, n, back, next: "go" | "refill" | "end", offers }
+    // → { who, ids, n, back, next: "go" | "refill" | "end", offers,
+    //   opening: it was the first shot, it flipped and the turn passed }
+    /** @returns {Settled} */
     settle() {
       g.w.removeRigidBody(shot);
       shot = null;
@@ -343,6 +445,8 @@ export function open(
         g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
       const back = g.corral();
       emit(n ? "capture" : "miss", { who, ids, n, from, tazos });
+      let opening = false;
+      /** @type {EngineContext} */
       const ctx = {
         who,
         n,
@@ -351,7 +455,10 @@ export function open(
         snap,
         radius: (k) => types[k][0],
         ring: RING,
-        emit,
+        emit(type, data) {
+          if (type === "opening") opening = true;
+          emit(type, data);
+        },
       };
       // The mods first (a rewind takes the shot back), then the format
       // counts it and says what comes next, then the mods act on that.
@@ -360,7 +467,7 @@ export function open(
       // back (the same table plays on: "go"); from onNext the format's word
       // stands, so a table rewritten on the last shot ("end", "refill")
       // still matches its world (Quebranto, ADR 0005 enmienda C4).
-      let next = null,
+      let /** @type {any} */ next = null,
         rebuilt = false;
       for (const mod of mods) {
         const r = mod.onResolve?.(m, ctx, emit);
@@ -388,7 +495,7 @@ export function open(
         next === "go" && !rebuilt
           ? mods.flatMap((x) => x.offers?.(m, who, n) ?? [])
           : [];
-      const res = { who, ids, n, back, next, offers };
+      const res = { who, ids, n, back, next, offers, opening };
       emit("settle", res);
       if (next === "end") emit("end", e.result());
       return res;
@@ -403,21 +510,28 @@ export function open(
       emit("refill", { n: m.table.length });
     },
     // fire + step to rest + settle, for callers with no render.
+    /** @param {Throw} params */
     run(params) {
       e.fire(params);
       while (!e.step());
       return e.settle();
     },
+    /** @returns {Result} */
     result: () => ({
       winner: null,
       ...format?.result(m),
       ...first("result"),
     }),
     close() {
+      drop();
       g?.w.free();
       g = null;
     },
   };
+  // Saved between a shot that flipped and the next turn (the pause while
+  // Vicky asks), the poses still count the pieces that left: which is whose is
+  // gone, so what is left on the table stands as a pile again.
+  if (m.positions?.length > m.table.length) m.positions = null;
   rebuild();
   return e;
 }

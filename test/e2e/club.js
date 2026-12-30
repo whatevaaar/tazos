@@ -15,8 +15,7 @@ import { restaurarMesa } from "./piso.js";
 // node test/e2e/club.js (después de npm run build).
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
+import { url as sitio } from "./sitio.js";
 import { fresh, MEMBER } from "../../src/collection.js";
 import { migrate } from "../../src/save.js";
 import { seeded, draw } from "../../src/rng.js";
@@ -29,28 +28,22 @@ const club = modes.club,
   // C4: el tema de un examinador (el de admisión si todavía no tiene).
   theme = (id) => club.themes[club.encounters[id].theme];
 
-// Por HTTP, no por file:// (la recarga pierde el storage en Linux; ver
-// caracterizacion.js).
-const html = fs.readFileSync(new URL("../../Tazos.html", import.meta.url));
-const server = http.createServer((q, r) =>
-  new URL(q.url, "http://x").pathname === "/Tazos.html"
-    ? r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html)
-    : r.writeHead(404).end(),
-);
-await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const base = `http://127.0.0.1:${server.address().port}/Tazos.html`;
+const base = sitio;
 const url = base + "?prueba&club";
 const W = 390,
   H = 844;
 
 // Antes de cualquier script: el guardado inicial (si el storage está vacío),
 // Math.random con semilla y el registro de cada escritura de tazos.v1.
-function prime({ save, seed, rng }) {
+// luck: en vez de la semilla, un valor fijo. Dos corridas con la misma semilla
+// no siempre tiran igual: three.js también sortea (el id de cada material), y
+// cuántos crea antes del tiro depende de los cuadros.
+function prime({ save, seed, rng, luck }) {
   window.__primed = localStorage.getItem("tazos.v1") == null;
   if (window.__primed) localStorage.setItem("tazos.v1", save);
   const step = new Function(`return ${rng}`)(),
     box = { s: seed };
-  Math.random = () => step(box);
+  Math.random = () => luck ?? step(box);
   window.__writes = [];
   // C4: los remates del motivo del examinador (data-outro), en orden.
   window.__outros = [];
@@ -72,7 +65,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--no-sandbox"],
 });
-async function open(save, { seed = 7, at = url, dpr = 1 } = {}) {
+async function open(save, { seed = 7, at = url, dpr = 1, luck } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: dpr,
@@ -86,6 +79,7 @@ async function open(save, { seed = 7, at = url, dpr = 1 } = {}) {
     save: JSON.stringify(save),
     seed,
     rng: draw.toString(),
+    luck,
   });
   await page.goto(at);
   // click y no tap: después de un tiro por CDP (con su reloj fijo), Chromium
@@ -144,9 +138,10 @@ try {
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
     await page.getByText("Calentar", { exact: true }).waitFor();
-    assert.equal(
-      await page.getByText("El Club del Último Tazo").count(),
-      0,
+    // Por palabra y no por título: así no se vacía si el Club cambia de nombre.
+    assert.doesNotMatch(
+      await page.locator("section").innerText(),
+      /club/i,
       "sin ?club, el Club no se ve",
     );
     assert.equal(club_(await read()), undefined, "ni su slot");
@@ -163,32 +158,25 @@ try {
     });
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".expediente-hub").waitFor({ timeout: 30000 });
     assert.equal(await page.locator(".pestanas [disabled]").count(), 3);
     assert.equal(await page.locator(".credencial.vacia").count(), 1);
     await tap("Presentarse al examen");
-    await page.locator(".hoja .reglas").waitFor();
-    // La llave de las reglas ya estaba guardada cuando se pintó la hoja.
+    await page.locator(".corta .meta").waitFor();
+    // La llave de las reglas ya estaba guardada cuando se pintó la ficha.
     const s1 = await read();
     assert.deepEqual(club_(s1).once, ["rules"]);
     assert.equal(club_(s1).run.folio, "0001");
     assert.equal(club_(s1).run.pool.length, 4);
-    // Recargar en la hoja: al inicio, y el expediente sigue sin reglas.
+    // Recargar en la ficha: al inicio, y lo de la primera vez ya no sale.
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await tap("Seguir el examen");
-    await page.locator(".hoja .filas").waitFor();
-    assert.equal(await page.locator(".hoja .reglas").count(), 0);
-    assert.equal(await page.locator(".carpeta .visados > *").count(), 4);
-    const piece = page.locator(".pieza").first();
-    await piece.click();
-    assert.equal(await piece.getAttribute("aria-pressed"), "true");
-    await piece.click();
-    await tap("Ver la ficha");
     await page.locator("section.cortinilla .retrato").waitFor();
+    assert.equal(await page.locator(".corta .meta").count(), 0);
     // C4: la ficha vestida con el tema del examinador, y sigue en papel.
     const first = theme(ORDER[0]);
     if (first.intro) {
@@ -196,12 +184,15 @@ try {
       for (const c of ["cortinilla", first.css, "expediente"])
         assert.ok(cls.split(" ").includes(c), cls);
     }
-    assert.match(
-      await page.locator("section").innerText(),
-      /TÚ APUESTAS · 4 TAZOS[\s\S]*EL COLECCIONISTA PONE · 3 TAZOS/i,
-    );
-    await tap("Volver a la hoja");
-    await tap("Aceptar la prueba");
+    // Una sola hoja: las dos pilas a la vista y, en la primera prueba, todo
+    // lo tuyo en la apuesta.
+    assert.equal(await page.locator(".tuyas .pieza").count(), 4);
+    assert.equal(await page.locator(".tuyas button").count(), 0);
+    assert.equal(await page.locator(".suyas .pieza").count(), 3);
+    await page.locator(".duda").click();
+    assert.match(await page.locator(".completa").innerText(), /golpe directo/);
+    await page.locator(".duda").click();
+    await tap("Apostar las cuatro");
     await myTurn(page);
     assert.equal(await page.locator("main.campaign #say").count(), 1);
     assert.equal(await page.locator("#piles > div > span:visible").count(), 0);
@@ -239,7 +230,7 @@ try {
     start = s2;
     assert.deepEqual(errors, []);
     await context.close();
-    done("expediente, primera hoja una vez, ficha y mesa guardada");
+    done("expediente, la ficha única y la mesa guardada");
   }
   {
     // a) Sin recargar: el tiro corre en vivo.
@@ -269,7 +260,7 @@ try {
         )
         .then((h) => h.jsonValue())
         .then(JSON.parse);
-    const live = await open(start);
+    const live = await open(start, { luck: 0.5 });
     await myTurn(live.page);
     await shoot(live.page);
     const livePending = await pendingOf(live.page),
@@ -278,7 +269,7 @@ try {
     await live.context.close();
     // b) Recargando en pleno vuelo: la prueba se retoma (run.live) y
     //    replay() resuelve el mismo tiro.
-    const reload = await open(start);
+    const reload = await open(start, { luck: 0.5 });
     await myTurn(reload.page);
     await shoot(reload.page);
     await reload.page.waitForFunction(() =>
@@ -309,7 +300,7 @@ try {
     );
     assert.deepEqual(reload.errors, []);
 
-    // Salir y seguir después: el intento queda, fuera de la mesa.
+    // Guardar y salir: el intento queda, fuera de la mesa.
     const { page, read, tap } = reload;
     await myTurn(page);
     await page.locator("#home").click();
@@ -320,7 +311,7 @@ try {
         .evaluate((el) => getComputedStyle(el).backgroundImage),
       "none",
     );
-    await tap("Salir y seguir después");
+    await tap("Guardar y salir");
     await page.locator(".dock").waitFor();
     const parked = await read();
     assert.equal(club_(parked).run.live, false);
@@ -333,7 +324,7 @@ try {
       "recargar después de salir abre el inicio",
     );
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await tap("Volver a la mesa");
     await myTurn(page);
     assert.deepEqual(
@@ -345,24 +336,24 @@ try {
     const bag = (await read()).bag;
     await page.locator("#home").click();
     await page.locator("section.pausa").waitFor();
-    await tap("Rendirse · REPROBADO");
+    await tap("Rendirse");
     await page.locator('.sello[aria-label="REPROBADO"]').waitFor();
     const sheet = await page.locator(".hoja").innerText();
     assert.match(sheet, /FOLIO 0001/i);
     assert.match(sheet, /Última prueba\s*1 de 4 · El Coleccionista/);
-    assert.match(sheet, /Al empezar esa prueba\s*4 tazos/);
-    assert.match(sheet, /Saldo final\s*0 tazos/);
+    assert.match(sheet, /Al empezar esa prueba\s*4 chapas/);
+    assert.match(sheet, /Saldo final\s*0 chapas/);
     const failed = await read();
     assert.equal(club_(failed).run, null);
     assert.equal(club_(failed).last.outcome, "fail");
     assert.deepEqual(failed.bag, bag, "el álbum no se toca");
-    // Reintentar: inmediato, otro folio y otra semilla, sin reglas.
+    // Reintentar: inmediato, otro folio y otra semilla.
     await tap("Reintentar");
-    await page.locator(".hoja .filas").waitFor();
+    await page.locator(".duelo").waitFor();
     const again = await read();
     assert.equal(club_(again).run.folio, "0002");
     assert.notEqual(club_(again).run.seed, club_(start).run.seed);
-    assert.equal(await page.locator(".hoja .reglas").count(), 0);
+    assert.equal(await page.locator(".corta .meta").count(), 0);
     assert.deepEqual(reload.errors, []);
     await reload.context.close();
     done("recarga en pleno vuelo, salir y seguir, rendirse y reintentar");
@@ -466,7 +457,7 @@ try {
       const sheet = await page.locator(".hoja").innerText();
       assert.match(
         sheet,
-        new RegExp("Saldo\\s*" + r.pool.length + " tazo", "i"),
+        new RegExp("Saldo\\s*" + r.pool.length + " chapa", "i"),
       );
       assert.equal(await page.locator(".carpeta .rubrica").count(), r.at);
       assert.match(sheet, /Prueba \d de 4/);
@@ -506,10 +497,10 @@ try {
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".sello").waitFor({ timeout: 30000 });
     assert.equal(eclipses(await read()), 1);
-    await tap("Recibir el tazo del Club");
+    await tap("Recibir la chapa del Club");
     await page.locator(".lenti.eclipse").waitFor();
     await snap(page, "iniciacion-tazo");
     // Tocarlo cambia de toma (sin giroscopio).
@@ -522,7 +513,7 @@ try {
     await page.waitForTimeout(1000);
     await snap(page, "iniciacion-tazo-b");
     assert.equal(eclipses(await read()), 1, "revelar no entrega otro");
-    await tap("Elegir tu tazo del saldo");
+    await tap("Elegir tu chapa del saldo");
     await page.locator("button.premio").first().waitFor();
     assert.equal(
       await page.locator("button.premio").count(),
@@ -542,7 +533,7 @@ try {
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".credencial.socio").waitFor();
     assert.match(
       await page.locator(".credencial.socio").innerText(),
@@ -617,9 +608,9 @@ try {
     assert.match(sheet, /Última prueba\s*4 de 4 · El Número Cero/);
     assert.match(
       sheet,
-      new RegExp("Al empezar esa prueba\\s*" + before + " tazos"),
+      new RegExp("Al empezar esa prueba\\s*" + before + " chapas"),
     );
-    assert.match(sheet, /Saldo final\s*0 tazos/);
+    assert.match(sheet, /Saldo final\s*0 chapas/);
     assert.equal(club_(await read()).last.quit, false);
     await tap("Salir");
     await page.locator(".dock").waitFor();
@@ -647,7 +638,7 @@ try {
     await page.locator(".dock").waitFor({ timeout: 30000 });
     assert.equal(eclipses(await read()), 0, "la carga no lo paga");
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".credencial.socio").waitFor({ timeout: 30000 });
     const paid = await read();
     assert.equal(eclipses(paid), 1, "entrar al Club paga la deuda");
@@ -655,7 +646,7 @@ try {
     await page.reload();
     await page.locator(".dock").waitFor({ timeout: 30000 });
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await page.locator(".credencial.socio").waitFor({ timeout: 30000 });
     assert.equal(eclipses(await read()), 1, "una sola vez");
     assert.deepEqual(errors, []);
@@ -750,7 +741,7 @@ try {
     run.seen(s, "rules");
     const { context, page, tap, read, errors } = await open(s);
     await tap("Jugar");
-    await tap("El Club del Último Tazo");
+    await tap("El Club de la Última Chapa");
     await tap("Seguir el examen");
     const sobre = page.locator(".sobre .objeto");
     const rect = await sobre.boundingBox();
@@ -779,5 +770,4 @@ try {
   await pruebaCambista({ open, veteran, run, ORDER, club_, done });
 } finally {
   await browser.close();
-  server.close();
 }

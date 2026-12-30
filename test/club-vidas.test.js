@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { begin, match, commit } from "../src/modes/club/run.js";
 import { examen } from "../src/modes/club/examen.js";
 import { take } from "../src/match/rules.js";
+// Una mesa a media partida: el primer tiro, que no repite, ya pasó
+// (opening.test.js).
 function inicio() {
   const s = { bag: [], next: 1 };
   const r = begin(s, { seed: 15, revision: 3 });
   const m = match(s);
+  delete m.opening;
   return { m, r, s };
 }
 function tiro(m, ids) {
@@ -57,7 +60,9 @@ function mesa(at) {
   const { r, s } = inicio();
   r.at = at;
   r.match = null;
-  return match(s);
+  const m = match(s);
+  delete m.opening;
+  return m;
 }
 test("Fortuna arriesga lo ganado y una vida, sin duplicar piezas", () => {
   const m = mesa(1);
@@ -104,6 +109,7 @@ test("Fortuna liquida un holográfico por acierto encadenado, una vez", () => {
   r.at = 1;
   r.match = null;
   const m = match(s);
+  delete m.opening;
   tiro(m, [1]);
   tiro(m, [2]);
   assert.equal(m.examen.extra, 1);

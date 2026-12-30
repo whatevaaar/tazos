@@ -1,7 +1,7 @@
 // La iniciación y la credencial del socio (C5, ADR 0005 §3.8). Vistas puras
 // como las de view.js (el shell, hub.js, las pinta) y el CSS de la escena.
 //
-// La escena (la spec de preproducción, «Iniciación»; HANDOFF, C5):
+// La escena (la spec de preproducción, «Iniciación»; ADR 0005, C5):
 // 1. La misma hoja de resultado recibe APROBADO (view.approved): se perfora
 //    la credencial, se imprime el número de socio y la credencial entra a
 //    la carpeta. Es CSS sobre la hoja de C3 (abajo), sin escena aparte.
@@ -21,25 +21,28 @@ const paid = (p) => !!p.member?.eclipse?.paid;
 
 // Paso 2: el tazo del Club, con su segunda lectura (rewardReveal sin
 // empaque). Se toca o se arrastra para ver la otra toma (wire).
-export const tazo = () => ({
-  title: "El tazo del Club",
+export const tazo = (p = null, id = p?.member?.eclipse?.latest ?? MEMBER) => ({
+  title: "La chapa del Club",
   quote: {
-    text: "Tu membresía es permanente. Este tazo no se apuesta nunca.",
+    text:
+      p?.passed > 1
+        ? "Una Eclipse por cada examen aprobado."
+        : "Tu membresía es permanente. Esta chapa no se apuesta nunca.",
   },
   container: null,
   items: [
     {
-      lenti: MEMBER,
+      lenti: id,
       cls: "eclipse big spin",
       note:
-        esc(names[MEMBER]) +
+        esc(names[id]) +
         " · " +
-        takeNames[twoTake(MEMBER)] +
-        " · tócalo o arrástralo",
+        takeNames[twoTake(id)] +
+        " · tócala o arrástrala",
     },
   ],
   pick: null,
-  actions: [["Elegir tu tazo del saldo", "pick", "gold"]],
+  actions: [["Elegir tu chapa del saldo", "pick", "gold"]],
   cue: "reveal",
   tone: TONE,
 });
@@ -57,7 +60,7 @@ export function credencial(p, kit) {
       '<div class="credencial-grande">' +
       '<span class="perforacion" aria-hidden="true"></span>' +
       svg(cerradura, "cerradura") +
-      '<b class="club">El Club del Último Tazo</b>' +
+      '<b class="club">El Club de la Última Chapa</b>' +
       '<dl class="filas">' +
       row("Socio Nº", esc(m.number)) +
       row("Rango", esc(m.rank ?? "")) +

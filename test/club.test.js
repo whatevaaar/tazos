@@ -19,6 +19,7 @@ import {
   fresh,
   PACKED,
   MEMBER,
+  eclipses,
   names,
   families,
   family,
@@ -252,7 +253,7 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   const stale = reload(s);
   stale.granted = [...t.granted];
   assert.deepEqual(run.choose(stale, 4), []);
-  // Segunda aprobación: número y fecha se conservan, el Eclipse no se repite,
+  // Segunda aprobación: número y fecha se conservan, se entrega otra Eclipse,
   // el récord es el mejor y entra otro tazo (otro folio).
   run.begin(u, { seed: 13, now: 50 });
   for (let i = 0; i < 4; i++) {
@@ -270,7 +271,75 @@ test("C1 · APROBADO: membresía, rango, récord y un tazo del saldo, una vez", 
   assert.deepEqual(q.member.eclipse.paid, true);
   assert.equal(u.bag.filter((d) => d.id === MEMBER).length, 1);
   assert.equal(run.choose(u, 0).length, 1);
-  assert.equal(u.bag.length, bag.length + 3);
+  assert.equal(u.bag.length, bag.length + 4);
+  assert.equal(u.bag.at(-2).id, eclipses[1]);
+});
+
+test("Club · recupera victorias y solo repite tras completar la familia", () => {
+  const s = debtor();
+  const p = s.progress.club;
+  p.attempts = p.passed = eclipses.length;
+  const cards = run.pay(s, p);
+  assert.deepEqual(
+    cards.map((d) => d.id),
+    eclipses,
+  );
+  assert.ok(cards.every((d) => d.safe && twoTake(d.id) === "eclipse"));
+  const t = reload(s);
+  const q = run.slot(t);
+  assert.equal(t.bag.length, s.bag.length);
+  q.attempts++;
+  q.passed++;
+  const [copy] = run.pay(t, q);
+  assert.ok(eclipses.includes(copy.id) && !copy.safe);
+  assert.deepEqual(run.pay(t, q), []);
+});
+
+test("Club · una cuenta de victorias dañada no regala ni bloquea Eclipse", () => {
+  const limite = club.config.REWARD.atrasadas,
+    socio = (passed, attempts, eclipse) => {
+      const s = debtor(),
+        p = s.progress.club;
+      Object.assign(p, { passed, attempts });
+      run.pay(s, p);
+      Object.assign(p.member.eclipse, eclipse);
+      return s;
+    };
+  // No se puede aprobar más de lo que se intentó.
+  const s = debtor();
+  s.progress.club.passed = 100000;
+  const lost = [],
+    t = migrate(clone(s), seeded(1), lost);
+  assert.deepEqual(lost, ["club passed"]);
+  assert.equal(t.progress.club.passed, 1);
+  assert.deepEqual(run.pay(t, t.progress.club).length, 1);
+  // Con las dos cuentas dañadas, unas cuantas por entrada.
+  const u = debtor();
+  Object.assign(u.progress.club, { passed: 100000, attempts: 100000 });
+  assert.equal(run.pay(u, u.progress.club).length, 1 + limite);
+  // Un socio con muchas victorias las cobra todas, en varias entradas.
+  const v = debtor(),
+    p = v.progress.club;
+  p.passed = p.attempts = 2 * limite + 5;
+  const cobra = [1, 2, 3, 4].map(() => run.pay(v, p).length);
+  assert.deepEqual(cobra, [1 + limite, limite, 4, 0]);
+  assert.equal(p.member.eclipse.through, p.passed);
+  // `through` o `latest` dañados: ni repite ni deja de pagar la siguiente.
+  for (const mal of [
+    ...[{ through: 999 }, { through: "x" }, { through: 2.5 }, { through: 0 }],
+    ...[{ through: null }, { latest: 7 }, { latest: "x" }],
+  ]) {
+    const w = migrate(clone(socio(3, 3, mal)), seeded(1)),
+      q = w.progress.club;
+    assert.ok(eclipses.includes(q.member.eclipse.latest ?? MEMBER));
+    assert.deepEqual(run.pay(w, q), [], JSON.stringify(mal));
+    (q.attempts++, q.passed++);
+    assert.equal(run.pay(w, q).length, 1, JSON.stringify(mal));
+  }
+  // La cuenta perdida vuelve de las llaves entregadas.
+  const x = socio(3, 3, {});
+  x.progress.club.passed = "x";
+  assert.equal(migrate(clone(x), seeded(1)).progress.club.passed, 3);
 });
 
 // C5: un socio de antes (C1 dejó el Eclipse como deuda, `paid: false`).
@@ -335,7 +404,7 @@ test("C5 · el tazo del socio está en el catálogo y la carga lo respeta", () =
   assert.equal(t.bag.filter((d) => d.id === MEMBER).length, 1);
   assert.equal(names[MEMBER], "El Número Cero");
   assert.equal(families[family(MEMBER)], "El Club");
-  assert.deepEqual(members(family(MEMBER)), [MEMBER]);
+  assert.deepEqual(members(family(MEMBER)), eclipses);
   assert.equal(twoTake(MEMBER), "eclipse");
   assert.equal(twoTake(PACKED), "lenticular");
   assert.equal(twoTake(0), null);
@@ -351,7 +420,7 @@ test("C5 · el tazo del socio está en el catálogo y la carga lo respeta", () =
   // Secreto hasta tenerlo: fuera del álbum, del total y del filtro.
   const before = account();
   assert.ok(!albumSlots(before.bag).some((x) => x.id === MEMBER));
-  assert.equal(catalog(before.bag), names.length - 1);
+  assert.equal(catalog(before.bag), names.length - eclipses.length);
   assert.ok(!shownFamilies(before.bag).includes("El Club"));
   assert.ok(albumSlots(t.bag).some((x) => x.id === MEMBER));
   assert.equal(catalog(t.bag), names.length);
@@ -394,7 +463,9 @@ function shots(s, seed, n = null) {
     e = open(m, play(m));
   let res = null;
   for (let k = 0; n == null || k < n; k++) {
-    e.ready();
+    // Al reabrir, la mesa guardada tal cual (game.js turnReady): Rapier
+    // renormaliza los giros y copiarlos de nuevo los mueve una cifra.
+    e.ready(!k);
     const c = fmt(m),
       r = seeded(
         seed * 1000 +
@@ -643,6 +714,48 @@ test("cuenta el desempate, se puede perder con saldo y Cero exige victoria", () 
     assert.equal(run.commit(s), id === "cero" ? "fail" : "next");
   }
   assert.equal(run.slot(s).member, null);
+  assert.equal(s.stats["matches.won"], 0, "avanzar perdiendo no es ganar");
+});
+
+test("rondas ganadas: cada prueba ganada suma una, también al recargar", () => {
+  let s = account();
+  const rounds = () => s.stats["matches.won"],
+    mastery = clone(s.mastery ?? null);
+  run.begin(s, { seed: 12, revision: 3 });
+  for (const i of ORDER.keys()) {
+    run.match(s);
+    // Retomar la prueba a medias no cuenta.
+    s = reload(s);
+    assert.equal(rounds(), i);
+    if (ORDER[i] === "cero") {
+      // Ante Cero ganas con lo tuyo que sobrevive en la mesa.
+      const m = run.match(s);
+      m.table = m.table.filter((d) => d.owner === 0);
+      fmt(m).winner = m.examen.vacio.winner = 0;
+    } else force(s, true);
+    assert.equal(run.commit(s, { now: 6 }), i < 3 ? "next" : "complete");
+    // Liquidada: ni pedirla otra vez ni recargar la vuelve a contar.
+    assert.equal(run.commit(s, { now: 7 }), null);
+    s = reload(s);
+    assert.equal(rounds(), i + 1);
+  }
+  run.choose(s, 0);
+  assert.equal(rounds(), 4, "elegir el tazo no suma");
+  // Reprobar y rendirse, tampoco.
+  run.begin(s, { seed: 3, revision: 3 });
+  force(s, false);
+  assert.equal(run.commit(s), "fail");
+  run.begin(s, { seed: 4, revision: 3 });
+  run.quit(s);
+  assert.equal(rounds(), 4);
+  assert.deepEqual(s.mastery ?? null, mastery, "ni logros ni sobres");
+  assert.deepEqual(s.inbox, [], "un socio no recibe otra invitación");
+});
+
+test("rondas ganadas: lo aprobado antes no suma al cargar", () => {
+  const s = account();
+  Object.assign(run.slot(s), { attempts: 3, passed: 2, best: 6 });
+  assert.equal(reload(s).stats["matches.won"], 0);
 });
 
 test("Cero fija la puntería al abrir una mesa de siete o más", () => {

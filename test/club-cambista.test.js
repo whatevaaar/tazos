@@ -76,6 +76,7 @@ test("Una segunda oportunidad se gasta sólo en el primer fallo del jugador", ()
   const { s, r } = preparar();
   r.repetir = true;
   const m = match(s);
+  delete m.opening;
   m.turn = 1;
   assert.equal(rules.onResolve(m, { who: 0, n: 0 }), "go");
   assert.equal(m.turn, 0);

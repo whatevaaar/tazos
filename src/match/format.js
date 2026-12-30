@@ -47,20 +47,53 @@
 // series), which init() creates; the match's box (the volado already
 // drawn) goes in it.
 //
-// Events (ctx.emit): "round-end" (budget: one turn of each side, or a
+// Events (ctx.emit): "opening" (street and budget: the first shot flipped
+// and passed the turn, { who }), "round-end" (budget: one turn of each side, or a
 // tiebreak pair; mangas: a manga closes, { manga, winner }) and "early"
 // ({ lead }: closed before its last shot).
 import { stranded } from "./rules.js";
 import { draw } from "../rng.js";
 
+/** @import { AfterContext, BudgetConfig, Counters, Format, FormatConfig, Hands, MangasConfig, Match, Modifier, Next, Result, Side, Tally, Tazo } from "../contratos.d.ts" */
+/** @typedef {NonNullable<AfterContext["emit"]>} FormatEmit */
+/** @typedef {{ mods?: Modifier[], pile?: number }} Options */
+/** @typedef {(m: Match, winner: Side, emit?: FormatEmit) => Next} Decide */
+
 export const KINDS = ["street", "budget", "mangas"];
 export const TIEBREAKS = ["duel", "sudden"];
 export const LEFTOVERS = ["owner", "winner", null];
 
+// The first shot of a match never repeats (ADR 0009): whoever opens throws
+// once and the turn passes, flip or not. `m.opening` says that shot is still
+// to come; whoever starts a match that knows repeating sets it (rules.js
+// round, init below), and a match saved before the rule has none and plays
+// on as it began. A shot taken back (Vicky, Rebobín) brings it back with the
+// rest of the match; a charge is not a shot and leaves it there.
+// True for that first shot; "opening" is emitted when the turn it had earned
+// was passed.
+/** @type {(m: Match, shot: { who: Side, emit?: FormatEmit }) => boolean} */
+export function opened(m, { who, emit }) {
+  if (!m.opening) return false;
+  delete m.opening;
+  if (m.turn !== who) return true;
+  m.turn = 1 - who;
+  emit?.("opening", { who });
+  return true;
+}
+// The same words wherever a mode explains how it is played, and when it
+// happens.
+export const REPEAT =
+  "Si volteas, repites, menos en el primer tiro de la partida.";
+export const NO_REPEAT = "El primer tiro no repite";
+
 // Where the format keeps its counters (see State above).
+/** @type {(m: Match) => Counters} */
 export const slot = (m) => m.fmt;
+/** @type {FormatEmit} */
 const none = () => {};
 
+// name: a hook's; what it answers depends on the hook.
+/** @param {any[]} mods */
 function hooks(mods) {
   const first = (name, ...args) => {
     for (const x of mods) {
@@ -99,10 +132,11 @@ function hooks(mods) {
 // Who owns what at the end, from the player's side: what she keeps, what
 // she takes from the rival and what she lost to it. Only pieces with an
 // `owner` count (a borrowed pile has none).
+/** @type {(m: Match, leftover: string | null, winner: Side | null) => Hands} */
 function hands(m, leftover, winner) {
-  const mine = (d) => d.owner === 0,
-    theirs = (d) => d.owner === 1,
-    to = (d) =>
+  const mine = (/** @type {Tazo} */ d) => d.owner === 0,
+    theirs = (/** @type {Tazo} */ d) => d.owner === 1,
+    to = (/** @type {Tazo} */ d) =>
       leftover === "owner" ? d.owner : leftover === "winner" ? winner : null;
   return {
     kept: [
@@ -122,6 +156,8 @@ function hands(m, leftover, winner) {
 
 // The tiebreak both counted formats share: one shot a side, the player
 // first, until a pair is not even. `tb` keeps its tally apart (budget).
+/** @typedef {{ decide: Decide, tb: boolean, emit: FormatEmit }} DuelOptions */
+/** @type {(m: Match, c: Counters, who: Side, n: number, f: { tiebreak: string }, options: DuelOptions) => Next} */
 function duel(m, c, who, n, f, { decide, tb, emit }) {
   c.duel.got[who] = n;
   if (tb) (c.tb ??= [0, 0])[who] += n;
@@ -139,8 +175,11 @@ function duel(m, c, who, n, f, { decide, tb, emit }) {
   m.turn = 0;
   return f.tiebreak === "sudden" ? again(m, c) : "refill";
 }
+/** @type {(c: Counters, i: Side) => { left: number, of: number }} */
+const single = (c, i) => ({ left: c.duel.got[i] == null ? 1 : 0, of: 1 });
 // Sudden death plays on the table as it stands; with nothing left on it,
 // nobody can break the tie.
+/** @type {(m: Match, c: Counters) => Next} */
 function again(m, c) {
   if (m.table.length) return "go";
   c.duel = null;
@@ -148,8 +187,11 @@ function again(m, c) {
   return "end";
 }
 
+/** @returns {Format} */
 function street() {
+  /** @type {Format["points"]} */
   const points = (m, i) => m.won[i].length;
+  /** @type {Format["tally"]} */
   const tally = (m) => ({
     score: [points(m, 0), points(m, 1)],
     tb: null,
@@ -157,9 +199,14 @@ function street() {
   });
   return {
     kind: "street",
-    init() {},
+    init(m) {
+      m.opening = true;
+    },
     // The table empties, or its last tazo nobody can flip goes home.
-    after: (m) => (!m.table.length || stranded(m) ? "end" : "go"),
+    after(m, who, n, ctx = {}) {
+      opened(m, { who, emit: ctx.emit });
+      return !m.table.length || stranded(m) ? "end" : "go";
+    },
     throws: () => Infinity,
     reach: (m) => m.table.length,
     points,
@@ -179,12 +226,14 @@ function street() {
   };
 }
 
+/** @type {(f: BudgetConfig, options?: Options) => Format} */
 function budget(f, { mods = [] } = {}) {
   const { first, each, some, any, chain, gather } = hooks(mods),
     SIDE = f.side,
     RUN = f.run ?? 1;
   // Turns spent by each side. Saves from before fase 62 kept one shared
   // count.
+  /** @param {Match} m */
   function spent(m) {
     const c = slot(m);
     if (!Array.isArray(c.shots)) {
@@ -197,9 +246,11 @@ function budget(f, { mods = [] } = {}) {
     return c.shots;
   }
   // Turns a side still has, not counting a free shot it is on.
+  /** @type {Format["throws"]} */
   const left = (m, i) => SIDE - spent(m)[i];
   // Which turn of SIDE the side to throw is on, whether this shot is a
   // free one earned by a flip, and which of the RUN - 1 free ones it is.
+  /** @param {Match} m */
   function turnOf(m) {
     const c = slot(m),
       free = !!c.free;
@@ -214,6 +265,7 @@ function budget(f, { mods = [] } = {}) {
   // Who throws next once a turn may have ended: the side on a free shot,
   // or whose turn it is while it has turns left, or the other side if only
   // it has. False when both are out.
+  /** @param {Match} m */
   function pass(m) {
     if (slot(m).free) return true;
     if (left(m, m.turn) > 0) return true;
@@ -222,16 +274,20 @@ function budget(f, { mods = [] } = {}) {
   }
   // Can side i still throw at all? (fase 67: a match closed because a side
   // ran out of shots says so.)
+  /** @type {Format["throws"]} */
   const throws = (m, i) => (m.turn === i && slot(m).free ? 1 : 0) + left(m, i);
+  /** @type {Format["points"]} */
   const points = (m, i) => first("points", m, i) ?? m.won[i].length;
   // The most side i can still add, counted generously so that a doubt
   // never closes a match: every tazo on the table, plus what the mods add.
+  /** @type {Format["reach"]} */
   function reach(m, i) {
     if (throws(m, i) <= 0) return 0;
     const { add, mult } = gather("reach", m, i);
     return (m.table.length + add) * mult;
   }
   // The side that has already won: the other one cannot even tie any more.
+  /** @type {Format["settled"]} */
   function settled(m) {
     if (slot(m).duel || some("holdsOpen", m)) return null;
     for (const lead of [0, 1])
@@ -241,6 +297,7 @@ function budget(f, { mods = [] } = {}) {
   }
   // The score the tiebreak broke is kept apart: the results show «3–3,
   // and 3–0 in the tiebreak», never «6–3».
+  /** @type {(m: Match) => Next} */
   function tie(m) {
     const c = slot(m);
     c.tied ??= [points(m, 0), points(m, 1)];
@@ -248,10 +305,12 @@ function budget(f, { mods = [] } = {}) {
     m.turn = 0;
     return f.tiebreak === "sudden" ? again(m, c) : "refill";
   }
+  /** @type {Decide} */
   function decide(m, w) {
     slot(m).winner = w;
     return "end";
   }
+  /** @type {Format["tally"]} */
   function tally(m) {
     const c = slot(m);
     return {
@@ -260,6 +319,7 @@ function budget(f, { mods = [] } = {}) {
       mangas: false,
     };
   }
+  /** @type {Format["over"]} */
   const over = (m) => slot(m).winner != null || !!slot(m).draw;
   return {
     kind: "budget",
@@ -279,6 +339,7 @@ function budget(f, { mods = [] } = {}) {
       const c = slot(m);
       c.shots ??= [0, 0];
       if (!("duel" in c)) c.duel = null;
+      m.opening = true;
     },
     // What the shot leaves: "go" (same table), "refill" (a fresh pile for
     // the tiebreak) or "end" (winner set). Was canal.js resolve().
@@ -289,6 +350,7 @@ function budget(f, { mods = [] } = {}) {
       c.early = null;
       n = chain("shot", m, { who, n });
       if (c.duel) return duel(m, c, who, n, f, { decide, tb: true, emit });
+      opened(m, { who, emit });
       const shots = spent(m);
       // Only the first shot of a turn spends it: the ones a flip earns are
       // free. A turn on the house spends nothing either.
@@ -315,7 +377,7 @@ function budget(f, { mods = [] } = {}) {
     },
     result(m) {
       const c = slot(m),
-        res = { winner: c.winner ?? null, ...tally(m) };
+        res = /** @type {Result} */ ({ winner: c.winner ?? null, ...tally(m) });
       if (f.leftover !== undefined)
         res.hands = hands(m, f.leftover, res.winner);
       return res;
@@ -340,6 +402,11 @@ function budget(f, { mods = [] } = {}) {
         score: [0, 1].map((i) =>
           c.duel ? (c.duel.got[i] ?? "–") : tally(m).score[i],
         ),
+        // The shots each side has left, of how many; a tiebreak, one each.
+        shots: [0, 1].map((i) =>
+          c.duel ? single(c, i) : { left: left(m, i), of: SIDE },
+        ),
+        free: !done && next.free,
         over: done,
         duel: !!c.duel,
       };
@@ -347,21 +414,26 @@ function budget(f, { mods = [] } = {}) {
   };
 }
 
+/** @type {(f: MangasConfig, options?: Options) => Format} */
 function mangas(f, { mods = [], pile = 0 } = {}) {
   const { some, chain, gather } = hooks(mods),
     MANGAS = f.mangas,
     PER = f.side;
   // The series: the manga on and each side's shots, points and mangas.
-  const T = (m) => slot(m).series;
+  const T = (/** @type {Match} */ m) => slot(m).series;
+  /** @type {Format["throws"]} */
   const throws = (m, i) => PER - T(m).shots[i];
+  /** @type {Format["points"]} */
   const points = (m, i) => T(m).pts[i];
   // Piles refill, so each shot left may flip a whole pile.
+  /** @type {Format["reach"]} */
   function reach(m, i) {
     const shots = throws(m, i);
     if (shots <= 0) return 0;
     const { mult } = gather("reach", m, i);
     return shots * Math.max(m.table.length, pile) * mult;
   }
+  /** @type {Format["settled"]} */
   function settled(m) {
     if (slot(m).duel || some("holdsOpen", m)) return null;
     for (const lead of [0, 1])
@@ -369,12 +441,14 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
         return lead;
     return null;
   }
+  /** @type {(m: Match) => Next} */
   function tie(m) {
     const c = slot(m);
     c.duel = { got: [null, null] };
     m.turn = 0;
     return f.tiebreak === "sudden" ? again(m, c) : "refill";
   }
+  /** @type {Decide} */
   function decide(m, w, emit = none) {
     const c = slot(m),
       t = T(m);
@@ -403,10 +477,13 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
             : 1;
     return "refill";
   }
+  /** @type {Format["tally"]} */
   const tally = (m) => ({ score: [...T(m).mangas], tb: null, mangas: true });
+  /** @type {Format["over"]} */
   const over = (m) => slot(m).winner != null || !!slot(m).draw;
   // Which shot of the manga the side to throw is on.
-  const shotOf = (m) => Math.min(PER, T(m).shots[m.turn] + 1);
+  const shotOf = (/** @type {Match} */ m) =>
+    Math.min(PER, T(m).shots[m.turn] + 1);
   return {
     kind: "mangas",
     f,
@@ -468,6 +545,10 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
             t.mangas[1] +
             (done ? "" : " · TIRO " + shotOf(m) + "/" + PER),
         score: [0, 1].map((i) => (c.duel ? (c.duel.got[i] ?? "–") : t.pts[i])),
+        shots: [0, 1].map((i) =>
+          c.duel ? single(c, i) : { left: throws(m, i), of: PER },
+        ),
+        free: false,
         over: done,
         duel: !!c.duel,
       };
@@ -475,9 +556,11 @@ function mangas(f, { mods = [], pile = 0 } = {}) {
   };
 }
 
+/** @type {Record<string, (f: any, opts?: Options) => Format>} */
 const kinds = { street, budget, mangas };
 // The format of an encounter, bound to the match's mods. pile: the size of
 // a fresh pile (what one shot of a refilling format can flip).
+/** @type {(f: FormatConfig, opts?: Options) => Format} */
 export function makeFormat(f, opts = {}) {
   const make = kinds[f?.kind];
   if (!make) throw new Error("format desconocido: " + f?.kind);

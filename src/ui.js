@@ -1,3 +1,4 @@
+import { cursed, transformHint } from "./dungeon.js";
 // Piezas chicas de pantalla (UX-3, arreglos rápidos de la auditoría UI).
 // Lo puro (quién es nuevo, dónde cabe el coach, textos) se prueba en Node;
 // lo de DOM recibe sus elementos como argumento. Sus estilos, en ui-css.js.
@@ -10,16 +11,20 @@ import { editions } from "./mastery.js";
 // lo pone Calentar al entrar. Un guardado de antes de que existiera
 // `warmed` no es nuevo si trae cualquier rastro de juego: el tutorial
 // avanzado o apagado, una partida a medias, un programa de Canal 99
-// sintonizado, estadísticas de maestrías, o un tazo que no sea de los
+// sintonizado, un intento del Club, estadísticas de maestrías, o un tazo que no sea de los
 // iniciales ni de un sobre (los de antes de la procedencia no traen `got`).
 export function novato(s) {
-  // Canal 99's slot (state.progress.canal99): the only one with these.
+  // The modes' slots (state.progress): Canal 99's marks, and the Club's
+  // attempts, which count from the first one begun.
   const c = Object.values(s.progress ?? {});
   return (
     !s.warmed &&
     !s.coach &&
     !s.active &&
-    !c.some((p) => p?.tour || p?.parked || p?.tours || p?.wins || p?.aired) &&
+    !c.some(
+      (p) =>
+        p?.tour || p?.parked || p?.tours || p?.wins || p?.aired || p?.attempts,
+    ) &&
     !Object.keys(s.mastery?.stats ?? {}).length &&
     (s.bag ?? []).every(
       (d) => d.got?.how === "inicial" || d.got?.how === "sobre",
@@ -40,11 +45,6 @@ export function action([text, fn, cls], doc = globalThis.document) {
   return b;
 }
 
-// Rendirse en Canal 99: con la revancha pendiente, perder te lleva a ella
-// (canal.js, lose); sin revancha, el sábado se acaba.
-export const surrender = (retry) =>
-  retry ? "Rendirse · vas a tu revancha" : "Rendirse · se corta la señal";
-
 // La fila de una copia en la vista del tazo: numerada si hay más de una,
 // para que dos copias iguales no se vean idénticas.
 // El acabado de un tazo, en palabras. Los de dos tomas (Canal 99 y, desde
@@ -54,6 +54,7 @@ export function finishName(d) {
   if (e) return "Maestría · " + e.name + " · " + e.material;
   const two = twoTake(d.id);
   if (two) return takeNames[two];
+  if (cursed(d.id)) return "Maldito";
   return d.aqua ? "Aqua" : d.holo ? "Holográfico" : materials[d.k];
 }
 
@@ -67,7 +68,7 @@ export const copyName = (d, copies, finish, launcher) =>
 export function launchWith(d, copies, launcher) {
   const n = copies.length > 1 ? " la copia " + (copies.indexOf(d) + 1) : "";
   if (d.uid === launcher) return n ? "Lanzas con" + n : "Es tu lanzador";
-  return "Lanzar con" + (n || " este");
+  return "Lanzar con" + (n || " esta");
 }
 
 // Dónde va la tarjeta del tutorial: bajo el HUD de arriba, nunca sobre la
@@ -160,14 +161,16 @@ export const pausa = ({ rule, extra = "", how }) =>
   "</small>" +
   extra +
   (how ? '<b class="como">Cómo se gana</b><small>' + how + "</small>" : "") +
-  "</div>";
+  '<button type="button" class="ensena">¿Cómo se lanza?</button></div>';
 
-// La tarjeta de la calle (UX-4, decisión del PO): la regla, cómo se gana
-// y, de a devis, lo que está en juego.
-export const calle = (real) => ({
-  rule: "Tres tazos por lado. Si volteas, repites.",
-  how: "Gana quien se lleve más." + (real ? "<br>En juego: tus 3 tazos." : ""),
-});
+export function wirePause(panel, how) {
+  panel.classList.add("pausa");
+  if (how.warning) {
+    const note = document.createElement("small");
+    note.textContent = how.warning;
+    panel.querySelector(".actions").append(note);
+  }
+}
 
 export function vitrina(
   d,
@@ -196,7 +199,9 @@ export function vitrina(
     " · " +
     group +
     generation +
-    "<br>Arrastra para darle la vuelta</small>" +
+    (cursed(id)
+      ? transformHint + "Arrastra para girar</small>"
+      : "<br>Arrastra para darle la vuelta</small>") +
     '<button class="next" aria-label="Siguiente">›</button></div><div class="copies">' +
     copies
       .map(

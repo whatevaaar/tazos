@@ -1,5 +1,4 @@
 import { mostrador } from "./mostrador.js";
-import { disponible, apuesta } from "./cambista.js";
 // El shell del Club (ADR 0005 §3.1 `hub`, C3): el expediente, las hojas del
 // intento y la partida en vivo sobre la mesa de game.js. Las vistas son
 // puras (view.js) y las pantallas, las de todos (src/ui/screens.js); esto
@@ -36,12 +35,12 @@ import { disponible, apuesta } from "./cambista.js";
 //   C2 que ya cumplía recibe la carta así, en el inicio.
 // - La carta solo se muestra con el paquete del Club listo (con[ID].ready):
 //   abrirla y no poder entrar sería peor. Mientras tanto, con una carta por
-//   mostrar o siendo socio, se pide en segundo plano (precarga); si llega
+//   mostrar, un intento en curso o siendo socio, se pide en segundo plano (precarga); si llega
 //   con el jugador en el inicio, la carta aparece ahí.
 // - Se guarda entregada antes de pintarla y abierta antes de animar la
 //   apertura. Entregada y sin abrir, sale una vez por sesión en el inicio y
-//   siempre en «Jugar» («Una carta para ti»). Abierta, el Club queda en
-//   «Jugar» para siempre.
+//   siempre en su tarjeta y en «A jugar» («Una carta para ti»). Abierta, el
+//   Club queda ahí para siempre (portada.js).
 //
 // Guardado (riesgos de C1 y M10):
 // - La prueba se guarda con la mesa lista para el turno: turnReady (ready()
@@ -68,9 +67,11 @@ import { encounters } from "./encounters.js";
 import { themes } from "./themes.js";
 import * as run from "./run.js";
 import * as view from "./view.js";
+import * as ficha from "./ficha.js";
 import * as socio from "./socio.js";
 import * as unlock from "./unlock.js";
 import * as carta from "./carta.js";
+import * as portada from "./portada.js";
 
 // ?club en la URL: el flag de desarrollo y de los e2e (C3). Abre el Club
 // sin invitación; un jugador no lo tiene.
@@ -193,19 +194,12 @@ export function shell(host) {
       run.seen(s(), b.rules);
       host.save();
     }
+    if (r.revision === VERSION_VIDAS) return prueba(r, !!b.rules);
+    // Un folio de antes de las vidas sigue con su hoja y su ficha.
     const hoja = view.between(b, slot());
-    if (disponible(r)) {
-      hoja.actions.splice(1, 0, ["El Cambista", "cambiar"]);
-      hoja.rows.push(["Tu apuesta", String(apuesta(r).length)]);
-    }
     paint(
       sealed(screens.runSheet(hoja, host.kit), slot().run.log, false, b.folio),
-      {
-        enter,
-        intro,
-        cambiar: () => mostrador(host, s(), paint, sheet, now),
-        hub: () => hub(),
-      },
+      { enter, intro, hub: () => hub() },
     );
     firmar(host.panel);
     const pieces = host.panel.querySelectorAll?.(".pieza") ?? [];
@@ -216,6 +210,18 @@ export function shell(host) {
           other.setAttribute("aria-pressed", String(open && piece === other));
         host.sound?.(1, 0.2, 0.85);
       };
+  }
+  // La ficha de la prueba (ficha.js): regla, chapas de los dos y apuesta en
+  // una sola hoja, vestida por su examinador.
+  function prueba(r, first) {
+    const { kit, panel, save } = host;
+    paint(ficha.page(r, kit, { first }), {
+      enter,
+      cambiar: () => mostrador(host, s(), paint, sheet, now),
+      hub: () => hub(),
+    });
+    if (host.escena?.intro(panel, theme(r))) panel.classList.add(view.TONE);
+    ficha.wire(panel, r, { kit, save, reduce: reduced() });
   }
   function intro() {
     const r = slot().run;
@@ -306,14 +312,12 @@ export function shell(host) {
       host.save();
     }
     const page = screens.runSheet(view.approved(p), host.kit);
-    if (p.passed > 1)
-      page.actions = [["Elegir tu tazo del saldo", "pick", "gold"]];
     paint(sealed(page, p.run.log, first), { tazo, pick });
     host.feel("victory", { ui: true });
   }
   function tazo() {
     if (!slot().run?.done) return hub();
-    paint(screens.rewardReveal(socio.tazo(), host.kit), { pick });
+    paint(screens.rewardReveal(socio.tazo(slot()), host.kit), { pick });
     socio.wire(host.panel);
     host.feel("reveal", { ui: true });
   }
@@ -349,7 +353,7 @@ export function shell(host) {
     !!host.panel.querySelector(":scope > .dock") &&
     !host.panel.ownerDocument.getElementById("sintoniza");
   // El paquete del Club, en segundo plano, solo si hace falta: una carta
-  // por mostrar o un socio. Si llega con el jugador en el inicio y la carta
+  // por mostrar, un intento o un socio. Si llega con el jugador en el inicio y la carta
   // espera, aparece ahí.
   function prefetch() {
     if (!unlock.wanted(s())) return;
@@ -390,15 +394,16 @@ export function shell(host) {
       broke() {
         unlock.open(s(), now());
         host.save();
-        host.sound?.(2, 0.35, 0.7);
-        host.feel("tear", { ui: true });
+        carta.suena(host, "lacre");
       },
+      creak: () => carta.suena(host, "cruje"),
+      beat: (id) => host.panel.contains(el) && carta.suena(host, id),
       // Al terminar, la misma carta quieta con sus acciones (si el jugador
       // no se fue a otra pantalla mientras se abría).
       shown: () => {
         if (!host.panel.contains(el)) return;
         unfolded();
-        host.sound?.(1, 0.28, 0.4);
+        if (reduced()) carta.suena(host, "folio");
       },
     });
   }
@@ -409,15 +414,11 @@ export function shell(host) {
       home: host.home,
     });
   }
-  // El acceso en «Jugar»: el Club, una vez abierta la carta (o con ?club);
-  // la carta, mientras esté entregada sin abrir.
-  function menu() {
-    const k = unlock.status(s()),
-      via = (fn) => (assets() ? assets()(fn) : fn);
-    if (k === "opened" || dev())
-      return [["El Club del Último Tazo", via(open)]];
-    if (k === "delivered") return [["Una carta para ti", via(letter)]];
-    return [];
+  // Lo que aporta al inicio y a «A jugar» (portada.js).
+  function entry() {
+    const via = (fn) => (assets() ? assets()(fn) : fn),
+      on = { open: via(open), letter: via(letter), dev: dev() };
+    return portada.entry(s(), host.kit, on);
   }
 
   // ── La mesa ────────────────────────────────────────────────────────────
@@ -458,7 +459,7 @@ export function shell(host) {
   }
   // Después de engine.settle(): el turno siguiente o el fin de la prueba.
   // Nada se guarda antes de ready() (turnReady) salvo la liquidación.
-  function settled({ who, n, ids, next }, silent = false) {
+  function settled({ who, n, ids, next, opening }, silent = false) {
     const said = notes;
     const activa = slot().run.match;
     if (activa.examen?.aviso) said.push(activa.examen.aviso);
@@ -468,10 +469,7 @@ export function shell(host) {
     if (next === "go") {
       host.turnReady();
       const m = slot().run.match,
-        line =
-          n && m.turn === who
-            ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
-            : "";
+        line = view.turno({ who, n, opening, again: m.turn === who });
       host.notice([line, ...new Set(said)].filter(Boolean).join(" · "));
       return;
     }
@@ -508,9 +506,10 @@ export function shell(host) {
     }
     return {
       ...view.pause(m),
+      warning: "Si te rindes, repruebas.",
       exits: [
         [
-          "Salir y seguir después",
+          "Guardar y salir",
           () => {
             slot().run.live = false;
             host.table(null);
@@ -519,7 +518,7 @@ export function shell(host) {
           },
         ],
         [
-          "Rendirse · REPROBADO",
+          "Rendirse",
           () => {
             run.quit(s(), { now: now() });
             host.table(null);
@@ -534,7 +533,7 @@ export function shell(host) {
   return {
     // C2: se ve con la carta abierta; ?club lo abre para desarrollo.
     visible: () => dev() || unlock.opened(s()),
-    menu,
+    entry,
     mail,
     live,
     open,

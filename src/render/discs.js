@@ -1,3 +1,5 @@
+import { ICE, iceLayers } from "./ice.js";
+import { cursed } from "../dungeon.js";
 import { floating } from "./aqua.js";
 import {
   AQUA,
@@ -12,12 +14,14 @@ import * as T from "three";
 import { rotateFace, turn, CY } from "../match/camera.js";
 import { finish, finishes, surface, edge } from "./finishes.js";
 
+import { firma } from "../cuadro.js";
 import { atlas, rows } from "./materials.js";
 import { columns, count } from "./masks.js";
 import { maskId, variant } from "../artkeys.js";
 import { twoTake } from "../collection.js";
 const masks = new T.Texture(atlas);
 let renderer;
+const pintada = firma();
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300),
   cache = new Map(),
@@ -62,6 +66,10 @@ function tint(css) {
   if (!tints.has(css)) tints.set(css, new T.Color(css));
   return tints.get(css);
 }
+export function releasePrint(image) {
+  cache.get(image)?.dispose();
+  cache.delete(image);
+}
 function texture(image) {
   if (!cache.has(image)) {
     const map = new T.Texture(image);
@@ -69,13 +77,19 @@ function texture(image) {
     map.needsUpdate = true;
     cache.set(image, map);
   }
+  if (image.dirty) {
+    cache.get(image).needsUpdate = true;
+    image.dirty = false;
+  }
   return cache.get(image);
 }
 // id: the face's cell in the masks atlas; null (an edition) has none.
 function face(material, image, alternate, slide, style, id = 0) {
   const u = material.userData.optics;
   material.map = texture(image);
-  u.subject.value = masks;
+  const layers = style === AQUA && id === ICE ? iceLayers(image) : null;
+  u.layered.value = !!layers;
+  u.subject.value = layers ? texture(layers.background) : masks;
   u.cell.value = [
     id % columns,
     rows - 1 - Math.floor(id / columns),
@@ -83,7 +97,11 @@ function face(material, image, alternate, slide, style, id = 0) {
     rows,
   ];
   if (id == null || id >= count) style = 0;
-  u.alternate.value = alternate ? texture(alternate) : material.map;
+  u.alternate.value = layers
+    ? texture(layers.foreground)
+    : alternate
+      ? texture(alternate)
+      : material.map;
   u.slide.value = slide ?? 0;
   u.styleId.value = style;
   if (style === AQUA) {
@@ -149,14 +167,16 @@ function setup() {
   if (renderer) {
     canvas.className = "discs";
     canvas.setAttribute("aria-hidden", "true");
+    canvas.addEventListener("webglcontextrestored", pintada.olvida);
   }
   return renderer;
 }
-const live = () => !!setup() && !renderer.getContext().isContextLost();
+export const live = () => !!setup() && !renderer.getContext().isContextLost();
 // The Canvas2D fallback draws the tazos in the table canvas: the GL layer
 // must not keep an old frame over them.
 export function hideDiscs() {
   if (renderer) renderer.domElement.hidden = true;
+  pintada.olvida();
 }
 // Fase 72: upload every face a match can show and compile the program before
 // its first throw (the cortinilla or the manga card covers it), instead of
@@ -177,6 +197,42 @@ export function warmDiscs(keys, artwork, reverse) {
   disc.visible = line.visible = true;
   renderer.compile(scene, cam);
 }
+// Whether this frame would draw what is already there: same view, same tazos,
+// same pose and same faces. A drink moves on its own, a print may have new
+// strokes and an image still loading has to be asked again.
+function same(list, now, artwork, reverse) {
+  let still = true;
+  for (const { b, i, r, slide, outline, print } of list) {
+    const p = b.translation(),
+      q = b.rotation(),
+      key = variant(i, { holo: false, aqua: false }),
+      faces = [print ?? artwork(key), reverse(key)];
+    if (
+      finish(i, b.kind) === AQUA ||
+      faces.some((f) => f.dirty || f.complete === false)
+    )
+      still = false;
+    now.push(b.kind, i, r, slide, outline, ...faces);
+    now.push(p.x, p.y, p.z, q.x, q.y, q.z, q.w);
+  }
+  return pintada.igual(now) && still;
+}
+// The camera looks from above and one side (cam.position, unit length): of a
+// tazo's two faces only one can be seen, and the other was sent to the GPU to
+// be thrown away. Both, near edge-on and until each texture is up there.
+const EYE = { y: 0.8, z: 0.6 },
+  EDGE_ON = 0.01,
+  sent = new WeakSet();
+function oneFace([, front, back], { x, y, z, w }) {
+  const up = EYE.y * (1 - 2 * (x * x + z * z)) + EYE.z * 2 * (y * z + w * x);
+  for (const [m, away] of [
+    [front, up < -EDGE_ON],
+    [back, up > EDGE_ON],
+  ]) {
+    m.visible = !away || !sent.has(m.map);
+    sent.add(m.map);
+  }
+}
 export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   if (!live()) return false;
   const canvas = renderer.domElement,
@@ -184,7 +240,16 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     h = ctx.canvas.height;
   if (canvas.previousElementSibling !== ctx.canvas) ctx.canvas.after(canvas);
   canvas.hidden = false;
-  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false);
+    pintada.olvida();
+  }
+  // Test hook (test/e2e/mobile.js): what each frame drew, face and finish.
+  // Only in Tazos.html: tools/build.js leaves it out of dist/ (production).
+  globalThis.__discs?.push(
+    list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
+  );
+  if (same(list, [W, H, S, X, Z, yaw], artwork, reverse)) return true;
   Object.assign(cam, {
     left: -W / 2 / S,
     right: W / 2 / S,
@@ -192,16 +257,11 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     bottom: (-H * (1 - CY)) / S,
   });
   cam.updateProjectionMatrix();
-  // Test hook (test/e2e/mobile.js): what each frame drew, face and finish.
-  // Only in Tazos.html: tools/build.js leaves it out of dist/ (production).
-  globalThis.__discs?.push(
-    list.map(({ b, i, hand }) => [i, finish(i, b.kind), !!hand]),
-  );
   if (list.some((item) => finish(item.i, item.b.kind) === AQUA)) {
     for (const item of list)
       projectLiquid(item, turn(item.b.translation(), yaw));
   }
-  list.forEach(({ b, i, r, slide, outline }, n) => {
+  list.forEach(({ b, i, r, slide, outline, print }, n) => {
     const { disc, line } = slot(n),
       p = turn(b.translation(), yaw),
       q = rotateFace(b.rotation(), yaw);
@@ -212,12 +272,16 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
     disc.material[0].color.set(tint(edge(i, finishes[style].side)));
     face(
       disc.material[1],
-      artwork(key),
+      print ?? artwork(key),
       slide ? artwork(second) : null,
       slide,
       style,
       maskId(i),
     );
+    if (cursed(maskId(i))) {
+      disc.material[1].userData.optics.rimWidth.value = 0;
+      disc.material[0].color.set("#211631");
+    }
     if (style === AQUA) {
       if (!baths.has(b)) baths.set(b, liquid(drink(maskId(i))));
       const axis = Math.atan2(
@@ -241,6 +305,7 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
       slide,
       0,
     );
+    oneFace(disc.material, q);
     for (const m of [disc, line]) {
       m.visible = true;
       m.position.set(p.x - X, p.y, p.z - Z);
@@ -256,3 +321,11 @@ export function discs(ctx, list, W, H, S, X, Z, yaw, artwork, reverse) {
   return true;
 }
 geo.rotateY(Math.PI / 2);
+
+export const inHand = (b, copy, i, r) => ({
+  b,
+  copy,
+  i,
+  r,
+  hand: true,
+});

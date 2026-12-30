@@ -1,11 +1,11 @@
+import { MIRA } from "./config.js";
+
 const X = 1.5;
 const Z = 0.85;
 const CENTRO = 0.091;
 const GROSOR = 0.182;
 const FASE = 13;
-const ERROR = 0.93;
 const BORDE = 0.83;
-const FUERZA = 0.48;
 const GIRO = 0.79;
 export const SEQUIA = 4;
 export const VERSION_VIDAS = 3;
@@ -45,11 +45,13 @@ export function objetivo(m, pts) {
   );
   const p = pts[marcado] ?? candidatos.sort((a, b) => b.y - a.y)[0];
   if (!p) return null;
-  const error = Math.sin((m.examen.tiros ?? 0) * FASE + m.table.length) * ERROR;
+  const mira = MIRA[m.enc],
+    error =
+      Math.sin((m.examen.tiros ?? 0) * FASE + m.table.length) * mira.error;
   return {
     x: p.x + error,
     z: p.z + BORDE * p.r,
-    p: FUERZA,
+    p: mira.power,
     angle: 0,
     tilt: GIRO,
   };
@@ -92,9 +94,9 @@ export function resolver(m, { n, who }) {
 
 export const instrucciones = {
   coleccionista:
-    "El dorado es su objetivo. Si te lo roba, recupéralo de su pila.",
+    "La dorada es su objetivo. Si te la roba, recupérala de su pila.",
   fortuna:
-    "Encadena capturas por holográficos. Cobra con la moneda o arriesga el bote y una vida.",
+    "Encadena capturas por holográficas. Cobra con la moneda o arriesga el bote y una vida.",
   quebranto: "Al tercer impacto se hunde la zona. Nadie cobra lo que cae.",
   cero: "Empuja las rojas al vacío. El círculo punteado anuncia el próximo cierre.",
 };
@@ -116,7 +118,7 @@ function fortuna(m, { n, who, snap }) {
     a.aviso =
       "Bote " +
       (a.bote + (a.extra ?? 0)) +
-      " · otro acierto suma un holográfico";
+      " · otro acierto suma una holográfica";
   } else if (a.bote) {
     m.won[1].push(...m.won[0].splice(-a.bote));
     const i = m.table.findIndex((d) => !d.owner);
@@ -137,7 +139,7 @@ function robo(m, { who, n }) {
   const [d] = m.won[1].splice(i, 1);
   m.table.push({ ...d, owner: 1 });
   a.robado = true;
-  a.aviso = "Recupera el dorado";
+  a.aviso = "Recupera la dorada";
   pilas(m);
   a.rearmar = true;
 }

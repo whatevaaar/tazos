@@ -1,5 +1,7 @@
 // Reglas del repo (ADR 0003), forma de los ADR (ADR 0004), modos (ADR 0005,
-// en tools/check-modes.js) y números mágicos (ADR 0007, tools/check-numeros.js).
+// en tools/check-modes.js), números mágicos (ADR 0007, tools/check-numeros.js),
+// forma del CI (ADR 0011, tools/check-ci.js), capas (ADR 0013,
+// tools/check-capas.js) y colores (ADR 0014, tools/check-colores.js).
 //
 //   npm run check:repo                       revisa los archivos versionados
 //   npm run check:repo -- --update-baseline  baja la línea base (nunca la sube)
@@ -12,6 +14,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkCapas, ratchetCapas } from "./check-capas.js";
+import { checkCi } from "./check-ci.js";
+import { checkColores, ratchetColores } from "./check-colores.js";
 import { checkModes, ratchetModes } from "./check-modes.js";
 import { checkNumeros } from "./check-numeros.js";
 
@@ -20,6 +25,9 @@ const UPDATE = "npm run check:repo -- --update-baseline";
 const EXCEPTION = "ADR 0003, «Cómo pedir una excepción»";
 
 // --- Medición ---------------------------------------------------------------
+
+// Esperas de tiempo fijo en un recorrido de Playwright.
+export const countWaits = (text) => text.split(/\.waitForTimeout\b/).length - 1;
 
 // Igual que git: un NUL en los primeros 8000 bytes lo hace binario.
 export const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
@@ -49,7 +57,11 @@ const firstMatch = (limits = [], file) =>
   limits.find((l) => test(l.match, file));
 const kib = (n) => `${Math.round(n / 1024)} KB`;
 const fmt = (kind, n) =>
-  kind === "bytes" ? `${n} bytes (${kib(n)})` : `${n} líneas`;
+  ({
+    bytes: `${n} bytes (${kib(n)})`,
+    lines: `${n} líneas`,
+    waits: `${n} esperas fijas`,
+  })[kind];
 
 function problem(group, rules, file, message, fix) {
   const adr = rules[group]?.adr;
@@ -199,13 +211,14 @@ function checkRoot(rules, entries) {
   return out;
 }
 
-// Para cada archivo y cada medida (lines/bytes): el límite que le toca, su
-// valor actual y lo que dice la línea base.
+// Para cada archivo y cada medida (lines, bytes y, en e2e, waits: las esperas
+// fijas, `waitForTimeout`): el límite que le toca, su valor actual y lo que dice
+// la línea base.
 function sizes(rules, entries) {
   const size = rules.size ?? {};
   const out = [];
   for (const e of entries) {
-    for (const kind of ["lines", "bytes"]) {
+    for (const kind of ["lines", "bytes", "waits"]) {
       const limit = firstMatch(size[kind], e.path);
       if (!limit || e[kind] == null) continue;
       const base = size.baseline?.[e.path]?.[kind];
@@ -232,9 +245,11 @@ function checkSize(rules, entries) {
             rules,
             file,
             `${what}; ${label}.`,
-            "Pártelo (un módulo por responsabilidad) o, si es imagen, " +
-              "comprímela o bájale la resolución. La línea base no admite " +
-              "archivos nuevos por sí sola: una excepción se agrega a mano en " +
+            (limit.fix ??
+              "Pártelo (un módulo por responsabilidad) o, si es imagen, " +
+                "comprímela o bájale la resolución.") +
+              " La línea base no admite archivos nuevos por sí sola: una " +
+              "excepción se agrega a mano en " +
               `size.baseline de ${RULES} (${EXCEPTION}).`,
           ),
         );
@@ -258,8 +273,10 @@ function checkSize(rules, entries) {
           file,
           `${what}; la línea base dice ${base} (+${value - base}). ` +
             "Un archivo de la línea base no puede crecer.",
-          "Saca lo nuevo a otro módulo, o compensa quitando lo mismo del " +
-            "archivo. Si es imprescindible, sube el valor a mano en " +
+          (limit.fix ??
+            "Saca lo nuevo a otro módulo, o compensa quitando lo mismo del " +
+              "archivo.") +
+            " Si es imprescindible, sube el valor a mano en " +
             `size.baseline de ${RULES} y explícalo en el PR (${EXCEPTION}).`,
         ),
       );
@@ -369,6 +386,9 @@ export function check(rules, entries) {
     ...checkAdrs(rules, entries),
     ...checkModes(rules, entries),
     ...checkNumeros(rules, entries),
+    ...checkCapas(rules, entries),
+    ...checkCi(rules, entries),
+    ...checkColores(rules, entries),
   ];
 }
 
@@ -417,6 +437,8 @@ export function ratchet(rules, entries) {
     });
   }
   ratchetModes(next, entries, changes);
+  ratchetCapas(next, entries, changes);
+  ratchetColores(next, entries, changes);
   return { rules: next, changes };
 }
 
@@ -487,6 +509,7 @@ const git = (args, cwd) => execFileSync("git", args, { ...GIT, cwd }); // NOSONA
 
 export function load(root, rules = {}) {
   const scan = rules.modes?.files ? new RegExp(rules.modes.files) : null;
+  const ci = rules.ci ?? {};
   const list = git(["ls-files", "-z"], root);
   const entries = [];
   for (const file of list.split("\0")) {
@@ -497,9 +520,13 @@ export function load(root, rules = {}) {
     const buf = fs.readFileSync(full);
     const entry = { path: file, ...measure(buf) };
     const doc = file.endsWith(".md") && file.startsWith("docs/");
-    const numeros = file === rules.numeros?.suppressions;
-    if (doc || numeros || (scan?.test(file) && entry.lines != null))
+    const datos =
+      [rules.numeros?.suppressions, ci.workflow, ci.parts].includes(file) ||
+      (ci.e2e && file.startsWith(ci.e2e));
+    if (doc || datos || (scan?.test(file) && entry.lines != null))
       entry.text = buf.toString("utf8").replace(/\r\n/g, "\n");
+    if (firstMatch(rules.size?.waits, file))
+      entry.waits = countWaits(buf.toString("utf8"));
     entries.push(entry);
   }
   return entries;

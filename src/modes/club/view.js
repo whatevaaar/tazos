@@ -7,10 +7,11 @@
 // Todo texto que llega de datos se escapa (esc): hoy ninguno lo escribe el
 // jugador, pero el slot viene del guardado y un guardado se puede editar.
 import { names, materials, takeNames, twoTake } from "../../collection.js";
+import { NO_REPEAT, REPEAT } from "../../match/format.js";
 import { speak } from "../../match/opponent.js";
 import { ORDER, FORMAT } from "./config.js";
 import { encounters, rules, brief } from "./encounters.js";
-import { VERSION_VIDAS, SEQUIA, instrucciones, vidas } from "./vidas.js";
+import { SEQUIA, instrucciones, vidas } from "./vidas.js";
 import { apuesta } from "./cambista.js";
 import { pistas } from "./examen.js";
 import { of, setup } from "./match.js";
@@ -36,7 +37,7 @@ export const papel = {
   marfil: "assets/club/papel/marfil.webp",
   carpeta: "assets/club/papel/carpeta.webp",
 };
-const tazos = (n) => n + (n === 1 ? " tazo" : " tazos");
+const tazos = (n) => n + (n === 1 ? " chapa" : " chapas");
 export const folio = (p) =>
   p.run?.folio ?? String((p.attempts ?? 0) + 1).padStart(4, "0");
 // Una fecha como la escribe un sello: 27-12-2026.
@@ -61,17 +62,19 @@ const item = (d) => ({ tazo: shown(d) });
 // Cómo se gana, del formato de config.js (el mismo de las cuatro pruebas).
 export const HOW =
   FORMAT.side +
-  " tiros por lado. Si volteas, repites (hasta " +
+  " tiros por lado, hasta " +
   FORMAT.run +
-  " seguidos). Gana quien voltee más; lo que nadie voltea vuelve a su dueño.";
+  " seguidos. " +
+  REPEAT +
+  " Gana quien voltee más; lo que nadie voltea vuelve a su dueño.";
 
 // Las reglas del examen, en la primera hoja (una sola vez por cuenta).
 export const RULES = {
   title: "El pacto",
   items: [
-    "La casa pone tu primer tazo.",
+    "El Club pone tu primera chapa.",
     "En cada mesa apuestas todo.",
-    "Voltea uno y conserva uno. Ante Cero, sobrevive.",
+    "Voltea una y conserva una. Ante Cero, sobrevive.",
   ],
 };
 
@@ -162,7 +165,7 @@ export function hub(p, kit, tab = null) {
       "</b></div></div>"
     : "";
   const mine = pool.length
-    ? '<div class="haul disponibles"><small>Tazos disponibles · ' +
+    ? '<div class="haul disponibles"><small>Chapas disponibles · ' +
       tazos(pool.length) +
       "</small><div>" +
       pool.map((d) => kit.token(shown(d))).join("") +
@@ -185,7 +188,7 @@ export function hub(p, kit, tab = null) {
   const actions = !run
     ? [["Presentarse al examen", "begin", "gold"]]
     : run.done
-      ? [["Elegir tu tazo", "approved", "gold"]]
+      ? [["Elegir tu chapa", "approved", "gold"]]
       : run.match
         ? [["Volver a la mesa", "resume", "gold"]]
         : [["Seguir el examen", "sheet", "gold"]];
@@ -194,7 +197,7 @@ export function hub(p, kit, tab = null) {
     body:
       '<div class="expediente-hub"><div class="portada">' +
       svg(cerradura, "cerradura") +
-      '<b class="club">El Club del Último Tazo</b><small class="folio">Folio ' +
+      '<b class="club">El Club de la Última Chapa</b><small class="folio">Folio ' +
       esc(folio(p)) +
       "</small></div>" +
       before +
@@ -228,14 +231,7 @@ export function between(b, p) {
     rows.push(["Expediente anterior", "Ya te conozco."]);
   if (p.run.revision === 2 && b.next === "cero" && b.saldo > 3)
     rows.push(["En depósito", tazos(b.saldo - 3)]);
-  if (prev) {
-    const balance = prev.end - prev.start;
-    const sello =
-      p.run.revision === VERSION_VIDAS
-        ? "Victoria · " + (balance > 0 ? "+" : "") + balance
-        : "Superada";
-    rows.push([alias(prev.enc), sello]);
-  }
+  if (prev) rows.push([alias(prev.enc), "Superada"]);
   rows.push([
     "Prueba " + (b.at + 1) + " de " + TOTAL,
     "Rival · " + tazos(rivalStake(p.run).length),
@@ -246,19 +242,7 @@ export function between(b, p) {
     folio: "Folio " + esc(b.folio),
     title: prev ? "Siguiente prueba" : "Expediente abierto",
     stamp: null,
-    rules:
-      b.rules && p.run.revision === VERSION_VIDAS
-        ? {
-            title: "La apuesta",
-            items: [
-              "Ámbar es tuyo. Ataca el rojo.",
-              "Vacía su pila antes de perder la tuya.",
-              "Al último de cada lado le basta un golpe directo.",
-            ],
-          }
-        : b.rules
-          ? RULES
-          : null,
+    rules: b.rules ? RULES : null,
     once: b.rules,
     rows,
     pick: "intro",
@@ -266,10 +250,7 @@ export function between(b, p) {
     next: {
       name: alias(b.next),
       portrait: ficha(b.next),
-      note:
-        p.run.revision === VERSION_VIDAS
-          ? instrucciones[b.next]
-          : esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
+      note: esc(p.run.revision === 2 ? pistas[b.next] : b.rule),
       inspect: true,
     },
     credential: null,
@@ -293,22 +274,20 @@ export function failed(last) {
     rules: null,
     once: null,
     rows: [
+      // Primero, por qué.
+      [
+        "Motivo",
+        last.quit
+          ? "Te rendiste"
+          : last.vidas || !last.end
+            ? "Te quedaste sin chapas en la mesa"
+            : last.enc === "cero"
+              ? "Faltó vencer a Cero"
+              : "Sin volteos",
+      ],
       ["Última prueba", i + 1 + " de " + TOTAL + " · " + alias(last.enc)],
       ["Al empezar esa prueba", tazos(last.start)],
       ["Saldo final", tazos(last.end)],
-      ...(!last.quit && last.end
-        ? [
-            [
-              "Motivo",
-              last.enc === "cero"
-                ? "Faltó vencer a Cero"
-                : last.vidas
-                  ? "Perdiste tu apuesta"
-                  : "Sin volteos",
-            ],
-          ]
-        : []),
-      ...(last.quit ? [["Nota", "Te rendiste"]] : []),
     ],
     pool: null,
     next: null,
@@ -349,15 +328,15 @@ export function approved(p) {
       since: fecha(m.since),
     },
     // C5: la iniciación sigue con el tazo del Club (socio.js tazo).
-    actions: [["Recibir el tazo del Club", "tazo", "gold"]],
+    actions: [["Recibir la chapa del Club", "tazo", "gold"]],
   };
 }
 
 // Elegir REWARD.pick tazos del saldo final (rewardReveal con pick).
 export const pick = (p) => ({
-  title: "Elige tu tazo",
+  title: "Elige tu chapa",
   quote: {
-    text: "Uno de tu saldo final entra a tu álbum. Lo demás se queda en el Club.",
+    text: "Una de tu saldo final entra a tu álbum. Lo demás se queda en el Club.",
   },
   container: null,
   items: p.run.pool.map((d) => ({
@@ -406,13 +385,11 @@ export function intro(run, rand = Math.random) {
       text: "“" + esc(speak(o.lines, "start", rand)) + "”",
     },
     rule:
-      run.revision === VERSION_VIDAS
-        ? instrucciones[id]
-        : run.revision === 2
-          ? esc(pistas[id])
-          : id === "cero"
-            ? esc(rules[id])
-            : null,
+      run.revision === 2
+        ? esc(pistas[id])
+        : id === "cero"
+          ? esc(rules[id])
+          : null,
     how: null,
     stake: [
       {
@@ -499,12 +476,22 @@ export const pause = (m) => ({
       ? instrucciones[m.enc]
       : esc(m.examen ? pistas[m.enc] : rules[m.enc]),
   how: m.examen?.vidas
-    ? "Vacía la pila roja. Un golpe directo captura la última pieza de cada lado, o cualquiera tras cuatro fallos."
+    ? "Vacía la pila roja. " +
+      REPEAT +
+      " Un golpe directo captura la última pieza de cada lado, o cualquiera tras cuatro fallos."
     : m.examen?.vacio
       ? "Conserva una pieza fuera del vacío. Si ambos caen, pierdes."
       : (m.examen ? of(m).format.side + " tiros por lado." : HOW) +
-        "<br>Voltea uno y conserva uno. Salir guarda tu partida.",
+        "<br>Voltea una y conserva una. Salir guarda tu partida.",
 });
+
+// Lo que pasa con el turno tras un tiro que volteó.
+export const turno = ({ who, n, again, opening }) =>
+  n && again
+    ? (who ? "Repite" : "Vuelves a tirar") + " · +" + n
+    : opening
+      ? NO_REPEAT + " · +" + n
+      : "";
 
 // Lo que la regla del examinador hizo en el tiro, para la línea de avisos.
 export function note(type, d, enc) {

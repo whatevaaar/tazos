@@ -1,0 +1,99 @@
+/* Súper Pancho: a comic page. Red and yellow over his blue sky, a
+   burst behind him; the title blows up and shakes, he flies in. */
+.c-pancho {
+  --pancho-halo: #ffd40040;
+  --pancho-velo: #9a1014d0;
+  --pancho-velo-hondo: #3a0508f0;
+  --pancho-rayo: #ffd40026;
+  --pancho-trama: #1d4fc480;
+  --pancho-cielo: #1d4fc4;
+  --pancho-rojo: #e0262b;
+}
+section.c-pancho {
+  --a: var(--pancho-rojo);
+  --rb: #c41a1f;
+  --glow: #ffd400aa;
+  --tint:
+    radial-gradient(circle at 50% 40%, var(--pancho-halo), #0000 42%),
+    linear-gradient(var(--pancho-velo), var(--pancho-velo-hondo));
+}
+.c-pancho .motivo {
+  background: repeating-conic-gradient(
+    from 4deg at 50% 40%,
+    var(--pancho-rayo) 0 7deg,
+    #0000 7deg 16deg
+  );
+  animation: c-rayos 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.c-pancho .motivo2 {
+  background: radial-gradient(circle, var(--pancho-trama) 1.8px, #0000 2.3px) 0
+    0 / 9px 9px;
+  -webkit-mask: linear-gradient(#0000 55%, #000);
+  mask: linear-gradient(#0000 55%, #000);
+}
+section.c-pancho h1 {
+  color: var(--canal-amarillo);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow:
+    4px 4px 0 var(--pancho-cielo),
+    7px 8px 0 var(--ink);
+  transform: rotate(-6deg) skew(-10deg);
+  animation: c-boom 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+section.c-pancho .lenti {
+  animation:
+    c-vuelo 0.55s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards,
+    tele 2.8s ease-in-out 0.65s infinite alternate;
+}
+@keyframes c-rayos {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-40deg);
+  }
+}
+@keyframes c-boom {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.18) rotate(-3deg) skew(-10deg);
+  }
+  72% {
+    transform: translate(-5px, 3px) rotate(-9deg) skew(-10deg);
+  }
+  86% {
+    transform: translate(4px, -2px) rotate(-5deg) skew(-10deg);
+  }
+}
+@keyframes c-vuelo {
+  from {
+    transform: translateX(-150vw) rotate(-30deg);
+  }
+}
+#corte.c-pancho {
+  inset: -100%;
+  background: repeating-conic-gradient(
+    var(--canal-amarillo) 0 9deg,
+    var(--pancho-rojo) 9deg 18deg
+  );
+  -webkit-mask: radial-gradient(circle, #0000 0 3%, #000 3.3%);
+  mask: radial-gradient(circle, #0000 0 3%, #000 3.3%);
+  animation: c-pum 0.42s ease-in forwards;
+}
+@keyframes c-pum {
+  to {
+    transform: scale(14) rotate(30deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #corte.c-pancho {
+    inset: 0;
+    -webkit-mask: none;
+    mask: none;
+    transform: none;
+  }
+}

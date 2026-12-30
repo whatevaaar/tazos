@@ -18,6 +18,8 @@
 export const ORDER = ["coleccionista", "fortuna", "quebranto", "cero"];
 
 // El formato de todas las pruebas (src/match/format.js, budget).
+/** @import { BudgetConfig } from "../../contratos.d.ts" */
+/** @type {BudgetConfig} */
 export const FORMAT = {
   kind: "budget",
   side: 6,
@@ -61,6 +63,19 @@ export const STYLE = {
   quebranto: { aim: 0.6, power: [0.7, 0.95], tilt: [0.4, 0.9] },
   cero: { aim: 0.84, power: [0.4, 1], tilt: [0.5, 1] },
 };
+// Cómo tira cada examinador en las mesas de vidas (vidas.js objetivo): no
+// falla al azar, su mira se mece alrededor del borde. error: cuánto se
+// aparta, en radios de tazo (menos, mejor); power, su fuerza.
+export const MIRA = {
+  coleccionista: { error: 0.7, power: 0.48 },
+  fortuna: { error: 0.93, power: 0.48 },
+  quebranto: { error: 0.93, power: 0.48 },
+};
+// Cero empuja hacia el vacío (examen.js cpu): alcance es a qué parte de la
+// distancia entre el centro de la mesa y tu tazo apunta (de 1 en adelante, lo
+// toma por fuera y no falla); desvio, cuánto se mece de lado, a un compás propio de
+// cada partida (la semilla): fijo, una centésima cambiaba todo el examen.
+export const EMPUJE = { alcance: 0.995, desvio: 0.4, power: 0.72, tilt: 0.8 };
 export const LAUNCHER = {
   coleccionista: { id: 33, k: 0 },
   fortuna: { id: 26, k: 1 },
@@ -97,6 +112,9 @@ export const REWARD = {
   ],
   // El tazo con acabado Eclipse: el del último examinador que aprobaste.
   eclipse: { finish: "eclipse" },
+  // Cuántas Eclipse atrasadas se cobran al entrar; las demás, a la siguiente.
+  // Un guardado con un contador dañado no congela la puerta.
+  atrasadas: 12,
 };
 
 // La invitación (C2): llega con la PRIMERA de estas condiciones, un
@@ -115,8 +133,8 @@ export const INVITE = {
 export const LETTER = {
   lines: [
     "Hemos estado observando tus partidas.",
-    "Trae un tazo.",
+    "Trae una sola chapa.",
     "Ven solo.",
   ],
-  sign: "El Club del Último Tazo",
+  sign: "El Club de la Última Chapa",
 };

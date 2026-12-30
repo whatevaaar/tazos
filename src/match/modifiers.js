@@ -42,7 +42,8 @@ export const HOOKS = [
   // M4 amendment: onStep split in two without physics, plus the throw.
   "onWall", // (m, emit) → bool      the launcher off a wall (Rocco)
   "pull", // (m, x, z) → impulse     a moving piece pulled (Nina)
-  "onAim", // (m, intent, who)        before the shake (Rebobín)
+  "onAim", // (m, intent, who, pieces)  before the shake (Rebobín); may
+  //          aim it better (Rayos X). pieces(): where each one is
   "steady", // (m, who) → bool        no shake (Rayos X)
   "launcher", // (m, who) → kind
   "offers", // (m, who, n) → [action]

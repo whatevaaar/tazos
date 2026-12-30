@@ -8,6 +8,10 @@ coverage/
 .venv/
 borradores/
 assets/
+# El proyecto de Xcode: lo escriben Xcode y `cap sync`.
+ios/
+# El de Android: lo escriben Gradle y `cap sync`.
+android/
 Tazos.html
 index.html
 *.md
