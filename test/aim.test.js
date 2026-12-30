@@ -98,9 +98,14 @@ test("medidores: junto a la mano y dentro de la pantalla", () => {
   const { aim, asked, c } = rig();
   aim.gauge(c, 195, 0, 0.5, 0.8);
   aim.gauge(c, 380, 1, 0.5);
-  assert.deepEqual(said(c).slice(0, 4), ["PLANO", "CANTO", "FUERTE", "SUAVE"]);
+  assert.deepEqual(said(c).slice(0, 4), [
+    "MARTILLO",
+    "BARRIDO",
+    "FUERTE",
+    "SUAVE",
+  ]);
   assert.equal(asked[0].length, 4);
-  assert.equal(asked[1][0][0], 390 - 24, "no se sale por la derecha");
+  assert.equal(asked[1][0][0], 390 - 32, "no se sale por la derecha");
   const dots = c.log.filter(([k]) => k === "arc").map(([, , y]) => y);
   assert.ok(dots[1] < dots[3], "más fuerza, más arriba");
 });

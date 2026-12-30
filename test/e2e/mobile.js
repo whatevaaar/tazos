@@ -151,11 +151,11 @@ try {
     document.querySelector("output").innerText.includes("TIROS 2"),
   );
   await page.screenshot({ path: capture("scatter.png") });
-  // Calentar: a flipped target shows its face for 1.4 s; a new tower in the
-  // meantime used to free the bodies under it and throw "null pointer passed
-  // to rust" on every frame (CI flake of PR #82). The throw is pinned down:
-  // fixed event times fix the flick, and a seeded Math.random fixes the hand
-  // shake (rules.scatter) and the target, so it flips the Yeti every run.
+  // El tiro de precisión mantiene los 115 px del gesto original.
+  // Calentar alterna fila, precisión y torre. Volvemos a la torre para comprobar
+  // que reiniciar durante el premio no lea cuerpos de Rapier liberados.
+  await page.getByLabel("Reiniciar torre").tap();
+  await page.getByLabel("Reiniciar torre").tap();
   // The page gets rng.js's draw as source: page.evaluate can't import.
   await page.evaluate((source) => {
     const step = new Function(`return ${source}`)(),
@@ -169,8 +169,8 @@ try {
   const at = await page.evaluate(
     () => (performance.timeOrigin + performance.now()) / 1000,
   );
-  await touch("touchStart", 195, 665, at);
-  await touch("touchMove", 195, 550, at + 0.01);
+  await touch("touchStart", 195, 642, at);
+  await touch("touchMove", 195, 527, at + 0.01);
   await touch("touchEnd", 0, 0, at + 0.02);
   await page.getByText("¡Volteaste a Yeti!").waitFor({ timeout: 30000 });
   assert.ok(await lesson.isHidden(), "sin pista mientras sube el premio");
