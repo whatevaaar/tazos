@@ -15,6 +15,7 @@
 // Order is the contract: every hook runs where the copy in
 // tools/campaign.js ran it, so the seeded draws and the physics steps come
 // out in the same order (golden, `npm run campaign`, balance:quick).
+import { streetShot, trajectory } from "./stroke.js";
 import { lab, normal, types, dt, RING } from "./physics.js";
 import { still } from "./flight.js";
 import { scatter, take, cpu as aim } from "./rules.js";
@@ -27,6 +28,7 @@ export { createMatch } from "./encounter.js";
 /** @import { Blast, Body, Emit, Encounter, EngineContext, EngineEvents, Intent, Match, Modifier, Pose, Rand, Result, Seen, Settled, Side, Spot, Throw, Vec } from "../contratos.d.ts" */
 /** @import { RigidBody } from "@dimforge/rapier3d-compat" */
 /** The physics of a table (physics.js lab), whose bodies carry their `kind`. */
+const LAUNCH_HEIGHT = 12;
 /** @typedef {Omit<ReturnType<typeof lab>, "pieces"> & { pieces: Body[] }} World */
 /** @typedef {(...args: Parameters<typeof lab>) => World} Physics */
 /** @typedef {ReturnType<typeof open>} Engine */
@@ -294,6 +296,7 @@ export function open(
       if (intent == null && rand && encounter?.opponent) {
         const [x, z, p, angle, tilt] = aim(pts, rand, encounter.opponent.style);
         intent = { x, z, p, angle, tilt };
+        if (encounter.format.kind === "street") streetShot(pts, intent);
       }
       if (!intent) return null;
       if (yaw) intent.yaw = yaw;
@@ -335,7 +338,7 @@ export function open(
           tilt: intent.tilt,
           blast: !!armed.blast,
         };
-      for (const k of ["yaw", "pos", "rot"])
+      for (const k of ["yaw", "pos", "rot", "stroke"])
         if (intent[k] != null) params[k] = intent[k];
       emit("throw", { who, params, ...armed });
       return params;
@@ -358,7 +361,11 @@ export function open(
         dz = -Math.cos(params.angle),
         held = g.hold(
           params.kind,
-          params.pos ?? { x: params.x - dx * 15, y: 12, z: params.z - dz * 15 },
+          params.pos ?? {
+            x: params.x - dx * 15,
+            y: LAUNCH_HEIGHT + trajectory(params.stroke ?? 0).height,
+            z: params.z - dz * 15,
+          },
         );
       held.setRotation(params.rot ?? FACE_UP, true);
       shot = g.shoot(
@@ -370,6 +377,7 @@ export function open(
         params.tilt,
         held,
         params.blast,
+        params.stroke,
       );
       const q = shot.rotation(),
         cs = Math.cos((params.yaw ?? 0) / 2),

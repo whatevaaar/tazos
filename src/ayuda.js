@@ -24,7 +24,7 @@ export const REPASO = 3;
 
 export const textos = {
   tiro: "Agárrala, impúlsala y suéltala sin frenar.",
-  canto: "Agárrala de abajo: entra de canto y voltea.",
+  canto: "Agarra al centro y pega de canto en el borde.",
   quieta: "Esa no cuenta: impúlsala hacia arriba.",
   abajo: "Esa no cuenta: es hacia arriba, no resortera.",
   frena: "¡Casi! Esa no cuenta: suéltala sin frenar.",

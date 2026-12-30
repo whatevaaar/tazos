@@ -165,6 +165,9 @@ export function createAyuda(host) {
         FIGURA[que](cara) +
         '</div></div><small class="ensena">' +
         saber.textos[que] +
+        (que === "canto"
+          ? " Para una torre, agarra arriba y remata al centro. Para una fila, agarra abajo y desliza rápido."
+          : "") +
         "</small>",
       [
         [

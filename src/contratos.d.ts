@@ -79,6 +79,7 @@ export interface Throw {
   p: number;
   angle: number;
   tilt: number;
+  stroke?: number;
   blast?: boolean;
   yaw?: number;
   pos?: Vec;

@@ -95,9 +95,9 @@ async function open(save) {
           touchPoints: type === "touchEnd" ? [] : [{ x: 195, y }],
           timestamp: clock + dt,
         });
-      await touch("touchStart", 665, 0);
+      await touch("touchStart", 642, 0);
       for (let i = 1; i <= 5; i++)
-        await touch("touchMove", 665 - 22 * i, 0.034 * i);
+        await touch("touchMove", 642 - 22 * i, 0.034 * i);
       await touch("touchEnd", 0, 0.172);
       clock += 60;
     },
