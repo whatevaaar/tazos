@@ -531,7 +531,7 @@ function stand() {
     { pieces } = eng.world,
     b = match ? blanco(pieces, match.table) : pieces[challenge.target];
   return {
-    ...{ W, H, r: S * types[shooter().k][0] },
+    ...{ W, H, r: S * types[shooter().k][0], abre: match?.opening },
     ...meta(view, pieces, b),
   };
 }
@@ -764,6 +764,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     booted();
     if (location.hash === "#acabados") return compare(artwork, reverse);
     resize();
+    // Behind the menu that is about to open, nothing is taught.
+    panel.hidden = location.hash === "#practica";
     reset();
     buttons.forEach(
       (b, i) =>
@@ -1336,12 +1338,10 @@ function board(wait) {
   panel.hidden = true;
   inflight.fill(0);
   $("footer").hidden = !!match;
-  // Canal 99 is seen through an old TV set; everything else is the street.
   aire.dress(match);
   $("main").classList.toggle("onair", !!here()?.tv);
   $("main").classList.toggle("campaign", isCampaign());
-  // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
-  // as the turn sign; off the table (Calentar) it stays in the nav.
+  // ☰ opens the header row in every match; in Calentar it stays in the nav.
   $("main").classList.toggle("mesa", !!match);
   $(match ? "header" : "nav").prepend($("#home"));
   $("#reset").hidden = !!match;

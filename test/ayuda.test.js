@@ -92,13 +92,15 @@ test("un martillazo o un barrido con su fuerza no es un tiro mal inclinado", () 
 test("las técnicas se presentan de una en una, ya que ganaste", () => {
   const s = nueva({ coach: 9, ayuda: { canto: 1 }, stats: {} }),
     memo = saber.memoria(),
-    torre = (n) => () => n,
+    torre = (columna, abre) => () => ({ columna, abre }),
     van = (n) => (s.stats["matches.won"] = n);
   const [m, b] = saber.TECNICAS;
   van(m.ganadas - 1);
   assert.equal(saber.leccion(s, memo, torre(6)), null);
   van(m.ganadas);
   assert.equal(saber.leccion(s, memo, torre(2)), null, "espera una torre");
+  // Al abrir voltea dos a lo más: ahí no se promete tres.
+  assert.equal(saber.leccion(s, memo, torre(6, true)), null, "al abrir no");
   assert.equal(saber.leccion(s, memo, torre(6)), "martillo");
   memo.nueva = "martillo";
   assert.ok(saber.tira(s, memo, BIEN));
@@ -268,6 +270,23 @@ con(
     assert.ok(!dice.includes(saber.textos.barrido));
   },
 );
+
+const ganador = nueva({
+  ...{ coach: 9, ayuda: { canto: 1 }, stats: { "matches.won": 2 } },
+});
+con("el martillazo espera a que alguien abra la partida", ganador, (t) => {
+  t.donde({ abre: true });
+  t.ayuda.mira(true);
+  mock.timers.tick(9000);
+  assert.deepEqual(t.ve(), [null, null]);
+  // Abre: ese tiro no gasta la presentación.
+  t.ayuda.tira(BIEN);
+  assert.equal(saber.presentadas(ganador), 0);
+  t.ayuda.mira(false);
+  t.donde({ abre: undefined, columna: 4 });
+  t.ayuda.mira(true);
+  assert.deepEqual(t.ve(), [null, saber.textos.martillo]);
+});
 
 con("las dos demostraciones, cuando las pides", nueva({ coach: 9 }), (t) => {
   let vuelve = 0;

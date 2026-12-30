@@ -7,9 +7,9 @@
 //   state, save()  el guardado
 //   main           el <main> de la mesa: ahí van la tarjeta y la figura
 //   cara()         la URL de la cara de tu lanzador
-//   mesa()         { W, H, r, torre, punto, alto, columna }: el ancho y alto de la
-//                  mesa, el radio de tu chapa y a dónde le tira (meta, en
-//                  src/ayuda.js)
+//   mesa()         { W, H, r, abre, torre, punto, alto, columna }: el ancho y alto
+//                  de la mesa, el radio de tu chapa, si es el primer tiro de la
+//                  partida y a dónde le tira (meta, en src/ayuda.js)
 //   screen(...)    pinta una pantalla
 // }
 import * as saber from "../ayuda.js";
@@ -140,7 +140,7 @@ export function createAyuda(host) {
   // En cada cambio de la mesa. libre: te toca y nada más pide tu atención.
   function mira(libre) {
     if (libre && ahora === "aviso") return coloca();
-    const que = libre ? saber.leccion(state, memo, () => mesa().columna) : null;
+    const que = libre ? saber.leccion(state, memo, mesa) : null;
     if (!que) return quita();
     if (ahora === que) return coloca();
     if (espera) return;

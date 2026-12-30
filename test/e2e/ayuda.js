@@ -89,15 +89,15 @@ async function open({ w, h, save, still = false }) {
   };
 }
 // Una cuenta que ya sabe lanzar y ganó tantas, con una torre enfrente.
-function ganador(ganadas, ayuda = {}) {
+// abre: nadie ha tirado todavía.
+function ganador(ganadas, ayuda = {}, abre = false) {
   const s = {
     ...migrate(fresh(seeded(1)), seeded(1)),
     ...{ warmed: true, coach: 9, foe: "memo", ayuda: { canto: 1, ...ayuda } },
   };
   s.stats["matches.won"] = ganadas;
   s.active = { ...round(s.bag.slice(1, 4), s.bag.slice(4, 7)), rival: "memo" };
-  // Ya va a media partida: la torre no está recién armada.
-  delete s.active.opening;
+  if (!abre) delete s.active.opening;
   return s;
 }
 // Agarra de `y`, impulsa y suelta en movimiento.
@@ -242,8 +242,19 @@ try {
     // Ya ganó dos: se le presenta el martillazo, en su turno y una vez; al
     // tirarlo (agarre arriba, hasta el centro de la torre) sale con su
     // técnica y no cuenta como mal inclinado.
-    const v = await open({ w, h, save: ganador(2) });
+    // Al abrir no sale: ahí voltea dos a lo más. Sale en el siguiente turno.
+    const v = await open({ w, h, save: ganador(2, {}, true) });
+    await v.page.waitForFunction(() =>
+      /tu turno/i.test(document.querySelector("#turno").textContent),
+    );
+    assert.deepEqual(await v.seen(), [null, null], "al abrir, nada");
+    // Memo, con la fuerza más baja que tiene: no voltea y la torre sigue.
+    await v.page.evaluate(() => (Math.random = () => 0.01));
+    await v.finger(flick(0.735));
     await v.page.waitForSelector("#coach:not([hidden])");
+    const { active, ayuda } = await v.read();
+    assert.ok(!active.opening && !active.turn, "ya abrió y te toca otra vez");
+    assert.equal(ayuda.tecnicas, undefined, "abrir no la gasta");
     assert.deepEqual(await v.seen(), [null, textos.martillo]);
     assert.ok(await v.fits());
     await v.finger([

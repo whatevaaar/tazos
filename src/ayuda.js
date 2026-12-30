@@ -34,7 +34,8 @@ export const TECNICAS = [
   { id: "martillo", ganadas: 2 },
   { id: "barrido", ganadas: 4 },
 ];
-// El martillazo se presenta cuando hay contra qué: una torre de este alto.
+// El martillazo se presenta cuando hay contra qué: una torre de este alto, y no
+// en el tiro que abre la partida, donde voltea dos a lo más.
 export const TORRE = 4;
 
 export const textos = {
@@ -77,17 +78,20 @@ export const memoria = () => ({
   hasta: 0,
 });
 
-// La técnica que toca presentar, o null. alto: el de la torre en la mesa.
-function tecnicaNueva(s, memo, alto) {
+// La técnica que toca presentar, o null. mesa(): { columna, abre }, el alto de
+// la torre y si es el primer tiro de la partida.
+function tecnicaNueva(s, memo, mesa) {
   const sigue = TECNICAS[presentadas(s)],
     van = stat(s, "matches.won");
   if (!sigue || van < sigue.ganadas || van <= memo.hasta) return null;
-  return sigue.id === "martillo" && alto() < TORRE ? null : sigue.id;
+  if (sigue.id !== "martillo") return sigue.id;
+  const { columna, abre } = mesa();
+  return abre || columna < TORRE ? null : sigue.id;
 }
 // Qué toca enseñar ahora: "tiro", "canto", una técnica o null.
-export function leccion(s, memo, alto = () => 0) {
+export function leccion(s, memo, mesa = () => ({ columna: 0 })) {
   if (!sabe(s) || memo.repaso) return "tiro";
-  if (s.ayuda.canto) return tecnicaNueva(s, memo, alto);
+  if (s.ayuda.canto) return tecnicaNueva(s, memo, mesa);
   return memo.inclina || memo.vio || s.coach >= CANTO_YA ? "canto" : null;
 }
 
