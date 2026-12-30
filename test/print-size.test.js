@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { PRINT_SIZE } from "../src/render/print-size.js";
 test("Caras nuevas y renovadas a 512 con canal alfa", () => {
   const legacy = JSON.parse(readFileSync("tools/legacy-faces.json", "utf8"));
-  for (const name of readdirSync("assets", { recursive: true })) {
+  for (const file of readdirSync("assets", { recursive: true })) {
+    const name = file.replaceAll("\\", "/");
     if (
       !/(^|\/)(fronts|flips|eclipse|mazmorra-infinita)\/[^/]+\.webp$|^gen\d+\/\d+\.webp$/.test(
         name,
