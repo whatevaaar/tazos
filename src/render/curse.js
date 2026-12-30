@@ -1,3 +1,4 @@
+import { PRINT_SIZE } from "./print-size.js";
 import { artKey } from "../artkeys.js";
 import { redemption } from "../dungeon.js";
 const size = 320,
@@ -9,7 +10,7 @@ const dark = ["#1a062b", "#ad38ff", "#ffe5ff"],
 // stays on the GPU: in software, one print at 6x CPU lost frames.
 function surface(read = true) {
   const el = document.createElement("canvas");
-  el.width = el.height = size;
+  el.width = el.height = read ? size : PRINT_SIZE;
   return el.getContext("2d", { willReadFrequently: read });
 }
 function line(c, path, color, width) {

@@ -8,7 +8,7 @@ export function thumbnailCache(keyOf, render) {
     const key = keyOf(d);
     if (!entries.has(key)) {
       const { canvas, rim } = render(d);
-      entries.set(key, { url: canvas.toDataURL("image/webp", 0.9), rim });
+      entries.set(key, { url: canvas.toDataURL("image/webp", 0.95), rim });
     }
     return entries.get(key);
   }
@@ -25,7 +25,7 @@ export function thumbnailCache(keyOf, render) {
           entries.set(key, { url: URL.createObjectURL(blob), rim });
       },
       "image/webp",
-      0.9,
+      0.95,
     );
   }
   return { get, printAhead };

@@ -24,6 +24,6 @@ En el sobre y la vitrina, anticipar una fracción de la segunda impresión una v
 
 ## Entrega y revisión
 
-- Exportar la pareja en WebP de 320 × 320 píxeles, círculo centrado y esquinas transparentes. Usar las rutas de `keyFor` y conservar los identificadores.
+- Exportar la pareja en WebP de calidad 95 de 512 × 512 píxeles, círculo centrado y esquinas transparentes. Usar las rutas de `keyFor` y conservar los identificadores.
 - Revisar a 64 píxeles y a tamaño de vitrina, sobre fondo claro y oscuro. Rechazar halos blancos, recortes del gesto, tramas que vibran y accesorios que se funden con la cara.
 - Probar sobre, vitrina y mesa. Verificar toque corto, pulsación, giro y regreso. La transformación en combate pertenece a la copia golpeada.
