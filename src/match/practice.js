@@ -14,11 +14,11 @@ const tasks = [
   {
     label: "Precisión · Apunta al borde",
     spots: [
+      [-3.6, 1.6],
       [0, 0],
-      [-2.5, 1.5],
-      [2.5, 1.5],
-      [-2.5, -1.5],
-      [2.5, -1.5],
+      [3.6, 1.6],
+      [-2, -1.6],
+      [2, -1.6],
     ],
   },
 ];
@@ -28,6 +28,7 @@ export function drill(index) {
     label: task.label,
     mods: [
       {
+        id: "practice",
         world: () => ({
           spots: task.spots?.map(([x, z]) => ({ x, z, level: 0 })),
         }),

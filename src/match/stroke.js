@@ -58,6 +58,8 @@ const SKIM = {
   limit: 3,
   minimum: 0.52,
   margin: 0.85,
+  sweet: 0.55,
+  spread: 0.42,
 };
 export function response(s, p, lever, count, classic, depth, chain) {
   const h = Math.max(0, s),
@@ -70,7 +72,9 @@ export function response(s, p, lever, count, classic, depth, chain) {
   const skim =
     count === 1
       ? unit((p - SKIM.soft) / SKIM.range) *
-        unit(1 - Math.max(0, lever - 1) / SKIM.margin) *
+        (chain
+          ? unit(1 - Math.max(0, lever - 1) / SKIM.margin)
+          : unit(1 - Math.abs(lever - SKIM.sweet) / SKIM.spread)) *
         SKIM.loss ** chain
       : 0;
   return {

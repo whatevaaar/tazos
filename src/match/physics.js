@@ -296,7 +296,11 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           stroke && !bounced && !covered
             ? response(stroke, p, off / r, count, hit, depth(p), chain)
             : { score: hit, fall: depth(p) },
-        score = blast ? Math.max(profile.score, BLAST.q) : profile.score,
+        direct = chain ? Math.max(0, h.x * dx + h.z * dz) : 1,
+        score =
+          blast && !chain
+            ? Math.max(profile.score, BLAST.q)
+            : profile.score * direct,
         fall = profile.fall,
         energy =
           (0.25 + 0.75 * p) *
@@ -346,10 +350,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           w.contactPair(side, b.collider(0), (m) => {
             if (m.numSolverContacts()) walled = true;
           });
-        // Off the wall like a cushion: the throw comes down steep, so left
-        // to friction it died at the foot of the wall most of the time. It
-        // comes back low along the mirrored line, at a speed that reaches
-        // the pile, so where it goes is the player's aim.
+        // Tras rebotar en la pared, conserva el rumbo reflejado.
         if (walled) {
           const v = b.linvel(),
             flat = Math.hypot(v.x, v.z) || 1,
