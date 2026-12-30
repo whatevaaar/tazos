@@ -2,7 +2,9 @@
 // when the game stops rewarding skill. `npm run balance`.
 import { lab, normal, ready, types, AIR, WALL } from "../src/match/physics.js";
 import { still } from "../src/match/flight.js";
-import { cpu, scatter } from "../src/match/rules.js";
+import { cpu, gauss, scatter } from "../src/match/rules.js";
+import { stroke } from "../src/match/stroke.js";
+import { elige, LABIO } from "../src/match/tecnica.js";
 import { rivals } from "../src/modes/calle/rivals.js";
 import { grip, REST_Y } from "../src/match/gesture.js";
 import { shows, SIDE, RUN } from "../src/modes/canal99/canal.js";
@@ -18,6 +20,9 @@ export const reseed = (s) => (seed = s);
 const mix = ([a, b]) => a + (b - a) * rand();
 // The tilt of a thumb resting on its own tazo, from the game's own gesture.
 export const REST = grip(195, REST_Y * 844, 390, 844).tilt;
+// The tilts a grip can give (gesture.js), and where a shot carries its own.
+const GRIPS = [0.14, 1.24],
+  TILT_AT = 4;
 
 // each: looks at the table after every step.
 function settle(g, b, each, limit = 14) {
@@ -37,20 +42,47 @@ function settle(g, b, each, limit = 14) {
       return fl;
   }
 }
-export function fire(g, kind, [x, z, p, a, t]) {
-  const b = g.shoot(kind, x, z, p, a, t);
+// The throw as the game makes it (engine.js throw, fire): s, its technique
+// (a player's comes from the grip, a rival's from its style). abre: the
+// match's first shot.
+const shoot = (g, kind, [x, z, p, a, t, s = 0], abre = false) =>
+  g.shoot(kind, x, z, p, a, t, undefined, false, s, abre && !!s);
+export function fire(g, kind, shot, abre) {
+  const b = shoot(g, kind, shot, abre);
   const time = settle(g, b);
   g.w.removeRigidBody(b);
   const ids = g.pieces.flatMap((d, i) => (normal(d) < 0 ? [i] : []));
   for (const i of ids.reverse()) g.w.removeRigidBody(g.pieces.splice(i, 1)[0]);
   return { flips: ids.length, time };
 }
-const top = (g) =>
-  g.pieces
-    .map((d) => ({ ...d.translation(), r: types[d.kind][0] }))
-    .reduce((a, b) => (b.y > a.y ? b : a));
-// Human models. Aim is perfect on screen; the hand adds the error.
-export const players = {
+const seen = (g) =>
+  g.pieces.map((d) => ({ ...d.translation(), r: types[d.kind][0] }));
+const top = (g) => seen(g).reduce((a, b) => (b.y > a.y ? b : a));
+// Whoever reads the table: how they throw each technique. grip: the tilt they
+// go for, with a thumb that lands about 8 px off (of 844) from where it aims.
+const LECTOR = {
+  spread: 0.2,
+  thumb: 0.054,
+  precision: { power: [0.58, 0.72], grip: 0.73 },
+  martillo: { power: [0.76, 0.86], grip: 0.2 },
+  barrido: { power: [0.78, 0.9], grip: 1.1 },
+  // Never hammers to open: there it takes two at most, as precision does.
+  sabe: { martillo: { desde: 5 }, barrido: {} },
+};
+const tecnica = (tiro, t) => {
+  const { power, grip: goal } = LECTOR[tiro],
+    p = mix(power),
+    off = () => (rand() - 1 / 2) * LECTOR.spread;
+  return [
+    ...scatter(t.x + off(), t.z + LABIO[tiro] * t.r + off(), p, rand),
+    p,
+    0,
+    Math.min(GRIPS[1], Math.max(GRIPS[0], goal + gauss(rand) * LECTOR.thumb)),
+  ];
+};
+// Human models. Aim is perfect on screen; the hand adds the error. The grip
+// says the technique, as in the game (hands, below).
+const manos = {
   // Taps somewhere on the pile, any tilt, any force.
   novato: (g) => {
     const t = top(g),
@@ -124,14 +156,35 @@ export const players = {
       mix([0.6, 0.9]),
     ];
   },
+  // The experto who also reads the table: the technique it asks for.
+  lector: (g, abre) => {
+    const { tiro, blanco } = elige(seen(g), LECTOR.sabe, { rumbo: -1, abre });
+    return tecnica(tiro, blanco);
+  },
+  // And the ones who only know one.
+  martillo: (g) => tecnica("martillo", top(g)),
+  barrido: (g) =>
+    tecnica("barrido", elige(seen(g), { barrido: {} }, { rumbo: -1 }).blanco),
 };
+export const players = Object.fromEntries(
+  Object.entries(manos).map(([who, f]) => [
+    who,
+    (...a) => {
+      const s = f(...a);
+      return [...s, stroke(s[TILT_AT])];
+    },
+  ]),
+);
 for (const who in rivals)
-  players[who] = (g) => cpu([top(g)], rand, rivals[who].style);
+  players[who] = (g, abre) => cpu(seen(g), rand, rivals[who].style, abre);
 export const kinds = {
   novato: 0,
   aprendiz: 0,
   experto: 0,
   recto: 0,
+  lector: 0,
+  martillo: 0,
+  barrido: 0,
   lola: 1,
   tono: 2,
   memo: 0,
@@ -187,7 +240,7 @@ export function onAir(a, b, games = 40) {
       turns[turn]++;
       const who = turn ? b : a;
       for (let run = 0; run < RUN && g.pieces.length; run++) {
-        const k = fire(g, kinds[who], players[who](g)).flips;
+        const k = fire(g, kinds[who], players[who](g, opening), opening).flips;
         g.corral();
         won[turn] += k;
         // The first shot of the match never repeats (format.js opened).
@@ -217,7 +270,7 @@ export function onAir(a, b, games = 40) {
 }
 function one(n, z, p, t, kind = 0) {
   const g = lab(n, Array(n).fill(kind));
-  const r = fire(g, 0, [0, z * types[kind][0], p, 0, t]).flips;
+  const r = fire(g, 0, [0, z * types[kind][0], p, 0, t, stroke(t)]).flips;
   g.w.free();
   return r;
 }
@@ -232,7 +285,7 @@ export function fairness(games = 30) {
     });
     for (let n = 0; g.pieces.length && n < 14; n++) {
       struck = [];
-      const b = g.shoot(0, ...players.experto(g));
+      const b = shoot(g, 0, players.experto(g));
       settle(g, b);
       g.w.removeRigidBody(b);
       const s = struck[0];
@@ -259,7 +312,7 @@ export function tidiness(games = 30) {
     const g = lab(6, Array(6).fill(0));
     for (let n = 0; g.pieces.length && n < 14; n++) {
       const who = ["experto", "aprendiz", "lola"][n % 3];
-      const b = g.shoot(kinds[who], ...players[who](g));
+      const b = shoot(g, kinds[who], players[who](g));
       let flew = false,
         clip = false;
       settle(g, b, () => {
@@ -307,7 +360,7 @@ export function launcherClip(games = 30) {
     const g = lab(6, Array(6).fill(0));
     for (let n = 0; g.pieces.length && n < 8; n++) {
       const who = ["experto", "aprendiz", "novato"][n % 3];
-      const b = g.shoot(0, ...players[who](g));
+      const b = shoot(g, 0, players[who](g));
       let worst = 0;
       settle(g, b, () => {
         const q = b.translation();
@@ -358,7 +411,7 @@ export function bank(who, shots = 80, direct = false) {
             0,
             mix(st.tilt),
           ],
-      b = g.shoot(0, ...aim);
+      b = shoot(g, 0, direct ? aim : [...aim, stroke(aim[TILT_AT])]);
     let banked = false,
       touched = false;
     settle(

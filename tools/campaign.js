@@ -11,13 +11,13 @@
 // bank, Profesor's marks and copies, Tito's mangas with the rules of the
 // Saturday and his metal launcher) and the host throws (tv.hostThrow on the
 // schedule's own seed). What is modelled: the player's hand (the same
-// novato / aprendiz / experto as balance.js) and the player's choices
-// (below). The camera is fixed (yaw 0): the player throws from +z, the
-// hosts from -z, as in balance.js.
+// novato / aprendiz / experto as balance.js) and the player's choices.
+// The camera is fixed (yaw 0): you throw from +z, hosts from -z.
 import { ready, WALL, RING, BLAST } from "../src/match/physics.js";
 import * as tv from "../src/modes/canal99/canal.js";
 import { marca } from "../src/modes/canal99/marca.js";
 import { open } from "../src/match/engine.js";
+import { stroke } from "../src/match/stroke.js";
 import { modes, play as setup } from "../src/modes/index.js";
 import { seeded as rng } from "../src/rng.js";
 import { hands, mix, PROFILES } from "./hands.js";
@@ -123,7 +123,7 @@ export function play(t, opts) {
             ]
           : hand.aim(target, r),
         tilt = mix(st.tilt, r);
-      intent = { x, z, p, tilt };
+      intent = { x, z, p, tilt, stroke: stroke(tilt) };
       if (camera) camera(e.world, target);
     }
     const res = e.run(e.throw(intent, m.turn === 0 ? r : null)),

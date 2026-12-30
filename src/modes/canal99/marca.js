@@ -71,6 +71,8 @@ export function corrige({ x, z, tilt }, m, yaw = 0) {
         z: a.z,
         tilt:
           MARCA.tilt + Math.max(-holgura, Math.min(holgura, tilt - MARCA.tilt)),
+        // La marca pide un tiro al borde: sale de precisión, agarre como agarre.
+        stroke: 0,
       }
     : null;
 }

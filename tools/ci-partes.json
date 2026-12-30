@@ -26,6 +26,7 @@
     "racha": ["racha"],
     "recto": ["recto"],
     "retas": ["retas"],
-    "sabados": ["sabados"]
+    "sabados": ["sabados"],
+    "tecnicas": ["tecnicas", "lectura"]
   }
 }

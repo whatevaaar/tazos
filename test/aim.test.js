@@ -8,14 +8,18 @@ import { createAim, cross } from "../src/render/aim.js";
 import { createView } from "../src/render/view.js";
 
 const at = (x, y, z, kind = 0) => ({ kind, translation: () => ({ x, y, z }) });
-function rig() {
+function rig(known) {
   const view = Object.assign(createView(), { W: 390, H: 844 }),
     asked = [];
   view.fit([]);
-  const aim = createAim(view, (points, v) => {
-    assert.equal(v, view);
-    asked.push(points);
-  });
+  const aim = createAim(
+    view,
+    (points, v) => {
+      assert.equal(v, view);
+      asked.push(points);
+    },
+    known,
+  );
   return { view, aim, asked, c: pen() };
 }
 const said = (c) =>
@@ -95,7 +99,7 @@ test("guía: el regreso del muro solo sale al apuntarle", () => {
 });
 
 test("medidores: junto a la mano y dentro de la pantalla", () => {
-  const { aim, asked, c } = rig();
+  const { aim, asked, c } = rig(() => 2);
   aim.gauge(c, 195, 0, 0.5, 0.8);
   aim.gauge(c, 380, 1, 0.5);
   assert.deepEqual(said(c).slice(0, 4), [
@@ -108,6 +112,43 @@ test("medidores: junto a la mano y dentro de la pantalla", () => {
   assert.equal(asked[1][0][0], 390 - 32, "no se sale por la derecha");
   const dots = c.log.filter(([k]) => k === "arc").map(([, , y]) => y);
   assert.ok(dots[1] < dots[3], "más fuerza, más arriba");
+});
+
+test("medidores: verde solo donde muerde, y lo no explicado, tenue y sin nombre", () => {
+  const VERDE = "#2f9e6e",
+    pinta = (sabe, tilt) => {
+      const { aim, c } = rig(() => sabe);
+      aim.gauge(c, 195, 0, tilt, 0.8);
+      // Cada tramo: su color, qué tan tenue va y entre qué alturas.
+      const tramos = [];
+      let color, alpha, desde;
+      for (const [k, ...v] of c.log) {
+        if (k === "strokeStyle") [color] = v;
+        if (k === "globalAlpha") [alpha] = v;
+        if (k === "moveTo") [, desde] = v;
+        if (k === "lineTo") tramos.push({ color, alpha, desde, hasta: v[1] });
+      }
+      return { dice: said(c).filter(Boolean), tramos };
+    },
+    alto = (tilt) => 844 * (0.655 + (0.145 * (tilt - 0.14)) / 1.1),
+    de = (p, color) => p.tramos.filter((t) => t.color === color);
+  const nuevo = pinta(0, 0.7),
+    [verde] = de(nuevo, VERDE);
+  assert.ok(Math.abs(verde.desde - alto(0.55)) < 1e-6);
+  assert.ok(Math.abs(verde.hasta - alto(0.92)) < 1e-6);
+  // El pulgar en reposo (0.48) queda fuera del verde.
+  assert.ok(alto(0.48) < verde.desde);
+  assert.deepEqual(nuevo.dice, ["FUERTE", "SUAVE"]);
+  const tenues = (p) =>
+    ["#ff9950", "#65dbfc"].map((color) => de(p, color)[0].alpha < 1);
+  assert.deepEqual(tenues(nuevo), [true, true]);
+  const uno = pinta(1, 0.7);
+  assert.deepEqual(uno.dice, ["MARTILLO", "FUERTE", "SUAVE"]);
+  assert.deepEqual(tenues(uno), [false, true]);
+  assert.deepEqual(tenues(pinta(2, 0.7)), [false, false]);
+  // La fuerza buena es otra con cada técnica.
+  const fuerza = (tilt) => de(pinta(2, tilt), VERDE)[1].hasta;
+  assert.ok(fuerza(0.2) < fuerza(0.7) && fuerza(1.1) < fuerza(0.7));
 });
 
 test("Profesor: el pin cuenta los turnos y dice cuánto ocupa", () => {

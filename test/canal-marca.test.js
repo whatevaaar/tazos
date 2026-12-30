@@ -58,6 +58,11 @@ test("corrige: cerca se arrima, lejos se queda como iba", () => {
     corrige({ x: 0.5, z: 0.9, tilt: 1.2 }, m).tilt,
     MARCA.tilt + MARCA.holgura,
   );
+  // El tiro va al borde: con el agarre del martillazo también sale clásico.
+  assert.equal(
+    corrige({ x: 0.5, z: 0.9, tilt: 0.2, stroke: 0.88 }, m).stroke,
+    0,
+  );
   assert.equal(corrige({ x: 3, z: 0.86, tilt: 0.7 }, m), null);
   assert.equal(corrige({ x: 0, z: 0, tilt: 0.7 }, null), null);
   // El lugar de la marca está donde el canto muerde (physics.js).

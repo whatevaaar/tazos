@@ -7,9 +7,9 @@
 //   state, save()  el guardado
 //   main           el <main> de la mesa: ahí van la tarjeta y la figura
 //   cara()         la URL de la cara de tu lanzador
-//   mesa()         { W, H, r, torre, punto, alto }: el ancho y alto de la
-//                  mesa, el radio de tu chapa y a dónde le tira (meta, en
-//                  src/ayuda.js)
+//   mesa()         { W, H, r, abre, torre, punto, alto, columna }: el ancho y alto
+//                  de la mesa, el radio de tu chapa, si es el primer tiro de la
+//                  partida y a dónde le tira (meta, en src/ayuda.js)
 //   screen(...)    pinta una pantalla
 // }
 import * as saber from "../ayuda.js";
@@ -83,6 +83,7 @@ const FIGURA = {
     '<i class="medidor"><i class="punto"></i></i><i class="mal">✗</i><i class="bien">✓</i></i><i class="halo"></i>' +
     MANO,
 };
+const esTecnica = (que) => saber.TECNICAS.some((t) => t.id === que);
 const px = (o) =>
   Object.entries(o)
     .map(([k, v]) => "--" + k + ":" + (+v === v ? Math.round(v) + "px" : v))
@@ -94,7 +95,8 @@ export function createAyuda(host) {
     figura = main.querySelector("#mano"),
     memo = saber.memoria();
   saber.arranca(state);
-  // Lo que se ve: "tiro", "canto", "aviso" o null; y lo que está por salir.
+  // Lo que se ve: "tiro", "canto", una técnica, "aviso" o null; y lo que está
+  // por salir. Una técnica es solo su tarjeta, sin figura.
   let ahora = null,
     espera = null,
     tocada = false;
@@ -128,21 +130,30 @@ export function createAyuda(host) {
     tarjeta.hidden = false;
     tarjeta.querySelector("span").textContent = texto;
     if (que === "canto") memo.vio = true;
+    if (esTecnica(que)) memo.nueva = que;
     coloca();
+  }
+  function primera(que) {
+    if (que === "tiro") return !state.coach && !tocada;
+    return que === "canto" ? !memo.vio : !memo.nueva;
   }
   // En cada cambio de la mesa. libre: te toca y nada más pide tu atención.
   function mira(libre) {
     if (libre && ahora === "aviso") return coloca();
-    const que = libre ? saber.leccion(state, memo) : null;
+    const que = libre ? saber.leccion(state, memo, mesa) : null;
     if (!que) return quita();
     if (ahora === que) return coloca();
     if (espera) return;
     // La primera vez sale luego luego; después, si te quedas quieto.
-    const nueva = que === "canto" ? !memo.vio : !state.coach && !tocada;
-    if (nueva) return pinta(que);
+    if (primera(que)) return pinta(que);
     quita();
     espera = setTimeout(() => pinta(que), QUIETO);
   }
+  // Las técnicas que ya te presentaron, para repasarlas.
+  const tecnicas = () =>
+    saber.TECNICAS.slice(0, saber.presentadas(state))
+      .map(({ id }) => `<small class="ensena">${saber.textos[id]}</small>`)
+      .join("");
   // Las dos demostraciones, cuando las pidas. back: de dónde vienes.
   function pagina(back, que = "tiro") {
     const otra = que === "tiro" ? "canto" : "tiro",
@@ -165,10 +176,8 @@ export function createAyuda(host) {
         FIGURA[que](cara) +
         '</div></div><small class="ensena">' +
         saber.textos[que] +
-        (que === "canto"
-          ? " Para una torre, agarra arriba y remata al centro. Para una fila, agarra abajo y desliza rápido."
-          : "") +
-        "</small>",
+        "</small>" +
+        (que === "canto" ? tecnicas() : ""),
       [
         [
           que === "tiro" ? "Ver el canto" : "Ver el tiro",

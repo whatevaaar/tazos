@@ -14,6 +14,7 @@ import { cobrar, VERSION_VIDAS } from "../src/modes/club/vidas.js";
 // tabla por prueba. `--runs N` cambia la muestra (por perfil).
 import { ready } from "../src/match/physics.js";
 import { open } from "../src/match/engine.js";
+import { stroke } from "../src/match/stroke.js";
 import { play as setup } from "../src/modes/index.js";
 import club from "../src/modes/club/index.js";
 import { hands, PROFILES } from "./campaign.js";
@@ -40,12 +41,12 @@ export const GATE = {
   aprendiz: [0.3, 0.5],
   experto: [0.75, 0.9],
 };
-// Lo que aprueba hoy cada perfil (600 intentos) y, si su margen no llega a
+// Lo que aprueba hoy cada perfil (400 intentos) y, si su margen no llega a
 // 2.33 errores con RUNS, por qué (ADR 0011).
-export const HOY = { novato: 0.12, aprendiz: 0.32, experto: 0.82 };
+export const HOY = { novato: 0.13, aprendiz: 0.34, experto: 0.83 };
 export const FILO = {
-  novato: "aprueba 12 % y el techo es 15 %: guarda 1.8 errores",
-  aprendiz: "aprueba 32 % y el piso es 30 %: más muestra no lo saca del filo",
+  novato: "aprueba 13 % y el techo es 15 %: guarda 1.2 errores",
+  aprendiz: "aprueba 34 % y el piso es 30 %: guarda 1.7 errores",
 };
 
 const mix = ([a, b], r) => a + (b - a) * r();
@@ -78,6 +79,8 @@ export function trial(m, who, r) {
             : top(e.pieces()),
         [x, z] = hand.aim(t, r);
       intent = { x, z, p: mix(hand.power, r), tilt: mix(hand.tilt, r) };
+      // El agarre dice la técnica, como en el juego.
+      intent.stroke = stroke(intent.tilt);
     }
     const res = e.run(e.throw(intent, m.turn === 0 ? r : null));
     // Cada pieza del mundo tiene su tazo, también al cerrar la prueba (el

@@ -79,7 +79,10 @@ export interface Throw {
   p: number;
   angle: number;
   tilt: number;
+  /** La técnica: 1 martillazo, 0 precisión, -1 barrido (src/match/stroke.js). */
   stroke?: number;
+  /** Martillazo en el primer tiro de la partida: voltea dos a lo más. */
+  first?: boolean;
   blast?: boolean;
   yaw?: number;
   pos?: Vec;
@@ -219,6 +222,14 @@ export interface Style {
   power: number[];
   tilt: number[];
   spread?: number;
+  tecnicas?: Tecnicas;
+}
+/** Lo que sabe tirar además de la precisión (src/match/tecnica.js elige). */
+export interface Tecnicas {
+  /** desde: contra torres de este alto o más; abre: también al abrir. */
+  martillo?: Omit<Style, "tecnicas"> & { desde: number; abre?: boolean };
+  /** Contra una fila; solas: también a una que está sola. */
+  barrido?: Omit<Style, "tecnicas"> & { solas?: boolean };
 }
 /** Una frase; `{ real }`, solo cuando los tazos cambian de manos. */
 export type Line = string | { real: string };

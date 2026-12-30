@@ -32,7 +32,16 @@ export const rivals = {
     name: "Toño",
     tag: "Pega con todo",
     launcher: { id: 10, k: 2 },
-    style: { aim: 0.5, power: [0.8, 1], tilt: [0.3, 0.85] },
+    style: {
+      ...{ aim: 0.5, power: [0.8, 1], tilt: [0.3, 0.85] },
+      // Siempre que hay torre, también al abrir: es lo suyo.
+      tecnicas: {
+        martillo: {
+          ...{ desde: 3, abre: true },
+          ...{ aim: 0.26, power: [0.76, 0.9], tilt: [0.14, 0.3] },
+        },
+      },
+    },
     restack: "never",
     trato: { nuevas: 1, acepta: [jumbo, metal] },
     lines: {
@@ -70,7 +79,17 @@ rivals.chuy = {
   name: "Chuy",
   tag: "El campeón de la cuadra",
   launcher: { id: 0, k: 0 },
-  style: { aim: 0.12, power: [0.6, 0.72], tilt: [0.6, 0.9] },
+  style: {
+    ...{ aim: 0.12, power: [0.6, 0.72], tilt: [0.6, 0.9] },
+    // Lee la mesa: el martillazo no lo gasta al abrir, que ahí rinde poco.
+    tecnicas: {
+      martillo: {
+        desde: 4,
+        ...{ aim: 0.05, power: [0.74, 0.84], tilt: [0.14, 0.3] },
+      },
+      barrido: { aim: 0.12, power: [0.78, 0.88], tilt: [1.04, 1.2] },
+    },
+  },
   restack: "behind",
   trato: { nuevas: 2, acepta: Object.values(FINISH) },
   lines: {
@@ -90,7 +109,18 @@ rivals.rebe = {
   name: "Rebe",
   tag: "Todo lo apunta en su libreta",
   launcher: { id: 19, k: 0, holo: true },
-  style: { aim: 0.42, power: [0.76, 0.9], tilt: [0.6, 0.9] },
+  style: {
+    ...{ aim: 0.42, power: [0.76, 0.9], tilt: [0.6, 0.9] },
+    // Renglón por renglón: lo que ya no está en torre, lo barre.
+    tecnicas: {
+      barrido: {
+        solas: true,
+        aim: 0.55,
+        power: [0.78, 0.9],
+        tilt: [1.04, 1.2],
+      },
+    },
+  },
   restack: "behind",
   trato: { nuevas: 1, acepta: [plain, holo] },
   lines: {

@@ -3,8 +3,8 @@
 // cross where the last shot hit, the Profesor's pin and Calentar's target.
 // Reading the finger is src/match/gesture.js; here it is only drawn.
 import { turn } from "../match/camera.js";
-import { pitch, stroke } from "../match/stroke.js";
-import { FORCE, types, WALL } from "../match/physics.js";
+import { GRIP, MUERDE, pitch, stroke, tecnica } from "../match/stroke.js";
+import { FORCE, TILT, types, WALL } from "../match/physics.js";
 import { DEPTH, RISE } from "./view.js";
 
 const INK = "#16130f",
@@ -43,24 +43,35 @@ const METER = {
   room: 28,
 };
 // Where the thumb started sets the tilt; how fast it moves sets the force.
-const FORCES = { from: 0.24, span: 0.76, good: 0.75, rest: 0.24 };
-const tiltAt = (v) => (1 - stroke(v)) / 2,
+// Both scales are linear on purpose: the marker moves as the thumb does.
+const TILTS = { from: 0.14, span: 1.1 },
+  FORCES = { from: 0.24, span: 0.76, good: 0.75, rest: 0.24 };
+const tiltAt = (/** @type {number} */ v) => (v - TILTS.from) / TILTS.span,
   // Force reads bottom (soft) to top (hard).
   forceAt = (v) => 1 - (v - FORCES.from) / FORCES.span;
 const HAMMER = "#ff9950";
 const SWEEP = "#65dbfc";
+// A technique nobody has told you about yet is a faint stretch with no name.
+const FAINT = 0.4;
+// Green only where the classic throw bites; each technique, its own colour, in
+// the order they are taught (src/ayuda.js TECNICAS).
 const FLAT = [
-    [0, 0.22, HAMMER],
-    [0.4, 0.6, GREEN],
-    [0.78, 1, SWEEP],
-  ],
-  // Green bites, red gambles.
-  HARD = [
-    [forceAt(FORCES.good), forceAt(FORCE[1]), GREEN],
-    [forceAt(1), forceAt(FORCES.good), RED],
+    [tiltAt(TILT[1]), tiltAt(GRIP.lower), GREEN],
+    [...MUERDE.martillo.tilt.map(tiltAt), HAMMER],
+    [...MUERDE.barrido.tilt.map(tiltAt), SWEEP],
   ],
   FLAT_WORDS = ["MARTILLO", "BARRIDO"],
   HARD_WORDS = ["FUERTE", "SUAVE"];
+// Green bites, red gambles; how hard that is depends on the technique.
+const hard = (/** @type {number[]} */ [from, to]) => [
+    [forceAt(to), forceAt(from), GREEN],
+    [forceAt(1), forceAt(to), RED],
+  ],
+  HARD = {
+    precision: hard([FORCE[1], FORCES.good]),
+    martillo: hard(MUERDE.martillo.fuerza),
+    barrido: hard(MUERDE.barrido.fuerza),
+  };
 // Your tazo on screen: its height, and its radius over the table's width.
 const HAND = { y: 0.742, r: 0.124, from: 0.74, arc: 9, room: 14 };
 const GUIDE = {
@@ -162,13 +173,15 @@ function meter(c, x, top, bottom, f, bands, labels) {
   c.strokeStyle = CREAM;
   c.lineWidth = METER.width;
   c.stroke();
-  for (const [from, to, color] of bands) {
+  for (const [from, to, color, alpha = 1] of bands) {
+    c.globalAlpha = alpha;
     c.strokeStyle = color;
     c.beginPath();
     c.moveTo(x, y(from));
     c.lineTo(x, y(to));
     c.stroke();
   }
+  c.globalAlpha = 1;
   c.fillStyle = YELLOW;
   c.strokeStyle = INK;
   c.lineWidth = METER.ring;
@@ -205,7 +218,8 @@ export function cross(c, [x, y]) {
 
 // view: src/render/view.js. clearOf(points, view): what else is on screen
 // gives way to these ([x, y, radius]): Fin de transmisión's static.
-export function createAim(view, clearOf) {
+// known(): how many techniques you have been told about (0 to 2).
+export function createAim(view, clearOf, known = () => 0) {
   const { project } = view;
   // By the thumb: the tilt at its right, the force at its left. x: where your
   // tazo is; power: the target's, if there is one yet.
@@ -224,8 +238,17 @@ export function createAim(view, clearOf) {
       ]),
       view,
     );
-    meter(c, right, top, bottom, tiltAt(tilt), FLAT, FLAT_WORDS);
-    meter(c, left, top, bottom, forceAt(power), HARD, HARD_WORDS);
+    meter(
+      c,
+      right,
+      top,
+      bottom,
+      tiltAt(tilt),
+      FLAT.map((band, i) => [...band, i > known() ? FAINT : 1]),
+      FLAT_WORDS.map((word, i) => (i < known() ? word : "")),
+    );
+    const bands = HARD[tecnica(stroke(tilt))];
+    meter(c, left, top, bottom, forceAt(power), bands, HARD_WORDS);
   }
   // Aiming at a wall, the guide shows the way back to the pile and the ×2, so
   // the bank shot can be planned instead of guessed.
@@ -341,7 +364,8 @@ export function createAim(view, clearOf) {
   function guide(c, target, from, kind, pieces, exact, walled) {
     const { W, H, S, yaw } = view,
       { x, y, power, angle: a } = target,
-      tilt = pitch(target.tilt, stroke(target.tilt));
+      // Rayos X always throws the classic way (canal99/marca.js corrige).
+      tilt = pitch(target.tilt, exact ? 0 : stroke(target.tilt));
     c.save();
     c.strokeStyle = GUIDE.color;
     c.lineWidth = GUIDE.width;

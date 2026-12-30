@@ -4,7 +4,7 @@ import { createHome } from "./src/ui/home.js";
 import { createPack } from "./src/ui/pack.js";
 import { createSettings } from "./src/ui/settings.js";
 import { createAyuda } from "./src/ui/ayuda.js";
-import { blanco, meta } from "./src/ayuda.js";
+import { blanco, meta, presentadas } from "./src/ayuda.js";
 import { prints } from "./src/render/prints.js";
 import { AQUA, registerAtlas } from "./src/render/aqua.js";
 import { clearLayer } from "./src/render/layer.js";
@@ -231,9 +231,9 @@ function feedback(event, impulse, k, at) {
     sparks.dust(at, strength, k, foil);
   }
 }
-// The camera over the table (src/render/view.js).
 const view = createView();
-const guides = createAim(view, (points, view) => aire.clearOf(points, view));
+const sabidas = () => presentadas(state);
+const guides = createAim(view, (...a) => aire.clearOf(...a), sabidas);
 const sparks = createSparks(view, {
   ...{ render, reduce },
   flying: () => !!shot,
@@ -466,7 +466,7 @@ function reset() {
   reveal = null;
   eng?.close();
   eng = openMatch(match ?? CALENTAR(), {
-    ...(match ? registro.play(match) : drill(exercise)),
+    ...(match ? registro.play(match) : drill(exercise, sabidas())),
     on: heard,
   });
   escena.play(themeOf(match));
@@ -477,7 +477,7 @@ function reset() {
     challenge = { streak: challenge?.streak ?? 0 };
     pickTarget();
     $("p").textContent = exercise
-      ? drill(exercise).label
+      ? drill(exercise, sabidas()).label
       : "Reto: voltea " + names[(challenge.target + 2) % 3];
   }
   view.fit(eng.world.pieces);
@@ -531,7 +531,7 @@ function stand() {
     { pieces } = eng.world,
     b = match ? blanco(pieces, match.table) : pieces[challenge.target];
   return {
-    ...{ W, H, r: S * types[shooter().k][0] },
+    ...{ W, H, r: S * types[shooter().k][0], abre: match?.opening },
     ...meta(view, pieces, b),
   };
 }
@@ -764,6 +764,8 @@ arranque([ready, loaded, readyMasks, document.fonts.ready])
     booted();
     if (location.hash === "#acabados") return compare(artwork, reverse);
     resize();
+    // Behind the menu that is about to open, nothing is taught.
+    panel.hidden = location.hash === "#practica";
     reset();
     buttons.forEach(
       (b, i) =>
@@ -1336,12 +1338,10 @@ function board(wait) {
   panel.hidden = true;
   inflight.fill(0);
   $("footer").hidden = !!match;
-  // Canal 99 is seen through an old TV set; everything else is the street.
   aire.dress(match);
   $("main").classList.toggle("onair", !!here()?.tv);
   $("main").classList.toggle("campaign", isCampaign());
-  // Fase 68, UX-2 in every match: ☰ opens the header row, on the same line
-  // as the turn sign; off the table (Calentar) it stays in the nav.
+  // ☰ opens the header row in every match; in Calentar it stays in the nav.
   $("main").classList.toggle("mesa", !!match);
   $(match ? "header" : "nav").prepend($("#home"));
   $("#reset").hidden = !!match;

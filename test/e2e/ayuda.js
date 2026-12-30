@@ -9,6 +9,10 @@ import { mesa, mesas } from "./canal-mesas.js";
 import { imita } from "./mano.js";
 import { url as sitio } from "./sitio.js";
 import { textos } from "../../src/ayuda.js";
+import { fresh } from "../../src/collection.js";
+import { round } from "../../src/match/rules.js";
+import { seeded } from "../../src/rng.js";
+import { migrate } from "../../src/save.js";
 
 const url = sitio + "?prueba";
 const browser = await chromium.launch({
@@ -83,6 +87,18 @@ async function open({ w, h, save, still = false }) {
         .first()
         .evaluate((b) => b.click()),
   };
+}
+// Una cuenta que ya sabe lanzar y ganó tantas, con una torre enfrente.
+// abre: nadie ha tirado todavía.
+function ganador(ganadas, ayuda = {}, abre = false) {
+  const s = {
+    ...migrate(fresh(seeded(1)), seeded(1)),
+    ...{ warmed: true, coach: 9, foe: "memo", ayuda: { canto: 1, ...ayuda } },
+  };
+  s.stats["matches.won"] = ganadas;
+  s.active = { ...round(s.bag.slice(1, 4), s.bag.slice(4, 7)), rival: "memo" };
+  if (!abre) delete s.active.opening;
+  return s;
 }
 // Agarra de `y`, impulsa y suelta en movimiento.
 const flick = (y = 0.77, dx = 0.45) => [
@@ -222,6 +238,54 @@ try {
     assert.deepEqual(c.errors, []);
     await c.close();
     done(`${w}×${h}: Canal 99 enseña y la pausa la vuelve a mostrar`);
+
+    // Ya ganó dos: se le presenta el martillazo, en su turno y una vez; al
+    // tirarlo (agarre arriba, hasta el centro de la torre) sale con su
+    // técnica y no cuenta como mal inclinado.
+    // Al abrir no sale: ahí voltea dos a lo más. Sale en el siguiente turno.
+    const v = await open({ w, h, save: ganador(2, {}, true) });
+    await v.page.waitForFunction(() =>
+      /tu turno/i.test(document.querySelector("#turno").textContent),
+    );
+    assert.deepEqual(await v.seen(), [null, null], "al abrir, nada");
+    // Memo, con la fuerza más baja que tiene: no voltea y la torre sigue.
+    await v.page.evaluate(() => (Math.random = () => 0.01));
+    await v.finger(flick(0.735));
+    await v.page.waitForSelector("#coach:not([hidden])");
+    const { active, ayuda } = await v.read();
+    assert.ok(!active.opening && !active.turn, "ya abrió y te toca otra vez");
+    assert.equal(ayuda.tecnicas, undefined, "abrir no la gasta");
+    assert.deepEqual(await v.seen(), [null, textos.martillo]);
+    assert.ok(await v.fits());
+    await v.finger([
+      [0.5, 0.705, 0],
+      [0.5, 0.6, 0.05],
+      [0.5, 0.49, 0.1],
+    ]);
+    await v.page.waitForFunction(
+      () => JSON.parse(localStorage["tazos.v1"]).ayuda.tecnicas === 1,
+    );
+    const { pending } = (await v.read()).active;
+    assert.ok(pending.stroke > 0.7 && !pending.first, "martillazo");
+    assert.deepEqual(v.errors, []);
+    await v.close();
+    // Con cuatro, el barrido: se agarra debajo de la chapa y ahí sí empieza.
+    const g = await open({ w, h, save: ganador(4, { tecnicas: 1 }) });
+    await g.page.waitForSelector("#coach:not([hidden])");
+    assert.deepEqual(await g.seen(), [null, textos.barrido]);
+    assert.ok(await g.fits());
+    await g.finger([
+      [0.5, 0.85, 0],
+      [0.5, 0.75, 0.05],
+      [0.5, 0.64, 0.1],
+    ]);
+    await g.page.waitForFunction(
+      () => JSON.parse(localStorage["tazos.v1"]).ayuda.tecnicas === 2,
+    );
+    assert.ok((await g.read()).active.pending.stroke < -0.7, "barrido");
+    assert.deepEqual(g.errors, []);
+    await g.close();
+    done(`${w}×${h}: las técnicas, de una en una y ya que ganaste`);
 
     // Con dos torres, la mano se va a una, y ese gesto la voltea.
     const dos = mesa("mugre", { opening: true });

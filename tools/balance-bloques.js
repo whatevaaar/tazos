@@ -26,6 +26,7 @@ import {
   tidiness,
 } from "./balance.js";
 import { PROFILES } from "./campaign.js";
+import { TECNICAS } from "./balance-tecnicas.js";
 import { duel, GATES, judge } from "./duels.js";
 import { against, PULSE, weight } from "./pulse.js";
 import { CAMPAIGN, slice } from "./sabados.js";
@@ -150,7 +151,8 @@ export const BLOQUES = {
         nombre: "el lanzador rebota, no se mete en la torre",
         cifra: (d) => d.hundido,
         bajo: 0.05,
-        margen: { hoy: 0.022, error: 0.0094 },
+        margen: { hoy: 0.041, error: 0.0085 },
+        filo: "el martillazo y el barrido rozan más al pegar: guarda 1.1 errores",
         detalle: (d) => pct1(d.hundido) + " de tiros",
       },
     ],
@@ -190,14 +192,14 @@ export const BLOQUES = {
         nombre: "el novato le gana a Memo",
         cifra: (d) => (d.memo.wins[0] - d.memo.wins[1]) / MUESTRA.mesa,
         sobre: 0,
-        margen: { hoy: 0.416, error: 0.068 },
+        margen: { hoy: 0.355, error: 0.068 },
         detalle: (d) => pct(share(d.memo)),
       },
       {
         nombre: "el aprendiz pelea con Toño",
         cifra: (d) => share(d.tono),
         min: 0.3,
-        margen: { hoy: 0.475, error: 0.034 },
+        margen: { hoy: 0.4, error: 0.034 },
         detalle: (d) => pct(share(d.tono)),
       },
       {
@@ -328,7 +330,8 @@ export const BLOQUES = {
         nombre: "Canal 99: rebotar a ciegas no le rinde más al novato",
         cifra: (d) => d.novato.pts - CIEGAS * d.directo.pts,
         max: 0.05,
-        margen: { hoy: -0.126, error: 0.071 },
+        margen: { hoy: -0.114, error: 0.085 },
+        filo: "guarda 1.9 errores: el novato varía mucho de un tiro a otro",
         detalle: (d) =>
           rebote("novato", d.novato) +
           " · directo " +
@@ -382,7 +385,7 @@ export const BLOQUES = {
         nombre: `Canal 99: el aprendiz ${nombre} en las programaciones`,
         cifra: (d) => d.aprendiz,
         ...limite,
-        margen: { hoy: 0.506, error: 0.024 },
+        margen: { hoy: 0.48, error: 0.024 },
         detalle: (d) =>
           PROFILES.map((who) => who + " " + pct(d[who])).join(" · ") +
           " · meta " +
@@ -490,4 +493,6 @@ export const BLOQUES = {
       detalle: (d) => pct(d[i]),
     })),
   },
+  // Los tres tiros: al final, por la misma razón.
+  ...TECNICAS,
 };

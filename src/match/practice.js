@@ -1,8 +1,15 @@
 // En Calentar, reiniciar cambia la pregunta sin cambiar las cinco piezas.
+// sabe: cuántas técnicas te han presentado ya (src/ayuda.js); lo que nadie te
+// ha explicado no se pregunta. pide: la técnica de la que habla cada una.
 const tasks = [
-  { label: "Torre · Agarra arriba y remata al centro", spots: undefined },
   {
-    label: "Fila · Agarra abajo y barre de frente",
+    label: "Torre · Pégale al borde de la de arriba",
+    maestro: "Torre · Agarra arriba y remata al centro",
+    spots: undefined,
+  },
+  {
+    pide: 2,
+    label: "Fila · Agarra debajo de la chapa y barre",
     spots: [
       [0, 2.5],
       [0, 0],
@@ -22,10 +29,11 @@ const tasks = [
     ],
   },
 ];
-export function drill(index) {
-  const task = tasks[index % tasks.length];
+export function drill(index, sabe = 0) {
+  const mias = tasks.filter(({ pide = 0 }) => pide <= sabe),
+    task = mias[index % mias.length];
   return {
-    label: task.label,
+    label: (sabe && task.maestro) || task.label,
     mods: [
       {
         id: "practice",

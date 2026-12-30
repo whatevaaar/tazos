@@ -12,6 +12,7 @@ import { createMatch } from "../src/match/encounter.js";
 import { open } from "../src/match/engine.js";
 import { normal, ready } from "../src/match/physics.js";
 import { regroup } from "../src/match/rules.js";
+import { stroke } from "../src/match/stroke.js";
 import { encounters } from "../src/modes/calle/encounters.js";
 import { seeded } from "../src/rng.js";
 
@@ -140,6 +141,7 @@ export function meant(who, pts, r) {
       p: to.power,
       angle: to.angle,
       tilt: to.tilt,
+      stroke: stroke(to.tilt),
       kind: 0,
       pos: {
         x: X + (to.origin - W / 2) / S,

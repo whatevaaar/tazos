@@ -15,7 +15,7 @@
 // Order is the contract: every hook runs where the copy in
 // tools/campaign.js ran it, so the seeded draws and the physics steps come
 // out in the same order (golden, `npm run campaign`, balance:quick).
-import { streetShot, trajectory } from "./stroke.js";
+import { trajectory } from "./stroke.js";
 import { lab, normal, types, dt, RING } from "./physics.js";
 import { still } from "./flight.js";
 import { scatter, take, cpu as aim } from "./rules.js";
@@ -294,9 +294,14 @@ export function open(
       );
       let intent = first("cpu", pts, { count: g.pieces.length });
       if (intent == null && rand && encounter?.opponent) {
-        const [x, z, p, angle, tilt] = aim(pts, rand, encounter.opponent.style);
+        const [x, z, p, angle, tilt, stroke] = aim(
+          pts,
+          rand,
+          encounter.opponent.style,
+          m.opening,
+        );
         intent = { x, z, p, angle, tilt };
-        if (encounter.format.kind === "street") streetShot(pts, intent);
+        if (stroke) intent.stroke = stroke;
       }
       if (!intent) return null;
       if (yaw) intent.yaw = yaw;
@@ -340,6 +345,8 @@ export function open(
         };
       for (const k of ["yaw", "pos", "rot", "stroke"])
         if (intent[k] != null) params[k] = intent[k];
+      // A hammer at the pile as it was built flips two at most (stroke.js).
+      if (params.stroke && m.opening) params.first = true;
       emit("throw", { who, params, ...armed });
       return params;
     },
@@ -378,6 +385,7 @@ export function open(
         held,
         params.blast,
         params.stroke,
+        params.first,
       );
       const q = shot.rotation(),
         cs = Math.cos((params.yaw ?? 0) / 2),

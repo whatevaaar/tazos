@@ -45,11 +45,10 @@ export const GLANCE = 9;
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
 // Cereales Dinamita (Canal 99): the shot blows up on its first piece. That
-// piece flips however it was hit. Power is left alone: the shot goes exactly
-// as far as it was aimed. Fase 66: the slam no longer reaches further down
-// the column (depth 0.85 made the one under flip too): in the campaign runs
-// that was +29 points of win rate per use for the aprendiz, twice any other
-// sponsor; with the first piece only, +14, as Pegatodo.
+// piece flips however it was hit. Power is left alone. Fase 66: the slam no
+// longer reaches further down the column (depth 0.85 made the one under flip
+// too): in the campaign runs that was +29 points of win rate per use for the
+// aprendiz, twice any other sponsor; with the first piece only, +14, as Pegatodo.
 export const BLAST = { q: 0.62 };
 // Rocco's bank shot: off a wall the launcher comes back low and meets the
 // pile at its rim. What decides it is how square it comes in: the sideways
@@ -146,12 +145,14 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
     held,
     blast = false,
     stroke = 0,
+    first = false,
   ) {
     const L = LAUNCH;
     const a = pitch(tilt ?? L.tilt, stroke),
       path = trajectory(stroke);
     let chain = 0,
-      sliding = false;
+      sliding = false,
+      firme = false;
     const speed =
       (L.speed + L.speedPerPower * p) / types[type][1] ** L.speedMass;
     const dx = Math.sin(angle),
@@ -294,7 +295,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
         count = stroke ? pieces.filter(column).length : 0,
         profile =
           stroke && !bounced && !covered
-            ? response(stroke, p, off / r, count, hit, depth(p), chain)
+            ? response(stroke, p, off / r, count, hit, depth(p), chain, first)
             : { score: hit, fall: depth(p) },
         direct = chain ? Math.max(0, h.x * dx + h.z * dz) : 1,
         score =
@@ -310,6 +311,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           length < 0.15 * r
             ? heading
             : { x: (q.x - contact.x) / length, z: (q.z - contact.z) / length };
+      firme ||= count > 1; // Una torre frena el barrido: ahí rebota.
       if (!chain) feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
       kicks.push({
@@ -401,7 +403,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
       if (hitAt) {
         struck = true;
         if (!chain) feedback?.("hit", total, type, hitAt, touched);
-        sliding = !walled && glide(b, stroke, p, chain, heading);
+        sliding = !walled && !firme && glide(b, stroke, p, chain, heading);
         if (sliding) {
           chain++;
           b.collider(0).setCollisionGroups(AIR);
