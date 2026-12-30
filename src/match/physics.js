@@ -146,6 +146,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
     held,
     blast = false,
     stroke = 0,
+    first = false,
   ) {
     const L = LAUNCH;
     const a = pitch(tilt ?? L.tilt, stroke),
@@ -294,7 +295,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
         count = stroke ? pieces.filter(column).length : 0,
         profile =
           stroke && !bounced && !covered
-            ? response(stroke, p, off / r, count, hit, depth(p), chain)
+            ? response(stroke, p, off / r, count, hit, depth(p), chain, first)
             : { score: hit, fall: depth(p) },
         direct = chain ? Math.max(0, h.x * dx + h.z * dz) : 1,
         score =

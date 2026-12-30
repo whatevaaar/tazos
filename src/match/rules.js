@@ -1,3 +1,6 @@
+import { stroke } from "./stroke.js";
+import { elige, LABIO } from "./tecnica.js";
+
 export function round(mine, theirs, real = false, first = 0) {
   return {
     real,
@@ -25,7 +28,7 @@ export const regroup = (m) => m.dry >= DRY && m.table.length > 1;
 export const stranded = (m) => m.dry >= DRY + 1 && m.table.length === 1;
 const mix = ([a, b], t) => a + (b - a) * t;
 // Normal deviate from two uniforms (Box-Muller).
-const gauss = (rand) =>
+export const gauss = (rand) =>
   Math.sqrt(-2 * Math.log(1 - rand() * 0.999)) * Math.cos(2 * Math.PI * rand());
 // The one hand shake of the game, for you and for every rival (ADR 0009): how
 // far a throw lands from where it was aimed (standard deviation per axis, in
@@ -40,15 +43,18 @@ export function scatter(x, z, p, rand = Math.random) {
 const loose = { aim: 0.3, power: [0.45, 0.85], tilt: [0.4, 1] };
 // Throws from across the circle at the near lip of the top piece,
 // then misses like a person would.
-export function cpu(table, rand = Math.random, style = loose) {
-  const target = table.reduce((a, b) => (b.y > a.y ? b : a)),
-    lip = -0.86 * (target.r ?? 1),
-    p = mix(style.power, rand()),
+// One who knows more than the classic throw (style.tecnicas) reads the table
+// first: same hand, same error, another grip. abre: the match's first shot.
+export function cpu(table, rand = Math.random, style = loose, abre = false) {
+  const { tiro, blanco, mano } = elige(table, style.tecnicas, { abre }),
+    { aim, power, tilt } = { ...style, ...mano },
+    p = mix(power, rand()),
     [x, z] = scatter(
-      target.x + gauss(rand) * style.aim,
-      target.z + lip + gauss(rand) * style.aim,
+      blanco.x + gauss(rand) * aim,
+      blanco.z - LABIO[tiro] * (blanco.r ?? 1) + gauss(rand) * aim,
       p,
       rand,
-    );
-  return [x, z, p, Math.PI, mix(style.tilt, rand())];
+    ),
+    shot = [x, z, p, Math.PI, mix(tilt, rand())];
+  return mano ? [...shot, stroke(shot.at(-1))] : shot;
 }
