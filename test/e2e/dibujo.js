@@ -522,7 +522,6 @@ if (process.argv.includes("--update")) {
   console.log("dibujo.json actualizado: explica el diff en el PR.");
 } else {
   const want = JSON.parse(fs.readFileSync(golden, "utf8"));
-  console.log("ACTUAL_DRAW", JSON.stringify(out));
   for (const k of Object.keys(escenas))
     assert.deepEqual(out.escenas[k], want.escenas[k], "escena " + k);
   assert.deepEqual(out.tiros, want.tiros, "gesto → tiro");
