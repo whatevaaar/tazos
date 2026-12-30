@@ -45,11 +45,10 @@ export const GLANCE = 9;
 // Share of the hit that reaches each piece further down the column.
 export const depth = (power) => 0.5 + 0.25 * power;
 // Cereales Dinamita (Canal 99): the shot blows up on its first piece. That
-// piece flips however it was hit. Power is left alone: the shot goes exactly
-// as far as it was aimed. Fase 66: the slam no longer reaches further down
-// the column (depth 0.85 made the one under flip too): in the campaign runs
-// that was +29 points of win rate per use for the aprendiz, twice any other
-// sponsor; with the first piece only, +14, as Pegatodo.
+// piece flips however it was hit. Power is left alone. Fase 66: the slam no
+// longer reaches further down the column (depth 0.85 made the one under flip
+// too): in the campaign runs that was +29 points of win rate per use for the
+// aprendiz, twice any other sponsor; with the first piece only, +14, as Pegatodo.
 export const BLAST = { q: 0.62 };
 // Rocco's bank shot: off a wall the launcher comes back low and meets the
 // pile at its rim. What decides it is how square it comes in: the sideways
@@ -312,7 +311,7 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
           length < 0.15 * r
             ? heading
             : { x: (q.x - contact.x) / length, z: (q.z - contact.z) / length };
-      firme ||= count > 1;
+      firme ||= count > 1; // Una torre frena el barrido: ahí rebota.
       if (!chain) feedback?.("strike", score, glance ? GLANCE : off / r, d);
       done.add(d);
       kicks.push({
@@ -404,7 +403,6 @@ export function lab(n = 5, stack = [], feedback, spots, walls, later) {
       if (hitAt) {
         struck = true;
         if (!chain) feedback?.("hit", total, type, hitAt, touched);
-        // Una torre frena el barrido: rebota en vez de atravesarla.
         sliding = !walled && !firme && glide(b, stroke, p, chain, heading);
         if (sliding) {
           chain++;
